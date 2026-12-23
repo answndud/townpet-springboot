@@ -22,12 +22,17 @@ class MemberModerationController {
   private final CredentialRepository credentials;
   private final JdbcTemplate jdbc;
   private final PublicationModeration publications;
+  private final SessionRevocationService sessionRevocation;
 
   MemberModerationController(
-      CredentialRepository credentials, JdbcTemplate jdbc, PublicationModeration publications) {
+      CredentialRepository credentials,
+      JdbcTemplate jdbc,
+      PublicationModeration publications,
+      SessionRevocationService sessionRevocation) {
     this.credentials = credentials;
     this.jdbc = jdbc;
     this.publications = publications;
+    this.sessionRevocation = sessionRevocation;
   }
 
   @PostMapping({"/hide-content", "/restore-content"})
@@ -65,8 +70,11 @@ class MemberModerationController {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot target self");
     }
     credential.setEnabled(false);
+    credentials.saveAndFlush(credential);
     recordAction(
         currentMemberId, request.memberId(), request.memberId(), "SANCTION", request.reason());
+    // Session deletion commits on its own, so it runs only after every other write succeeded.
+    sessionRevocation.revokeAll(request.memberId());
     return new Response(credential.getMemberId(), "SANCTION", 0);
   }
 

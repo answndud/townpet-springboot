@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
@@ -65,6 +66,7 @@ class IdentityMemberControllerTest {
   @Autowired MfaFactorRepository mfaFactors;
   @Autowired MfaRecoveryCodeRepository mfaRecoveryCodes;
   @Autowired TotpService totp;
+  @Autowired JdbcTemplate jdbc;
 
   @BeforeEach
   void seedMember() {
@@ -283,6 +285,73 @@ class IdentityMemberControllerTest {
                 .content(
                     "{\"memberId\":\"" + MODERATOR_ID + "\",\"reason\":\"self-target check\"}"))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  void sanctionEndsTheMembersSessionsOnly() throws Exception {
+    jdbc.execute(
+        """
+        CREATE TABLE IF NOT EXISTS moderation_action (
+            id UUID PRIMARY KEY,
+            actor_member_id UUID NOT NULL,
+            target_member_id UUID,
+            target_type VARCHAR(30) NOT NULL,
+            target_id UUID,
+            action VARCHAR(40) NOT NULL,
+            reason VARCHAR(500),
+            created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """);
+    verifyCredential();
+    CredentialEntity moderator = credentials.findByMemberId(MODERATOR_ID).orElseThrow();
+    moderator.verifyEmail(java.time.Instant.now());
+    credentials.save(moderator);
+    String memberLogin = "{\"email\":\"mango@example.com\",\"password\":\"password123!\"}";
+    Cookie memberSession =
+        sessionCookie(
+            mockMvc
+                .perform(
+                    post("/api/v1/auth/sessions")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(memberLogin))
+                .andExpect(status().isCreated())
+                .andReturn());
+    Cookie moderatorSession =
+        verifyMfa(
+            mockMvc
+                .perform(
+                    post("/api/v1/auth/sessions")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"email\":\"moderator@example.com\",\"password\":\"password123!\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+    mockMvc.perform(get("/api/v1/members/me").cookie(memberSession)).andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            post("/api/admin/moderation/users/sanction")
+                .cookie(moderatorSession)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"memberId\":\"" + MEMBER_ID + "\",\"reason\":\"spam\"}"))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/v1/members/me").cookie(memberSession))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(
+            post("/api/v1/auth/sessions")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(memberLogin))
+        .andExpect(status().isUnauthorized());
+    org.assertj.core.api.Assertions.assertThat(
+            sessions.findByPrincipalName(MODERATOR_ID.toString()))
+        .isNotEmpty();
   }
 
   @Test
