@@ -13,8 +13,11 @@ import com.townpet.catalog.NeighborhoodEntity;
 import com.townpet.catalog.NeighborhoodRepository;
 import com.townpet.member.MemberEntity;
 import com.townpet.member.MemberPetRepository;
+import com.townpet.member.MemberProfileEntity;
+import com.townpet.member.MemberProfileRepository;
 import com.townpet.member.MemberRepository;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +73,7 @@ class IdentityMemberControllerTest {
   @Autowired JdbcIndexedSessionRepository sessions;
   @Autowired NeighborhoodRepository neighborhoods;
   @Autowired MemberPetRepository pets;
+  @Autowired MemberProfileRepository profiles;
   @MockitoSpyBean PasswordEncoder passwordEncoder;
   @Autowired MfaFactorRepository mfaFactors;
   @Autowired MfaRecoveryCodeRepository mfaRecoveryCodes;
@@ -416,12 +420,14 @@ class IdentityMemberControllerTest {
   }
 
   private void disableMemberInAnotherTransaction() {
+    updateMemberInAnotherTransaction(
+        "UPDATE identity_credential SET enabled = FALSE WHERE member_id = ?");
+  }
+
+  private void updateMemberInAnotherTransaction(String sql) {
     TransactionTemplate separate = new TransactionTemplate(transactions);
     separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    separate.executeWithoutResult(
-        ignored ->
-            jdbc.update(
-                "UPDATE identity_credential SET enabled = FALSE WHERE member_id = ?", MEMBER_ID));
+    separate.executeWithoutResult(ignored -> jdbc.update(sql, MEMBER_ID));
   }
 
   @Test
@@ -560,6 +566,25 @@ class IdentityMemberControllerTest {
         false);
     updateProfileAndExpectVisibility(session, "{\"bio\":\"소개만 변경\"}", false);
     updateProfileAndExpectVisibility(session, "{\"showPublicComments\":true}", true);
+  }
+
+  @Test
+  void overlappingBioUpdateKeepsANewlyPrivateSetting() {
+    Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    profiles.save(new MemberProfileEntity(MEMBER_ID, "이전 소개", null, now));
+
+    new TransactionTemplate(transactions)
+        .executeWithoutResult(
+            ignored -> {
+              MemberProfileEntity stale = profiles.findByMemberId(MEMBER_ID).orElseThrow();
+              updateMemberInAnotherTransaction(
+                  "UPDATE member_profile SET show_public_posts = FALSE WHERE member_id = ?");
+              stale.update("새 소개", null, now);
+            });
+
+    MemberProfileEntity saved = profiles.findByMemberId(MEMBER_ID).orElseThrow();
+    org.assertj.core.api.Assertions.assertThat(saved.getBio()).isEqualTo("새 소개");
+    org.assertj.core.api.Assertions.assertThat(saved.isShowPublicPosts()).isFalse();
   }
 
   /** Posts, pets and reactions must stay private; only the comment setting may vary. */

@@ -6,8 +6,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.lang.Nullable;
 
+// Writes only changed columns, so an overlapping update cannot make a private setting public again.
+@DynamicUpdate
 @Entity
 @Table(name = "member_profile")
 public class MemberProfileEntity {
