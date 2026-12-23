@@ -37,11 +37,12 @@ class GuestStepUpService {
     return guests.save(new GuestAuthorEntity(passwords.encode(password), Instant.now(clock)));
   }
 
-  @Transactional
+  // A rejected password must still commit its failed attempt, or the lock never takes effect.
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   GuestAuthorEntity authenticate(UUID publicId, String password) {
     GuestAuthorEntity guest =
         guests
-            .findByPublicId(publicId)
+            .findLockedByPublicId(publicId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     return authenticate(guest, password);
   }
@@ -74,27 +75,18 @@ class GuestStepUpService {
     return guests.saveAndFlush(guest);
   }
 
-  @Transactional
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   Challenge issue(UUID publicId, String scope, String password) {
     if (!SCOPE.matcher(scope).matches()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid step-up scope");
     }
     GuestAuthorEntity guest =
-        guests
-            .findByPublicId(publicId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        authenticate(
+            guests
+                .findLockedByPublicId(publicId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED)),
+            password);
     Instant now = Instant.now(clock);
-    if (guest.getLockedUntil() != null && guest.getLockedUntil().isAfter(now)) {
-      throw new ResponseStatusException(
-          HttpStatus.TOO_MANY_REQUESTS, "Guest credential is temporarily locked");
-    }
-    if (!passwords.matches(password, guest.getManagementPasswordHash())) {
-      Instant lock = guest.getFailedAttempts() + 1 >= 5 ? now.plus(Duration.ofMinutes(10)) : null;
-      guest.recordFailure(lock);
-      guests.saveAndFlush(guest);
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid guest credential");
-    }
-    guest.clearFailures();
     String raw = SecureToken.create();
     Instant expiresAt = now.plus(Duration.ofMinutes(5));
     challenges.save(

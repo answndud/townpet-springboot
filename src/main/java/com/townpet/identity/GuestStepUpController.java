@@ -61,6 +61,8 @@ public class GuestStepUpController {
           "guest-create-ip", clientAddress.resolve(httpRequest), 20, Duration.ofHours(1));
       guest = steps.createGuest(request.password());
     } else {
+      rateLimiter.requireCapacity(
+          "guest-step-up", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
       guest = steps.authenticate(parseGuestId(cookieGuestId), request.password());
     }
     response.addHeader(

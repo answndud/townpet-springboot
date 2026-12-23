@@ -28,7 +28,7 @@ class GuestStepUpServiceClockTest {
   @Test
   void locksAfterTheFifthFailureForTenMinutesOnTheInjectedClock() {
     for (int failure = 0; failure < 4; failure++) guest.recordFailure(null);
-    when(guests.findByPublicId(guest.getPublicId())).thenReturn(Optional.of(guest));
+    when(guests.findLockedByPublicId(guest.getPublicId())).thenReturn(Optional.of(guest));
     when(guests.saveAndFlush(any(GuestAuthorEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
     when(challenges.save(any(GuestStepUpChallengeEntity.class)))

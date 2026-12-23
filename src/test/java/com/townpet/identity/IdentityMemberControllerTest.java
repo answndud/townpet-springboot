@@ -145,6 +145,50 @@ class IdentityMemberControllerTest {
   }
 
   @Test
+  void repeatedGuestAuthorFailuresLockTheCredential() throws Exception {
+    assertGuestLocksAfterFiveFailures("/api/guest/authors", "");
+  }
+
+  @Test
+  void repeatedGuestPostFailuresLockTheCredential() throws Exception {
+    assertGuestLocksAfterFiveFailures(
+        "/api/guest/posts", ",\"title\":\"제목\",\"body\":\"본문\"");
+  }
+
+  private void assertGuestLocksAfterFiveFailures(String path, String extraFields)
+      throws Exception {
+    MvcResult author =
+        mockMvc
+            .perform(
+                post("/api/guest/authors")
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"password\":\"guest-password-123\"}"))
+            .andExpect(status().isCreated())
+            .andReturn();
+    Cookie guest =
+        Objects.requireNonNull(author.getResponse().getCookie(GuestStepUpController.GUEST_COOKIE));
+    for (int attempt = 0; attempt < 5; attempt++) {
+      mockMvc
+          .perform(
+              post(path)
+                  .cookie(guest)
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"password\":\"wrong-password\"" + extraFields + "}"))
+          .andExpect(status().isUnauthorized());
+    }
+    mockMvc
+        .perform(
+            post(path)
+                .cookie(guest)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"guest-password-123\"" + extraFields + "}"))
+        .andExpect(status().isTooManyRequests());
+  }
+
+  @Test
   void loginPersistsSessionAndReturnsCurrentMember() throws Exception {
     verifyCredential();
     MvcResult login =

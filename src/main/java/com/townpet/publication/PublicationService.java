@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class PublicationService implements PublicationModeration {
@@ -100,13 +101,15 @@ class PublicationService implements PublicationModeration {
                     || !blocks.isBlocked(viewerMemberId, publication.getAuthorMemberId()));
   }
 
-  @Transactional
+  // Keeps the failed password attempt that GuestDirectory.authenticate records.
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   PublicationEntity createGuest(UUID guestPublicId, String password, String title, String body) {
     GuestDirectory.GuestIdentity guest = guests.authenticate(guestPublicId, password);
     return publications.save(PublicationEntity.forGuest(guest.internalId(), title, body, Instant.now(clock)));
   }
 
-  @Transactional
+  // Keeps the failed password attempt that GuestDirectory.authenticate records.
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   PublicationEntity editGuest(
       UUID guestPublicId,
       String password,
@@ -126,7 +129,8 @@ class PublicationService implements PublicationModeration {
     return publications.saveAndFlush(publication);
   }
 
-  @Transactional
+  // Keeps the failed password attempt that GuestDirectory.authenticate records.
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   void deleteGuest(UUID guestPublicId, String password, UUID publicationId, long expectedVersion) {
     GuestDirectory.GuestIdentity guest = guests.authenticate(guestPublicId, password);
     PublicationEntity publication =
