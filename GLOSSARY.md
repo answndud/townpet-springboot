@@ -621,7 +621,7 @@ CareRequest의 모집 상태와 active 또는 terminal CareAssignment 상태를 
 
 ## Exact Location Evidence
 
-목격 판단을 위해 제한적으로 보관하는 정확 좌표·상세 위치로, 암호화하고 공개 search·projection에서 제외한다.
+목격 판단을 위해 제한적으로 보관하는 정확 좌표·상세 위치다. 분실·목격 글 작성자만 조회할 수 있고, 조회마다 `lost_found_location_access_audit`에 기록하며, 공개 search·projection에서 제외한다.
 
 ## PostGIS Geography
 
