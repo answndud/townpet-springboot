@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -336,7 +337,7 @@ public class PublicationFeed {
         return new Cursor(
             Instant.parse(value.substring(0, separator)),
             UUID.fromString(value.substring(separator + 1)));
-      } catch (IllegalArgumentException exception) {
+      } catch (IllegalArgumentException | DateTimeParseException exception) {
         throw new IllegalArgumentException("Invalid feed cursor", exception);
       }
     }
@@ -358,7 +359,7 @@ public class PublicationFeed {
           throw new IllegalArgumentException("Invalid popular cursor");
         }
         return new PopularCursor(Instant.parse(parts[1]), UUID.fromString(parts[2]));
-      } catch (IllegalArgumentException exception) {
+      } catch (IllegalArgumentException | DateTimeParseException exception) {
         throw new IllegalArgumentException("Invalid popular cursor", exception);
       }
     }

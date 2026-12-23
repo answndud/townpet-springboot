@@ -449,8 +449,8 @@ components:
           type: string
           description: |
             Stable machine-readable code. Generic codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`,
-            `UNAUTHENTICATED`, `FORBIDDEN`, `RESOURCE_NOT_FOUND`, `STATE_CONFLICT`,
-            `RATE_LIMITED`, `INTERNAL_ERROR`. Business failures use specific codes such as
+            `UNAUTHENTICATED`, `FORBIDDEN`, `RESOURCE_NOT_FOUND`, `METHOD_NOT_ALLOWED`,
+            `NOT_ACCEPTABLE`, `STATE_CONFLICT`, `RATE_LIMITED`, `INTERNAL_ERROR`. Business failures use specific codes such as
             `COMMENT_NOT_FOUND`, `COMMENT_OWNERSHIP`, `PUBLICATION_VERSION_CONFLICT`,
             `CARE_STATE_CONFLICT` or `INVALID_PAGE_REQUEST`.
         traceId: { type: string, description: Also returned in the `X-Trace-Id` header. }

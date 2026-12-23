@@ -1,5 +1,6 @@
 package com.townpet.identity;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -118,6 +119,10 @@ public class PasswordResetService {
     if (!STRONG_PASSWORD.matcher(password).matches()
         || COMMON_PASSWORDS.contains(password.trim().toLowerCase(Locale.ROOT))) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password does not meet policy");
+    }
+    // BCrypt accepts at most 72 bytes, which multi-byte characters reach before 72 characters.
+    if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password exceeds 72 bytes");
     }
   }
 }

@@ -1,5 +1,6 @@
 package com.townpet.identity;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -123,6 +124,11 @@ class GuestStepUpService {
     if (password == null || password.length() < 8 || password.length() > 72) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Guest password must be 8 to 72 characters");
+    }
+    // BCrypt accepts at most 72 bytes, which multi-byte characters reach before 72 characters.
+    if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Guest password must be at most 72 bytes");
     }
   }
 

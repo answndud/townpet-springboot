@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -597,7 +598,7 @@ class CommunityFeed {
           throw new IllegalArgumentException("Invalid feed cursor");
         }
         return new Cursor(Instant.parse(parts[0]), parts[1], UUID.fromString(parts[2]));
-      } catch (IllegalArgumentException exception) {
+      } catch (IllegalArgumentException | DateTimeParseException exception) {
         throw new IllegalArgumentException("Invalid feed cursor", exception);
       }
     }
@@ -619,7 +620,7 @@ class CommunityFeed {
           throw new IllegalArgumentException("Invalid popular cursor");
         }
         return new PopularCursor(Instant.parse(parts[1]), UUID.fromString(parts[2]));
-      } catch (IllegalArgumentException exception) {
+      } catch (IllegalArgumentException | DateTimeParseException exception) {
         throw new IllegalArgumentException("Invalid popular cursor", exception);
       }
     }

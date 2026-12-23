@@ -46,9 +46,13 @@ class LegacyPostsController {
     if (limit < 1 || limit > 50) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
     }
-    PublicationFeed.Page page =
-        feed.list(currentMemberId, currentMemberId != null, cursor, limit, query);
-    return new LegacyList(page.items(), page.nextCursor(), page.hasNext());
+    try {
+      PublicationFeed.Page page =
+          feed.list(currentMemberId, currentMemberId != null, cursor, limit, query);
+      return new LegacyList(page.items(), page.nextCursor(), page.hasNext());
+    } catch (IllegalArgumentException exception) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
+    }
   }
 
   @PostMapping

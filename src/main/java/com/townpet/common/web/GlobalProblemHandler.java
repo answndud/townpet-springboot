@@ -12,20 +12,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -86,13 +90,32 @@ public class GlobalProblemHandler {
 
   @ExceptionHandler({
     MethodArgumentTypeMismatchException.class,
-    MissingServletRequestParameterException.class,
+    ServletRequestBindingException.class,
+    MissingServletRequestPartException.class,
     HttpMessageNotReadableException.class,
     HttpMediaTypeNotSupportedException.class
   })
   ProblemDetail handleMalformedRequest(
       Exception exception, HttpServletRequest request, HttpServletResponse response) {
     return problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", request, response);
+  }
+
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  ProblemDetail handleMethodNotAllowed(
+      HttpRequestMethodNotSupportedException exception,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    String[] supported = exception.getSupportedMethods();
+    if (supported != null) response.setHeader(HttpHeaders.ALLOW, String.join(", ", supported));
+    return problem(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", request, response);
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+  ProblemDetail handleNotAcceptable(
+      HttpMediaTypeNotAcceptableException exception,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    return problem(HttpStatus.NOT_ACCEPTABLE, "NOT_ACCEPTABLE", request, response);
   }
 
   @ExceptionHandler({
