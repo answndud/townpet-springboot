@@ -5,7 +5,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -65,8 +64,8 @@ class BoardController {
               limit,
               query,
               searchField,
-              from == null ? null : from.atStartOfDay().toInstant(ZoneOffset.UTC),
-              to == null ? null : to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC),
+              from == null ? null : FeedDates.startOf(from),
+              to == null ? null : FeedDates.endOf(to),
               null,
               "all".equals(normalizedBoard)
                   ? COMMON_BOARD_ITEM_TYPES

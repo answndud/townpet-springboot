@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDateCompactTime, formatDateMediumTime, formatDateTime, formatDateTimeLong } from "./date";
+import { formatDateCompactTime, formatDateMediumTime, formatDateTime, formatDateTimeLong, toDateTimeLocalValue } from "./date";
+
+describe("toDateTimeLocalValue", () => {
+  it("keeps the local wall-clock time", () => {
+    expect(toDateTimeLocalValue(new Date(2026, 11, 24, 0, 5))).toBe("2026-12-24T00:05");
+  });
+});
 
 describe("formatDateCompactTime", () => {
   it("omits the year for dates within the current year", () => {

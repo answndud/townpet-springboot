@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, volunteerApi, type VolunteerOpportunity } from "./api/client";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
-import { formatDateTime } from "./utils/date";
+import { formatDateTime, toDateTimeLocalValue } from "./utils/date";
 import { useAuth } from "./auth/AuthContext";
 
 export default function VolunteerPage() {
@@ -13,7 +13,7 @@ export default function VolunteerPage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const minStartsAt = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  const minStartsAt = toDateTimeLocalValue(new Date());
   const error = requestError ? "봉사 기회를 불러오지 못했습니다." : actionError;
   async function apply(item: VolunteerOpportunity) {
     if (pendingId) return;

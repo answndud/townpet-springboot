@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,9 +71,8 @@ class CommunityController {
     }
     boolean popular = normalizeSort(sort);
     try {
-      Instant fromInstant = from == null ? null : from.atStartOfDay().toInstant(ZoneOffset.UTC);
-      Instant toInstant =
-          to == null ? null : to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+      Instant fromInstant = from == null ? null : FeedDates.startOf(from);
+      Instant toInstant = to == null ? null : FeedDates.endOf(to);
       CommunityFeed.Page page;
       if ("all".equals(normalizedAnimal)) {
         page =

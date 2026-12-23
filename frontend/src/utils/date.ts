@@ -43,6 +43,11 @@ const DATE_COMPACT_WITH_YEAR_FORMATTER = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 });
 
+/** Local wall-clock value for a `datetime-local` input. */
+export function toDateTimeLocalValue(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export function formatDateTime(value: string) {
   return DATE_TIME_FORMATTER.format(new Date(value));
 }

@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -79,8 +78,8 @@ class FeedController {
               limit,
               query,
               searchField,
-              from == null ? null : from.atStartOfDay().toInstant(ZoneOffset.UTC),
-              to == null ? null : to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC),
+              from == null ? null : FeedDates.startOf(from),
+              to == null ? null : FeedDates.endOf(to),
               parseAnimals(animals),
               parseTypes(type));
       return new FeedResponse(
