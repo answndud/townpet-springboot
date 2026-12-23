@@ -6,8 +6,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.lang.Nullable;
 
+// Writes only changed columns, so a concurrent password or email update cannot undo a sanction.
+@DynamicUpdate
 @Entity
 @Table(name = "identity_credential")
 public class CredentialEntity {

@@ -1,5 +1,7 @@
 package com.townpet.identity;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,10 +26,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(
     properties = {
@@ -62,11 +70,12 @@ class IdentityMemberControllerTest {
   @Autowired JdbcIndexedSessionRepository sessions;
   @Autowired NeighborhoodRepository neighborhoods;
   @Autowired MemberPetRepository pets;
-  @Autowired PasswordEncoder passwordEncoder;
+  @MockitoSpyBean PasswordEncoder passwordEncoder;
   @Autowired MfaFactorRepository mfaFactors;
   @Autowired MfaRecoveryCodeRepository mfaRecoveryCodes;
   @Autowired TotpService totp;
   @Autowired JdbcTemplate jdbc;
+  @Autowired PlatformTransactionManager transactions;
 
   @BeforeEach
   void seedMember() {
@@ -352,6 +361,67 @@ class IdentityMemberControllerTest {
     org.assertj.core.api.Assertions.assertThat(
             sessions.findByPrincipalName(MODERATOR_ID.toString()))
         .isNotEmpty();
+  }
+
+  @Test
+  void loginOverlappingASanctionLeavesNoSession() throws Exception {
+    verifyCredential();
+    // Other tests in this class leave sessions of the same member behind.
+    sessions.findByPrincipalName(MEMBER_ID.toString()).keySet().forEach(sessions::deleteById);
+    doAnswer(
+            invocation -> {
+              Object matches = invocation.callRealMethod();
+              disableMemberInAnotherTransaction();
+              return matches;
+            })
+        .when(passwordEncoder)
+        .matches(any(), any());
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/sessions")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"mango@example.com\",\"password\":\"password123!\"}"))
+        .andExpect(status().isUnauthorized());
+
+    org.assertj.core.api.Assertions.assertThat(sessions.findByPrincipalName(MEMBER_ID.toString()))
+        .isEmpty();
+    // The recheck only works while sessions are written immediately, not at the end of a request.
+    SessionRepository<? extends Session> repository = sessions;
+    Session stored = repository.createSession();
+    stored.setAttribute("probe", "value");
+    org.assertj.core.api.Assertions.assertThat(repository.findById(stored.getId())).isNotNull();
+  }
+
+  @Test
+  void passwordResetOverlappingASanctionKeepsTheMemberDisabled() {
+    verifyCredential();
+    passwordResets.request("mango@example.com");
+    String token =
+        accountTokens.find(AccountTokenPurpose.PASSWORD_RESET, "mango@example.com").orElseThrow();
+    doAnswer(
+            invocation -> {
+              disableMemberInAnotherTransaction();
+              return invocation.callRealMethod();
+            })
+        .when(passwordEncoder)
+        .encode(any());
+
+    passwordResets.confirm(token, "Changed!2026");
+
+    org.assertj.core.api.Assertions.assertThat(
+            credentials.findByMemberId(MEMBER_ID).orElseThrow().isEnabled())
+        .isFalse();
+  }
+
+  private void disableMemberInAnotherTransaction() {
+    TransactionTemplate separate = new TransactionTemplate(transactions);
+    separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    separate.executeWithoutResult(
+        ignored ->
+            jdbc.update(
+                "UPDATE identity_credential SET enabled = FALSE WHERE member_id = ?", MEMBER_ID));
   }
 
   @Test

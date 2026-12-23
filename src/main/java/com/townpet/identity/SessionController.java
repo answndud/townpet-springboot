@@ -114,6 +114,13 @@ public class SessionController {
     context.setAuthentication(authentication);
     SecurityContextHolder.setContext(context);
     securityContexts.saveContext(context, httpRequest, httpResponse);
+    // The session is already stored (flush-mode: immediate). A sanction that committed after the
+    // password check may have missed it, so check the credential once more.
+    if (!credentials.findByMemberId(memberId).map(CredentialEntity::isEnabled).orElse(false)) {
+      SecurityContextHolder.clearContext();
+      httpRequest.getSession().invalidate();
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+    }
 
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(

@@ -73,8 +73,7 @@ class MemberModerationController {
     credentials.saveAndFlush(credential);
     recordAction(
         currentMemberId, request.memberId(), request.memberId(), "SANCTION", request.reason());
-    // Session deletion commits on its own, so it runs only after every other write succeeded.
-    sessionRevocation.revokeAll(request.memberId());
+    sessionRevocation.revokeAllAfterCommit(request.memberId());
     return new Response(credential.getMemberId(), "SANCTION", 0);
   }
 

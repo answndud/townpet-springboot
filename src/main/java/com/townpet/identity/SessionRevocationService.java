@@ -3,6 +3,8 @@ package com.townpet.identity;
 import java.util.UUID;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 class SessionRevocationService {
@@ -14,5 +16,19 @@ class SessionRevocationService {
 
   void revokeAll(UUID memberId) {
     sessions.findByPrincipalName(memberId.toString()).keySet().forEach(sessions::deleteById);
+  }
+
+  /**
+   * Revokes sessions once the current transaction has committed, so a login that still read the old
+   * credential state either has its session deleted here or sees the new state when it rechecks.
+   */
+  void revokeAllAfterCommit(UUID memberId) {
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            revokeAll(memberId);
+          }
+        });
   }
 }

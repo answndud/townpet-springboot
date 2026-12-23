@@ -18,6 +18,10 @@ spring:
     password: ${TOWNPET_DB_PASSWORD}
     hikari:
       connection-timeout: 3000
+  session:
+    jdbc:
+      # SessionController rechecks the credential after the session is stored.
+      flush-mode: immediate
   flyway:
     enabled: true
     locations: classpath:db/migration
