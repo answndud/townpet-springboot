@@ -5,12 +5,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UriUtils;
 
 /** Blocks moderator operational surfaces until the current session completes MFA. */
 @Component
@@ -45,16 +47,21 @@ final class ModeratorMfaFilter extends OncePerRequestFilter {
   }
 
   private static boolean isProtectedSurface(HttpServletRequest request) {
-    String path = request.getRequestURI();
+    // Routing matches the decoded path, so "/api/%61dmin" must be recognized as "/api/admin" too.
+    String path = UriUtils.decode(request.getRequestURI(), StandardCharsets.UTF_8);
     if (path.startsWith("/api/v1/auth/mfa/")) return false;
-    if (path.startsWith("/api/admin/") || "/api/admin".equals(path)) return true;
-    if (path.startsWith("/api/reports/") || "/api/reports".equals(path)) return true;
-    if (path.startsWith("/api/v1/trust-reports/")) return true;
-    if (path.startsWith("/api/v1/operations/")) {
+    if (isAtOrUnder(path, "/api/v1/operations")) {
       return !("POST".equalsIgnoreCase(request.getMethod())
-          && ("/api/v1/operations/web-vitals".equals(path)
-              || "/api/metrics/web-vitals".equals(path)));
+          && "/api/v1/operations/web-vitals".equals(path));
     }
-    return "/api/ops/web-vitals/summary".equals(path);
+    return isAtOrUnder(path, "/api/admin")
+        || isAtOrUnder(path, "/api/reports")
+        || isAtOrUnder(path, "/api/v1/trust-reports")
+        || isAtOrUnder(path, "/actuator/metrics")
+        || "/api/ops/web-vitals/summary".equals(path);
+  }
+
+  private static boolean isAtOrUnder(String path, String base) {
+    return path.equals(base) || path.startsWith(base + "/");
   }
 }
