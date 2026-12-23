@@ -119,24 +119,28 @@ fi
 
 if [[ "$BACKUP_BEFORE_DEPLOY" == "1" ]]; then
   [[ -x "$BACKUP_SCRIPT" ]] || { echo "backup script is missing or not executable: $BACKUP_SCRIPT" >&2; exit 1; }
-  set -a
-  # The validated secret env file supplies the database and MinIO credentials
-  # to the backup subprocess; values are never printed by this script.
-  source "$COMPOSE_ENV_FILE"
-  set +a
   set_phase "backup"
-  POSTGRES_CONTAINER=townpet-postgres \
-  MINIO_CONTAINER=townpet-minio \
-  BACKEND_CONTAINER=townpet-backend \
-  POSTGRES_USER="$POSTGRES_USER" \
-  POSTGRES_DB="$POSTGRES_DB" \
-  MINIO_ACCESS_KEY="$TOWNPET_MINIO_ACCESS_KEY" \
-  MINIO_SECRET_KEY="$TOWNPET_MINIO_SECRET_KEY" \
-  MINIO_BUCKET="$TOWNPET_MINIO_BUCKET" \
-  MINIO_PRESIGN_EXPIRY_SECONDS="$TOWNPET_MINIO_PRESIGN_EXPIRY_SECONDS" \
-  BACKUP_DIR="$BACKUP_DIR" \
-  BACKUP_EXECUTION_ID="$DEPLOYMENT_ID" \
-  "$BACKUP_SCRIPT"
+  # Subshell: the sourced file also names images and a build version, which must
+  # not replace the promoted ones passed to this script.
+  (
+    set -a
+    # The validated secret env file supplies the database and MinIO credentials
+    # to the backup subprocess; values are never printed by this script.
+    source "$COMPOSE_ENV_FILE"
+    set +a
+    POSTGRES_CONTAINER=townpet-postgres \
+    MINIO_CONTAINER=townpet-minio \
+    BACKEND_CONTAINER=townpet-backend \
+    POSTGRES_USER="$POSTGRES_USER" \
+    POSTGRES_DB="$POSTGRES_DB" \
+    MINIO_ACCESS_KEY="$TOWNPET_MINIO_ACCESS_KEY" \
+    MINIO_SECRET_KEY="$TOWNPET_MINIO_SECRET_KEY" \
+    MINIO_BUCKET="$TOWNPET_MINIO_BUCKET" \
+    MINIO_PRESIGN_EXPIRY_SECONDS="$TOWNPET_MINIO_PRESIGN_EXPIRY_SECONDS" \
+    BACKUP_DIR="$BACKUP_DIR" \
+    BACKUP_EXECUTION_ID="$DEPLOYMENT_ID" \
+    "$BACKUP_SCRIPT"
+  )
   log_event "success" "paired_backup=true"
 fi
 
