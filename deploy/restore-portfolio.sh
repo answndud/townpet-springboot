@@ -129,6 +129,8 @@ while IFS="$(printf '\t')" read -r object_key expected_checksum expected_size as
   actual_size="$(wc -c < "$media_path" | tr -d ' ')"
   actual_checksum="$(sha256sum "$media_path" | awk '{print $1}')"
   if [ "$actual_size" != "$expected_size" ] || [ "$actual_checksum" != "$expected_checksum" ]; then
+    # The backup keeps unfinished uploads whose content differs from the claim.
+    [ "$asset_status" != "UPLOADING" ] || continue
     echo "restore media content metadata mismatch: $object_key" >&2
     exit 1
   fi

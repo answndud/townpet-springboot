@@ -75,10 +75,11 @@ if [ "$1" = "exec" ]; then
           while IFS= read -r key; do
             [ -z "$key" ] && continue
             status=READY
+            checksum="${FIXTURE_EXPECTED_CHECKSUM:-e80b71cd14d3cbd65f4173abcbfcf01a545dbca32a72d575108b553a648cc96f}"
             case "$key" in
-              */uploading) status=UPLOADING ;;
+              */uploading) status=UPLOADING; checksum="${FIXTURE_UPLOADING_CHECKSUM:-$checksum}" ;;
             esac
-            printf '%s\t%s\t%s\t%s\n' "$key" "${FIXTURE_EXPECTED_CHECKSUM:-e80b71cd14d3cbd65f4173abcbfcf01a545dbca32a72d575108b553a648cc96f}" "${FIXTURE_EXPECTED_SIZE:-8}" "$status"
+            printf '%s\t%s\t%s\t%s\n' "$key" "$checksum" "${FIXTURE_EXPECTED_SIZE:-8}" "$status"
           done <<< "${FIXTURE_DB_KEYS:-}"
           ;;
         *"SELECT object_key FROM upload_asset WHERE status IN"*) printf '%s\n' "${FIXTURE_DB_KEYS:-}" | sort ;;
@@ -366,3 +367,12 @@ run_case \
   "" \
   e80b71cd14d3cbd65f4173abcbfcf01a545dbca32a72d575108b553a648cc96f \
   9
+
+export FIXTURE_UPLOADING_CHECKSUM=deadbeef
+run_case \
+  uploading-checksum-mismatch-is-allowed \
+  success \
+  $'uploads/ready\nuploads/attached\nuploads/uploading' \
+  $'uploads/ready\nuploads/attached\nuploads/uploading' \
+  abandoned/object
+unset FIXTURE_UPLOADING_CHECKSUM

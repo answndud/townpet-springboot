@@ -181,6 +181,7 @@ comm -13 "$db_keys_file" "$media_keys_file" | grep -q . && {
 
 media_content_checked=0
 missing_uploading_objects=0
+mismatched_uploading_objects=0
 while IFS="$(printf '\t')" read -r object_key expected_checksum expected_size asset_status; do
   [ -n "$object_key" ] || continue
   media_path="$backup_root/media/$object_key"
@@ -195,6 +196,12 @@ while IFS="$(printf '\t')" read -r object_key expected_checksum expected_size as
   actual_size="$(wc -c < "$media_path" | tr -d ' ')"
   actual_checksum="$(sha256sum "$media_path" | awk '{print $1}')"
   if [ "$actual_size" != "$expected_size" ] || [ "$actual_checksum" != "$expected_checksum" ]; then
+    # The upload form cannot enforce the declared checksum, so an unfinished
+    # upload may differ; finalizing it would reject and delete the object.
+    if [ "$asset_status" = "UPLOADING" ]; then
+      mismatched_uploading_objects=$((mismatched_uploading_objects + 1))
+      continue
+    fi
     echo "media content metadata mismatch: $object_key" >&2
     exit 1
   fi
@@ -229,6 +236,7 @@ done < "$db_asset_metadata_file"
   echo "required_media_assets=$(wc -l < "$required_db_keys_file" | tr -d ' ')"
   echo "optional_uploading_assets=$(wc -l < "$uploading_db_keys_file" | tr -d ' ')"
   echo "missing_uploading_objects=$missing_uploading_objects"
+  echo "mismatched_uploading_objects=$mismatched_uploading_objects"
   echo "media_content_checked=$media_content_checked"
   echo "db_asset_metadata_sha256=$(sha256sum "$db_asset_metadata_file" | awk '{print $1}')"
 } > "$backup_root/manifest.txt"
