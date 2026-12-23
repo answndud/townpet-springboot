@@ -88,7 +88,7 @@ export type Publication = {
   type: "FREE_BOARD" | "QA_QUESTION" | "PET_SHOWCASE" | "PRODUCT_REVIEW";
   title: string;
   body: string;
-  authorId: string;
+  authorId: string | null;
   animalInterestCode?: string | null;
   animalCommunityCodes?: string[];
   lifecycle: "ACTIVE" | "DELETED";

@@ -277,6 +277,34 @@ describe("Publication journeys", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true));
   });
 
+  it("shows a guest post author without member links or relationship actions", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) {
+        return Promise.resolve(response({ id: "00000000-0000-4000-8000-000000000202", nickname: "viewer", role: "MEMBER", pets: [] }));
+      }
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}/comments`)) return Promise.resolve(response({ items: [] }));
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}`)) {
+        return Promise.resolve(response({ ...publication(), authorId: null }));
+      }
+      return Promise.reject(new Error(`Unexpected request: ${path}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("button", { name: "신고" })).toBeInTheDocument();
+    expect(screen.getByText("비회원")).toBeInTheDocument();
+    expect(document.querySelector('a[href^="/members/"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "팔로우" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "차단" })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/relationship"))).toBe(false);
+  });
+
   it("loads further comment pages with the cursor and does not repeat comments", async () => {
     const comment = (id: string, text: string) => ({
       id,

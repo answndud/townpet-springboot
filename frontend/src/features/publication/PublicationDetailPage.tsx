@@ -211,7 +211,7 @@ export default function PublicationDetailPage() {
   }, [publication?.id]);
 
   useEffect(() => {
-    if (!publication || !viewerId || viewerId === publication.authorId) return;
+    if (!publication?.authorId || !viewerId || viewerId === publication.authorId) return;
     const controller = new AbortController();
     publicationApi
       .relationship(publication.authorId, controller.signal)
@@ -256,7 +256,7 @@ export default function PublicationDetailPage() {
   }
 
   async function setPublicationRelationship(next: "following" | "blocking") {
-    if (!publication || relationshipSubmitting || viewerId === publication.authorId) return;
+    if (!publication?.authorId || relationshipSubmitting || viewerId === publication.authorId) return;
     setRelationshipSubmitting(true);
     const following = next === "following" ? !relationship.following : relationship.following;
     const blocking = next === "blocking" ? !relationship.blocking : relationship.blocking;
@@ -532,7 +532,11 @@ export default function PublicationDetailPage() {
           <div className="publication-author-row">
             <span className="publication-avatar" aria-hidden="true">T</span>
             <div>
-              <Link to={`/members/${publication.authorId}`}><strong>TownPet 회원</strong></Link>
+              {publication.authorId ? (
+                <Link to={`/members/${publication.authorId}`}><strong>TownPet 회원</strong></Link>
+              ) : (
+                <strong>비회원</strong>
+              )}
               <p>{formatDateTimeLong(publication.createdAt)}</p>
             </div>
           </div>
@@ -585,7 +589,7 @@ export default function PublicationDetailPage() {
               </Link>
             )}
           </div>
-          {memberViewer && viewerId !== publication.authorId ? (
+          {memberViewer && publication.authorId && viewerId !== publication.authorId ? (
             <div className="publication-engagement-group publication-relationship-actions" aria-label="작성자 관계">
               <button
                 className={relationship.following ? "engagement-button active" : "engagement-button"}
