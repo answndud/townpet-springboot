@@ -252,6 +252,9 @@ class PublicationService implements PublicationModeration {
       throw new PublicationOwnershipException();
     }
     requireCurrentVersion(publication, expectedVersion);
+    if (publications.countHidesWhileDeleted(publicationId) > 0) {
+      throw new PublicationStateConflictException();
+    }
     publication.restore(java.time.Instant.now(clock));
     return publications.saveAndFlush(publication);
   }

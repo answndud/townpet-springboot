@@ -54,9 +54,15 @@ class PublicationModerationController {
         currentMemberId,
         publication.getAuthorMemberId(),
         id,
-        request.visible() ? "MAKE_VISIBLE" : "HIDE",
+        action(request.visible(), publication.isDeleted()),
         request.reason());
     return new Response(id, publication.getLifecycle().name());
+  }
+
+  /** {@code HIDE_DELETED} is what stops the author from restoring the publication later. */
+  private static String action(boolean visible, boolean deleted) {
+    if (visible) return "MAKE_VISIBLE";
+    return deleted ? "HIDE_DELETED" : "HIDE";
   }
 
   record VisibilityRequest(

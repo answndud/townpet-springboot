@@ -171,20 +171,23 @@ class PublicationEntity {
     this.updatedAt = changedAt;
   }
 
+  /**
+   * A deleted publication stays deleted. Changing {@code updatedAt} still raises its version, so an
+   * overlapping {@link #restore} fails instead of missing the moderator's decision.
+   */
   void hide(Instant changedAt) {
-    requireNotDeleted();
-    this.lifecycle = PublicationLifecycle.HIDDEN;
+    if (!isDeleted()) this.lifecycle = PublicationLifecycle.HIDDEN;
     this.updatedAt = changedAt;
   }
 
   void makeVisible(Instant changedAt) {
-    requireNotDeleted();
+    // Only the author may bring back a deleted publication, through restore.
+    if (isDeleted()) throw new PublicationStateConflictException();
     this.lifecycle = PublicationLifecycle.ACTIVE;
     this.updatedAt = changedAt;
   }
 
-  /** Only the author may bring back a deleted publication, through {@link #restore}. */
-  private void requireNotDeleted() {
-    if (lifecycle == PublicationLifecycle.DELETED) throw new PublicationStateConflictException();
+  boolean isDeleted() {
+    return lifecycle == PublicationLifecycle.DELETED;
   }
 }

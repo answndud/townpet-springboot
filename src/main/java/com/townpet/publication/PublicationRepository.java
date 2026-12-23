@@ -35,6 +35,13 @@ interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
       @Param("id") UUID id,
       Pageable page);
 
+  @Query(
+      value =
+          "SELECT COUNT(*) FROM moderation_action WHERE target_type = 'PUBLICATION'"
+              + " AND target_id = :id AND action = 'HIDE_DELETED'",
+      nativeQuery = true)
+  long countHidesWhileDeleted(@Param("id") UUID id);
+
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       "update PublicationEntity p set p.lifecycle = :toLifecycle, p.updatedAt = :changedAt, p.version = p.version + 1 "

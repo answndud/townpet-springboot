@@ -12,14 +12,14 @@ class PublicationEntityTest {
   private static final Instant NOW = Instant.parse("2026-02-03T04:05:06Z");
 
   @Test
-  void moderationCannotHideOrRevealADeletedPublication() {
+  void moderationNeverBringsBackADeletedPublication() {
     PublicationEntity publication = new PublicationEntity(AUTHOR, "제목", "본문", NOW);
     publication.delete(NOW);
 
     assertThrows(PublicationStateConflictException.class, () -> publication.makeVisible(NOW));
     assertEquals(PublicationLifecycle.DELETED, publication.getLifecycle());
-    // Hiding must fail too: otherwise deleted -> hidden -> visible would bring the post back.
-    assertThrows(PublicationStateConflictException.class, () -> publication.hide(NOW));
+    // Hiding must keep it deleted: otherwise deleted -> hidden -> visible would bring the post back.
+    publication.hide(NOW);
     assertEquals(PublicationLifecycle.DELETED, publication.getLifecycle());
   }
 
