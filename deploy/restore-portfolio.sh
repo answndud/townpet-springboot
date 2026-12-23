@@ -136,10 +136,12 @@ while IFS="$(printf '\t')" read -r object_key expected_checksum expected_size as
   fi
   media_content_checked=$((media_content_checked + 1))
 done < "$db_asset_metadata_file"
+# Unfinished uploads may have no object, so check what the backup holds; it was
+# verified above to contain every READY and ATTACHED object.
 while IFS= read -r object_key; do
   [ -z "$object_key" ] && continue
   docker exec "$MINIO_CONTAINER" mc stat "townpet-restore/$MINIO_BUCKET/$object_key" >/dev/null
-done < "$db_keys_file"
+done < "$backup_keys_file"
 
 manifest_publications="$(sed -n 's/^db_publications=//p' "$BACKUP_ROOT/manifest.txt")"
 if [ -n "$manifest_publications" ]; then
