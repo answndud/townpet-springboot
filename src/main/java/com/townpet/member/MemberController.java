@@ -96,11 +96,7 @@ public class MemberController {
             .findByMemberId(member.getId())
             .map(
                 existing -> {
-                  existing.updateVisibility(
-                      request.showPublicPosts(),
-                      request.showPublicComments(),
-                      request.showPublicPets(),
-                      request.showPublicReactions(), Instant.now(clock));
+                  applyVisibility(existing, request);
                   if (request.bio() != null)
                     existing.update(request.bio(), existing.getNeighborhoodId(), Instant.now(clock));
                   return existing;
@@ -109,16 +105,26 @@ public class MemberController {
                 () -> {
                   MemberProfileEntity created =
                       new MemberProfileEntity(member.getId(), request.bio(), null, Instant.now(clock));
-                  created.updateVisibility(
-                      request.showPublicPosts(),
-                      request.showPublicComments(),
-                      request.showPublicPets(),
-                      request.showPublicReactions(), Instant.now(clock));
+                  applyVisibility(created, request);
                   return created;
                 });
     profiles.save(profile);
     return toResponse(
         principal, member, profile, pets.findAllByMemberIdOrderByCreatedAtAsc(member.getId()));
+  }
+
+  /** Settings missing from the request keep their current value, so none becomes public by omission. */
+  private void applyVisibility(MemberProfileEntity profile, ProfileUpdateRequest request) {
+    profile.updateVisibility(
+        orCurrent(request.showPublicPosts(), profile.isShowPublicPosts()),
+        orCurrent(request.showPublicComments(), profile.isShowPublicComments()),
+        orCurrent(request.showPublicPets(), profile.isShowPublicPets()),
+        orCurrent(request.showPublicReactions(), profile.isShowPublicReactions()),
+        Instant.now(clock));
+  }
+
+  private static boolean orCurrent(@Nullable Boolean requested, boolean current) {
+    return requested == null ? current : requested;
   }
 
   private MemberEntity findMember(UUID memberId) {
@@ -167,17 +173,10 @@ public class MemberController {
 
   record ProfileUpdateRequest(
       @Size(max = 500) String bio,
-      Boolean showPublicPosts,
-      Boolean showPublicComments,
-      Boolean showPublicPets,
-      Boolean showPublicReactions) {
-    ProfileUpdateRequest {
-      showPublicPosts = showPublicPosts == null ? true : showPublicPosts;
-      showPublicComments = showPublicComments == null ? true : showPublicComments;
-      showPublicPets = showPublicPets == null ? true : showPublicPets;
-      showPublicReactions = showPublicReactions == null ? true : showPublicReactions;
-    }
-  }
+      @Nullable Boolean showPublicPosts,
+      @Nullable Boolean showPublicComments,
+      @Nullable Boolean showPublicPets,
+      @Nullable Boolean showPublicReactions) {}
 
   record PetRequest(
       @NotBlank @Size(max = 40) String name, @NotBlank @Size(max = 20) String species) {}

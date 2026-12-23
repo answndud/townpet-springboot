@@ -539,6 +539,48 @@ class IdentityMemberControllerTest {
   }
 
   @Test
+  void partialProfileUpdateKeepsTheOtherVisibilitySettings() throws Exception {
+    verifyCredential();
+    Cookie session =
+        sessionCookie(
+            mockMvc
+                .perform(
+                    post("/api/v1/auth/sessions")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"email\":\"mango@example.com\",\"password\":\"password123!\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+    updateProfileAndExpectVisibility(
+        session,
+        "{\"showPublicPosts\":false,\"showPublicComments\":false,"
+            + "\"showPublicPets\":false,\"showPublicReactions\":false}",
+        false);
+    updateProfileAndExpectVisibility(session, "{\"bio\":\"소개만 변경\"}", false);
+    updateProfileAndExpectVisibility(session, "{\"showPublicComments\":true}", true);
+  }
+
+  /** Posts, pets and reactions must stay private; only the comment setting may vary. */
+  private void updateProfileAndExpectVisibility(Cookie session, String body, boolean comments)
+      throws Exception {
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                    "/api/v1/members/me/profile")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.showPublicPosts").value(false))
+        .andExpect(jsonPath("$.showPublicComments").value(comments))
+        .andExpect(jsonPath("$.showPublicPets").value(false))
+        .andExpect(jsonPath("$.showPublicReactions").value(false));
+  }
+
+  @Test
   void legacyPublicProfileHonorsPetVisibility() throws Exception {
     verifyCredential();
     pets.save(
