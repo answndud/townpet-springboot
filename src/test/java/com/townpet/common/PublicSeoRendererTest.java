@@ -63,4 +63,17 @@ class PublicSeoRendererTest {
 
     assertThat(response.getBody()).doesNotContain("javascript:").doesNotContain("citation");
   }
+
+  @Test
+  void keepsUserTextInsideTheJsonLdScript() {
+    String payload = "</script><meta http-equiv=refresh content=\"0;url=https://evil.example\">";
+    var response =
+        renderer.page(
+            "/posts/0198f342-13d7-7000-8000-000000000005",
+            new PublicSeoProvider.SeoPage(payload, payload, "본문", null, null));
+
+    assertThat(response.getBody())
+        .contains("\"headline\":\"\\u003c/script\\u003e\\u003cmeta http-equiv=refresh")
+        .doesNotContain("</script><meta");
+  }
 }

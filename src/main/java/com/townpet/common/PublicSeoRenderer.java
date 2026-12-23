@@ -178,11 +178,30 @@ public class PublicSeoRenderer {
         .replace("'", "&#39;");
   }
 
+  /** Escapes a JSON string so that it is also safe inside an HTML script element. */
   private static String escapeJson(String value) {
-    return value
-        .replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("\r", "\\r")
-        .replace("\n", "\\n");
+    StringBuilder result = new StringBuilder(value.length());
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      switch (character) {
+        case '\\' -> result.append("\\\\");
+        case '"' -> result.append("\\\"");
+        case '\r' -> result.append("\\r");
+        case '\n' -> result.append("\\n");
+        default -> {
+          if (character < 0x20
+              || character == '<'
+              || character == '>'
+              || character == '&'
+              || character == 0x2028
+              || character == 0x2029) {
+            result.append(String.format("\\u%04x", (int) character));
+          } else {
+            result.append(character);
+          }
+        }
+      }
+    }
+    return result.toString();
   }
 }
