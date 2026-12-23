@@ -324,3 +324,9 @@ final class PublicationVersionConflictException extends DomainProblemException {
     super(HttpStatus.CONFLICT, "PUBLICATION_VERSION_CONFLICT");
   }
 }
+
+final class PublicationStateConflictException extends DomainProblemException {
+  PublicationStateConflictException() {
+    super(HttpStatus.CONFLICT, "PUBLICATION_STATE_CONFLICT");
+  }
+}

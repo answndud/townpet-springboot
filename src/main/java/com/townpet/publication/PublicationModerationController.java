@@ -2,7 +2,9 @@ package com.townpet.publication;
 
 import com.townpet.common.CurrentMember;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
@@ -57,7 +59,8 @@ class PublicationModerationController {
     return new Response(id, publication.getLifecycle().name());
   }
 
-  record VisibilityRequest(@NotNull Boolean visible, String reason) {}
+  record VisibilityRequest(
+      @NotNull Boolean visible, @NotBlank @Size(max = 1000) String reason) {}
 
   record Response(UUID id, String lifecycle) {}
 }

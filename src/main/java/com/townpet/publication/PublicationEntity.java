@@ -172,12 +172,19 @@ class PublicationEntity {
   }
 
   void hide(Instant changedAt) {
+    requireNotDeleted();
     this.lifecycle = PublicationLifecycle.HIDDEN;
     this.updatedAt = changedAt;
   }
 
   void makeVisible(Instant changedAt) {
+    requireNotDeleted();
     this.lifecycle = PublicationLifecycle.ACTIVE;
     this.updatedAt = changedAt;
+  }
+
+  /** Only the author may bring back a deleted publication, through {@link #restore}. */
+  private void requireNotDeleted() {
+    if (lifecycle == PublicationLifecycle.DELETED) throw new PublicationStateConflictException();
   }
 }
