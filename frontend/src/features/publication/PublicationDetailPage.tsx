@@ -43,6 +43,14 @@ function ActionIcon({ type }: { type: "like" | "bookmark" }) {
   );
 }
 
+function guestMutationError(requestError: unknown, fallback: string) {
+  const status = requestError instanceof ApiError ? requestError.status : null;
+  if (status === 401) return "글 관리 비밀번호가 일치하지 않습니다.";
+  if (status === 429) return "요청 횟수 초과 · 잠시 후 재시도";
+  if (status === 409) return "다른 곳에서 게시글이 변경되었습니다.";
+  return fallback;
+}
+
 export default function PublicationDetailPage() {
   const { publicationId = "" } = useParams();
   const navigate = useNavigate();
@@ -392,7 +400,7 @@ export default function PublicationDetailPage() {
       setGuestEditing(false);
       setMutationError("비회원 게시글을 수정했습니다.");
     } catch (requestError) {
-      setMutationError(requestError instanceof ApiError && requestError.status === 409 ? "다른 곳에서 게시글이 변경되었습니다." : "비회원 게시글을 수정하지 못했습니다.");
+      setMutationError(guestMutationError(requestError, "비회원 게시글을 수정하지 못했습니다."));
     }
   }
 
@@ -402,7 +410,7 @@ export default function PublicationDetailPage() {
       await guestApi.deletePublication(publication.id, { password: guestManagePassword, version: publication.version });
       navigate("/?view=all", { replace: true });
     } catch (requestError) {
-      setMutationError(requestError instanceof ApiError && requestError.status === 409 ? "다른 곳에서 게시글이 변경되었습니다." : "비회원 게시글을 삭제하지 못했습니다.");
+      setMutationError(guestMutationError(requestError, "비회원 게시글을 삭제하지 못했습니다."));
     }
   }
 

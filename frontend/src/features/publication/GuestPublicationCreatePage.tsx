@@ -20,9 +20,11 @@ export default function GuestPublicationCreatePage() {
       const publication = await guestApi.createPublication({ password, title: title.trim(), body: body.trim() });
       navigate(`/posts/${publication.id}/guest`);
     } catch (requestError) {
-      setError(requestError instanceof ApiError && requestError.status === 400
-        ? "비밀번호 8자 이상 · 제목·본문 입력 필요"
-        : "비회원 글 등록 실패");
+      const status = requestError instanceof ApiError ? requestError.status : null;
+      if (status === 400) setError("비밀번호 8자 이상 · 제목·본문 입력 필요");
+      else if (status === 401) setError("이 브라우저에서 전에 쓴 글 관리 비밀번호와 일치하지 않습니다.");
+      else if (status === 429) setError("요청 횟수 초과 · 잠시 후 재시도");
+      else setError("비회원 글 등록 실패");
     } finally {
       setSubmitting(false);
     }
