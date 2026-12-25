@@ -11,10 +11,14 @@ export default function PublicMemberProfilePage() {
   const { memberId = "" } = useParams();
   const navigate = useNavigate();
   const { member: viewer } = useAuth();
-  const { data: profile, error: profileError, loading: profileLoading } = useAbortableRequest<PublicMember>((signal) => memberApi.profile(memberId, signal), [memberId]);
+  const { data: loaded, error: profileError, loading: profileLoading } = useAbortableRequest<{ memberId: string; profile: PublicMember }>((signal) => memberApi.profile(memberId, signal).then((result) => ({ memberId, profile: result })), [memberId]);
+  // Right after navigating between members the previous profile is still loaded; its flags must not apply to the next one.
+  const profile = loaded?.memberId === memberId ? loaded.profile : null;
   const [tab, setTab] = useState<ActivityTab>("posts");
-  const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !profile ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, profile?.id, tab]);
-  const { data: relationship, retry: reloadRelationship } = useAbortableRequest<Relationship | null>((signal) => viewer && viewer.id !== memberId ? publicationApi.relationship(memberId, signal) : Promise.resolve(null), [viewer?.id, memberId]);
+  // Posts are the default tab, so load them alongside the profile; other tabs wait until the profile says they are public.
+  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? true : tab === "comments" ? profile?.showPublicComments ?? false : profile?.showPublicReactions ?? false;
+  const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
+  const { data: relationship, retry: reloadRelationship } = useAbortableRequest<Relationship | null>((signal) => viewer?.role === "MEMBER" && viewer.id !== memberId ? publicationApi.relationship(memberId, signal) : Promise.resolve(null), [viewer?.id, viewer?.role, memberId]);
   const [saving, setSaving] = useState(false);
   const error = profileError instanceof ApiError && profileError.status === 401 ? "로그인이 필요합니다." : profileError instanceof ApiError && profileError.status === 404 ? "존재하지 않는 회원입니다." : profileError ? "프로필을 불러오지 못했습니다." : null;
   useEffect(() => {
@@ -23,7 +27,6 @@ export default function PublicMemberProfilePage() {
   if (error) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p><Link className="button button-soft" to="/?view=all">게시판으로</Link></section></main>;
   if (!profile || profileLoading) return <main className="page placeholder-page"><section className="surface-card" role="status">프로필을 불러오는 중...</section></main>;
   const ownProfile = viewer?.id === profile.id;
-  const tabVisible = tab === "posts" ? profile.showPublicPosts : tab === "comments" ? profile.showPublicComments : profile.showPublicReactions;
   async function toggle(kind: "following" | "blocking") {
     if (!relationship || saving) return;
     const next = { following: kind === "following" ? !relationship.following : relationship.following, blocking: kind === "blocking" ? !relationship.blocking : relationship.blocking };
