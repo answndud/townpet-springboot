@@ -13,9 +13,8 @@ type PetDraft = {
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
-  const { member: authMember, status: authStatus } = useAuth();
+  const { member, status: authStatus, updateMember } = useAuth();
   const { data: neighborhoods, error: neighborhoodError, loading: neighborhoodsLoading } = useAbortableRequest<Neighborhood[]>((signal) => catalogApi.neighborhoods(signal), []);
-  const [updatedMember, setUpdatedMember] = useState<Member | null>(null);
   const [bio, setBio] = useState("");
   const [neighborhoodId, setNeighborhoodId] = useState("");
   const [pets, setPets] = useState<PetDraft[]>([]);
@@ -28,17 +27,18 @@ export default function OnboardingPage() {
     nextPetKey.current += 1;
     return { key: `pet-${nextPetKey.current}`, name, species };
   };
-  const member = updatedMember ?? authMember;
+  const savedMember = useRef<Member | null>(null);
   const options = neighborhoods ?? [];
   const loading = authStatus === "loading" || neighborhoodsLoading;
   useEffect(() => {
     if (authStatus === "anonymous") { navigate("/login?next=/onboarding", { replace: true }); return; }
-    if (authMember?.role === "MODERATOR") { navigate("/admin", { replace: true }); return; }
-    if (!authMember || !neighborhoods) return;
-    setBio(authMember.bio ?? "");
-    setNeighborhoodId(authMember.neighborhoodId ?? neighborhoods[0]?.id ?? "");
-    setPets(authMember.pets.map((pet) => createPetDraft(pet.name, pet.species)));
-  }, [authMember, authStatus, navigate, neighborhoods]);
+    if (member?.role === "MODERATOR") { navigate("/admin", { replace: true }); return; }
+    // Our own save must not overwrite what was typed while it was in flight.
+    if (!member || !neighborhoods || member === savedMember.current) return;
+    setBio(member.bio ?? "");
+    setNeighborhoodId(member.neighborhoodId ?? neighborhoods[0]?.id ?? "");
+    setPets(member.pets.map((pet) => createPetDraft(pet.name, pet.species)));
+  }, [member, authStatus, navigate, neighborhoods]);
   useEffect(() => { if (authStatus === "error" || neighborhoodError) setError("온보딩 정보를 불러오지 못했습니다."); }, [authStatus, neighborhoodError]);
 
   function updatePet(key: string, field: "name" | "species", value: string) {
@@ -64,7 +64,8 @@ export default function OnboardingPage() {
         neighborhoodId,
         pets: pets.map((pet) => ({ name: pet.name.trim(), species: pet.species })),
       });
-      setUpdatedMember(updated);
+      savedMember.current = updated;
+      updateMember(updated);
       setSaved(true);
     } catch (requestError) {
       setError(

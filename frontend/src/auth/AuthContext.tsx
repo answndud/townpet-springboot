@@ -8,6 +8,7 @@ type AuthContextValue = {
   status: AuthStatus;
   member: Member | null;
   refresh: () => void;
+  updateMember: (member: Member) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,6 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  // Publishes a saved member without the "loading" state of a reload, which would unmount the page.
+  const updateMember = useCallback((member: Member) => {
+    setState((current) => current.member?.id === member.id ? { ...current, member } : current);
+  }, []);
+
   const credentialsRoute = isCredentialsRoute(pathname);
   useEffect(() => {
     if (credentialsRoute) {
@@ -70,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  const value = useMemo(() => ({ ...state, refresh: loadMember }), [loadMember, state]);
+  const value = useMemo(() => ({ ...state, refresh: loadMember, updateMember }), [loadMember, state, updateMember]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
