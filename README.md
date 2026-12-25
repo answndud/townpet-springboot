@@ -26,28 +26,19 @@
 
 ## 핵심 결과
 
-### 공개 피드 조회 성능
+### 조회 성능 개선
 
-현재 API 계약(`/api/v1/discovery`) 기준의 100,000건 합성 fixture를 clean
-commit `2a9d3b8`에서 측정했습니다. 운영 SLA가 아닙니다.
+글 21건을 보여주려고 공개 글 전체와 좋아요 전체를 읽던 조회를, 필요한 만큼만 읽도록 바꿨습니다.
 
-| 지표 | 현재 baseline |
-| --- | ---: |
-| p50 | 75.73ms |
-| p95 | 102.20ms |
-| p99 | 183.19ms |
-| 처리량 | 12.28 req/s |
-| 요청 수 | 1,658 |
-| HTTP 실패 | 0% |
+| 항목 | 전 | 후 | 방법 |
+| --- | ---: | ---: | --- |
+| 전체 피드 p50 | 140.4ms | 9.4ms | 9개 테이블에서 각각 최신 21건만 읽고 합침 |
+| 홈 HOT 목록 p50 | 148.1ms | 5.1ms | 좋아요 수를 trigger로 유지하고 부분 인덱스로 조회 |
+| 저장한 글 100개 | 요청 101번, SQL 503번 | 요청 1번, SQL 7번 | 목록 API와 일괄 조회로 N+1 제거 |
 
-과거 V054 시점의 인덱스 전후 수치는 현재 publication 모델과 API가 달라
-대표 성과에서 제외했습니다. 현재 baseline의 조건·재현 명령·raw artifact 규칙은
-[`portfolio/evidence/feed-performance.md`](portfolio/evidence/feed-performance.md)에
-공개했습니다.
-현재 측정 원자료는 `build/performance/runs/20260909T014104Z-feed-read-baseline-2a9d3b8/`
-및 `build/performance/seeds/20260909T014056Z-large/`에 있습니다. 공개용
-sanitized artifact는 `portfolio/evidence/artifacts/feed/`에 있으며, 실행 작업
-트리는 clean 상태였습니다.
+글 10만 건, 좋아요 99만 건의 합성 데이터에서 잰 값이며 운영 SLA가 아닙니다. 피드와 HOT 목록은 수정 전후 응답이 같은지 비교했습니다. 대신 같은 글에 좋아요가 동시에 몰리면(동시 16개) 처리량이 743건/s에서 514건/s로 줄어듭니다.
+
+원인, 검토한 대안, 빨라지지 않은 경우는 [피드와 인기 목록 개선](portfolio/evidence/feed-read-optimization.md)과 [요청과 SQL 횟수 줄이기](portfolio/evidence/request-reduction.md)에 있습니다. 개선 전 기준선(k6, 실행 계획, VPS 부하 측정)은 [피드 성능 기준선](portfolio/evidence/feed-performance.md)에 있습니다.
 
 ### 신뢰성 경계
 
@@ -56,7 +47,7 @@ sanitized artifact는 `portfolio/evidence/artifacts/feed/`에 있으며, 실행 
 - **조회수 정합성:** `find → save` 방식의 lost update를 `ON CONFLICT DO UPDATE ... RETURNING` atomic upsert로 교체했습니다.
 - **정원·첨부 개수 경합:** 공유 불변식이 있는 변경에 row lock과 database constraint를 적용했습니다.
 - **알림 후속 처리:** 핵심 transaction과 부수효과를 분리하고 Spring Modulith Event Publication Registry와 PostgreSQL로 재시도 가능한 publication을 관리했습니다. consumer는 중복 실행에 안전하게 구성했습니다.
-- **민감 정보 보호:** 분실·목격의 정확 위치와 private media는 공개 응답·검색·로그에서 분리했습니다.
+- **민감 정보 보호:** 분실·목격의 공개 위치는 저장할 때 약 250m 격자로 낮추고, 정확한 위치와 private media는 공개 응답·검색·로그에서 분리했습니다.
 
 모임 정원 경합의 status 분포와 최종 DB 상태, 부모 row lock과 unique constraint의
 역할은 [`portfolio/evidence/gathering-concurrency.md`](portfolio/evidence/gathering-concurrency.md)에
@@ -77,6 +68,8 @@ recovery 경계(기본 최대 3회, netcup recovery 활성화)는
 | 정지한 회원이 기존 세션으로 계속 활동 | 세션 유지, 로그인과 정지의 경합 | [계정 잠금과 회원 정지](portfolio/evidence/credential-concurrency.md) |
 | CI가 통합 테스트 23개 클래스 중 9개만 실행 | 손으로 관리한 실행 목록 | [CI 통합 테스트 누락](portfolio/evidence/ci-integration-gap.md) |
 | 헤더 하나로 IP별 요청 제한 우회 | 프록시·프레임워크·앱이 믿는 헤더가 다름 | [클라이언트 IP 신뢰 경계](portfolio/evidence/client-address-trust.md) |
+| 테스트가 통과하는데 입양 글 등록·목격 제보가 항상 실패 | 화면이 실제로 보내는 요청을 시험하지 않음 | [테스트가 놓친 버그](portfolio/evidence/passing-tests-broken-features.md) |
+| 자동 롤백이 필요한 순간에 실행되지 않음 | `set -e`로 롤백 코드 전에 종료 | [테스트가 놓친 버그](portfolio/evidence/passing-tests-broken-features.md) |
 | 패치 이미지가 없던 JVM 취약점 | CVE-2026-114938 | [Java4Shell 대응](portfolio/evidence/java4shell-response.md) |
 | 배포 전 백업을 켜면 옛 이미지가 배포됨 | 환경 파일이 배포 변수를 덮어씀 | [백업·복구](portfolio/evidence/backup-restore.md#배포-전-자동-백업) |
 | 주소 인코딩으로 운영자 MFA 우회 등 5건 | 필터와 라우팅의 경로 해석 차이 등 | [보안·상태 규칙 점검](portfolio/evidence/security-review.md) |
@@ -118,7 +111,7 @@ Redis, Kafka, Elasticsearch와 Kubernetes는 기술 이름을 늘리기 위해 �
 
 ### Cursor 기반 피드
 
-offset pagination은 앞 페이지에 새 글이 삽입될 때 중복·누락이 생길 수 있습니다. `(created_at, id)`를 안정적인 정렬 기준으로 삼아 cursor를 API·DB·프론트엔드에 일관되게 적용하고, 피드 조회에는 조건에 맞는 복합 인덱스를 사용했습니다.
+offset pagination은 앞 페이지에 새 글이 삽입될 때 중복·누락이 생길 수 있습니다. `(created_at, id)`를 안정적인 정렬 기준으로 삼아 cursor를 API·DB·프론트엔드에 일관되게 적용하고, 피드 조회는 테이블마다 최신순 인덱스로 필요한 건수만 읽습니다.
 
 ### 모듈 경계와 데이터 소유권
 

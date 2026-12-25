@@ -26,6 +26,7 @@ flowchart LR
 erDiagram
   MEMBER ||--o{ PUBLICATION : authors
   PUBLICATION ||--o{ ENGAGEMENT_REACTION : receives
+  PUBLICATION ||--o| ENGAGEMENT_LIKE_COUNT : counted
   PUBLICATION ||--o{ ENGAGEMENT_BOOKMARK : bookmarked
   MEMBER ||--o{ NOTIFICATION : receives
   GATHERING ||--o{ GATHERING_PARTICIPANT : contains
@@ -40,12 +41,12 @@ erDiagram
   }
 ```
 
-모임 aggregate의 capacity는 부모 row lock으로 보호하고, `(gathering_id, member_id)` unique constraint는 동일 회원 중복을 막는다. 알림은 publication event id를 unique key로 사용해 재전달을 atomic하게 dedup한다.
+모임 aggregate의 capacity는 부모 row lock으로 보호하고, `(gathering_id, member_id)` unique constraint는 동일 회원 중복을 막는다. 알림은 publication event id를 unique key로 사용해 재전달을 atomic하게 dedup한다. 글별 좋아요 수는 반응과 같은 transaction의 DB trigger가 갱신하고, 인기 목록은 이 값의 부분 인덱스를 읽는다.
 
 ## Evidence links
 
 - 모듈·계층 경계: `src/test/java/com/townpet/architecture/ModularityTest.java`
-- 피드 조회: `src/main/java/com/townpet/discovery/FeedController.java`, `portfolio/evidence/feed-performance.md`
+- 피드 조회: `src/main/java/com/townpet/discovery/FeedController.java`, `src/main/java/com/townpet/discovery/CommunityFeedQuery.java`, `portfolio/evidence/feed-read-optimization.md`
 - 모임 정합성: `src/main/java/com/townpet/gathering/GatheringService.java`, `portfolio/evidence/gathering-concurrency.md`
 - 이벤트 후속 처리: `src/main/java/com/townpet/notification/NotificationEventHandler.java`, `portfolio/evidence/notification-delivery.md`
 - 인증·세션 정합성: `src/main/java/com/townpet/identity/SessionRevocationService.java`, `portfolio/evidence/credential-concurrency.md`

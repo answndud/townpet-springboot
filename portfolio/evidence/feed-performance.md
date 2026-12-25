@@ -1,5 +1,7 @@
 # Feed performance evidence
 
+> 이 문서는 2026-09 기준선이다. 피드와 인기 목록 쿼리는 2026-12-25에 다시 작성했고, 원인과 전후 비교는 [피드와 인기 목록 개선](feed-read-optimization.md)에 있다. 아래 수치와 실행 계획은 수정 전 쿼리의 결과다.
+
 ## Current status
 
 현재 API와 동일한 jOOQ query builder 및 재현 절차를 고정하고, clean commit
