@@ -4,16 +4,17 @@
 
 ```mermaid
 flowchart LR
-  Browser --> Caddy
-  Caddy --> Web[React/Vite static assets]
-  Caddy --> App[Spring Boot modular monolith]
+  Browser --> Caddy[Caddy: TLS]
+  Caddy --> Web[nginx: React/Vite static assets]
+  Web --> App[Spring Boot modular monolith]
   App --> PG[(PostgreSQL + PostGIS)]
   App --> Media[(Private MinIO)]
+  Web -->|presigned URL| Media
   App --> Registry[(Modulith event publication registry)]
   Registry --> Consumers[Notification and follow-up consumers]
 ```
 
-운영 배포는 Caddy가 외부 진입점이고, web은 정적 asset을 제공하며, backend가 HTTP 계약과 business rule을 소유한다. PostgreSQL이 domain state와 event publication의 source of truth이고 MinIO에는 private media만 둔다.
+운영 배포는 Caddy가 외부 진입점이고, web(nginx)은 정적 asset을 제공하면서 API 요청을 backend로 전달하며, backend가 HTTP 계약과 business rule을 소유한다. PostgreSQL이 domain state와 event publication의 source of truth이고 MinIO에는 private media만 둔다.
 
 ## Module ownership
 
@@ -47,4 +48,6 @@ erDiagram
 - 피드 조회: `src/main/java/com/townpet/discovery/FeedController.java`, `portfolio/evidence/feed-performance.md`
 - 모임 정합성: `src/main/java/com/townpet/gathering/GatheringService.java`, `portfolio/evidence/gathering-concurrency.md`
 - 이벤트 후속 처리: `src/main/java/com/townpet/notification/NotificationEventHandler.java`, `portfolio/evidence/notification-delivery.md`
+- 인증·세션 정합성: `src/main/java/com/townpet/identity/SessionRevocationService.java`, `portfolio/evidence/credential-concurrency.md`
+- 클라이언트 IP: `src/main/java/com/townpet/common/ClientAddress.java`, `portfolio/evidence/client-address-trust.md`
 - 배포·복구: `deploy/deploy-netcup.sh`, `deploy/backup-portfolio.sh`, `portfolio/evidence/backup-restore.md`

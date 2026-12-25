@@ -4,6 +4,7 @@ import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.PublicationAccess;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,11 +36,13 @@ class PublicMemberActivityController {
   List<CommentResponse> comments(@PathVariable UUID memberId) {
     requireMember(memberId);
     if (!members.isPublicComments(memberId)) return List.of();
-    return comments
-        .findTop100ByAuthorMemberIdAndLifecycleOrderByCreatedAtDescIdDesc(
-            memberId, CommentLifecycle.ACTIVE)
-        .stream()
-        .filter(comment -> publications.existsActive(comment.getPublicationId()))
+    List<CommentEntity> recent =
+        comments.findTop100ByAuthorMemberIdAndLifecycleOrderByCreatedAtDescIdDesc(
+            memberId, CommentLifecycle.ACTIVE);
+    Set<UUID> activeIds =
+        publications.findActiveIds(recent.stream().map(CommentEntity::getPublicationId).toList());
+    return recent.stream()
+        .filter(comment -> activeIds.contains(comment.getPublicationId()))
         .map(
             comment ->
                 new CommentResponse(
@@ -54,8 +57,12 @@ class PublicMemberActivityController {
   List<ReactionResponse> reactions(@PathVariable UUID memberId) {
     requireMember(memberId);
     if (!members.isPublicReactions(memberId)) return List.of();
-    return reactions.findTop100ByAuthorMemberIdOrderByCreatedAtDescIdDesc(memberId).stream()
-        .filter(reaction -> publications.existsActive(reaction.getPublicationId()))
+    List<ReactionEntity> recent =
+        reactions.findTop100ByAuthorMemberIdOrderByCreatedAtDescIdDesc(memberId);
+    Set<UUID> activeIds =
+        publications.findActiveIds(recent.stream().map(ReactionEntity::getPublicationId).toList());
+    return recent.stream()
+        .filter(reaction -> activeIds.contains(reaction.getPublicationId()))
         .map(
             reaction ->
                 new ReactionResponse(

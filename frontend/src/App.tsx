@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import NavigationMenu from "./components/NavigationMenu";
 import AnimalBoardMenu from "./features/member/AnimalBoardMenu";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { preloadRoute } from "./routePreload";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
 
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
@@ -62,21 +63,6 @@ const CareDetailPage = lazy(() => import("./features/care/CarePages").then(({ Ca
 const CareListPage = lazy(() => import("./features/care/CarePages").then(({ CareListPage }) => ({ default: CareListPage })));
 const VolunteerPage = lazy(() => import("./VolunteerPage"));
 const HospitalReviewPage = lazy(() => import("./HospitalReviewPage"));
-
-const ROUTE_PRELOADERS = new Map<string, () => Promise<unknown>>([
-  ["/best", () => import("./BestPage")],
-  ["/boards", () => import("./features/community/AnimalCommunityPage")],
-  ["/marketplace", () => import("./features/marketplace/MarketplacePages")],
-  ["/lost-found", () => import("./features/lostfound/LostFoundPages")],
-  ["/care", () => import("./features/care/CarePages")],
-  ["/gatherings", () => import("./features/gathering/GatheringPages")],
-  ["/admin", () => import("./AdminHomePage")],
-]);
-
-function preloadRoute(href: string) {
-  const path = href.split("?", 1)[0];
-  void ROUTE_PRELOADERS.get(path)?.();
-}
 
 const COMMON_BOARD_LINKS = [
   ["전체 공통게시판", "/boards/all"],
@@ -141,7 +127,7 @@ function Header() {
     <div className="header-inner">
       <Link className="brand" to="/" aria-label="TownPet 홈으로 이동">TownPet</Link>
       <nav aria-label="주요 이동" className="desktop-nav">
-        <NavLink to="/">홈</NavLink><AnimalBoardMenu /><NavigationMenu label="공통게시판" links={COMMON_BOARD_LINKS} onIntent={preloadRoute} /><NavLink to="/guides">지역 가이드</NavLink>
+        <NavLink to="/">홈</NavLink><AnimalBoardMenu onIntent={preloadRoute} /><NavigationMenu label="공통게시판" links={COMMON_BOARD_LINKS} onIntent={preloadRoute} /><NavLink to="/guides">지역 가이드</NavLink>
       </nav>
       <div className="header-account">
         {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={panel === "account"} aria-controls="account-navigation" onClick={() => toggle("account",accountButton.current)}>내 계정</button> : <Link className="account-login" to="/login" data-testid="header-login-link-home">로그인</Link>}
@@ -242,16 +228,6 @@ function NonModeratorRoute({ children }: { children: ReactNode }) {
 function AuthError() {
   const { refresh } = useAuth();
   return <main className="page placeholder-page"><section className="surface-card"><p className="form-error" role="alert">로그인 상태 확인 실패</p><button className="button button-soft" type="button" onClick={refresh}>다시 시도</button></section></main>;
-}
-
-function RootRoute() {
-  const { status } = useAuth();
-
-  if (status === "loading") {
-    return <main className="page placeholder-page"><section className="surface-card" role="status">피드를 준비하는 중...</section></main>;
-  }
-
-  return <HomeFeedPage />;
 }
 
 function NotFoundPage() {
@@ -393,7 +369,7 @@ function AppShell() {
         <ErrorBoundary>
           <RoutePerformanceProbe path={routeKey} startedAt={routeStartRef.current.startedAt} />
           <Routes>
-        <Route path="/" element={<RootRoute />} />
+        <Route path="/" element={<HomeFeedPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/password/reset" element={<PasswordResetPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />

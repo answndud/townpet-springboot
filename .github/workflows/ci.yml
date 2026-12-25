@@ -320,11 +320,22 @@ jobs:
             -e TOWNPET_DOMAIN=townpet.example.com -e TOWNPET_MEDIA_DOMAIN=media.townpet.example.com \
             "ghcr.io/$GITHUB_REPOSITORY_OWNER/townpet-web@$WEB_DIGEST"
           for attempt in $(seq 1 15); do
-            if docker exec townpet-web-smoke wget -qO- http://127.0.0.1/index.html >/dev/null 2>&1; then exit 0; fi
+            if docker exec townpet-web-smoke wget -qO- http://127.0.0.1/index.html >/dev/null 2>&1; then break; fi
+            if [ "$attempt" = 15 ]; then docker logs townpet-web-smoke; exit 1; fi
             sleep 1
           done
-          docker logs townpet-web-smoke
-          exit 1
+          # A hashed asset is immutable; a missing one must never be cached.
+          check_asset() {
+            headers="$(docker exec townpet-web-smoke curl -sS -o /dev/null -D - "http://127.0.0.1/assets/$1" | tr -d '\r')"
+            if ! grep -q "^HTTP/1.1 $2 " <<<"$headers" || ! grep -qix "cache-control: $3" <<<"$headers"; then
+              echo "::error::/assets/$1 must return $2 with Cache-Control: $3"
+              echo "$headers"
+              exit 1
+            fi
+          }
+          entry_js="$(docker exec townpet-web-smoke sh -c 'cd /srv/assets && ls index-*.js | head -n 1')"
+          check_asset "$entry_js" 200 "public, max-age=31536000, immutable"
+          check_asset missing-00000000.js 404 "no-store"
       - name: Record promotion manifest
         env:
           BACKEND_DIGEST: ${{ steps.backend-build.outputs.digest }}

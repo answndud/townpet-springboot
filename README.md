@@ -20,7 +20,7 @@
 | 핵심 전환 | Next.js/Prisma 서버 → Spring Boot modular monolith/PostgreSQL |
 | 제품 범위 | 공개 피드, 검색, 게시글, 댓글, 반응, 북마크, 알림, 신고, 분실·목격, 입양·봉사·돌봄·모임, 미디어 |
 | 규모 기준선 | 기존 49개 page, 55개 API route의 주요 사용자 여정과 동작을 기준으로 재작성 |
-| 운영 형태 | React/Vite 정적 asset + Spring Boot + PostgreSQL/PostGIS + private MinIO + Caddy |
+| 운영 형태 | Caddy(TLS) → nginx(React/Vite 정적 asset·API 프록시) → Spring Boot + PostgreSQL/PostGIS + private MinIO |
 | 배포 | Docker Compose, GitHub Actions, GHCR, Cloudflare DNS, netcup VPS |
 | API 계약 | [`api/openapi/townpet-v1.yaml`](api/openapi/townpet-v1.yaml) — 로그인·게시글·댓글·반응·피드·비회원 흐름과 오류(problem) 형식. `OpenApiContractTest`가 문서의 모든 경로·메서드가 실제 서버에 있는지 검사합니다 |
 
@@ -67,12 +67,27 @@ recovery 경계(기본 최대 3회, netcup recovery 활성화)는
 [`portfolio/evidence/notification-delivery.md`](portfolio/evidence/notification-delivery.md)에
 코드·migration·통합 테스트와 함께 기록했습니다.
 
+### 실패에서 고친 것
+
+기능이 있다는 것과 실제로 동작한다는 것이 다르다는 점을 확인한 사례입니다. 각 문서에 원인과 수정, 검증한 범위와 한계를 적었습니다.
+
+| 발견한 문제 | 원인 | 기록 |
+| --- | --- | --- |
+| 비회원 비밀번호를 25번 틀려도 잠기지 않음 | 예외가 실패 횟수 저장까지 롤백 | [계정 잠금과 회원 정지](portfolio/evidence/credential-concurrency.md) |
+| 정지한 회원이 기존 세션으로 계속 활동 | 세션 유지, 로그인과 정지의 경합 | [계정 잠금과 회원 정지](portfolio/evidence/credential-concurrency.md) |
+| CI가 통합 테스트 23개 클래스 중 9개만 실행 | 손으로 관리한 실행 목록 | [CI 통합 테스트 누락](portfolio/evidence/ci-integration-gap.md) |
+| 헤더 하나로 IP별 요청 제한 우회 | 프록시·프레임워크·앱이 믿는 헤더가 다름 | [클라이언트 IP 신뢰 경계](portfolio/evidence/client-address-trust.md) |
+| 패치 이미지가 없던 JVM 취약점 | CVE-2026-114938 | [Java4Shell 대응](portfolio/evidence/java4shell-response.md) |
+| 배포 전 백업을 켜면 옛 이미지가 배포됨 | 환경 파일이 배포 변수를 덮어씀 | [백업·복구](portfolio/evidence/backup-restore.md#배포-전-자동-백업) |
+| 주소 인코딩으로 운영자 MFA 우회 등 5건 | 필터와 라우팅의 경로 해석 차이 등 | [보안·상태 규칙 점검](portfolio/evidence/security-review.md) |
+
 ## 아키텍처
 
 ```mermaid
 flowchart LR
     Browser["Browser"] --> Caddy["Caddy\n80/443 entrypoint"]
-    Caddy --> App["Spring Boot\nModular Monolith"]
+    Caddy --> Web["nginx\nReact 정적 파일·API 프록시"]
+    Web --> App["Spring Boot\nModular Monolith"]
     App --> PG["PostgreSQL + PostGIS\n영속 원장"]
     App --> MinIO["Private MinIO\n미디어 저장소"]
     App --> Events["Modulith Event Publication\nPostgreSQL 기반 후속 처리"]
@@ -111,7 +126,7 @@ offset pagination은 앞 페이지에 새 글이 삽입될 때 중복·누락이
 
 ### 안전한 공개 데모와 운영
 
-공개 환경에는 versioned synthetic fixture만 주입합니다. 배포는 이미지를 GHCR에서 pull하는 방식으로 구성하고, PostgreSQL·MinIO paired backup, age 암호화, disposable restore와 이미지 rollback rehearsal을 운영 절차에 포함했습니다.
+공개 환경에는 versioned synthetic fixture만 주입합니다. 배포는 이미지를 GHCR에서 pull하는 방식으로 구성하고, 배포 직전 PostgreSQL·MinIO paired backup을 만들고, age 암호화, disposable restore와 이미지 rollback rehearsal을 운영 절차에 포함했습니다.
 
 ## 검증
 

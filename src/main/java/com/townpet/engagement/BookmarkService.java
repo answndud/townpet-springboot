@@ -2,6 +2,7 @@ package com.townpet.engagement;
 
 import com.townpet.common.DomainProblemException;
 import com.townpet.publication.api.PublicationAccess;
+import com.townpet.publication.api.PublicationView;
 import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
@@ -59,6 +60,11 @@ class BookmarkService {
     return bookmarks.findTop100ByMemberIdOrderByCreatedAtDescIdDesc(memberId).stream()
         .map(BookmarkEntity::getPublicationId)
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  List<PublicationView> listPublications(UUID memberId) {
+    return publications.findVisible(list(memberId), memberId);
   }
 
   private void requireAccessiblePublication(UUID publicationId, @Nullable UUID viewerMemberId) {
