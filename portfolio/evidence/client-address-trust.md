@@ -32,11 +32,28 @@ nginx에서 Spring으로 전달하는 두 경로에 `proxy_set_header Forwarded 
 
 `server.forward-headers-strategy`를 `native`로 바꿨다. Tomcat의 `RemoteIpValve`는 오른쪽부터 읽으면서 사설 대역(`172.16.0.0/12` 포함)의 프록시를 건너뛴다. 표준 `Forwarded` 헤더는 읽지 않는다.
 
+## 4. 위조는 막았지만 방문자를 구분하지 못했다
+
+운영 사이트는 Cloudflare를 거친다. 앞단 Caddy가 보는 접속 주소는 방문자가 아니라 Cloudflare 접속 지점이다. 그래서 IP별 제한이 사실상 접속 지점별 제한이었고, 한 사람이 제한에 걸리면 같은 접속 지점을 쓰는 다른 사람도 함께 막힐 수 있었다.
+
+Caddy의 `trusted_proxies`에 Cloudflare 대역을 넣고, 그 대역에서 온 요청만 `CF-Connecting-IP`로 방문자를 알려줄 수 있게 했다. 이 설정만으로는 두 가지가 부족했다.
+
+- Caddy는 신뢰하는 프록시가 보낸 `X-Forwarded-For`를 유지하고 접속 주소를 뒤에 붙인다. 오른쪽부터 읽는 `ClientAddress`는 여전히 Cloudflare 주소에서 멈춘다.
+- 유지된 헤더의 왼쪽에는 방문자가 넣은 값이 남는다. 같은 Caddy를 쓰는 다른 서비스가 맨 왼쪽을 읽는다면 없던 위조 경로가 생긴다.
+
+그래서 `X-Forwarded-For`를 Caddy가 확인한 방문자 주소 하나로 덮어쓰고, `X-Forwarded-Host`와 `X-Forwarded-Proto`도 Caddy가 직접 채우게 했다.
+
+| 요청 경로 | 앱이 받는 방문자 주소(전) | 앱이 받는 방문자 주소(후) |
+| --- | --- | --- |
+| Cloudflare 경유 | Cloudflare 접속 지점 | 실제 방문자 |
+| 서버에 직접 접속하면서 `CF-Connecting-IP` 위조 | 접속 주소 | 접속 주소 |
+
 ## 검증
 
 - `ClientAddressTest`: 왼쪽에 넣은 가짜 주소 무시, 신뢰하는 프록시 여러 단계, IPv6, 호스트 이름, 형식 오류, 신뢰하지 않는 접속
 - `ProductionForwardedHeadersTest`: `application-production.yml`의 설정값을 읽어 실제 Tomcat 포트에 요청한다. 위조한 `X-Forwarded-For`와 `Forwarded`를 무시하는지, scheme·host·port·secure가 프록시가 알려준 값과 같은지 확인한다. `framework`일 때는 위조 관련 2건이 `9.9.9.9`로 실패했고, scheme·host 확인은 두 설정에서 모두 통과했다. MockMvc는 Tomcat의 이 처리를 거치지 않아 쓰지 않았다.
 - 컨테이너로 Caddy 2.11.9 → nginx → 가짜 backend를 구성해(HTTP만 사용) Caddy가 클라이언트의 `X-Forwarded-For`와 `X-Forwarded-Proto`를 덮어쓰고, nginx에 직접 보내면 `X-Forwarded-For`가 남는 것을 확인
+- 컨테이너로 Caddy 2.11.4 → nginx → 가짜 backend를 구성하고, Cloudflare 대역의 주소와 그 밖의 주소에서 `CF-Connecting-IP`, `X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded`를 넣어 보내 설정 전후를 비교
 - nginx: 가짜 backend를 두고 이전 설정은 `for=9.9.9.9`를 전달하고, 새 설정은 빈 값을 전달하는 것을 확인
 
 ```bash
@@ -51,4 +68,5 @@ nginx에서 Spring으로 전달하는 두 경로에 `proxy_set_header Forwarded 
 - `native`는 `TOWNPET_TRUSTED_PROXY_CIDRS`와 별개로 Tomcat 기본 사설 대역 전체를 프록시로 믿는다. 앞단 프록시 없이 노출하면서 접속 주소가 사설 대역으로 보이는 환경에서는 위조가 가능할 수 있다. 이 환경은 시험하지 않았다.
 - 운영 서버에서의 동작은 확인하지 않았다. 운영의 nginx는 `X-Forwarded-Proto`를 `http`로 보내므로(TLS는 Caddy에서 끝난다) 애플리케이션은 변경 전후 모두 요청을 HTTP로 본다. 세션 cookie의 `secure`는 설정으로 켜져 있다.
 - nginx 확인은 수동이다. 설정에서 이 줄이 사라져도 자동으로 잡는 테스트는 없다.
-- CDN 뒤에서는 CDN 주소 대역까지 신뢰하는 프록시로 설정해야 실제 사용자별로 구분된다. 이 부분은 아직 적용하지 않았다.
+- Cloudflare 주소 대역은 설정 파일에 고정했다. Cloudflare가 대역을 추가하면 그 주소로 들어온 방문자는 다시 접속 지점 단위로 묶인다. 위조가 통하지는 않는다.
+- 4번은 로컬 컨테이너로만 확인했다. 배포 후 운영에서 다시 확인해야 한다.

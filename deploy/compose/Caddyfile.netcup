@@ -1,3 +1,21 @@
+{
+    servers {
+        # Cloudflare's published ranges (https://www.cloudflare.com/ips/, checked 2026-12-25).
+        # Only a request from these addresses may name the visitor.
+        trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+        client_ip_headers CF-Connecting-IP
+    }
+}
+
+# Trusting Cloudflare also makes Caddy pass on forwarding headers it received, and a visitor can
+# put anything in those. Send only the values that Caddy worked out itself.
+(visitor_headers) {
+    header_up Host {http.request.host}
+    header_up X-Forwarded-For {client_ip}
+    header_up X-Forwarded-Host {http.request.host}
+    header_up X-Forwarded-Proto {http.request.scheme}
+}
+
 {$TOWNPET_DOMAIN} {
     reverse_proxy {
         dynamic a townpet-web 80 {
@@ -5,7 +23,7 @@
             resolvers 127.0.0.11
             versions ipv4
         }
-        header_up Host {http.request.host}
+        import visitor_headers
     }
 }
 
@@ -16,12 +34,12 @@
             resolvers 127.0.0.11
             versions ipv4
         }
-        header_up Host {http.request.host}
+        import visitor_headers
     }
 }
 
 {$ERP_DOMAIN} {
     reverse_proxy kinderp-caddy:80 {
-        header_up Host {http.request.host}
+        import visitor_headers
     }
 }
