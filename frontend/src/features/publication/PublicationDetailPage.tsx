@@ -5,14 +5,11 @@ import {
   communityApi,
   guestApi,
   publicationApi,
-  trustApi,
-  type Comment,
   type Bookmark,
   type FeedPage,
   type Relationship,
   type Publication,
   type Reaction,
-  type TrustReportReason,
 } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import { formatDateTimeLong } from "../../utils/date";
@@ -23,7 +20,9 @@ import { PostRows, SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS } from "../community/boards";
 import { PublicationAttachments } from "./components/PublicationAttachments";
-import { PublicationCommentThread } from "./components/PublicationCommentThread";
+import { PublicationComments } from "./components/PublicationComments";
+import { ReportForm } from "./components/ReportForm";
+import { usePublicationComments } from "./usePublicationComments";
 
 const BOARD_PATHS: Record<Publication["type"], string> = {
   FREE_BOARD: "",
@@ -66,31 +65,19 @@ export default function PublicationDetailPage() {
   const { publicationId = "" } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { member: authMember, status: authStatus } = useAuth();
+  const { member: authMember } = useAuth();
   const guestView = location.pathname.endsWith("/guest");
   const viewerId = authMember?.id ?? null;
   const viewerRole = authMember?.role ?? null;
+  const commentList = usePublicationComments(publicationId);
   const [publication, setPublication] = useState<Publication | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(true);
-  const [commentsNextCursor, setCommentsNextCursor] = useState<string | null>(null);
-  const [commentsLoadingMore, setCommentsLoadingMore] = useState(false);
-  const [commentBody, setCommentBody] = useState("");
-  const [guestPassword, setGuestPassword] = useState("");
-  const [guestManageComment, setGuestManageComment] = useState<Comment | null>(null);
-  const [guestManageMode, setGuestManageMode] = useState<"edit" | "delete" | null>(null);
-  const [guestCommentManagePassword, setGuestCommentManagePassword] = useState("");
-  const [guestEditBody, setGuestEditBody] = useState("");
   const [guestManagePassword, setGuestManagePassword] = useState("");
   const [guestEditing, setGuestEditing] = useState(false);
   const [guestTitle, setGuestTitle] = useState("");
   const [guestBody, setGuestBody] = useState("");
-  const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
-  const [commentError, setCommentError] = useState<string | null>(null);
   const [reaction, setReaction] = useState<Reaction>({ active: false, count: 0 });
   const [reactionLoading, setReactionLoading] = useState(true);
   const [reactionSubmitting, setReactionSubmitting] = useState(false);
@@ -102,9 +89,6 @@ export default function PublicationDetailPage() {
   const [shareSubmitting, setShareSubmitting] = useState(false);
   const [viewCount, setViewCount] = useState<number | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState<TrustReportReason>("OTHER");
-  const [reportDetail, setReportDetail] = useState("");
-  const [reportingComment, setReportingComment] = useState<Comment | null>(null);
 
   useEffect(() => {
     if (publication) {
@@ -125,10 +109,6 @@ export default function PublicationDetailPage() {
     const controller = new AbortController();
     setPublication(null);
     setError(null);
-    setComments([]);
-    setCommentsNextCursor(null);
-    setCommentsLoading(true);
-    setCommentError(null);
     setReaction({ active: false, count: 0 });
     setReactionLoading(true);
     setRelationship({ following: false, blocking: false });
@@ -148,19 +128,6 @@ export default function PublicationDetailPage() {
         );
       });
     publicationApi
-      .comments(publicationId, controller.signal)
-      .then((result) => {
-        setComments(result.items);
-        setCommentsNextCursor(result.nextCursor);
-      })
-      .catch((requestError: unknown) => {
-        if (requestError instanceof DOMException && requestError.name === "AbortError") return;
-        if (!(requestError instanceof ApiError && requestError.status === 404)) {
-          setCommentError("댓글을 불러오지 못했습니다.");
-        }
-      })
-      .finally(() => setCommentsLoading(false));
-    publicationApi
       .reaction(publicationId, controller.signal)
       .then(setReaction)
       .catch(() => undefined)
@@ -169,24 +136,6 @@ export default function PublicationDetailPage() {
       });
     return () => controller.abort();
   }, [publicationId]);
-
-  async function loadMoreComments() {
-    if (!commentsNextCursor || commentsLoadingMore) return;
-    setCommentsLoadingMore(true);
-    setCommentError(null);
-    try {
-      const result = await publicationApi.comments(publicationId, undefined, commentsNextCursor);
-      setComments((current) => {
-        const known = new Set(current.map((item) => item.id));
-        return [...current, ...result.items.filter((item) => !known.has(item.id))];
-      });
-      setCommentsNextCursor(result.nextCursor);
-    } catch {
-      setCommentError("댓글을 더 불러오지 못했습니다.");
-    } finally {
-      setCommentsLoadingMore(false);
-    }
-  }
 
   useEffect(() => {
     setBookmark({ active: false });
@@ -228,7 +177,6 @@ export default function PublicationDetailPage() {
 
   const memberViewer = viewerRole === "MEMBER";
   const moderatorViewer = viewerRole === "MODERATOR";
-  const guestViewer = authStatus === "anonymous";
   async function setPublicationReaction() {
     if (!publication || reactionSubmitting) return;
     setReactionSubmitting(true);
@@ -272,102 +220,6 @@ export default function PublicationDetailPage() {
       }
     } finally {
       setRelationshipSubmitting(false);
-    }
-  }
-
-  async function createComment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!publication || !commentBody.trim() || commentSubmitting) return;
-    setCommentSubmitting(true);
-    setCommentError(null);
-    try {
-      let created: Comment;
-      if (guestViewer) {
-        created = await guestApi.createComment(publication.id, {
-          password: guestPassword,
-          body: commentBody.trim(),
-          ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
-        });
-      } else {
-        created = await publicationApi.createComment(publication.id, {
-          body: commentBody.trim(),
-          ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
-        });
-      }
-      setComments((current) => [...current, created]);
-      setCommentBody("");
-      setReplyingTo(null);
-    } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 401 && !guestViewer) {
-        navigate(`/login?next=/posts/${publication.id}#comments`, { replace: true });
-      } else if (requestError instanceof ApiError && requestError.status === 401 && guestViewer) {
-        setCommentError("비회원 댓글 등록 실패 · 입력값 오류");
-      } else if (requestError instanceof ApiError && requestError.status === 400) {
-        setCommentError("답글은 1단계까지");
-      } else if (requestError instanceof ApiError && requestError.status === 404) {
-        setCommentError("댓글 작성 불가 게시글");
-      } else {
-        setCommentError("댓글을 등록하지 못했습니다.");
-      }
-    } finally {
-      setCommentSubmitting(false);
-    }
-  }
-
-  async function deleteComment(comment: Comment) {
-    if (guestViewer && comment.authorType === "GUEST") {
-      setGuestManageComment(comment);
-      setGuestManageMode("delete");
-      setGuestCommentManagePassword("");
-      setCommentError(null);
-      return;
-    }
-    if (!publication || !window.confirm("이 댓글을 삭제할까요?")) return;
-    setCommentError(null);
-    try {
-      await publicationApi.deleteComment(publication.id, comment.id, comment.version);
-      setComments((current) => current.filter((item) => item.id !== comment.id));
-    } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 409) {
-        setCommentError("댓글 변경됨 · 새로고침 필요");
-      } else {
-        setCommentError("댓글을 삭제하지 못했습니다.");
-      }
-    }
-  }
-
-  function editGuestComment(comment: Comment) {
-    setGuestManageComment(comment);
-    setGuestManageMode("edit");
-    setGuestCommentManagePassword("");
-    setGuestEditBody(comment.body);
-    setCommentError(null);
-  }
-
-  function cancelGuestCommentManage() {
-    setGuestManageComment(null);
-    setGuestManageMode(null);
-    setGuestCommentManagePassword("");
-  }
-
-  async function submitGuestCommentManage(event: FormEvent<HTMLFormElement>, comment: Comment) {
-    event.preventDefault();
-    if (!publication || !guestManageMode || guestCommentManagePassword.length < 8) return;
-    try {
-      if (guestManageMode === "delete") {
-        await guestApi.deleteComment(publication.id, comment.id, { password: guestCommentManagePassword, version: comment.version });
-        setComments((current) => current.filter((item) => item.id !== comment.id));
-      } else {
-        const updated = await guestApi.editComment(publication.id, comment.id, { password: guestCommentManagePassword, version: comment.version, body: guestEditBody.trim() });
-        setComments((current) => current.map((item) => item.id === comment.id ? updated : item));
-      }
-      cancelGuestCommentManage();
-      setCommentError(null);
-    } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 401) setCommentError("댓글 비밀번호가 일치하지 않습니다.");
-      else if (requestError instanceof ApiError && requestError.status === 429) setCommentError("비밀번호 확인 횟수 초과 · 잠시 후 재시도");
-      else if (requestError instanceof ApiError && requestError.status === 409) setCommentError("댓글 변경됨 · 새로고침 필요");
-      else setCommentError(guestManageMode === "delete" ? "댓글을 삭제하지 못했습니다." : "댓글을 수정하지 못했습니다.");
     }
   }
 
@@ -415,31 +267,6 @@ export default function PublicationDetailPage() {
       navigate("/", { replace: true });
     } catch (requestError) {
       setMutationError(guestMutationError(requestError, "비회원 게시글을 삭제하지 못했습니다."));
-    }
-  }
-
-  async function reportPublication() {
-    if (!publication) return;
-    try {
-      await trustApi.report({ targetType: "PUBLICATION", targetId: publication.id, reason: reportReason, detail: reportDetail.trim() || undefined });
-      setMutationError("신고 접수 · 운영 검토 예정");
-      setReportOpen(false);
-      setReportDetail("");
-    } catch (requestError) {
-      setMutationError(requestError instanceof ApiError && requestError.status === 409 ? "이미 신고한 게시글입니다." : "신고를 접수하지 못했습니다.");
-    }
-  }
-
-  async function reportComment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!reportingComment) return;
-    try {
-      await trustApi.report({ targetType: "COMMENT", targetId: reportingComment.id, reason: reportReason, detail: reportDetail.trim() || undefined });
-      setCommentError("댓글 신고를 접수했습니다.");
-      setReportingComment(null);
-      setReportDetail("");
-    } catch (requestError) {
-      setCommentError(requestError instanceof ApiError && requestError.status === 409 ? "이미 신고한 댓글입니다." : "댓글 신고를 접수하지 못했습니다.");
     }
   }
 
@@ -494,7 +321,7 @@ export default function PublicationDetailPage() {
               : <strong>비회원</strong>}
             <time dateTime={publication.createdAt}>{formatDateTimeLong(publication.createdAt)}</time>
             {viewCount !== null ? <span>조회 {viewCount.toLocaleString("ko-KR")}</span> : null}
-            <span>댓글 {comments.length}{commentsNextCursor ? "+" : ""}</span>
+            <span>댓글 {commentList.comments.length}{commentList.nextCursor ? "+" : ""}</span>
           </p>
         </header>
         {guestEditing ? (
@@ -580,86 +407,17 @@ export default function PublicationDetailPage() {
         </div>
         {mutationError ? <p className="action-notice" role="alert">{mutationError}</p> : null}
         {reportOpen ? (
-          <form className="form-box board-form" onSubmit={(event) => { event.preventDefault(); void reportPublication(); }}>
-            <h2>게시글 신고</h2>
-            <label>사유<select value={reportReason} onChange={(event) => setReportReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
-            <label>상세 설명<textarea maxLength={1000} value={reportDetail} onChange={(event) => setReportDetail(event.target.value)} /></label>
-            <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportOpen(false)}>취소</button></div>
-          </form>
+          <ReportForm
+            heading={<h2>게시글 신고</h2>}
+            targetType="PUBLICATION"
+            targetId={publication.id}
+            targetName="게시글"
+            onMessage={setMutationError}
+            onClose={() => setReportOpen(false)}
+          />
         ) : null}
       </article>
-      <section className="publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={commentsLoading}>
-        <SectionHeading id="comments-heading" title={<>댓글 <span className="comment-count">{comments.length}{commentsNextCursor ? "+" : ""}</span></>} />
-        {commentError ? <p className="form-error" role="alert">{commentError}</p> : null}
-        {reportingComment ? <form className="form-box board-form" onSubmit={reportComment}>
-          <h3>댓글 신고</h3>
-          <p>{reportingComment.body}</p>
-          <label>사유<select value={reportReason} onChange={(event) => setReportReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
-          <label>상세 설명<textarea maxLength={1000} value={reportDetail} onChange={(event) => setReportDetail(event.target.value)} /></label>
-          <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportingComment(null)}>취소</button></div>
-        </form> : null}
-        {commentsLoading ? (
-          <p className="publication-comments-state" role="status">댓글을 불러오는 중...</p>
-        ) : comments.length > 0 ? (
-          <div className="publication-comment-list">
-            <PublicationCommentThread
-              comments={comments}
-              replyingTo={replyingTo}
-              memberViewer={memberViewer}
-              guestViewer={guestViewer}
-              viewerId={viewerId}
-              guestPassword={guestPassword}
-              commentBody={commentBody}
-              commentSubmitting={commentSubmitting}
-              onDelete={deleteComment}
-              onEdit={editGuestComment}
-              guestManageComment={guestManageComment}
-              guestManageMode={guestManageMode}
-              guestManagePassword={guestCommentManagePassword}
-              guestEditBody={guestEditBody}
-              onChangeGuestManagePassword={setGuestCommentManagePassword}
-              onChangeGuestEditBody={setGuestEditBody}
-              onCancelGuestManage={cancelGuestCommentManage}
-              onSubmitGuestManage={submitGuestCommentManage}
-              onReport={setReportingComment}
-              onChangeGuestPassword={setGuestPassword}
-              onReply={setReplyingTo}
-              onCancelReply={() => setReplyingTo(null)}
-              onChangeBody={setCommentBody}
-              onSubmit={createComment}
-            />
-            {commentsNextCursor ? (
-              <button className="button button-soft" type="button" disabled={commentsLoadingMore} onClick={() => void loadMoreComments()}>
-                {commentsLoadingMore ? "불러오는 중..." : "댓글 더 보기"}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        {!replyingTo && (memberViewer || guestViewer) ? (
-          <form className="publication-comment-form form-box" aria-label="댓글 작성" onSubmit={createComment} noValidate>
-            {guestViewer ? <>
-              <label>댓글 관리 비밀번호 입력<input type="password" minLength={8} value={guestPassword} onChange={(event) => setGuestPassword(event.target.value)} autoComplete="current-password" /></label>
-            </> : null}
-            <label>
-              댓글
-              <textarea
-                aria-label="댓글"
-                maxLength={5000}
-                value={commentBody}
-                onChange={(event) => setCommentBody(event.target.value)}
-              />
-            </label>
-            <div className="publication-comment-submit">
-              <span className="field-help">{commentBody.length.toLocaleString()}/5,000</span>
-              <button className="button button-primary" type="submit" disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}>
-                {commentSubmitting ? "등록 중..." : "댓글 등록"}
-              </button>
-            </div>
-          </form>
-        ) : !replyingTo && !moderatorViewer ? (
-          <Link className="publication-login-prompt" to={`/login?next=/posts/${publication.id}#comments`}>로그인</Link>
-        ) : null}
-      </section>
+      <PublicationComments publicationId={publication.id} list={commentList} />
       <SameBoardPosts publication={publication} />
       </div>
       <BoardSidebar />

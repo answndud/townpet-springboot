@@ -1,0 +1,38 @@
+import { type FormEvent, type ReactNode, useState } from "react";
+import { ApiError, trustApi, type TrustReportReason } from "../../../api/client";
+
+interface ReportFormProps {
+  heading: ReactNode;
+  targetType: "PUBLICATION" | "COMMENT";
+  targetId: string;
+  targetName: "게시글" | "댓글";
+  onMessage: (message: string) => void;
+  onClose: () => void;
+}
+
+export function ReportForm({ heading, targetType, targetId, targetName, onMessage, onClose }: ReportFormProps) {
+  const [reason, setReason] = useState<TrustReportReason>("OTHER");
+  const [detail, setDetail] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await trustApi.report({ targetType, targetId, reason, detail: detail.trim() || undefined });
+      onMessage(targetType === "PUBLICATION" ? "신고 접수 · 운영 검토 예정" : "댓글 신고를 접수했습니다.");
+      onClose();
+    } catch (requestError) {
+      const duplicate = requestError instanceof ApiError && requestError.status === 409;
+      if (duplicate) onMessage(`이미 신고한 ${targetName}입니다.`);
+      else onMessage(targetType === "PUBLICATION" ? "신고를 접수하지 못했습니다." : "댓글 신고를 접수하지 못했습니다.");
+    }
+  }
+
+  return (
+    <form className="form-box board-form" onSubmit={submit}>
+      {heading}
+      <label>사유<select value={reason} onChange={(event) => setReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
+      <label>상세 설명<textarea maxLength={1000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
+      <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={onClose}>취소</button></div>
+    </form>
+  );
+}
