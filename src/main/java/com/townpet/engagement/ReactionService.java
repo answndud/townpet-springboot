@@ -8,6 +8,7 @@ import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -52,15 +53,13 @@ class ReactionService {
 
   @Transactional
   ReactionState set(UUID memberId, UUID publicationId, boolean active) {
-    requireAccessiblePublication(publicationId, memberId);
+    ActivePublication publication = requireAccessiblePublication(publicationId, memberId);
     var existing =
         reactions.findByPublicationIdAndAuthorMemberIdAndType(publicationId, memberId, TYPE);
     if (active && existing.isEmpty()) {
       try {
         reactions.saveAndFlush(new ReactionEntity(publicationId, memberId, TYPE, Instant.now(clock)));
-        publications
-            .findActive(publicationId)
-            .map(ActivePublication::authorMemberId)
+        Optional.ofNullable(publication.authorMemberId())
             .ifPresent(
                 recipient ->
                     events.publishEvent(
@@ -80,14 +79,19 @@ class ReactionService {
     return new ReactionState(active, reactions.countByPublicationIdAndType(publicationId, TYPE));
   }
 
-  private void requireAccessiblePublication(UUID publicationId, @Nullable UUID viewerMemberId) {
-    UUID authorId =
-        publications.findActive(publicationId).orElseThrow(ReactionPublicationNotFoundException::new).authorMemberId();
+  private ActivePublication requireAccessiblePublication(
+      UUID publicationId, @Nullable UUID viewerMemberId) {
+    ActivePublication publication =
+        publications
+            .findActive(publicationId)
+            .orElseThrow(ReactionPublicationNotFoundException::new);
+    UUID authorId = publication.authorMemberId();
     if (viewerMemberId != null
         && authorId != null
         && blocks.isBlocked(viewerMemberId, authorId)) {
       throw new ReactionPublicationNotFoundException();
     }
+    return publication;
   }
 
   record ReactionState(boolean active, long count) {}

@@ -295,6 +295,23 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Bookmark" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/members/me/bookmarks/publications:
+    get:
+      tags: [engagement]
+      summary: Publications I bookmarked, latest bookmark first
+      description: >-
+        Covers my latest 100 bookmarks. Deleted or hidden publications and those written by a
+        member I blocked are left out.
+      responses:
+        "200":
+          description: My bookmarked publications.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Publication" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/v1/discovery:
     get:
       tags: [feed]

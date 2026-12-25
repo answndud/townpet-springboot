@@ -11,6 +11,7 @@ import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,7 +51,7 @@ class CommentService {
       UUID publicationId,
       @Nullable UUID parentCommentId,
       String body) {
-    requireAccessiblePublication(publicationId, null);
+    ActivePublication publication = requireAccessiblePublication(publicationId, null);
     if (parentCommentId != null) {
       CommentEntity parent =
           comments
@@ -64,9 +65,7 @@ class CommentService {
         comments.saveAndFlush(
             CommentEntity.forGuest(
                 publicationId, guest.internalId(), parentCommentId, body, Instant.now(clock)));
-    publications
-        .findActive(publicationId)
-        .map(ActivePublication::authorMemberId)
+    Optional.ofNullable(publication.authorMemberId())
         .ifPresent(
             recipient ->
                 events.publishEvent(
@@ -133,7 +132,7 @@ class CommentService {
   @Transactional
   CommentEntity create(
       UUID memberId, UUID publicationId, @Nullable UUID parentCommentId, String body) {
-    requireAccessiblePublication(publicationId, memberId);
+    ActivePublication publication = requireAccessiblePublication(publicationId, memberId);
     if (parentCommentId != null) {
       CommentEntity parent =
           comments
@@ -147,9 +146,7 @@ class CommentService {
           comments.saveAndFlush(
               new CommentEntity(
                   publicationId, memberId, parentCommentId, body.trim(), Instant.now(clock)));
-      publications
-          .findActive(publicationId)
-          .map(ActivePublication::authorMemberId)
+      Optional.ofNullable(publication.authorMemberId())
           .ifPresent(
               recipient ->
                   events.publishEvent(
@@ -225,17 +222,19 @@ class CommentService {
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
   }
 
-  private void requireAccessiblePublication(UUID publicationId, @Nullable UUID viewerMemberId) {
-    UUID authorId =
+  private ActivePublication requireAccessiblePublication(
+      UUID publicationId, @Nullable UUID viewerMemberId) {
+    ActivePublication publication =
         publications
             .findActive(publicationId)
-            .orElseThrow(CommentPublicationNotFoundException::new)
-            .authorMemberId();
+            .orElseThrow(CommentPublicationNotFoundException::new);
+    UUID authorId = publication.authorMemberId();
     if (viewerMemberId != null
         && authorId != null
         && blocks.isBlocked(viewerMemberId, authorId)) {
       throw new CommentPublicationNotFoundException();
     }
+    return publication;
   }
 }
 

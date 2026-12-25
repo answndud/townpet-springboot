@@ -120,8 +120,6 @@ export default function PublicationDetailPage() {
     setCommentError(null);
     setReaction({ active: false, count: 0 });
     setReactionLoading(true);
-    setBookmark({ active: false });
-    setBookmarkLoading(true);
     setRelationship({ following: false, blocking: false });
     publicationApi
       .detail(publicationId, controller.signal)
@@ -151,6 +149,13 @@ export default function PublicationDetailPage() {
         }
       })
       .finally(() => setCommentsLoading(false));
+    publicationApi
+      .reaction(publicationId, controller.signal)
+      .then(setReaction)
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setReactionLoading(false);
+      });
     return () => controller.abort();
   }, [publicationId]);
 
@@ -173,34 +178,19 @@ export default function PublicationDetailPage() {
   }
 
   useEffect(() => {
-    if (!publication) return;
-    const memberCanBookmark = authMember?.role === "MEMBER";
+    setBookmark({ active: false });
+    setBookmarkLoading(true);
+    if (!viewerId || viewerRole !== "MEMBER") return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      publicationApi
-        .reaction(publication.id, controller.signal)
-        .then(setReaction)
-        .catch((requestError: unknown) => {
-          if (requestError instanceof DOMException && requestError.name === "AbortError") return;
-        })
-        .finally(() => setReactionLoading(false));
-      if (memberCanBookmark) {
-        publicationApi
-          .bookmark(publication.id, controller.signal)
-          .then(setBookmark)
-          .catch((requestError: unknown) => {
-            if (requestError instanceof DOMException && requestError.name === "AbortError") return;
-          })
-          .finally(() => setBookmarkLoading(false));
-      } else {
-        setBookmarkLoading(false);
-      }
-    }, 120);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [authMember?.id, authMember?.role, publication?.id]);
+    publicationApi
+      .bookmark(publicationId, controller.signal)
+      .then(setBookmark)
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setBookmarkLoading(false);
+      });
+    return () => controller.abort();
+  }, [publicationId, viewerId, viewerRole]);
 
   useEffect(() => {
     if (!publication) return;
@@ -211,7 +201,7 @@ export default function PublicationDetailPage() {
   }, [publication?.id]);
 
   useEffect(() => {
-    if (!publication?.authorId || !viewerId || viewerId === publication.authorId) return;
+    if (!publication?.authorId || viewerRole !== "MEMBER" || viewerId === publication.authorId) return;
     const controller = new AbortController();
     publicationApi
       .relationship(publication.authorId, controller.signal)
@@ -220,7 +210,7 @@ export default function PublicationDetailPage() {
         if (requestError instanceof DOMException && requestError.name === "AbortError") return;
       });
     return () => controller.abort();
-  }, [publication?.authorId, viewerId]);
+  }, [publication?.authorId, viewerId, viewerRole]);
 
   const memberViewer = viewerRole === "MEMBER";
   const moderatorViewer = viewerRole === "MODERATOR";
