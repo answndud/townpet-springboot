@@ -528,7 +528,7 @@ export const memberApi = {
       body: JSON.stringify(input),
     });
   },
-  updateProfile(input: { bio: string; showPublicPosts: boolean; showPublicComments: boolean; showPublicPets: boolean; showPublicReactions: boolean }) {
+  updateProfile(input: { bio?: string; showPublicPosts: boolean; showPublicComments: boolean; showPublicPets: boolean; showPublicReactions: boolean }) {
     return mutate<Member>("/api/v1/members/me/profile", {
       method: "PUT",
       headers: jsonHeaders,
