@@ -35,6 +35,7 @@ class LostFoundSightingControllerTest {
   }
 
   @Autowired MockMvc mockMvc;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   @Test
   void activeAlertAcceptsSightingAndClosedAlertRejectsIt() throws Exception {
@@ -103,6 +104,51 @@ class LostFoundSightingControllerTest {
                         + "\"description\":\"Late sighting\","
                         + "\"latitude\":37.552,\"longitude\":126.913}"))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  void sightingWithoutExactCoordinatesIsStoredAsPublicApproximate() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    String alertId = createAlert(owner);
+
+    MvcResult sighting =
+        mockMvc
+            .perform(
+                post("/api/v1/lost-found/alerts/{alertId}/sightings", alertId)
+                    .cookie(login("demo-member-2@townpet.local"))
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"seenAt\":\"2026-08-11T10:00:00Z\","
+                            + "\"description\":\"Seen by the station\","
+                            + "\"latitude\":37.5513,\"longitude\":126.9121}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.approximateLocation.latitude").value(37.5525))
+            .andExpect(jsonPath("$.approximateLocation.longitude").value(126.9125))
+            .andReturn();
+    String sightingId =
+        new com.fasterxml.jackson.databind.ObjectMapper()
+            .readTree(sighting.getResponse().getContentAsString())
+            .path("id")
+            .asText();
+
+    mockMvc
+        .perform(get("/api/v1/lost-found/alerts/{alertId}/sightings", alertId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(sightingId))
+        .andExpect(jsonPath("$[0].approximateLocation.latitude").value(37.5525));
+    mockMvc
+        .perform(
+            get("/api/v1/lost-found/sightings/{sightingId}/exact-location", sightingId)
+                .cookie(owner))
+        .andExpect(status().isNotFound());
+    org.assertj.core.api.Assertions.assertThat(
+            jdbc.queryForObject(
+                "SELECT visibility FROM lost_found_sighting_report "
+                    + "WHERE id = ? AND exact_location IS NULL",
+                String.class,
+                java.util.UUID.fromString(sightingId)))
+        .isEqualTo("PUBLIC_APPROXIMATE");
   }
 
   private String createAlert(Cookie session) throws Exception {
