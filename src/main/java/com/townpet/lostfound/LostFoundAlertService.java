@@ -41,9 +41,14 @@ class LostFoundAlertService {
         title.trim(),
         description.trim(),
         Timestamp.from(lastSeenAt),
-        longitude,
-        latitude);
+        approximate(longitude),
+        approximate(latitude));
     return find(id).orElseThrow();
+  }
+
+  // Public locations are kept on a 0.0025 degree grid (about 250 m); V070 applies the same rounding.
+  static double approximate(double degrees) {
+    return Math.rint(degrees * 400) / 400;
   }
 
   @Transactional(readOnly = true)
