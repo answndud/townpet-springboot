@@ -56,7 +56,7 @@ class PublicationService implements PublicationModeration {
       String title,
       String body,
       @Nullable Collection<String> animalCommunityCodes) {
-    if (members.findPublicationContext(memberId).isEmpty()) {
+    if (!members.exists(memberId)) {
       throw new PublicationPolicyException("Member does not exist");
     }
     List<String> normalizedCommunityCodes = normalizeAnimalCommunityCodes(animalCommunityCodes);
@@ -198,7 +198,7 @@ class PublicationService implements PublicationModeration {
       @Nullable Collection<String> animalCommunityCodes) {
     PublicationEntity publication = ownedActivePublication(memberId, publicationId);
     requireCurrentVersion(publication, expectedVersion);
-    if (members.findPublicationContext(memberId).isEmpty()) {
+    if (!members.exists(memberId)) {
       throw new PublicationPolicyException("Member does not exist");
     }
     boolean replacesCommunityCodes = animalCommunityCodes != null;

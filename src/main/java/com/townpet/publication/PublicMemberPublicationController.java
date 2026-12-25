@@ -28,7 +28,7 @@ class PublicMemberPublicationController {
 
   @GetMapping
   List<Response> list(@PathVariable UUID memberId) {
-    if (members.findPublicationContext(memberId).isEmpty()) {
+    if (!members.exists(memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     if (!members.isPublicPosts(memberId)) return List.of();

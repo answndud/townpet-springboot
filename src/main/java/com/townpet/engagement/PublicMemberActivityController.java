@@ -73,7 +73,7 @@ class PublicMemberActivityController {
   }
 
   private void requireMember(UUID memberId) {
-    if (members.findPublicationContext(memberId).isEmpty()) {
+    if (!members.exists(memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
   }

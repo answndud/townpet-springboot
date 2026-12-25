@@ -26,6 +26,10 @@ public class MemberDirectory {
     this.pets = pets;
   }
 
+  public boolean exists(UUID memberId) {
+    return members.existsById(memberId);
+  }
+
   public Optional<MemberPublicationContext> findPublicationContext(UUID memberId) {
     return members
         .findById(memberId)

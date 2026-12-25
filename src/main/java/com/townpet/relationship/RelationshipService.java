@@ -53,7 +53,7 @@ class RelationshipService {
   }
 
   private void requireTarget(UUID targetId) {
-    if (members.findPublicationContext(targetId).isEmpty())
+    if (!members.exists(targetId))
       throw new RelationshipTargetNotFoundException();
   }
 
