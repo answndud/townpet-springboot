@@ -37,6 +37,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CsrfResponse" }
+  /api/v1/auth/registrations:
+    post:
+      tags: [auth]
+      summary: Sign up
+      description: >-
+        Sends a verification link; the account cannot sign in until the email is verified. An
+        address that already has an account gets the same response.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistrationRequest" }
+      responses:
+        "202": { description: Accepted. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /api/v1/auth/sessions:
     post:
       tags: [auth]
@@ -510,6 +528,16 @@ components:
       required: [token]
       properties:
         token: { type: string }
+    RegistrationRequest:
+      type: object
+      required: [email, password, nickname, agreed]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        password: { type: string, minLength: 10, maxLength: 72 }
+        nickname: { type: string, minLength: 2, maxLength: 20, pattern: "^[가-힣A-Za-z0-9_]+$" }
+        agreed:
+          type: boolean
+          description: Must be true. Covers the terms, the privacy policy and being 14 or older.
     CreateSessionRequest:
       type: object
       required: [email, password]

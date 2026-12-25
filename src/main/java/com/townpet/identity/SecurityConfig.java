@@ -32,6 +32,7 @@ public class SecurityConfig {
     "/api/v1/auth/sessions",
     "/api/v1/auth/password-resets/**",
     "/api/v1/auth/email-verifications/**",
+    "/api/v1/auth/registrations",
     "/api/search/log",
     "/api/security/csp-report",
     "/api/acquisition/events",

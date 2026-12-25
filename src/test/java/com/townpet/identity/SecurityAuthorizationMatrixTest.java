@@ -89,6 +89,7 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/api/v1/lost-found/alerts", ALLOWED, ALLOWED, ALLOWED),
         // Public writes: sign-in, telemetry and guest flows.
         row("POST", "/api/v1/auth/sessions", ALLOWED, ALLOWED, ALLOWED),
+        row("POST", "/api/v1/auth/registrations", ALLOWED, ALLOWED, ALLOWED),
         row("POST", "/api/search/log", ALLOWED, ALLOWED, ALLOWED),
         row("POST", "/api/guest/authors", ALLOWED, ALLOWED, ALLOWED),
         // Member-only operations: staff review accounts are turned away.

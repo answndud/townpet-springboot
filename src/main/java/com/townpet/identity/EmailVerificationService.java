@@ -48,15 +48,23 @@ public class EmailVerificationService {
         >= MAX_REQUESTS_PER_HOUR) {
       return;
     }
+    issue(memberId, credential.getEmail(), now);
+  }
+
+  /** Sends a sign-up its verification link and stops links from earlier sign-ups working. */
+  void issueForRegistration(UUID memberId, String email, Instant now) {
+    tokens.expireAllByMemberId(memberId, now);
+    issue(memberId, email, now);
+  }
+
+  private void issue(UUID memberId, String email, Instant now) {
     String rawToken = SecureToken.create();
     tokens.save(
         new EmailVerificationTokenEntity(
             memberId, SecureToken.hash(rawToken), now, now.plus(1, ChronoUnit.HOURS)));
     events.publishEvent(
         new AccountTokenDeliveryRequested(
-            AccountTokenPurpose.EMAIL_VERIFICATION,
-            credential.getEmail(),
-            cipher.encrypt(rawToken)));
+            AccountTokenPurpose.EMAIL_VERIFICATION, email, cipher.encrypt(rawToken)));
   }
 
   @Transactional
@@ -71,9 +79,14 @@ public class EmailVerificationService {
                         HttpStatus.BAD_REQUEST, "Invalid or expired email verification token"));
     CredentialEntity credential =
         credentials
-            .findByMemberId(token.getMemberId())
+            .findLockedByMemberId(token.getMemberId())
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Credential not found"));
+    // A new sign-up for this address may have replaced the password while this waited for the lock.
+    if (tokens.findByTokenHashAndExpiresAtAfter(token.getTokenHash(), now).isEmpty()) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Invalid or expired email verification token");
+    }
     if (credential.isLifecycleLocked()) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Credential lifecycle is locked");
     }
