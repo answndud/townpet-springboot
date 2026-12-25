@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,18 +40,19 @@ class MarketplaceListingService {
         title.trim(),
         description.trim(),
         priceKrw);
-    return find(id).orElseThrow();
+    return findAny(id);
   }
 
   @Transactional(readOnly = true)
-  Optional<ListingView> find(UUID id) {
+  Optional<ListingView> find(UUID id, @Nullable UUID viewerMemberId) {
     return jdbc
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
                 + "created_at, updated_at, version FROM market_listing "
-                + "WHERE id = ? AND status = 'AVAILABLE'",
+                + "WHERE id = ? AND (status IN ('AVAILABLE', 'RESERVED') OR owner_member_id = ?)",
             (rs, rowNum) -> map(rs),
-            id)
+            id,
+            viewerMemberId)
         .stream()
         .findFirst();
   }
