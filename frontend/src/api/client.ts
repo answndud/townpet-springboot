@@ -518,6 +518,9 @@ export const memberApi = {
   bookmarks(signal?: AbortSignal) {
     return cachedGet<string[]>("member:bookmarks", "/api/v1/members/me/bookmarks", signal, 15_000);
   },
+  savedPosts(signal?: AbortSignal) {
+    return apiFetch<Publication[]>("/api/v1/members/me/bookmarks/publications", { signal });
+  },
   updateOnboarding(input: OnboardingInput) {
     return mutate<Member>("/api/v1/members/me/onboarding", {
       method: "PUT",

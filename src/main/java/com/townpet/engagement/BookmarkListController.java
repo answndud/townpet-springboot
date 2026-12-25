@@ -2,6 +2,7 @@ package com.townpet.engagement;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.publication.api.PublicationView;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,5 +22,11 @@ class BookmarkListController {
   @MemberOnly
   List<UUID> list(@CurrentMember UUID memberId) {
     return bookmarks.list(memberId);
+  }
+
+  @GetMapping("/publications")
+  @MemberOnly
+  List<PublicationView> listPublications(@CurrentMember UUID memberId) {
+    return bookmarks.listPublications(memberId);
   }
 }

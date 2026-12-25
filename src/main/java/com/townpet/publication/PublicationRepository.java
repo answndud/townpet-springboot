@@ -2,6 +2,7 @@ package com.townpet.publication;
 
 import com.townpet.publication.api.ActivePublication;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 
 interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
   Optional<PublicationEntity> findByIdAndLifecycle(UUID id, PublicationLifecycle lifecycle);
+
+  List<PublicationEntity> findByIdInAndLifecycle(
+      Collection<UUID> ids, PublicationLifecycle lifecycle);
 
   boolean existsByIdAndLifecycle(UUID id, PublicationLifecycle lifecycle);
 

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -458,5 +458,58 @@ describe("Publication journeys", () => {
       expect(calls).not.toContain(`${base}/view`);
       expect(calls).not.toContain(`${base}/bookmark`);
     });
+  });
+
+  it("loads the saved posts page with a single posts request", async () => {
+    const saved = Array.from({ length: 5 }, (_, index) => ({
+      ...publication(),
+      id: `0198f342-13d7-7000-8000-00000000010${index}`,
+      title: `저장한 산책 글 ${index}`,
+      body: index === 3 ? "본문에만 있는 단어" : "본문",
+    }));
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) {
+        return Promise.resolve(
+          response({
+            id: "00000000-0000-4000-8000-000000000201",
+            nickname: "demo-member-1",
+            role: "MEMBER",
+            bio: null,
+            neighborhoodId: "00000000-0000-4000-8000-000000000101",
+            pets: [],
+            showPublicPosts: true,
+            showPublicComments: true,
+            showPublicPets: true,
+            showPublicReactions: true,
+          }),
+        );
+      }
+      if (path.endsWith("/api/v1/members/me/bookmarks/publications")) {
+        return Promise.resolve(response(saved));
+      }
+      return Promise.resolve(response({ detail: "not found" }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={["/saved"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const list = await screen.findByRole("region", { name: "저장한 게시글 목록" });
+    expect(within(list).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(
+      saved.map((item) => item.title),
+    );
+    const postRequests = fetchMock.mock.calls
+      .map(([input]) => String(input))
+      .filter((path) => path.includes("/bookmarks") || path.includes("/api/v1/publications"));
+    expect(postRequests).toEqual(["/api/v1/members/me/bookmarks/publications"]);
+
+    fireEvent.change(screen.getByLabelText("검색어"), { target: { value: "본문에만" } });
+    fireEvent.submit(screen.getByRole("form", { name: "게시글 검색" }));
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1));
+    expect(screen.getByRole("heading", { name: "저장한 산책 글 3" })).toBeInTheDocument();
   });
 });
