@@ -2,7 +2,9 @@ package com.townpet.publication;
 
 import com.townpet.publication.api.ActivePublication;
 import com.townpet.publication.api.PublicationAccess;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +19,10 @@ class PublicationAccessAdapter implements PublicationAccess {
 
   @Override
   @Transactional(readOnly = true)
-  public boolean existsActive(UUID publicationId) {
-    return publications.existsByIdAndLifecycle(publicationId, PublicationLifecycle.ACTIVE);
+  public Set<UUID> findActiveIds(Collection<UUID> publicationIds) {
+    Set<UUID> distinctIds = Set.copyOf(publicationIds);
+    if (distinctIds.isEmpty()) return Set.of();
+    return publications.findIdsByIdInAndLifecycle(distinctIds, PublicationLifecycle.ACTIVE);
   }
 
   @Override
