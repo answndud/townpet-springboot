@@ -486,6 +486,13 @@ async function mutate<T>(path: string, init: RequestInit): Promise<T> {
 
 const jsonHeaders = { "content-type": "application/json" };
 
+/** Something other people rely on, which the member has to end before deleting the account. */
+export type OpenActivity = {
+  kind: "MARKETPLACE_LISTING" | "GATHERING" | "CARE_REQUEST" | "LOST_FOUND_ALERT";
+  id: string;
+  title: string;
+};
+
 export const authApi = {
   async login(email: string, password: string) {
     const session = await mutate<Session>("/api/v1/auth/sessions", {
@@ -500,6 +507,17 @@ export const authApi = {
     const result = await mutate<void>("/api/v1/auth/sessions/current", { method: "DELETE" });
     notifyAuthChange();
     return result;
+  },
+  accountDeletionBlockers() {
+    return apiFetch<{ openActivities: OpenActivity[] }>("/api/v1/auth/account-deletion");
+  },
+  async deleteAccount(password: string) {
+    await mutate<void>("/api/v1/auth/account-deletion", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ password }),
+    });
+    notifyAuthChange();
   },
   register(input: { email: string; password: string; nickname: string; agreed: boolean }) {
     return mutate<void>("/api/v1/auth/registrations", {

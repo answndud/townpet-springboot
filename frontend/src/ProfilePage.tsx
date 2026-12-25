@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import AccountDeletion from "./AccountDeletion";
 import { authApi, memberApi } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import PageState from "./components/PageState";
@@ -101,6 +102,7 @@ export default function ProfilePage() {
         {isMember ? null : <Link className="button button-primary" to="/admin">운영 콘솔</Link>}
         <button className="button button-soft" type="button" onClick={logout} disabled={loggingOut}>{loggingOut ? "로그아웃 중..." : "로그아웃"}</button>
       </div>
+      {isMember ? <section><SectionHeading title="회원 탈퇴" /><AccountDeletion /></section> : null}
     </main>
   );
 }

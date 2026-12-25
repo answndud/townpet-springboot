@@ -1,0 +1,50 @@
+package com.townpet.welfare;
+
+import com.townpet.member.api.MemberDeparture;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/** Members cannot close adoption or volunteer posts themselves, so leaving closes them. */
+@Component
+class WelfareDeparture implements MemberDeparture {
+  private final JdbcTemplate jdbc;
+  private final Clock clock;
+
+  WelfareDeparture(JdbcTemplate jdbc, Clock clock) {
+    this.jdbc = jdbc;
+    this.clock = clock;
+  }
+
+  @Override
+  public void onDeparture(UUID memberId) {
+    Timestamp now = Timestamp.from(Instant.now(clock));
+    jdbc.update(
+        "UPDATE adoption_listing SET status = 'CLOSED', updated_at = ?, version = version + 1"
+            + " WHERE publisher_member_id = ? AND status IN ('OPEN', 'RESERVED')",
+        now,
+        memberId);
+    jdbc.update(
+        "UPDATE volunteer_opportunity SET status = 'CLOSED', updated_at = ?, version = version + 1"
+            + " WHERE publisher_member_id = ? AND status IN ('OPEN', 'FULL')",
+        now,
+        memberId);
+    // Gives back the places taken on activities that have not started.
+    jdbc.update(
+        "UPDATE volunteer_opportunity o SET status = 'OPEN', updated_at = ?, version = version + 1"
+            + " WHERE o.status = 'FULL' AND o.starts_at > ? AND EXISTS (SELECT 1"
+            + " FROM volunteer_application a WHERE a.opportunity_id = o.id"
+            + " AND a.applicant_member_id = ?)",
+        now,
+        now,
+        memberId);
+    jdbc.update(
+        "DELETE FROM volunteer_application a USING volunteer_opportunity o"
+            + " WHERE o.id = a.opportunity_id AND a.applicant_member_id = ? AND o.starts_at > ?",
+        memberId,
+        now);
+  }
+}

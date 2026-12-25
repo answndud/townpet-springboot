@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 
@@ -15,6 +15,7 @@ function safeNextPath(candidate: string | null, role: "MEMBER" | "MODERATOR") {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,6 +62,7 @@ export default function LoginPage() {
     <AuthPageLayout
       title="로그인"
     >
+      {state?.accountDeleted ? <p className="action-notice" role="status">탈퇴했습니다. 그동안 이용해 주셔서 고맙습니다.</p> : null}
       <form onSubmit={submit} className="auth-form" noValidate>
         <label>
           이메일

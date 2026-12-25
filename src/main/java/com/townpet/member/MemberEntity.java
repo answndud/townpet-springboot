@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @Table(name = "member_account")
@@ -17,6 +18,8 @@ public class MemberEntity {
 
   @Column(nullable = false)
   private Instant createdAt;
+
+  @Nullable private Instant deletedAt;
 
   protected MemberEntity() {}
 
@@ -37,5 +40,9 @@ public class MemberEntity {
 
   public String getNickname() {
     return nickname;
+  }
+
+  public boolean isDeleted() {
+    return deletedAt != null;
   }
 }

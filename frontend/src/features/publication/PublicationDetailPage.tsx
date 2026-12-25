@@ -316,7 +316,7 @@ export default function PublicationDetailPage() {
           <Link className="post-board" to={board.path}>{board.label}</Link>
           <h1>{publication.title}</h1>
           <p className="post-meta">
-            {publication.authorId
+            {publication.authorNickname === "탈퇴한 회원" ? <strong>탈퇴한 회원</strong> : publication.authorId
               ? <Link to={`/members/${publication.authorId}`}><strong>{publication.authorNickname ?? "회원"}</strong></Link>
               : <strong>비회원</strong>}
             <time dateTime={publication.createdAt}>{formatDateTimeLong(publication.createdAt)}</time>

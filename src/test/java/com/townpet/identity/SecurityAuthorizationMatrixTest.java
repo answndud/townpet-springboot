@@ -115,6 +115,14 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row("GET", "/api/v1/auth/account-deletion", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
+        row(
+            "POST",
+            "/api/v1/auth/account-deletion",
+            "{\"password\":\"not-the-password\"}",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
         // Any signed-in account, staff included.
         row("GET", "/api/v1/members/me", UNAUTHENTICATED, ALLOWED, ALLOWED),
         // Moderator-only areas.

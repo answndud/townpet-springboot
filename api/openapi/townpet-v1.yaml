@@ -55,6 +55,36 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/account-deletion:
+    get:
+      tags: [auth]
+      summary: List what keeps the account from being deleted
+      responses:
+        "200":
+          description: Activities the member has to end first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpenActivitiesResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [auth]
+      summary: Delete the account
+      description: >-
+        Removes the sign-in data, profile, pets, notifications, saved posts and follows for good.
+        Posts and comments stay under the name of a deleted member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeletionRequest" }
+      responses:
+        "204": { description: Deleted and signed out. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /api/v1/auth/sessions:
     post:
       tags: [auth]
@@ -538,6 +568,26 @@ components:
         agreed:
           type: boolean
           description: Must be true. Covers the terms, the privacy policy and being 14 or older.
+    AccountDeletionRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, maxLength: 72 }
+    OpenActivitiesResponse:
+      type: object
+      required: [openActivities]
+      properties:
+        openActivities:
+          type: array
+          items:
+            type: object
+            required: [kind, id, title]
+            properties:
+              kind:
+                type: string
+                enum: [MARKETPLACE_LISTING, GATHERING, CARE_REQUEST, LOST_FOUND_ALERT]
+              id: { type: string, format: uuid }
+              title: { type: string }
     CreateSessionRequest:
       type: object
       required: [email, password]

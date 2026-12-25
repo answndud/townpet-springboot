@@ -28,8 +28,9 @@ public class MemberDirectory {
     this.pets = pets;
   }
 
+  /** False for a member who deleted the account. */
   public boolean exists(UUID memberId) {
-    return members.existsById(memberId);
+    return members.existsByIdAndDeletedAtIsNull(memberId);
   }
 
   /** Makes other transactions that lock the same member wait until this one ends. */
@@ -69,6 +70,7 @@ public class MemberDirectory {
   public Optional<PublicProfile> findPublicProfile(UUID memberId) {
     return members
         .findById(memberId)
+        .filter(member -> !member.isDeleted())
         .map(
             member -> {
               MemberProfileEntity profile = profiles.findByMemberId(memberId).orElse(null);

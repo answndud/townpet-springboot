@@ -22,7 +22,7 @@ class RegistrationService {
 
   /** Names a visitor could take for the operator or for a guest author. */
   private static final List<String> RESERVED_NICKNAME_PARTS =
-      List.of("운영자", "운영진", "관리자", "비회원", "townpet", "타운펫", "admin", "moderator");
+      List.of("운영자", "운영진", "관리자", "비회원", "탈퇴한", "townpet", "타운펫", "admin", "moderator");
 
   private final CredentialRepository credentials;
   private final MemberRegistration members;

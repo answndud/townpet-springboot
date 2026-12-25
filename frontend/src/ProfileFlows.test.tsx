@@ -69,4 +69,33 @@ describe("Profile journeys", () => {
     fireEvent.click(screen.getByRole("link", { name: "내 동네 설정" }));
     expect(await screen.findByDisplayValue("새 소개")).toBeInTheDocument();
   });
+
+  it("asks the member to end open activities, then deletes the account with the password", async () => {
+    let openActivities = [{ kind: "MARKETPLACE_LISTING", id: "listing-1", title: "캣타워 나눔" }];
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/auth/account-deletion")) {
+        return Promise.resolve(init?.method === "POST" ? response(undefined, 204) : response({ openActivities }));
+      }
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response(member));
+      return Promise.resolve(response({ detail: path }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+
+    render(<MemoryRouter initialEntries={["/profile"]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "회원 탈퇴" }));
+    expect(await screen.findByRole("link", { name: "거래: 캣타워 나눔" })).toHaveAttribute("href", "/marketplace/listing-1");
+    expect(screen.queryByLabelText("비밀번호 확인")).not.toBeInTheDocument();
+
+    openActivities = [];
+    fireEvent.click(screen.getByRole("button", { name: "다시 확인" }));
+    fireEvent.change(await screen.findByLabelText("비밀번호 확인"), { target: { value: "Harbor-lamp-27" } });
+    fireEvent.click(screen.getByRole("button", { name: "탈퇴하기" }));
+
+    expect(await screen.findByText("탈퇴했습니다. 그동안 이용해 주셔서 고맙습니다.")).toBeInTheDocument();
+    const sent = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith("/api/v1/auth/account-deletion") && init?.method === "POST");
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ password: "Harbor-lamp-27" });
+  });
 });

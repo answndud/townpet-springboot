@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.Lock;
 public interface MemberRepository extends JpaRepository<MemberEntity, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<MemberEntity> findLockedById(UUID id);
+
+  boolean existsByIdAndDeletedAtIsNull(UUID id);
 }
