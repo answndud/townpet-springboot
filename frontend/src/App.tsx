@@ -12,6 +12,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import PageState from "./components/PageState";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
 
+const SignUpPage = lazy(() => import("./SignUpPage"));
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
 const ProfilePage = lazy(() => import("./ProfilePage"));
 const NotificationPage = lazy(() => import("./NotificationPage"));
@@ -245,7 +246,7 @@ function RoutePerformanceProbe({ path, startedAt }: { path: string; startedAt: n
 const SEO_BASE_URL = "https://townpet.cloud";
 const PRIVATE_ROUTE_PREFIXES = [
   "/admin", "/profile", "/notifications", "/my-posts", "/saved", "/bookmarks",
-  "/login", "/password", "/verify-email", "/onboarding", "/corrections/new",
+  "/login", "/signup", "/password", "/verify-email", "/onboarding", "/corrections/new",
   "/adoptions/new", "/marketplace/new", "/gatherings/new", "/care/new",
   "/lost-found/new", "/lost/new", "/posts/new", "/guest/posts/new",
   "/campaigns/neighborhood-map",
@@ -358,6 +359,7 @@ function AppShell() {
           <Routes>
         <Route path="/" element={<HomeFeedPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignUpPage />} />
         <Route path="/password/reset" element={<PasswordResetPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/admin/mfa" element={<ModeratorRoute><MfaPage /></ModeratorRoute>} />

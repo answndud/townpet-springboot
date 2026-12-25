@@ -501,6 +501,13 @@ export const authApi = {
     notifyAuthChange();
     return result;
   },
+  register(input: { email: string; password: string; nickname: string; agreed: boolean }) {
+    return mutate<void>("/api/v1/auth/registrations", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify(input),
+    });
+  },
   requestPasswordReset(email: string) {
     return mutate<void>("/api/v1/auth/password-resets", {
       method: "POST",

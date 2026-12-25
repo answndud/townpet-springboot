@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("Credentials journeys", () => {
-  it("shows password recovery once and keeps email verification available", async () => {
+  it("shows password recovery once and offers sign-up", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(input => String(input).endsWith("/api/v1/members/me")
       ? Promise.resolve(response({ detail: "Unauthorized" }, 401))
       : Promise.resolve(response({}))));
@@ -25,7 +25,41 @@ describe("Credentials journeys", () => {
 
     expect(await screen.findByRole("heading", { name: "로그인" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "비밀번호 재설정" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "이메일 인증" })).toHaveAttribute("href", "/verify-email");
+    expect(screen.getByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup");
+  });
+
+  it("signs up and points a taken nickname out", async () => {
+    let taken = true;
+    const bodies: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({}, 401));
+      if (path.endsWith("/api/v1/auth/registrations")) {
+        bodies.push(JSON.parse(String(init?.body)));
+        return Promise.resolve(taken ? response({ code: "NICKNAME_TAKEN" }, 409) : response(undefined, 202));
+      }
+      return Promise.resolve(response({}));
+    }));
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+    render(<MemoryRouter initialEntries={["/signup"]}><App /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByLabelText("이메일"), { target: { value: "new@example.com" } });
+    fireEvent.change(screen.getByLabelText("닉네임"), { target: { value: "초코네" } });
+    fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "Harbor-lamp-27" } });
+    fireEvent.change(screen.getByLabelText("비밀번호 확인"), { target: { value: "Harbor-lamp-27" } });
+    const submit = screen.getByRole("button", { name: "가입하고 인증 메일 받기" });
+    fireEvent.click(submit);
+    expect(screen.getByRole("alert")).toHaveTextContent("동의해 주세요");
+    expect(bodies).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(submit);
+    expect(await screen.findByText(/이미 쓰고 있는 닉네임/)).toBeInTheDocument();
+
+    taken = false;
+    fireEvent.click(submit);
+    expect(await screen.findByRole("heading", { name: "인증 메일을 확인해 주세요" })).toBeInTheDocument();
+    expect(bodies[1]).toEqual({ email: "new@example.com", password: "Harbor-lamp-27", nickname: "초코네", agreed: true });
   });
 
   it("does not redirect a successful login back to the credentials route", async () => {

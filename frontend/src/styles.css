@@ -152,6 +152,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .login-box { border:1px solid var(--surface-border); border-radius:var(--radius); background:var(--surface-muted); padding:14px; }
 .login-box .button { width:100%; }
 .login-box p { margin-top:10px; color:var(--muted-text); font-size:14px; }
+.login-box p a { text-decoration:underline; text-underline-offset:3px; }
 .board-sidebar li a { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--row-border); padding:9px 0; font-size:15px; line-height:1.45; }
 .board-sidebar small { flex:none; color:var(--muted-text); font-size:14px; }
 .sibling-boards { flex-wrap:wrap; gap:0 4px; margin-bottom:8px; }
@@ -340,6 +341,11 @@ li.post-row:hover { background:var(--surface-muted); }
 .demo-credential p { color:var(--muted-text); }
 .demo-credential code { font-family:inherit; }
 .demo-credential .button { margin-top:8px; }
+.auth-form > .field-help { margin-top:-10px; }
+.auth-consent { display:flex; gap:8px; align-items:flex-start; }
+.auth-consent input { flex:none; width:18px; height:18px; margin:3px 0 0; }
+.auth-form .auth-consent label { display:block; font-weight:400; }
+nav.auth-form { margin-top:12px; }
 .auth-links { justify-content:center; gap:18px; margin-top:18px; }
 .auth-links a { padding:0; color:var(--muted-text); font-size:15px; text-decoration:underline; text-underline-offset:3px; }
 .auth-steps { display:grid; gap:28px; }

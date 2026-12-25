@@ -25,7 +25,7 @@ export default function BoardSidebar() {
       {status === "anonymous" ? (
         <section className="login-box">
           <Link className="button button-primary" to="/login">로그인</Link>
-          <p>로그인하지 않아도 글을 읽고 쓸 수 있어요.</p>
+          <p>로그인하지 않아도 글을 읽고 쓸 수 있어요. <Link to="/signup">회원가입</Link></p>
         </section>
       ) : null}
       {upcoming.length ? (

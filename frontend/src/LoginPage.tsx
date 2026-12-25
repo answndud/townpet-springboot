@@ -21,12 +21,14 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rejected, setRejected] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
+    setRejected(false);
     try {
       const session = await authApi.login(email, password);
       const nextPath = safeNextPath(searchParams.get("next"), session.role);
@@ -37,6 +39,7 @@ export default function LoginPage() {
         navigate(nextPath);
       }
     } catch (requestError) {
+      setRejected(requestError instanceof ApiError && requestError.status === 401);
       setError(
         requestError instanceof ApiError && requestError.status === 401
           ? "이메일이나 비밀번호가 맞지 않습니다. 이메일 인증 여부도 확인해 주세요."
@@ -108,6 +111,7 @@ export default function LoginPage() {
         {error ? (
           <p role="alert" className="form-error" aria-live="polite">
             {error}
+            {rejected ? <> <Link to={`/verify-email?email=${encodeURIComponent(email.trim())}`}>인증 메일 다시 받기</Link></> : null}
           </p>
         ) : null}
         <button
@@ -134,8 +138,8 @@ export default function LoginPage() {
         </aside>
       ) : null}
 
-      <nav className="auth-links" aria-label="계정 인증">
-        <Link to="/verify-email">이메일 인증</Link>
+      <nav className="auth-form" aria-label="계정 만들기">
+        <Link className="button button-soft" to="/signup">회원가입</Link>
       </nav>
     </AuthPageLayout>
   );

@@ -14,7 +14,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function isCredentialsRoute(pathname: string) {
-  return ["/login", "/password", "/verify-email"].some(
+  return ["/login", "/signup", "/password", "/verify-email"].some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
 }
