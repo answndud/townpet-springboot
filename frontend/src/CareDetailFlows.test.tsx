@@ -1,0 +1,149 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+const requestId = "0198f342-13d7-7000-8000-000000000501";
+const ownerId = "00000000-0000-4000-8000-000000000201";
+const caregiverId = "00000000-0000-4000-8000-000000000202";
+const detailPath = `/api/v1/care/requests/${requestId}`;
+const at = "2026-08-10T09:00:00Z";
+
+function response(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function deferred() {
+  let resolve!: (value: Response) => void;
+  const promise = new Promise<Response>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function careRequest(status = "OPEN") {
+  return { id: requestId, requesterMemberId: ownerId, title: "주말 고양이 돌봄", description: "사료 급여", location: "마포구", startsAt: "2099-01-01T00:00:00Z", endsAt: "2099-01-02T00:00:00Z", rewardHint: null, status, createdAt: at, updatedAt: at, version: 0 };
+}
+function careApplication(status = "PENDING") {
+  return { id: "application-1", requestId, applicantMemberId: caregiverId, message: "가능합니다", status, createdAt: at, updatedAt: at, version: 3 };
+}
+function careAssignment(status = "MATCHED", version = 0) {
+  return { id: "assignment-1", requestId, caregiverMemberId: caregiverId, status, createdAt: at, updatedAt: at, version };
+}
+function member(id: string, role = "MEMBER") {
+  return { id, role, nickname: "보호자", pets: [] };
+}
+
+type Handler = (init?: RequestInit) => Response | Promise<Response>;
+
+function openDetail(handlers: Record<string, Handler>) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+    const key = `${init?.method ?? "GET"} ${new URL(String(input), "http://localhost").pathname}`;
+    calls.push(key);
+    if (key === "GET /api/v1/auth/csrf") return Promise.resolve(response({ token: "csrf" }));
+    return Promise.resolve(handlers[key]?.(init) ?? response({}, 404));
+  }));
+  render(<MemoryRouter initialEntries={[`/care/${requestId}`]}><App /></MemoryRouter>);
+  return { count: (key: string) => calls.filter((call) => call === key).length };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Care detail journeys", () => {
+  it.each(["OPEN", "MATCHED"])("shows a guest the %s request without asking for the assignment", async (status) => {
+    const me = deferred();
+    const { count } = openDetail({
+      "GET /api/v1/members/me": () => me.promise,
+      [`GET ${detailPath}`]: () => response(careRequest(status)),
+    });
+
+    expect(await screen.findByRole("heading", { name: "주말 고양이 돌봄" })).toBeInTheDocument();
+    const loginLink = () => document.querySelector(`a[href="/login?next=/care/${requestId}"].button-primary`);
+    expect(loginLink()).toBeNull();
+
+    me.resolve(response({}, 401));
+    if (status === "OPEN") await waitFor(() => expect(loginLink()).not.toBeNull());
+    else await screen.findAllByRole("link", { name: "로그인" });
+    expect(count(`GET ${detailPath}`)).toBe(1);
+    expect(count(`GET ${detailPath}/assignment`)).toBe(0);
+    expect(count(`GET ${detailPath}/applications`)).toBe(0);
+  });
+
+  it("loads the detail once for a member whose session resolves after it", async () => {
+    const me = deferred();
+    const { count } = openDetail({
+      "GET /api/v1/members/me": () => me.promise,
+      [`GET ${detailPath}`]: () => response(careRequest()),
+    });
+
+    await screen.findByRole("heading", { name: "주말 고양이 돌봄" });
+    me.resolve(response(member(caregiverId)));
+    expect(await screen.findByLabelText("지원 메시지")).toBeInTheDocument();
+    expect(count(`GET ${detailPath}`)).toBe(1);
+    expect(count(`GET ${detailPath}/assignment`)).toBe(0);
+  });
+
+  it("does not ask for the assignment as a moderator", async () => {
+    const me = deferred();
+    const { count } = openDetail({
+      "GET /api/v1/members/me": () => me.promise,
+      [`GET ${detailPath}`]: () => response(careRequest("MATCHED")),
+    });
+
+    await screen.findByRole("heading", { name: "주말 고양이 돌봄" });
+    me.resolve(response(member(caregiverId, "MODERATOR")));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "로그인" })).not.toBeInTheDocument());
+    expect(count(`GET ${detailPath}`)).toBe(1);
+    expect(count(`GET ${detailPath}/assignment`)).toBe(0);
+  });
+
+  it("tells the owner that applications are loading instead of showing none", async () => {
+    const applications = deferred();
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(ownerId)),
+      [`GET ${detailPath}`]: () => response(careRequest()),
+      [`GET ${detailPath}/applications`]: () => applications.promise,
+    });
+
+    expect(await screen.findByText("지원자를 불러오는 중...")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /지원자 \d+명/ })).not.toBeInTheDocument();
+    applications.resolve(response([careApplication()]));
+    expect(await screen.findByRole("heading", { name: "지원자 1명" })).toBeInTheDocument();
+    expect(screen.queryByText("지원자를 불러오는 중...")).not.toBeInTheDocument();
+  });
+
+  it("reloads the assignment after accepting and after each transition", async () => {
+    let request = careRequest();
+    let application = careApplication();
+    let assignment: ReturnType<typeof careAssignment> | null = null;
+    const sentVersions: number[] = [];
+    const { count } = openDetail({
+      "GET /api/v1/members/me": () => response(member(ownerId)),
+      [`GET ${detailPath}`]: () => response(request),
+      [`GET ${detailPath}/applications`]: () => response([application]),
+      [`GET ${detailPath}/assignment`]: () => assignment ? response(assignment) : response({}, 404),
+      [`POST ${detailPath}/applications/application-1/accept`]: () => {
+        request = careRequest("MATCHED");
+        application = careApplication("ACCEPTED");
+        assignment = careAssignment();
+        return response(assignment);
+      },
+      "PATCH /api/v1/care/assignments/assignment-1/status": (init) => {
+        const body = JSON.parse(String(init?.body)) as { status: string; version: number };
+        sentVersions.push(body.version);
+        if (body.version !== assignment?.version) return response({}, 409);
+        assignment = careAssignment(body.status, body.version + 1);
+        return response(assignment);
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "수락" }));
+    fireEvent.click(await screen.findByRole("button", { name: "진행 시작" }));
+    fireEvent.click(await screen.findByRole("button", { name: "완료 처리" }));
+    expect(await screen.findByRole("button", { name: "후기" })).toBeInTheDocument();
+
+    expect(sentVersions).toEqual([0, 1]);
+    expect(count(`GET ${detailPath}/assignment`)).toBe(3);
+    expect(count(`GET ${detailPath}/applications`)).toBe(4);
+    expect(screen.getByText("ACCEPTED")).toBeInTheDocument();
+  });
+});

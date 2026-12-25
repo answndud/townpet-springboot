@@ -350,7 +350,10 @@ function cachedGet<T>(key: string, path: string, signal: AbortSignal | undefined
   let request = cachedGetRequests.get(key) as Promise<T> | undefined;
   if (!request) {
     request = apiFetch<T>(path).then((value) => {
-      cachedGetEntries.set(key, { value, expiresAt: Date.now() + ttlMs });
+      // An invalidated request may still resolve; it must not write its old response back.
+      if (cachedGetRequests.get(key) === request) {
+        cachedGetEntries.set(key, { value, expiresAt: Date.now() + ttlMs });
+      }
       return value;
     });
     cachedGetRequests.set(key, request);
@@ -364,6 +367,20 @@ function cachedGet<T>(key: string, path: string, signal: AbortSignal | undefined
 
 function invalidateCachedGet(key: string) {
   cachedGetEntries.delete(key);
+  cachedGetRequests.delete(key);
+}
+
+function invalidateCachedGets(prefix: string) {
+  for (const key of new Set([...cachedGetEntries.keys(), ...cachedGetRequests.keys()])) {
+    if (key.startsWith(prefix)) invalidateCachedGet(key);
+  }
+}
+
+/** Drops viewer-dependent responses so the next account never sees the previous one's data. */
+function notifyAuthChange() {
+  invalidateCachedGets("member:");
+  invalidateCachedGets("publication:");
+  window.dispatchEvent(new Event("townpet:auth-change"));
 }
 
 let csrfRequest: Promise<string> | null = null;
@@ -414,12 +431,12 @@ export const authApi = {
       headers: jsonHeaders,
       body: JSON.stringify({ email: email.trim(), password }),
     });
-    window.dispatchEvent(new Event("townpet:auth-change"));
+    notifyAuthChange();
     return session;
   },
   async logout() {
     const result = await mutate<void>("/api/v1/auth/sessions/current", { method: "DELETE" });
-    window.dispatchEvent(new Event("townpet:auth-change"));
+    notifyAuthChange();
     return result;
   },
   requestPasswordReset(email: string) {
@@ -501,6 +518,9 @@ export const memberApi = {
   bookmarks(signal?: AbortSignal) {
     return cachedGet<string[]>("member:bookmarks", "/api/v1/members/me/bookmarks", signal, 15_000);
   },
+  savedPosts(signal?: AbortSignal) {
+    return apiFetch<Publication[]>("/api/v1/members/me/bookmarks/publications", { signal });
+  },
   updateOnboarding(input: OnboardingInput) {
     return mutate<Member>("/api/v1/members/me/onboarding", {
       method: "PUT",
@@ -564,9 +584,17 @@ export const trustApi = {
 
 export const adminModerationApi = {
   reviewReport(id: string, status: "REVIEWED" | "REJECTED") { return mutate(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
-  setPublicationVisibility(id: string, visible: boolean, reason: string) { return mutate<{ id: string; lifecycle: string }>(`/api/admin/moderation/posts/${encodeURIComponent(id)}/visibility`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ visible, reason }) }); },
+  async setPublicationVisibility(id: string, visible: boolean, reason: string) {
+    const result = await mutate<{ id: string; lifecycle: string }>(`/api/admin/moderation/posts/${encodeURIComponent(id)}/visibility`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ visible, reason }) });
+    invalidateCachedGet(`publication:${id}`);
+    return result;
+  },
   moderateComment(id: string, action: "DELETE" | "RESTORE", reason: string) { return mutate<AdminComment>(`/api/admin/comments/${encodeURIComponent(id)}/moderation`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ action, reason }) }); },
-  memberAction(action: "sanction" | "hide-content" | "restore-content", memberId: string, reason: string) { return mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason }) }); },
+  async memberAction(action: "sanction" | "hide-content" | "restore-content", memberId: string, reason: string) {
+    const result = await mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason }) });
+    invalidateCachedGets("publication:");
+    return result;
+  },
   mediaCleanup(dryRun: boolean) { return mutate<{ candidateCount: number; candidateBytes: number; deletedCount: number; observedAt: string }>(`/api/v1/operations/media/uploads/cleanup?dryRun=${dryRun}`, { method: "POST" }); },
 };
 
@@ -700,8 +728,8 @@ export const publicationApi = {
       { signal },
     );
   },
-  setRelationship(memberId: string, following: boolean, blocking: boolean) {
-    return mutate<Relationship>(
+  async setRelationship(memberId: string, following: boolean, blocking: boolean) {
+    const result = await mutate<Relationship>(
       `/api/v1/members/${encodeURIComponent(memberId)}/relationship`,
       {
         method: "PUT",
@@ -709,6 +737,9 @@ export const publicationApi = {
         body: JSON.stringify({ following, blocking }),
       },
     );
+    // Blocking hides the member's posts, and the cache does not know who wrote each one.
+    invalidateCachedGets("publication:");
+    return result;
   },
   feed({
     cursor,
@@ -872,15 +903,19 @@ export const guestApi = {
       method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
     });
   },
-  updatePublication(publicationId: string, input: { password: string; title: string; body: string; version: number }) {
-    return mutate<{ id: string; title: string; body: string; version: number }>(`/api/guest/posts/${encodeURIComponent(publicationId)}`, {
+  async updatePublication(publicationId: string, input: { password: string; title: string; body: string; version: number }) {
+    const result = await mutate<{ id: string; title: string; body: string; version: number }>(`/api/guest/posts/${encodeURIComponent(publicationId)}`, {
       method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
     });
+    invalidateCachedGet(`publication:${publicationId}`);
+    return result;
   },
-  deletePublication(publicationId: string, input: { password: string; version: number }) {
-    return mutate<void>(`/api/guest/posts/${encodeURIComponent(publicationId)}`, {
+  async deletePublication(publicationId: string, input: { password: string; version: number }) {
+    const result = await mutate<void>(`/api/guest/posts/${encodeURIComponent(publicationId)}`, {
       method: "DELETE", headers: jsonHeaders, body: JSON.stringify(input),
     });
+    invalidateCachedGet(`publication:${publicationId}`);
+    return result;
   },
 };
 
