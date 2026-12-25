@@ -1,0 +1,10 @@
+measured_at=2026-12-25T06:19:40Z
+java_options=-Xmx768m -XX:ActiveProcessorCount=4
+java=OpenJDK Runtime Environment Homebrew (build 25.0.5.1)
+host=Darwin arm64, 8 cores
+database=postgres (PostgreSQL) 18.4 (Debian 18.4-1.pgdg13+1), 4 CPUs, 2 GB, amd64 image
+k6=grafana/k6:0.52.0, closed model, no pacing, 15s per run
+before_rows=100000 publications, 495000 likes
+after_rows=100000 publications, 495000 likes
+before_commit=c020409
+after_commit=7780f17

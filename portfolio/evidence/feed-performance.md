@@ -1,27 +1,57 @@
-# Feed performance evidence
+# 피드 부하 측정
 
-> 이 문서는 2026-09 기준선이다. 피드와 인기 목록 쿼리는 2026-12-25에 다시 작성했고, 원인과 전후 비교는 [피드와 인기 목록 개선](feed-read-optimization.md)에 있다. 아래 수치와 실행 계획은 수정 전 쿼리의 결과다.
+부하 도구 k6로 잰 기록이다. 원인과 고친 방법은 [피드와 인기 목록 개선](feed-read-optimization.md)에 있다.
 
-## Current status
+- **1번**은 고치기 전후를 같은 조건에서 비교한 것이다.
+- **2번**은 고치기 전에 재 둔 기준선이다. "12.28 req/s"가 무슨 뜻인지 설명한다.
+- **3번**은 운영 서버에서 잰 것이다. 역시 고치기 전이다.
 
-현재 API와 동일한 jOOQ query builder 및 재현 절차를 고정하고, clean commit
-`2a9d3b8cddfc7333aa508c8b2dc148d29769b4b2`에서 100,000건 fixture baseline을
-재수집했다. 결과는 합성 fixture 측정치이며 운영 SLA가 아니다.
+세 측정은 장비와 데이터가 달라 서로 비교할 수 없다. 어느 것도 서비스의 최대 처리량이나 가용성 약속이 아니다.
+
+## 1. 고치기 전후 비교 (2026-12-25)
+
+| 요청 | 동시 요청 | 처리량 전 | 처리량 후 | p50 전 | p50 후 |
+|---|---:|---:|---:|---:|---:|
+| 전체 피드 | 1 | 16건/s | 173건/s (11배) | 61ms | 5ms |
+| 전체 피드 | 16 | 36건/s | 668건/s (19배) | 434ms | 21ms |
+| 인기 목록 | 1 | 12건/s | 285건/s (24배) | 81ms | 3ms |
+| 인기 목록 | 16 | 19건/s | 1,212건/s (64배) | 850ms | 12ms |
+
+각 칸은 두 번 잰 값의 평균이다. 실패한 요청은 없었다. 회차별 값과 p95·p99는 [results.tsv](artifacts/feed-compare/results.tsv)에 있다.
+
+**읽는 법.** 고치기 전에는 동시 요청을 16배로 늘려도 처리량이 2배 정도만 늘고, 나머지는 응답 시간이 길어지는 데 쓰였다. 요청마다 글 10만 건이나 좋아요 전체를 읽으므로 동시에 오면 서로 밀린다. 한 번에 읽는 양을 줄이자 같은 DB가 훨씬 많은 요청을 처리한다.
+
+**조건**
+
+- 전 `c020409`, 후 `7780f17`. 같은 DB 서버에 데이터베이스를 나눠 만들고 같은 데이터를 넣었다. 글 10만, 좋아요 49만 5,000.
+- 서버와 부하 도구를 개발용 Mac 한 대(Apple M1, 8코어)에서 함께 실행했다. 앱은 4코어·힙 768MB, DB는 4코어·2GB로 제한했다.
+- 가상 사용자(VU)는 쉬지 않고 응답을 받자마자 다음 요청을 보낸다. 8초 예열한 뒤 15초씩 "전 → 후 → 후 → 전" 순서로 쟀다. 장비 상태가 서서히 변해도 한쪽에만 불리하지 않게 하려는 순서다.
+- 비교하기 전에 두 버전의 첫 페이지가 같은 글을 같은 순서로 돌려주는지 확인했다.
+
+**한계**
+
+- DB 이미지가 amd64라 Mac에서 에뮬레이션으로 돌았다. 절대값은 실제 서버와 다르고, 전후 비율만 의미가 있다.
+- 전체 피드를 동시 16개로 잰 "후" 두 번은 561건/s와 775건/s로 차이가 컸다. 같은 Mac에서 돌던 다른 프로그램의 영향일 수 있으나 확인하지 않았다. 느린 쪽을 써도 16배다.
+- 첫 페이지만 쟀다. 두 커밋 사이의 다른 변경도 "후"에 들어 있다.
+
+```bash
+# 두 커밋에서 각각 ./gradlew bootJar로 만든 jar를 넘긴다
+./scripts/performance/compare-feed.sh before.jar after.jar /tmp/feed-compare
+```
+
+## 2. 고치기 전 기준선: 12.28 req/s의 뜻 (2026-09-09)
 
 | 지표 | 결과 |
 | --- | ---: |
-| p50 | 75.73ms |
-| p95 | 102.20ms |
-| p99 | 183.19ms |
+| p50 / p95 / p99 | 75.73ms / 102.20ms / 183.19ms |
 | 처리량 | 12.28 req/s |
-| 요청 수 | 1,658 |
-| HTTP 실패 | 0% |
-| k6 checks | 100% |
+| 요청 수 / 실패 | 1,658 / 0% |
 
-## Reproduction
+**12.28은 서버의 한계가 아니다.** 가상 사용자가 한 명뿐이고, 응답을 받아야 다음 요청을 보내는 방식으로 2분 15초 동안 쟀다. 요청 하나에 평균 약 80ms가 걸리면 한 명이 1초에 보낼 수 있는 요청은 약 12개다. 즉 이 숫자는 응답 시간을 뒤집어 쓴 것이고, 여러 명이 동시에 올 때 몇 건을 처리하는지는 말해 주지 않는다.
+
+조건은 개발용 Mac(Apple M1, 8코어, 16GB), 글 10만 건, `feed-read` 시나리오, 커밋 `2a9d3b8`이다. 실행 계획에서는 공개 글 전체를 모아 정렬한 뒤 21건만 남기는 것을 확인했고, 이것이 개선의 출발점이 됐다. 원자료는 [artifacts/feed](artifacts/feed/)에 있다.
 
 ```bash
-./scripts/performance/validate.sh
 ./scripts/performance/prepare.sh large
 ./scripts/performance/start.sh
 ./scripts/performance/seed.sh large
@@ -29,151 +59,23 @@
 ./scripts/performance/stop.sh
 ```
 
-모든 단계는 dirty diff와 untracked 파일이 있는 working tree를 거부한다.
-`seed.sh`는 `build/performance/seeds/<seed-run-id>/`에 clean commit, fixture
-분포, PostgreSQL/PostGIS 버전을 기록한다. `run.sh`는
-`build/performance/runs/<run-id>/`에 commit, JAR/k6 image digest,
-host/CPU/메모리, JVM 옵션, warm-up, VU, URL, k6 summary를 기록한다.
-`feed-read`에서는 `explain-feed.sh`가 `CommunityFeedQuery`가 렌더링한
-첫 페이지와 next cursor SQL/bind를 PostgreSQL에 그대로 실행해
-`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`을 저장한다. 이번 first-page
-계획은 `Limit`, 21 rows, 2,612 shared hit blocks, 103.815ms actual total time이다.
+스크립트는 커밋하지 않은 변경이 있으면 실행을 거부한다. 어떤 코드를 쟀는지 나중에 확인할 수 있어야 하기 때문이다.
 
-## Contract under test
+## 3. 운영 서버 부하 측정 (2026-09-09)
 
-- Public feed: `GET /api/v1/discovery?limit=20`
-- Popular feed: `GET /api/v1/discovery/popular?limit=20`
-- Fixture: `publication` 100,000건, `volunteer_opportunity`와 `trust_report`는
-  seed scale 규칙에 따른 합성 데이터
-- Fixture 분포: publication ACTIVE 96,552건, DELETED 3,448건, `FREE_BOARD`
-  100,000건, 검색어 적중 100,000건
-- Query plan: `townpet_public_feed_item` view를 확장한 Append 뒤 top-N
-  Sort/Limit plan, 21 rows, 2,612 shared hit blocks, actual execution
-  103.815ms를 raw JSON에서 확인했다. first/next cursor 계획은 각각
-  `explain-first.json`, `explain-next.json`에 보관한다.
-- 이전 V054 및 이전 local run 수치는 historical reference일 뿐 현재 baseline이나
-  개선률 계산에 재사용하지 않는다.
+운영 서버(4 vCPU, 8GB)에 읽기 요청만 보냈다. 글 목록, 인기 목록, 지역 정보 중 하나를 무작위로 고르고, 가상 사용자는 요청 사이에 0.2초를 쉰다.
 
-## Raw artifacts
+| 측정 | 가상 사용자 | 시간 | 요청 | 평균 처리량 | p95 / p99 | 실패 |
+|---|---|---:|---:|---:|---:|---:|
+| 점점 늘리기 | 1 → 10 → 20 → 40 | 15분 15초 | 59,667 | 65.19 req/s | 68.06ms / 82.73ms | 0% |
+| 오래 유지하기 | 1 → 5 | 30분 30초 | 18,850 | 10.30 req/s | 49.35ms / 53.83ms | 0% |
 
-- run: `build/performance/runs/20260909T014104Z-feed-read-baseline-2a9d3b8/`
-- seed: `build/performance/seeds/20260909T014056Z-large/`
-- 공개 artifact: `portfolio/evidence/artifacts/feed/` 아래의
-  `summary.json`, `metadata.txt`, `query.sql`, `binds.txt`,
-  `query-plan-metadata.txt`, `explain-first.json`, `explain-next.json`, `distribution.tsv`와
-  `checksums.sha256`. raw host log·JVM dump·절대 경로·secret은 포함하지 않았다.
-- before/after 동일 조건 측정이 없으므로 개선률은 작성하지 않는다.
+처리량은 사용자를 늘려 가는 구간까지 포함한 평균이라 40명일 때의 처리량이 아니다. 측정하는 동안 서버는 다시 시작되지 않았고, DB CPU는 최대 14.47%, 앱 메모리는 한도의 38% 이하였다.
 
-## VPS public-read workload (separate evidence)
+측정 전에 정한 중단 기준은 실패 1%, p95 100ms, p99 200ms, DB 연결·메모리 80%였고 넘은 것은 없었다. 이 기준은 부하를 계속 올려도 되는지 판단하려고 임시로 정한 것이다.
 
-2026-09-09 netcup VPS에서 production public read endpoint만 대상으로 별도 ramp를
-실행했다. local synthetic Feed fixture/query-plan baseline과 섞지 않는다.
+- 당시 운영에는 글이 적었다. 1·2번처럼 글이 10만 건일 때의 값이 아니다.
+- 로그인, 글쓰기, 메일은 시험하지 않았다. 40명이 최대라는 뜻도 아니다.
+- 피드를 고친 뒤 운영에서 다시 재지 않았다.
 
-| 조건 | 결과 |
-| --- | ---: |
-| profile | 15s@1 → 5m@10 → 5m@20 → 5m@40 |
-| duration | 15m15s |
-| maximum VU | 40 |
-| requests | 62,346 |
-| throughput | 68.12 req/s |
-| p95 / p99 | 44.26ms / 48.91ms |
-| HTTP failure | 0% |
-| checks | 100% |
-
-측정 중 backend는 healthy/restart 0을 유지했고 메모리는 약 397MiB에서 468MiB,
-PostgreSQL은 약 68MiB에서 74MiB 범위였다. 이 실행은 read-only synthetic workload이며
-고동시성 최대치·장기 soak·SLA·DB saturation을 증명하지 않는다. VPS k6 console 결과는
-확인했지만 bind mount 권한 문제로 summary JSON raw artifact는 생성되지 않았으므로,
-summary 파일이 있는 것처럼 주장하지 않는다.
-
-## VPS public-read soak evidence
-
-2026-09-09에 현재 배포된 VPS를 대상으로 `public-read` read-only synthetic workload를
-실행했다. `mixed` 시나리오처럼 publication을 생성하거나 인증·메일 경로를 호출하지
-않았고, 30초 warm-up 뒤 30분 동안 최대 5 VU로 다음 세 endpoint만 호출했다.
-
-- `GET /api/v1/discovery?limit=20`
-- `GET /api/v1/discovery/popular?limit=20`
-- `GET /api/v1/local-resources`
-
-| 지표 | 결과 |
-| --- | ---: |
-| 실행 구간 | 2026-09-09T06:06:05Z–06:36:35Z (30분 30초) |
-| requests / throughput | 18,850 / 10.30 req/s |
-| p50 / p95 / p99 | 37.33ms / 49.35ms / 53.83ms |
-| HTTP failure | 0% |
-| checks | 100% (18,850/18,850) |
-| 최대 VU | 5 |
-| PostgreSQL CPU | 0.01–8.25% |
-| PostgreSQL memory | 67.24–73.34MiB |
-
-실행 전후 workload budget은 모두 PASS였다. 시작 시 DB connections 19/100(19%),
-backend memory 34.06%, storage 10%였고, 종료 시 DB connections 19/100(19%),
-backend memory 37.26%, storage 10%였다. 실행 중 backend/web는 healthy였고 restart는
-0이었다. 이 결과는 해당 commit·VPS·5 VU read-only workload의 관측값이며,
-사전에 정의된 SLO가 없으므로 성능 pass/fail이나 운영 SLA로 해석하지 않는다.
-
-raw artifact는
-`portfolio/evidence/artifacts/vps-public-read-soak/20260909T060605Z-public-read-soak-297209b/`
-아래 `summary.json`, `console.log`, `resources.tsv`, `metadata.txt`,
-`checksums.sha256`에 보관했고, 로컬에서 JSON·checksum을 재검증했다. 실행 commit은
-`297209b65e10487fcbd13c8ff5c187d96e29f974`이며 공개 base URL은
-`https://townpet.cloud`였다.
-
-## VPS synthetic capacity gate (proposed)
-
-다음 기준은 현재 VPS와 `public-read` endpoint 조합을 비교하기 위한 임시 capacity
-gate다. 운영 SLA나 전체 서비스의 최대 용량으로 해석하지 않는다.
-
-| 항목 | 제안 기준 | 5 VU soak 관측값 |
-| --- | ---: | ---: |
-| HTTP failure | < 1% | 0% |
-| p95 | < 100ms | 49.35ms |
-| p99 | < 200ms | 53.83ms |
-| PostgreSQL connections | < 80% | 19% (19/100) |
-| backend memory | < 80% | 37.26% (종료 시) |
-| container restart | 0 | 0 |
-| critical stop conditions | connection/memory/storage >= 90%, readiness failure, restart | 발생 없음 |
-
-이 기준은 ramp에서 단계별 중단 여부를 판단하는 데만 사용한다. workload가
-read-only이고 VU가 제한되어 있으며, 인증·write·메일·fault injection을 포함하지
-않으므로 실제 사용자 capacity나 write path SLO를 증명하지 않는다.
-
-## VPS public-read ramp against proposed gate
-
-같은 VPS와 endpoint에서 `15s@1 warm-up → 5m@10 → 5m@20 → 5m@40` profile을
-실행했다. 실행 commit은 `757436a3ef1a9d8c89ba1b4025fd3eb5db9fc2ab`이고, 실제
-backend/web image revision은 `2e9d3f79a0bf2e48595321a75cab1c812d5720fe`였다.
-
-| 지표 | 결과 | proposed gate | 판정 |
-| --- | ---: | ---: | --- |
-| requests / throughput | 59,667 / 65.19 req/s | 관측 | 관측값 |
-| p95 | 68.06ms | < 100ms | 충족 |
-| p99 | 82.73ms | < 200ms | 충족 |
-| HTTP failure | 0% | < 1% | 충족 |
-| checks | 100% (59,667/59,667) | 99% 이상 | 충족 |
-| PostgreSQL CPU | 0.01–14.47% | 별도 SLO 없음 | 관측값 |
-| PostgreSQL memory | 66.28–74.56MiB | 별도 SLO 없음 | 관측값 |
-| 종료 DB connections | 19/100 (19%) | < 80% | 충족 |
-| 종료 backend memory | 37.68% | < 80% | 충족 |
-| container restart | 0 | 0 | 충족 |
-
-실행 전후 workload budget은 PASS였고 readiness·backend/web health도 유지됐다. 따라서
-이번 조건에서는 40 VU 단계까지 제안 gate를 위반하지 않았다. 이것은 `public-read`
-세 endpoint와 현재 VPS resource에 대한 관측 가능한 결과이며, 40 VU를 최대 용량으로
-단정하거나 write·인증·메일 경로의 SLO로 확장하지 않는다.
-
-raw artifact는
-`portfolio/evidence/artifacts/vps-public-read-ramp/20260909T095816Z-public-read-ramp-757436a/`
-아래에 보관했다. 실행 중 SSH session이 종료됐지만 원격 k6와 결과 파일은 유지됐고,
-summary·console·resources·metadata를 독립 SSH에서 checksum 생성·validate했다. 이
-transport 사건은 workload 실패가 아니며, 장시간 실행 시 detached runner를 사용해야
-한다는 운영 한계로 기록한다.
-
-## Limitations
-
-측정 전에는 p50/p95/p99, 처리량, 실패율, query plan 선택을 주장하지 않는다.
-실행 후에는 동일 commit·fixture·profile의 raw artifact와 checksum을 근거로
-수치를 갱신한다. 현재 구현과 동일 조건의 before/after가 없으면 개선률을
-작성하지 않는다. raw summary가 생성되지 않았던 이전 VPS ramp 기록은 이 soak
-evidence와 합산하지 않는다.
+원자료: [늘리기](artifacts/vps-public-read-ramp/), [유지하기](artifacts/vps-public-read-soak/). 같은 날 먼저 한 늘리기 측정(62,346건, p95 44.26ms)은 결과 파일이 남지 않아 근거로 쓰지 않는다.
