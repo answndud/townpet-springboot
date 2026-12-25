@@ -28,7 +28,9 @@ test("full gathering rejects the next participant through the live API", async (
   await page.getByLabel("제목").fill(`정원 경계 ${Date.now()}`);
   await page.getByLabel("설명").fill("실제 backend 정원 경계 E2E");
   await page.getByLabel("장소").fill("서울");
-  await page.getByLabel("일시").fill("2027-01-01T09:00");
+  // Joins are rejected once a gathering has started, so the date stays ahead of the clock.
+  const startsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
+  await page.getByLabel("일시").fill(startsAt);
   await page.getByRole("spinbutton", { name: "정원" }).fill("2");
   await page.getByRole("button", { name: "모임 만들기" }).click();
   await expect(page).toHaveURL(/\/gatherings\/[0-9a-f-]+$/);
