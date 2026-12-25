@@ -7,27 +7,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -37,12 +29,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * answer 400 or 404. Anything not listed in {@code SecurityConfig} must stay behind
  * authentication.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@PostgresSpringTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@Tag("integration")
 class SecurityAuthorizationMatrixTest {
   private static final String MISSING_ID = "00000000-0000-4000-8000-000000009999";
 
@@ -53,13 +41,7 @@ class SecurityAuthorizationMatrixTest {
   /** Rejected because the signed-in account may not use the endpoint. */
   private static final String FORBIDDEN = "FORBIDDEN";
 
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
-
   @Autowired MockMvc mockMvc;
-  @Autowired JdbcTemplate jdbc;
 
   private Cookie member;
   private Cookie moderator;
@@ -67,12 +49,6 @@ class SecurityAuthorizationMatrixTest {
   @BeforeAll
   void signIn() throws Exception {
     member = login("demo-member-1@townpet.local");
-    // The seeded moderator has its own password; reuse the member's so the shared helper works.
-    jdbc.update(
-        "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
-            + " identity_credential WHERE email = ?) WHERE email = ?",
-        "demo-member-1@townpet.local",
-        "demo-moderator@townpet.local");
     moderator = MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
   }
 

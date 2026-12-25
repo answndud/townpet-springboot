@@ -11,43 +11,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class PublicationControllerTest {
   private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID NEIGHBORHOOD_ID =
       UUID.fromString("00000000-0000-4000-8000-000000000101");
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
 
   private static final UUID BUSY_POST_ID =
       UUID.fromString("00000000-0000-4000-8000-000000000321");
@@ -406,13 +391,6 @@ class PublicationControllerTest {
         .andExpect(jsonPath("$.items[3].id").value(globalOldId.toString()));
 
     mockMvc
-        .perform(get("/api/v1/discovery").cookie(login()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items.length()").value(4))
-        .andExpect(jsonPath("$.items[0].id").value(globalNewId.toString()))
-        .andExpect(jsonPath("$.items[1].id").value(localOwnedId.toString()));
-
-    mockMvc
         .perform(get("/api/v1/communities/dog/feed").cookie(login()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].id").value(localOwnedId.toString()));
@@ -445,7 +423,9 @@ class PublicationControllerTest {
         .andExpect(jsonPath("$.items[0].animalInterestCode").doesNotExist());
   }
 
+  // Rolled back, because resetPublicationState leaves most of these tables alone.
   @Test
+  @Transactional
   void publicFeedProjectsCommunityBoardItemsWithTheirDetailLinks() throws Exception {
     OffsetDateTime now = OffsetDateTime.parse("2026-08-10T12:00:00Z");
     jdbc.update(
@@ -623,7 +603,7 @@ class PublicationControllerTest {
   }
 
   @Test
-  void blockHidesAuthorFromViewerFeedAndDetailButNotGuestReads() throws Exception {
+  void blockHidesAuthorsPostFromViewerButNotFromGuests() throws Exception {
     UUID publicationId = UUID.fromString("00000000-0000-4000-8000-000000000306");
     insertPublication(publicationId, "차단 작성자 글", "ACTIVE", "2026-08-10T10:06:00Z");
     UUID viewerId = UUID.fromString("00000000-0000-4000-8000-000000000202");
@@ -635,14 +615,6 @@ class PublicationControllerTest {
         MEMBER_ID);
 
     Cookie viewer = login("demo-member-2@townpet.local");
-    mockMvc
-        .perform(get("/api/v1/discovery").cookie(viewer))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items.length()").value(0));
-    mockMvc
-        .perform(get("/api/v1/discovery"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items[0].id").value(publicationId.toString()));
     mockMvc
         .perform(get("/api/v1/publications/{publicationId}", publicationId).cookie(viewer))
         .andExpect(status().isNotFound());

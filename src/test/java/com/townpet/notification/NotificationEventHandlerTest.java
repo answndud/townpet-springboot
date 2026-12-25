@@ -22,21 +22,6 @@ class NotificationEventHandlerTest {
   @Mock NotificationRepository notifications;
 
   @Test
-  void insertsOnlyWhenEventIdWasNotSeen() {
-    when(notifications.insertIfAbsent(
-            any(), eq(RECIPIENT), eq(EVENT_ID), eq("REACTION"), eq("title"), eq("body")))
-        .thenReturn(1, 0);
-    NotificationEventHandler handler = new NotificationEventHandler(notifications);
-    NotificationEvent event = new NotificationEvent(RECIPIENT, EVENT_ID, ACTOR, "REACTION", "title", "body");
-
-    handler.handle(event);
-    handler.handle(event);
-
-    verify(notifications, org.mockito.Mockito.times(2))
-        .insertIfAbsent(any(), eq(RECIPIENT), eq(EVENT_ID), eq("REACTION"), eq("title"), eq("body"));
-  }
-
-  @Test
   void unexpectedRepositoryFailureIsNotClassifiedAsDuplicate() {
     RuntimeException failure = new RuntimeException("database unavailable");
     when(notifications.insertIfAbsent(

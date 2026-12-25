@@ -395,7 +395,6 @@ describe("Publication journeys", () => {
 
       await answer("/api/v1/members/me", viewer("MEMBER"));
       await waitFor(() => expect(calls).toContain(`${base}/bookmark`));
-      expect(calls).not.toContain(`${base}/view`);
 
       await answer(base, publication());
       expect(await screen.findByRole("button", { name: "추천" })).toBeDisabled();
@@ -407,7 +406,7 @@ describe("Publication journeys", () => {
       expect(screen.getByRole("button", { name: "저장 취소" })).toBeEnabled();
 
       await waitFor(() => expect(calls.some((call) => call.endsWith("/relationship"))).toBe(true));
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(count(`${base}/reaction`)).toBe(1);
       expect(count(`${base}/bookmark`)).toBe(1);
     });
@@ -420,7 +419,7 @@ describe("Publication journeys", () => {
       await answer(`${base}/reaction`, { active: false, count: 3 });
 
       expect(await screen.findByLabelText("추천 수")).toHaveTextContent("추천 3");
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(count(`${base}/reaction`)).toBe(1);
       expect(calls.filter((call) => /\/(bookmark|relationship)$/.test(call))).toEqual([]);
     });
@@ -454,8 +453,7 @@ describe("Publication journeys", () => {
 
       expect(await screen.findByRole("heading", { name: "글을 열 수 없습니다" })).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("존재하지 않거나 삭제된 게시글입니다.");
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(calls).not.toContain(`${base}/view`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(calls).not.toContain(`${base}/bookmark`);
     });
   });

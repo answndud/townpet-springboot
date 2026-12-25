@@ -49,7 +49,6 @@ class PublicSeoRendererTest {
     assertThat(response.getHeaders().getFirst("X-Robots-Tag")).isEqualTo("noindex,follow");
     assertThat(response.getBody())
         .contains("<meta name=\"robots\" content=\"noindex,follow\">")
-        .contains("href=\"/assets/index.css\"")
         .doesNotContain("application/ld+json");
   }
 

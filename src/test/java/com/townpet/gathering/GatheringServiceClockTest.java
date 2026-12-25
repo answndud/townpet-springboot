@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -32,6 +34,7 @@ class GatheringServiceClockTest {
     assertThatThrownBy(() -> service.join(ID, MEMBER))
         .isInstanceOf(ResponseStatusException.class)
         .hasMessageContaining("already started");
+    verify(participants, never()).save(any());
 
     when(gatherings.findForUpdate(ID))
         .thenReturn(Optional.of(gatheringStartingAt(NOW.plusSeconds(1))));

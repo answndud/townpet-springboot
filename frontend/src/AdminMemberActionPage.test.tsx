@@ -5,7 +5,7 @@ import AdminMemberActionPage from "./AdminMemberActionPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("lifts a sanction and explains when there is none to lift", async () => {
+it("sends each member action and explains why one was refused", async () => {
   const sent: string[] = [];
   let status = 200;
   vi.stubGlobal("fetch", vi.fn((input) => {
@@ -27,4 +27,9 @@ it("lifts a sanction and explains when there is none to lift", async () => {
   status = 409;
   fireEvent.click(screen.getByRole("button", { name: "제재 해제" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("제재 중인 회원이 아닙니다.");
+
+  status = 404;
+  fireEvent.click(screen.getByRole("button", { name: "계정 제재" }));
+  expect(await screen.findByText("회원을 찾을 수 없습니다.")).toBeInTheDocument();
+  expect(sent.at(-1)).toContain("/api/admin/moderation/users/sanction");
 });

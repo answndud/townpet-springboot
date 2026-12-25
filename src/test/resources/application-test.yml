@@ -3,3 +3,10 @@ townpet:
     enabled: true
     refresh:
       enabled: false
+  security:
+    # The hourly cleanup must not remove the rows of its own test.
+    search-event-retention: 36500d
+  # Off by default; the tests cover the endpoint.
+  engagement:
+    guest-comments:
+      enabled: true

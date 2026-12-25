@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,34 +13,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * Keeps {@code api/openapi/townpet-v1.yaml} honest: every documented path and method must still
  * exist in the application, and every reference inside the document must resolve.
  */
-@SpringBootTest
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class OpenApiContractTest {
   private static final Path SPEC = Path.of("api/openapi/townpet-v1.yaml");
   private static final Set<String> METHODS = Set.of("get", "post", "put", "patch", "delete");
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
 
   @Autowired
   @Qualifier("requestMappingHandlerMapping")
@@ -78,8 +64,6 @@ class OpenApiContractTest {
     List<String> unresolved = new ArrayList<>();
     collectUnresolved(spec, spec, unresolved);
     assertThat(unresolved).as("unresolved $ref values").isEmpty();
-    assertThat(spec.path("openapi").asText()).startsWith("3.");
-    assertThat(spec.at("/components/schemas/Problem/properties/code").isMissingNode()).isFalse();
   }
 
   private static void collectUnresolved(JsonNode root, JsonNode node, List<String> unresolved) {

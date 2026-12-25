@@ -110,7 +110,7 @@ flowchart TB
 | 서버 | Java 25, Spring Boot 4.1, Spring Security, Spring Session JDBC, Spring Modulith |
 | 데이터 | PostgreSQL 18, PostGIS 3.6, JPA/Hibernate, jOOQ, Flyway, MinIO |
 | 화면 | React 19, TypeScript, Vite, React Router |
-| 테스트 | JUnit, Testcontainers, ArchUnit, Vitest, Playwright, k6 |
+| 테스트 | JUnit, Testcontainers, Vitest, Playwright, k6 |
 | 배포 | Docker Compose, Caddy, GitHub Actions, GHCR, Cloudflare, netcup VPS |
 
 Redis, Kafka, Elasticsearch, Kubernetes는 쓰지 않았습니다. 세션, 요청 제한, 이벤트 재시도까지 지금 규모에서는 PostgreSQL 하나로 충분하고, 서버를 하나 더 두면 혼자 운영할 때 고장 날 곳이 늘어납니다.

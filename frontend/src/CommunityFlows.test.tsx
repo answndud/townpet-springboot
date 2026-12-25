@@ -39,7 +39,7 @@ describe("Animal community journeys", () => {
     render(<MemoryRouter initialEntries={["/animals/dog/free"]}><App /></MemoryRouter>);
 
     expect(await screen.findByText("비회원")).toBeInTheDocument();
-    expect(screen.queryByText("TownPet 운영팀")).not.toBeInTheDocument();
+    expect(screen.queryByText("운영팀")).not.toBeInTheDocument();
   });
 
   it("opens the canonical marketplace from its common-board alias", async () => {

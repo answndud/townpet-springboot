@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class MigrationVersionTest {
   /** Two branches can each add the next number; Flyway would only notice with a database. */
+  // Proven: written after two branches both added V070 and broke the run on main.
   @Test
   void everyMigrationHasItsOwnVersion() throws IOException {
     try (var files = Files.list(Path.of("src/main/resources/db/migration"))) {

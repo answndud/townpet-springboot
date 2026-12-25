@@ -6,38 +6,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import java.util.UUID;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** {@code moderation_action.reason} holds 500 characters, so every moderation input stops there. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class ModerationReasonLengthTest {
   private static final String LONGEST = "가".repeat(500);
   private static final String TOO_LONG = LONGEST + "가";
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -66,12 +50,6 @@ class ModerationReasonLengthTest {
             "SELECT member_id FROM identity_credential WHERE email = ?",
             UUID.class,
             "demo-member-2@townpet.local");
-    // The seeded moderator has its own password; reuse the member's so the shared helper works.
-    jdbc.update(
-        "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
-            + " identity_credential WHERE email = ?) WHERE email = ?",
-        "demo-member-1@townpet.local",
-        "demo-moderator@townpet.local");
     Cookie moderator =
         MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
 

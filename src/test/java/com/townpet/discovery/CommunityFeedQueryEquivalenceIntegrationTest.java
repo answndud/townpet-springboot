@@ -3,8 +3,8 @@ package com.townpet.discovery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.townpet.support.PostgresTestContainer;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.flywaydb.core.Flyway;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Record;
@@ -25,8 +24,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Compares the per-source feed query with the same filters, order and cursor applied directly to
@@ -36,39 +33,19 @@ import org.testcontainers.utility.DockerImageName;
 class CommunityFeedQueryEquivalenceIntegrationTest {
   private static final Instant BASE = Instant.parse("2026-01-01T00:00:00Z");
   private static final int LIMIT = 7;
-  private static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>(
-              DockerImageName.parse("postgis/postgis:18-3.6").asCompatibleSubstituteFor("postgres"))
-          .withDatabaseName("townpet")
-          .withUsername("townpet_app")
-          .withPassword("townpet_test");
   private static Connection connection;
   private static DSLContext query;
 
   @BeforeAll
   static void setUp() throws SQLException {
-    POSTGRES.start();
-    connection =
-        DriverManager.getConnection(
-            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+    connection = PostgresTestContainer.migrated().open();
     query = DSL.using(connection, SQLDialect.POSTGRES);
-    try (Statement statement = connection.createStatement()) {
-      statement.execute("CREATE EXTENSION IF NOT EXISTS postgis");
-      statement.execute("CREATE EXTENSION IF NOT EXISTS citext");
-    }
-    Flyway.configure()
-        .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-        .locations("classpath:db/migration")
-        .cleanDisabled(true)
-        .load()
-        .migrate();
     seed();
   }
 
   @AfterAll
   static void tearDown() throws SQLException {
     if (connection != null) connection.close();
-    POSTGRES.stop();
   }
 
   @Test

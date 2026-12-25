@@ -3,37 +3,23 @@ package com.townpet.notification;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.townpet.notification.api.NotificationEvent;
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
-@SpringBootTest
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class NotificationEventHandlerIntegrationTest {
   private static final UUID RECIPIENT = UUID.fromString("00000000-0000-4000-8300-000000000001");
   private static final UUID ACTOR = UUID.fromString("00000000-0000-4000-8300-000000000002");
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
 
   @Autowired ApplicationEventPublisher events;
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
@@ -82,15 +68,6 @@ class NotificationEventHandlerIntegrationTest {
     } finally {
       executor.shutdownNow();
     }
-  }
-
-  @Test
-  void publishedEventCompletesInEventPublicationRegistry() {
-    UUID eventId = UUID.randomUUID();
-    publish(event(eventId));
-
-    assertEquals(1, awaitNotificationCount(eventId));
-    assertEquals(1, awaitCompletedPublicationCount(eventId, 1));
   }
 
   private void publish(NotificationEvent event) {

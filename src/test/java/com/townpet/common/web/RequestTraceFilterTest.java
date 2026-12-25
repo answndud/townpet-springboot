@@ -51,17 +51,16 @@ class RequestTraceFilterTest {
   }
 
   @Test
-  void doesNotPutQueryStringIntoMdcOrLogContext() throws ServletException, IOException {
+  void logsThatAQueryExistsButNeverItsText() throws ServletException, IOException {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/password/reset");
     request.setQueryString("token=secret-reset-token&signature=secret-signature");
-    MockHttpServletResponse response = new MockHttpServletResponse();
 
-    filter.doFilter(
-        request,
-        response,
-        (ignoredRequest, ignoredResponse) -> assertThat(org.slf4j.MDC.get("query")).isNull());
+    filter.doFilter(request, new MockHttpServletResponse(), mock(FilterChain.class));
 
-    assertThat(org.slf4j.MDC.get("query")).isNull();
+    assertSingleLog("/password/reset", 200);
+    assertThat(logs.list.getFirst().getFormattedMessage())
+        .contains("query_present=true")
+        .doesNotContain("secret");
   }
 
   @Test
