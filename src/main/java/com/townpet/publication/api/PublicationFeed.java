@@ -6,13 +6,11 @@ import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.table;
 
+import com.townpet.common.PageCursor;
 import com.townpet.relationship.api.BlockDirectory;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -99,7 +97,7 @@ public class PublicationFeed {
         && !searchField.equalsIgnoreCase("BODY")) {
       throw new IllegalArgumentException("Invalid feed search field");
     }
-    PopularCursor cursor = encodedCursor == null ? null : PopularCursor.decode(encodedCursor);
+    PageCursor cursor = encodedCursor == null ? null : PageCursor.decode(encodedCursor);
     // Inlined so that the planner can match the partial index on this threshold.
     Condition condition =
         popularCondition(searchQuery, searchField)
@@ -137,8 +135,9 @@ public class PublicationFeed {
         hasNext ? List.copyOf(fetched.subList(0, limit)) : List.copyOf(fetched);
     String nextCursor =
         hasNext
-            ? PopularCursor.encode(
-                items.getLast().publication().createdAt(), items.getLast().publication().id())
+            ? new PageCursor(
+                    items.getLast().publication().createdAt(), items.getLast().publication().id())
+                .encode()
             : null;
     return new PopularPage(items, nextCursor, hasNext);
   }
@@ -229,7 +228,7 @@ public class PublicationFeed {
     if (searchQuery != null && searchQuery.length() > 80) {
       throw new IllegalArgumentException("Invalid feed query");
     }
-    Cursor cursor = encodedCursor == null ? null : Cursor.decode(encodedCursor);
+    PageCursor cursor = encodedCursor == null ? null : PageCursor.decode(encodedCursor);
     Condition condition = LIFECYCLE.eq("ACTIVE");
     if (from != null) condition = condition.and(CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
     if (to != null) condition = condition.and(CREATED_AT.lt(to.atOffset(ZoneOffset.UTC)));
@@ -292,7 +291,9 @@ public class PublicationFeed {
     boolean hasNext = fetched.size() > limit;
     List<Item> items = hasNext ? List.copyOf(fetched.subList(0, limit)) : List.copyOf(fetched);
     String nextCursor =
-        hasNext ? Cursor.encode(items.getLast().createdAt(), items.getLast().id()) : null;
+        hasNext
+            ? new PageCursor(items.getLast().createdAt(), items.getLast().id()).encode()
+            : null;
     return new Page(items, nextCursor, hasNext);
   }
 
@@ -310,50 +311,4 @@ public class PublicationFeed {
       Instant createdAt,
       Instant updatedAt,
       long version) {}
-
-  private record Cursor(Instant createdAt, UUID id) {
-    static String encode(Instant createdAt, UUID id) {
-      String value = createdAt + "|" + id;
-      return Base64.getUrlEncoder()
-          .withoutPadding()
-          .encodeToString(value.getBytes(StandardCharsets.UTF_8));
-    }
-
-    static Cursor decode(String encoded) {
-      try {
-        String value = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
-        int separator = value.indexOf('|');
-        if (separator <= 0 || separator != value.lastIndexOf('|')) {
-          throw new IllegalArgumentException("Invalid feed cursor");
-        }
-        return new Cursor(
-            Instant.parse(value.substring(0, separator)),
-            UUID.fromString(value.substring(separator + 1)));
-      } catch (IllegalArgumentException | DateTimeParseException exception) {
-        throw new IllegalArgumentException("Invalid feed cursor", exception);
-      }
-    }
-  }
-
-  private record PopularCursor(Instant createdAt, UUID id) {
-    static String encode(Instant createdAt, UUID id) {
-      String value = "v2|" + createdAt + "|" + id;
-      return Base64.getUrlEncoder()
-          .withoutPadding()
-          .encodeToString(value.getBytes(StandardCharsets.UTF_8));
-    }
-
-    static PopularCursor decode(String encoded) {
-      try {
-        String value = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
-        String[] parts = value.split("\\|", -1);
-        if (parts.length != 3 || !parts[0].equals("v2")) {
-          throw new IllegalArgumentException("Invalid popular cursor");
-        }
-        return new PopularCursor(Instant.parse(parts[1]), UUID.fromString(parts[2]));
-      } catch (IllegalArgumentException | DateTimeParseException exception) {
-        throw new IllegalArgumentException("Invalid popular cursor", exception);
-      }
-    }
-  }
 }
