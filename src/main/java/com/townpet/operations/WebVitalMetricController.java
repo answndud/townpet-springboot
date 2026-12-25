@@ -36,13 +36,16 @@ class WebVitalMetricController {
   @GetMapping({"/api/v1/operations/web-vitals/summary", "/api/ops/web-vitals/summary"})
   @PreAuthorize("hasRole('MODERATOR')")
   Summary summary() {
-    List<WebVitalMetricEntity> values = metrics.findTop1000ByOrderByObservedAtDesc();
-    if (values.isEmpty()) return new Summary(0, 0, 0);
-    double total = values.stream().mapToDouble(WebVitalMetricEntity::getMetricValue).sum();
     return new Summary(
-        values.size(),
-        total / values.size(),
-        values.stream().mapToDouble(WebVitalMetricEntity::getMetricValue).max().orElse(0));
+        metrics.summarizeLatest1000().stream()
+            .map(
+                metric ->
+                    new MetricSummary(
+                        metric.getMetricName(),
+                        metric.getCount(),
+                        metric.getAverage(),
+                        metric.getMax()))
+            .toList());
   }
 
   record RecordRequest(
@@ -50,5 +53,7 @@ class WebVitalMetricController {
       @DecimalMin("0.0") @DecimalMax("600000.0") double metricValue,
       @NotBlank @Size(max = 200) String route) {}
 
-  record Summary(long count, double average, double max) {}
+  record Summary(List<MetricSummary> metrics) {}
+
+  record MetricSummary(String metricName, long count, double average, double max) {}
 }
