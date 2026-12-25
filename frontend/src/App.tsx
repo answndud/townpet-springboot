@@ -103,7 +103,10 @@ function Header() {
     window.addEventListener("resize", close);
     return () => window.removeEventListener("resize", close);
   }, []);
-  useEffect(() => { setPanel(null); }, [location.pathname, location.search]);
+  // Close on navigation while rendering: an effect runs after the new page is on screen and would shut a menu opened in between.
+  const locationKey = `${location.pathname}${location.search}`;
+  const [panelLocation, setPanelLocation] = useState(locationKey);
+  if (panelLocation !== locationKey) { setPanelLocation(locationKey); setPanel(null); }
   useEffect(() => {
     if (!panel) return;
     const container = header.current?.querySelector<HTMLElement>(panel === "browse" ? "#mobile-navigation" : "#account-navigation");
