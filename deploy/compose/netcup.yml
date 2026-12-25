@@ -73,6 +73,11 @@ services:
     container_name: townpet-backend
     restart: unless-stopped
     mem_limit: 1280m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     init: true
     security_opt: [no-new-privileges:true]
     environment:
@@ -132,6 +137,11 @@ services:
     container_name: townpet-web
     restart: unless-stopped
     mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     environment:
       TOWNPET_DOMAIN: $TOWNPET_DOMAIN
       TOWNPET_MEDIA_DOMAIN: $TOWNPET_MEDIA_DOMAIN

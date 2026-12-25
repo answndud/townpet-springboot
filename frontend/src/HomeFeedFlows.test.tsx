@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -62,5 +62,60 @@ describe("Home feed journeys", () => {
     expect(await screen.findByRole("heading", { name: "최신 전체글" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "HOT" }));
     expect(await screen.findByRole("heading", { name: "HOT 글" })).toBeInTheDocument();
+  });
+
+  // Holds the session response so the assertions run while the role is still unknown.
+  function renderWithPendingSession(url: string, items: unknown[]) {
+    let resolveSession: (value: Response) => void = () => {};
+    const session = new Promise<Response>((resolve) => { resolveSession = resolve; });
+    const fetchMock = vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me")
+      ? session
+      : Promise.resolve(response({ items, page: { nextCursor: null, hasNext: false } })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={[url]}><App /></MemoryRouter>);
+    return {
+      feedRequests: () => fetchMock.mock.calls.filter(([input]) => String(input).includes("/api/v1/discovery")),
+      resolveSession: (body: unknown, status = 200) => act(async () => { resolveSession(response(body, status)); await session; }),
+    };
+  }
+
+  const member = (role: string) => ({ id: "00000000-0000-4000-8000-000000000201", nickname: "demo", role, pets: [] });
+  const popularItem = { id: "0198f342-13d7-7000-8000-000000000005", title: "추천받은 산책 이야기", body: "본문", createdAt: "2026-08-12T08:00:00Z" };
+
+  it("shows the feed before the session resolves and does not request it again afterwards", async () => {
+    const { feedRequests, resolveSession } = renderWithPendingSession("/", [popularItem]);
+
+    expect(await screen.findByRole("heading", { name: "추천받은 산책 이야기" })).toBeInTheDocument();
+    expect(feedRequests()).toHaveLength(1);
+
+    await resolveSession(member("MEMBER"));
+
+    expect(await screen.findByRole("link", { name: "글쓰기" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "추천받은 산책 이야기" })).toBeInTheDocument();
+    expect(feedRequests()).toHaveLength(1);
+  });
+
+  it.each([
+    ["member", member("MEMBER"), 200, "/posts/new"],
+    ["guest", {}, 401, "/guest/posts/new"],
+    ["moderator", member("MODERATOR"), 200, null],
+  ])("holds the write buttons' space until the role is known for a %s", async (_name, body, status, href) => {
+    const { feedRequests, resolveSession } = renderWithPendingSession("/?view=all", []);
+
+    expect(await screen.findByRole("heading", { name: "게시글 없음" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "글쓰기" })).not.toBeInTheDocument();
+    const placeholders = screen.getAllByText("글쓰기");
+    expect(placeholders).toHaveLength(2);
+    placeholders.forEach((label) => expect(label).not.toBeVisible());
+
+    await resolveSession(body, status);
+
+    if (href) {
+      await waitFor(() => expect(screen.getAllByRole("link", { name: "글쓰기" })).toHaveLength(2));
+      screen.getAllByRole("link", { name: "글쓰기" }).forEach((link) => expect(link).toHaveAttribute("href", href));
+    } else {
+      await waitFor(() => expect(screen.queryByText("글쓰기")).not.toBeInTheDocument());
+    }
+    expect(feedRequests()).toHaveLength(1);
   });
 });

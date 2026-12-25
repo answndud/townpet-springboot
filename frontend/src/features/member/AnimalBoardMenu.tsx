@@ -6,6 +6,6 @@ const links: ReadonlyArray<readonly [string, string]> = [
   ...ANIMAL_BOARD_OPTIONS.map(({ code, label }) => [`${label} 게시판`, `/animals/${code.toLowerCase()}`] as const),
 ];
 
-export default function AnimalBoardMenu() {
-  return <NavigationMenu label="동물 게시판" links={links} className="animal-board-menu" />;
+export default function AnimalBoardMenu({ onIntent }: { onIntent?: (href: string) => void }) {
+  return <NavigationMenu label="동물 게시판" links={links} className="animal-board-menu" onIntent={onIntent} />;
 }
