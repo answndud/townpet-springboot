@@ -24,8 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class CommunityFeed {
   private static final long COMMUNITY_POPULAR_MIN_RECOMMENDATIONS = 10L;
-  private static final Table<?> COMMUNITY_ITEMS =
-      DSL.table(DSL.name("townpet_community_feed_item")).as("c");
   // Popular lists hold publications only, so they join the table instead of the feed views. The
   // planner cannot push a join on the id into the views' UNION ALL and reads every publication.
   private static final Table<?> PUBLICATION = DSL.table(DSL.name("publication")).as("p");
@@ -52,30 +50,6 @@ class CommunityFeed {
   private static final Field<String> TAG_ANIMAL_CODE =
       DSL.field(DSL.name("a", "animal_code"), String.class);
   private static final Table<?> LIKE_COUNTS = DSL.table(DSL.name("engagement_like_count")).as("l");
-  private static final Field<UUID> COMMUNITY_SOURCE_ID =
-      DSL.field(DSL.name("c", "source_id"), UUID.class);
-  private static final Field<String> COMMUNITY_ITEM_KIND =
-      DSL.field(DSL.name("c", "item_kind"), String.class);
-  private static final Field<String> COMMUNITY_ITEM_TYPE =
-      DSL.field(DSL.name("c", "item_type"), String.class);
-  private static final Field<String> COMMUNITY_TITLE =
-      DSL.field(DSL.name("c", "title"), String.class);
-  private static final Field<String> COMMUNITY_SUMMARY =
-      DSL.field(DSL.name("c", "summary"), String.class);
-  private static final Field<UUID> COMMUNITY_AUTHOR_ID =
-      DSL.field(DSL.name("c", "author_member_id"), UUID.class);
-  private static final Field<UUID> COMMUNITY_NEIGHBORHOOD_ID =
-      DSL.field(DSL.name("c", "neighborhood_id"), UUID.class);
-  private static final Field<String> COMMUNITY_ANIMAL_CODE =
-      DSL.field(DSL.name("c", "animal_code"), String.class);
-  private static final Field<String> COMMUNITY_STATUS =
-      DSL.field(DSL.name("c", "status"), String.class);
-  private static final Field<OffsetDateTime> COMMUNITY_CREATED_AT =
-      DSL.field(DSL.name("c", "created_at"), OffsetDateTime.class);
-  private static final Field<OffsetDateTime> COMMUNITY_UPDATED_AT =
-      DSL.field(DSL.name("c", "updated_at"), OffsetDateTime.class);
-  private static final Field<String> COMMUNITY_TARGET_PATH =
-      DSL.field(DSL.name("c", "target_path"), String.class);
   private static final Field<UUID> LIKE_COUNT_PUBLICATION_ID =
       DSL.field(DSL.name("l", "publication_id"), UUID.class);
   private static final Field<OffsetDateTime> LIKE_COUNT_CREATED_AT =
