@@ -60,7 +60,7 @@ function HotFeedList({ items, loading, error, page, hasNext, onPageChange }: { i
 }
 
 export default function HomeFeedPage() {
-  const { member } = useAuth();
+  const { status, member } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const searchFieldParam = searchParams.get("searchField");
@@ -94,8 +94,12 @@ export default function HomeFeedPage() {
     setSearchParams(next);
   };
 
-  const canWrite = member?.role !== "MODERATOR";
   const writeHref = member?.role === "MEMBER" ? "/posts/new" : "/guest/posts/new";
+  const writeLabel = <><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></>;
+  // The feed does not wait for the session, so until the role is known only the button's space is held.
+  const writeButton = status === "loading"
+    ? <span className="button button-write" aria-hidden="true" style={{ visibility: "hidden" }}>{writeLabel}</span>
+    : member?.role !== "MODERATOR" ? <Link className="button button-write" to={writeHref}>{writeLabel}</Link> : null;
 
   return (
     <main className="page feed-page home-page">
@@ -109,7 +113,7 @@ export default function HomeFeedPage() {
           </p>
           <h1>{popularView ? "HOT 글" : "전체글"}</h1>
         </div>
-        {canWrite ? <Link className="button button-write" to={writeHref}><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link> : null}
+        {writeButton}
       </header>
 
       <nav className="community-board-tabs feed-home-tabs" aria-label="피드 보기 전환">
@@ -137,7 +141,7 @@ export default function HomeFeedPage() {
       ) : items.length === 0 ? (
         <section className="surface-card feed-empty">
           <h2>{query ? "검색 결과 없음" : "게시글 없음"}</h2>
-          {canWrite ? <Link className="button button-write" to={writeHref}><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link> : null}
+          {writeButton}
         </section>
       ) : (
         <section className="surface-card feed-list" aria-label="게시글 목록">

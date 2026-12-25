@@ -244,16 +244,6 @@ function AuthError() {
   return <main className="page placeholder-page"><section className="surface-card"><p className="form-error" role="alert">로그인 상태 확인 실패</p><button className="button button-soft" type="button" onClick={refresh}>다시 시도</button></section></main>;
 }
 
-function RootRoute() {
-  const { status } = useAuth();
-
-  if (status === "loading") {
-    return <main className="page placeholder-page"><section className="surface-card" role="status">피드를 준비하는 중...</section></main>;
-  }
-
-  return <HomeFeedPage />;
-}
-
 function NotFoundPage() {
   return (
     <main className="page placeholder-page">
@@ -393,7 +383,7 @@ function AppShell() {
         <ErrorBoundary>
           <RoutePerformanceProbe path={routeKey} startedAt={routeStartRef.current.startedAt} />
           <Routes>
-        <Route path="/" element={<RootRoute />} />
+        <Route path="/" element={<HomeFeedPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/password/reset" element={<PasswordResetPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
