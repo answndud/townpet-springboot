@@ -105,7 +105,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        # Spring's ForwardedHeaderFilter trusts this header for the client address; never forward one a client sent.
+        # The backend does not read this header today; never forward one a client sent, in case it starts to.
         proxy_set_header Forwarded "";
         proxy_pass http://$townpet_backend_upstream;
     }
@@ -124,7 +124,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        # Spring's ForwardedHeaderFilter trusts this header for the client address; never forward one a client sent.
+        # The backend does not read this header today; never forward one a client sent, in case it starts to.
         proxy_set_header Forwarded "";
         proxy_pass http://$townpet_backend_upstream;
     }
