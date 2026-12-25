@@ -94,7 +94,7 @@
 ## 구조
 
 ```mermaid
-flowchart LR
+flowchart TB
     Browser["브라우저"] --> CF["Cloudflare"]
     CF --> Caddy["Caddy\nTLS"]
     Caddy --> Web["nginx\nReact 정적 파일, API 전달"]
