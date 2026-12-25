@@ -106,7 +106,8 @@ jobs:
             -f deploy/compose/netcup.yml config >/dev/null
           docker compose --env-file deploy/edge.env.example \
             -f deploy/compose/edge.yml config >/dev/null
-      - run: bash -n scripts/*.sh deploy/*.sh
+      # bash -n reads one script per call; further arguments are only that script's parameters.
+      - run: find scripts deploy -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - run: git diff --check
 
   dependency-scan:
