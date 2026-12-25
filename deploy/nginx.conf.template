@@ -1,7 +1,9 @@
-map $uri $townpet_cache_control {
+# Keyed on the status too: a 404 for a missing hash must not be cached as immutable by browsers or the CDN.
+map "$status $uri" $townpet_cache_control {
     default "no-cache";
-    /assets/index.css "no-cache";
-    ~^/assets/ "public, max-age=31536000, immutable";
+    "~^[0-9]+ /assets/index\.css$" "no-cache";
+    "~^(?:200|206|304) /assets/" "public, max-age=31536000, immutable";
+    "~^[0-9]+ /assets/" "no-store";
 }
 
 map $request_uri $townpet_robots_tag {
