@@ -88,8 +88,10 @@ reports/
 
 # Private project documentation and portfolio source
 docs/
-PLAN.md
+TRACK.md
 
 # Local agent instructions and generated/private deliverables
 AGENTS.md
+CLAUDE.md
 output/
+/ADR.md
