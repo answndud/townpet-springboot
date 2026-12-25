@@ -18,25 +18,27 @@ export function CareListPage() {
 
 export function CareDetailPage() {
   const { requestId = "" } = useParams();
-  const { member } = useAuth();
-  const { data, error: requestError, loading, retry } = useAbortableRequest<{ request: CareRequest; applications: CareApplication[]; assignment: CareAssignment | null }>(async (signal) => {
-    const request = await careApi.detail(requestId, signal);
-    const [assignment, applications] = await Promise.all([
-      careApi.assignment(requestId, signal).catch(() => null),
-      member?.role === "MEMBER" && member.id === request.requesterMemberId
-        ? careApi.applications(requestId, signal).catch(() => [])
-        : Promise.resolve([] as CareApplication[]),
-    ]);
-    return { request, assignment, applications };
-  }, [requestId, member?.id, member?.role]);
+  const { status: authStatus, member } = useAuth();
+  const { data: request, error: requestError, loading, retry } = useAbortableRequest<CareRequest>((signal) => careApi.detail(requestId, signal), [requestId]);
+  // Both follow the loaded request object, so a retry of the detail also reloads them.
+  const { data: applications } = useAbortableRequest<CareApplication[] | null>(
+    (signal) => request && member?.role === "MEMBER" && member.id === request.requesterMemberId
+      ? careApi.applications(request.id, signal).catch(() => [])
+      : Promise.resolve(null),
+    [request, member?.id, member?.role],
+  );
+  // Accepting an applicant creates the assignment and marks the request MATCHED together, and MATCHED is final.
+  const { data: assignment } = useAbortableRequest<CareAssignment | null>(
+    (signal) => request?.status === "MATCHED" && member?.role === "MEMBER"
+      ? careApi.assignment(request.id, signal).catch(() => null)
+      : Promise.resolve(null),
+    [request, member?.id, member?.role],
+  );
   const [message, setMessage] = useState("");
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const error = requestError instanceof ApiError && requestError.status === 404 ? "돌봄 요청을 찾을 수 없습니다." : requestError ? "돌봄 요청을 불러오지 못했습니다." : actionError;
-  const request = data?.request ?? null;
-  const applications = data?.applications ?? [];
-  const assignment = data?.assignment ?? null;
   useEffect(() => {
     if (request) setDynamicSeo({ title: request.title, description: request.description, canonicalPath: `/care/${request.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "돌봄 요청을 불러오지 못했습니다.", canonicalPath: `/care/${requestId}`, indexable: false });
@@ -78,7 +80,7 @@ export function CareDetailPage() {
   const owner = member?.id === request.requesterMemberId;
   const expired = request.status === "OPEN" && new Date(request.startsAt).getTime() <= Date.now();
   const displayedStatus = expired ? "EXPIRED" : request.status;
-  return <main className="page localcare-page"><Link className="publication-text-link" to="/care">← 돌봄 목록</Link><article className="surface-card localcare-detail"><span className="publication-chip publication-chip-primary">{statusLabel[displayedStatus]}</span><h1>{request.title}</h1><p className="localcare-summary">{request.description}</p><div className="localcare-content"><p>장소: {request.location}</p><p>시간: {formatDateTime(request.startsAt)} ~ {formatDateTime(request.endsAt)}</p>{request.rewardHint ? <p>사례: {request.rewardHint}</p> : null}</div>{notice ? <p role="status">{notice}</p> : null}{error ? <p role="alert">{error}</p> : null}{!expired && request.status === "OPEN" && !owner && !member ? <Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인</Link> : null}{!expired && member?.role === "MEMBER" && !owner && request.status === "OPEN" ? <section className="surface-card"><label>지원 메시지<textarea value={message} onChange={(event) => setMessage(event.target.value)} /></label><button className="button button-primary" disabled={pendingAction === "apply"} type="button" onClick={() => void apply()}>{pendingAction === "apply" ? "지원 중..." : "지원"}</button></section> : null}{owner && member?.role === "MEMBER" ? <section><h2>지원자 {applications.length}명</h2>{applications.map((application) => <article className="surface-card notification-item" key={application.id}><span className="publication-chip">{application.status}</span><p>{application.message}</p>{application.status === "PENDING" ? <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button> : null}</article>)}</section> : null}{member?.role === "MEMBER" && assignment ? <section className="surface-card care-assignment"><h2>돌봄 진행</h2><span className="publication-chip publication-chip-primary">{assignment.status}</span>{assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}{assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}{assignment.status === "COMPLETED" ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => void leaveFeedback()}>후기</button> : null}</section> : null}</article></main>;
+  return <main className="page localcare-page"><Link className="publication-text-link" to="/care">← 돌봄 목록</Link><article className="surface-card localcare-detail"><span className="publication-chip publication-chip-primary">{statusLabel[displayedStatus]}</span><h1>{request.title}</h1><p className="localcare-summary">{request.description}</p><div className="localcare-content"><p>장소: {request.location}</p><p>시간: {formatDateTime(request.startsAt)} ~ {formatDateTime(request.endsAt)}</p>{request.rewardHint ? <p>사례: {request.rewardHint}</p> : null}</div>{notice ? <p role="status">{notice}</p> : null}{error ? <p role="alert">{error}</p> : null}{!expired && request.status === "OPEN" && authStatus === "anonymous" ? <Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인</Link> : null}{!expired && member?.role === "MEMBER" && !owner && request.status === "OPEN" ? <section className="surface-card"><label>지원 메시지<textarea value={message} onChange={(event) => setMessage(event.target.value)} /></label><button className="button button-primary" disabled={pendingAction === "apply"} type="button" onClick={() => void apply()}>{pendingAction === "apply" ? "지원 중..." : "지원"}</button></section> : null}{owner && member?.role === "MEMBER" ? <section aria-busy={!applications}>{applications ? <h2>지원자 {applications.length}명</h2> : <p role="status">지원자를 불러오는 중...</p>}{applications?.map((application) => <article className="surface-card notification-item" key={application.id}><span className="publication-chip">{application.status}</span><p>{application.message}</p>{application.status === "PENDING" ? <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button> : null}</article>)}</section> : null}{member?.role === "MEMBER" && assignment ? <section className="surface-card care-assignment"><h2>돌봄 진행</h2><span className="publication-chip publication-chip-primary">{assignment.status}</span>{assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}{assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}{assignment.status === "COMPLETED" ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => void leaveFeedback()}>후기</button> : null}</section> : null}</article></main>;
 }
 
 export function CareCreatePage() {
