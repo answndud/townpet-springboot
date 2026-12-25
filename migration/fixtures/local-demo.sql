@@ -13,13 +13,6 @@ BEGIN
 END
 $$;
 
--- Keep the moderator credential reproducible without changing an applied Flyway migration.
-UPDATE identity_credential
-SET password_hash = '$2a$12$8BUhBJsoI/6RnbSYgip/aekAWA1Th6zu0mzAKtLi0rNlkCFJutqOy',
-    role = 'MODERATOR',
-    enabled = TRUE
-WHERE email = 'demo-moderator@townpet.local';
-
 -- Remove only rows owned by this fixture so rerunning the script is safe for other local data.
 DELETE FROM care_feedback WHERE id IN ('00000000-0000-4000-8000-00000000f701');
 DELETE FROM care_assignment WHERE id IN ('00000000-0000-4000-8000-00000000f601');

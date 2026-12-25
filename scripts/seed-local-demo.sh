@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$ROOT_DIR/deploy/compose/local.yml"
 FIXTURE_FILE="$ROOT_DIR/migration/fixtures/local-demo.sql"
+MODERATOR_FIXTURE_FILE="$ROOT_DIR/migration/fixtures/local-demo-moderator.sql"
 
 command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 1; }
 test -f "$FIXTURE_FILE" || { echo "fixture not found: $FIXTURE_FILE" >&2; exit 1; }
@@ -39,5 +40,7 @@ fi
 
 docker compose -f "$COMPOSE_FILE" exec -T postgres \
   psql -v ON_ERROR_STOP=1 -U townpet_app -d townpet < "$FIXTURE_FILE"
+docker compose -f "$COMPOSE_FILE" exec -T postgres \
+  psql -v ON_ERROR_STOP=1 -U townpet_app -d townpet < "$MODERATOR_FIXTURE_FILE"
 
 echo "Local demo data is ready. Use the local development workflow for demo credentials."
