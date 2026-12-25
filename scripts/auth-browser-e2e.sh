@@ -24,6 +24,8 @@ if [[ "${1:-}" == "--" ]]; then
   shift
 fi
 
+# The preflight and Gradle use ./gradlew, and pnpm starts this script in frontend/.
+cd "${ROOT_DIR}"
 "${ROOT_DIR}/scripts/docker-runtime-preflight.sh"
 
 pnpm_cmd=(corepack pnpm)
@@ -38,7 +40,6 @@ if [[ -n "${TOWNPET_GRADLE_INIT_SCRIPT:-}" ]]; then
   gradle_args=(--init-script "${TOWNPET_GRADLE_INIT_SCRIPT}" "${gradle_args[@]}")
 fi
 
-cd "${ROOT_DIR}"
 TOWNPET_DB_URL="jdbc:postgresql://127.0.0.1:54330/townpet" \
 TOWNPET_DB_USERNAME="townpet_app" \
 TOWNPET_DB_PASSWORD="townpet_local_dev" \
