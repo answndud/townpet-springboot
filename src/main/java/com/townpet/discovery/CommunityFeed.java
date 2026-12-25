@@ -138,6 +138,7 @@ class CommunityFeed {
         CommunityFeedQuery.build(
                 query,
                 new CommunityFeedQuery.Params(
+                    null,
                     from,
                     to,
                     searchQuery,
@@ -202,83 +203,29 @@ class CommunityFeed {
     validateSearchField(searchField);
 
     Cursor cursor = encodedCursor == null ? null : Cursor.decode(encodedCursor);
-    Condition condition = COMMUNITY_ANIMAL_CODE.eq(animalCode);
-    if (boardTypes != null) {
-      condition =
-          boardTypes.isEmpty()
-              ? condition.and(DSL.falseCondition())
-              : condition.and(COMMUNITY_ITEM_TYPE.in(boardTypes));
-    }
-    if (from != null)
-      condition = condition.and(COMMUNITY_CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
-    if (to != null) condition = condition.and(COMMUNITY_CREATED_AT.lt(to.atOffset(ZoneOffset.UTC)));
-    if (searchQuery != null && !searchQuery.isBlank()) {
-      String term = "%" + searchQuery.trim().toLowerCase(Locale.ROOT) + "%";
-      condition =
-          condition.and(searchCondition(COMMUNITY_TITLE, COMMUNITY_SUMMARY, term, searchField));
-    }
+    Set<UUID> blockedAuthorIds = Set.of();
     if (viewerMemberId != null && includeViewerNeighborhood) {
-      Set<UUID> blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
-      if (!blockedAuthorIds.isEmpty()) {
-        condition =
-            condition.and(
-                COMMUNITY_AUTHOR_ID.isNull().or(COMMUNITY_AUTHOR_ID.notIn(blockedAuthorIds)));
-      }
-    }
-    if (cursor != null) {
-      OffsetDateTime cursorTime = cursor.createdAt().atOffset(ZoneOffset.UTC);
-      condition =
-          condition.and(
-              COMMUNITY_CREATED_AT
-                  .lt(cursorTime)
-                  .or(
-                      COMMUNITY_CREATED_AT
-                          .eq(cursorTime)
-                          .and(
-                              COMMUNITY_ITEM_KIND
-                                  .gt(cursor.itemKind())
-                                  .or(
-                                      COMMUNITY_ITEM_KIND
-                                          .eq(cursor.itemKind())
-                                          .and(COMMUNITY_SOURCE_ID.lt(cursor.sourceId()))))));
+      blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
     }
 
     List<Item> fetched =
-        query
-            .select(
-                COMMUNITY_SOURCE_ID,
-                COMMUNITY_ITEM_KIND,
-                COMMUNITY_ITEM_TYPE,
-                COMMUNITY_TITLE,
-                COMMUNITY_SUMMARY,
-                COMMUNITY_AUTHOR_ID,
-                COMMUNITY_NEIGHBORHOOD_ID,
-                COMMUNITY_ANIMAL_CODE,
-                COMMUNITY_STATUS,
-                COMMUNITY_CREATED_AT,
-                COMMUNITY_UPDATED_AT,
-                COMMUNITY_TARGET_PATH)
-            .from(COMMUNITY_ITEMS)
-            .where(condition)
-            .orderBy(
-                COMMUNITY_CREATED_AT.desc(), COMMUNITY_ITEM_KIND.asc(), COMMUNITY_SOURCE_ID.desc())
-            .limit(limit + 1)
-            .fetch(
-                record ->
-                    new Item(
-                        record.get(COMMUNITY_SOURCE_ID),
-                        record.get(COMMUNITY_ITEM_KIND),
-                        record.get(COMMUNITY_ITEM_TYPE),
-                        record.get(COMMUNITY_TITLE),
-                        record.get(COMMUNITY_SUMMARY),
-                        record.get(COMMUNITY_AUTHOR_ID),
-                        record.get(COMMUNITY_NEIGHBORHOOD_ID),
-                        record.get(COMMUNITY_ANIMAL_CODE),
-                        record.get(COMMUNITY_STATUS),
-                        record.get(COMMUNITY_CREATED_AT).toInstant(),
-                        record.get(COMMUNITY_UPDATED_AT).toInstant(),
-                        record.get(COMMUNITY_TARGET_PATH),
-                        null));
+        CommunityFeedQuery.build(
+                query,
+                new CommunityFeedQuery.Params(
+                    animalCode,
+                    from,
+                    to,
+                    searchQuery,
+                    searchField,
+                    null,
+                    boardTypes,
+                    blockedAuthorIds,
+                    cursor == null
+                        ? null
+                        : new CommunityFeedQuery.Cursor(
+                            cursor.createdAt(), cursor.itemKind(), cursor.sourceId()),
+                    limit))
+            .fetch(CommunityFeed::toItem);
 
     boolean hasNext = fetched.size() > limit;
     List<Item> items = hasNext ? List.copyOf(fetched.subList(0, limit)) : List.copyOf(fetched);
