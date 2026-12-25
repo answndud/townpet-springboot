@@ -1,83 +1,36 @@
-# Notification delivery evidence
+# 알림을 빠뜨리지 않으면서 한 번만 저장하기
 
-## 선택
+댓글이 달리면 알림을 만든다. 두 작업을 한 트랜잭션에 넣으면 알림 저장이 실패할 때 댓글까지 사라진다. 나누면 댓글은 저장됐는데 알림이 빠질 수 있다.
 
-원거래와 알림 저장을 분리하고 Spring Modulith Event Publication Registry를 사용한다.
-listener는 at-least-once로 재전달될 수 있으므로 notification의 `event_id`를 database
-unique key로 둔다. consumer는 `INSERT ... ON CONFLICT (event_id) DO NOTHING`의 영향 행 수로
-신규 저장(1)과 중복 재전달(0)을 구분한다.
+## 1. 처리할 일을 DB에 남긴다
 
-모든 `DataIntegrityViolationException`을 duplicate로 삼던 구현은 제거했다. 제목 길이,
-FK, not-null 등 다른 무결성 오류는 예외로 남아 publication 실패와 재처리 신호가 된다.
+댓글과 함께 "알림을 만들어야 한다"는 기록을 같은 트랜잭션에서 저장한다(Spring Modulith의 이벤트 발행 기록). 알림은 그 뒤에 따로 만들고, 끝나면 완료로 표시한다. 중간에 서버가 꺼져도 완료되지 않은 기록이 남아 다시 처리할 수 있다.
 
-## 검증
+대신 같은 이벤트가 두 번 처리될 수 있다. 알림을 저장한 직후, 완료로 표시하기 전에 서버가 꺼지는 경우다.
+
+## 2. 두 번 와도 하나만 저장한다
+
+알림에 `event_id`를 넣고 unique 제약을 걸었다. `INSERT ... ON CONFLICT (event_id) DO NOTHING`은 새로 저장하면 1, 이미 있으면 0을 돌려준다.
+
+처음에는 저장 중 무결성 오류가 나면 모두 중복으로 보고 넘어갔다. 그러면 제목이 너무 길거나 받는 회원이 없는 진짜 오류도 성공으로 처리된다. 지금은 `event_id` 중복만 넘기고 나머지는 실패로 남긴다. (`V066`, `NotificationRepository`)
+
+## 3. 재시도는 3번까지만 한다
+
+`EventPublicationRecovery`가 일정 간격으로 완료되지 않은 이벤트를 다시 보낸다. 한 번에 보내는 수와 동시에 처리하는 수를 제한해, 장애 뒤에 밀린 일이 한꺼번에 몰리지 않게 했다.
+
+3번 실패하면 멈춘다. 예외만 보고 잠깐의 장애인지 영원히 안 될 일인지 구분할 수 없어서, 횟수로 끊고 운영자가 확인한다. 이런 이벤트는 `townpet.events.exhausted`로 따로 센다. 밀린 일 숫자에 섞으면 영영 줄지 않아 경보로 쓸 수 없다.
+
+## 확인한 것
+
+PostgreSQL을 쓰는 통합 테스트로 확인했다.
+
+- 같은 이벤트를 트랜잭션 8개에서 동시에 보내도 알림은 1개이고, 이벤트 8개는 모두 완료된다.
+- 받는 회원이 없어 실패한 이벤트는, 회원을 만들고 재시도하면 서버를 다시 켜지 않아도 완료된다.
+- 3번 실패한 이벤트는 다시 보내지 않고 `exhausted`에만 나타난다.
 
 ```bash
-./gradlew test --tests com.townpet.notification.NotificationEventHandlerTest
 ./gradlew integrationTest --tests com.townpet.notification.NotificationEventHandlerIntegrationTest
-./gradlew test --tests com.townpet.operations.EventPublicationRecoveryTest
 ./gradlew integrationTest --tests com.townpet.operations.EventPublicationRecoveryIntegrationTest
 ```
 
-통합 테스트는 다음을 PostgreSQL에서 확인한다.
-
-- 실제 `ApplicationEventPublisher` transaction 경로로 같은 `event_id`를 가진
-  publication을 순차 재전달해도 notification 행은 1개이고, 해당 event의
-  publication 2개가 각각 completion 된다.
-- 같은 `event_id`를 8개 transaction에서 동시에 publish해도 notification 행은
-  1개이고, 해당 event의 publication 8개가 각각 completion 된다.
-- transaction 안에서 실제 `ApplicationEventPublisher`로 발행한 event가
-  대상 event의 `event_publication.completion_date` 완료 상태로 수렴한다.
-- listener가 비동기이므로 대상 `event_id`의 notification 저장·publication 완료를
-  bounded polling 후 조회하며, 전체 event publication count를 사용하지 않는다.
-- listener 실패로 `FAILED`가 된 publication에 recipient를 복구한 뒤 서버 재시작 없이
-  recovery를 호출해 해당 publication이 완료되고 notification row가 1개로 남는다.
-  실패는 존재하지 않는 recipient FK로 재현하고, recipient를 복구한 뒤 같은
-  publication id의 status/completion/attempts를 확인한다.
-
-## Recovery 경계
-
-`EventPublicationRecovery`는 `TOWNPET_EVENT_RECOVERY_ENABLED=true`일 때 fixed-delay로
-동작한다. netcup env 예시는 이를 활성화한다. 최소 age, batch size, max in-flight를
-적용하고 `event_publication.completion_attempts`가 기본 3회 미만인 incomplete publication만
-재전달한다. 따라서 `FAILED`라는 status만으로 자동 재전달을 제외하지 않지만, 시도 상한을
-넘은 publication은 자동 재전달하지 않는다. backlog count와 oldest age metric도 상한을
-넘은 publication을 제외하며, `townpet.events.exhausted`와
-`townpet.events.exhausted_oldest_age_seconds`로 별도 관측한다. exhausted publication은
-원인 확인과 운영자 조치 대상이다. event payload·recipient·credential은 metric/log에
-노출하지 않는다.
-
-이 정책은 예외 종류를 자동으로 영구/일시 실패로 판정하지 않는다. 일시적 실패는 다음
-재전달에서 완료될 수 있고, 반복 실패는 3회 상한 뒤 운영자가 원인을 확인하고 별도 조치를
-취해야 한다. 실제 SMTP provider deliverability나 운영자 조치 시간은 이 테스트 범위가 아니다.
-
-`NotificationEventHandlerTest`의 repository 예외 테스트는 listener exception이 duplicate
-결과로 숨겨지지 않는다는 단위 경계를 확인한다. 실제 registry publication의 실패·재처리는
-`EventPublicationRecoveryIntegrationTest`가 PostgreSQL에서 별도로 확인한다.
-
-재시도 소진 경계는 별도 publication을 `completion_attempts >= maxAttempts`로 만든 뒤
-recovery를 호출해 검증한다. 해당 publication은 retryable backlog에 포함되지 않고
-exhausted count·oldest age에만 나타나며 자동 완료·notification 저장 없이 남는다.
-
-2026-09-09 targeted gate는 Testcontainers PostgreSQL에서 `EventPublicationRecoveryIntegrationTest`
-의 recipient 누락→`FAILED`→recipient 복구→동일 publication completion 흐름과
-`completion_attempts` 상한 도달 publication의 exhausted metric 분리 흐름을 통과했다.
-`EventPublicationRecoveryTest`는 max-attempts 초과 publication 제외와 recovery 중복 실행 skip도
-확인한다. 두 경로 모두 application restart 없이 같은 JVM/test context에서 completion을 확인한다.
-
-2026-09-09 release `e6f7233`에서 netcup Compose와 운영 env에 bounded recovery 설정 7개를
-주입했고, VPS `townpet-backend` container가 이를 수신한 상태로 healthy/readiness healthcheck를
-통과했다. 이는 recovery worker가 운영 환경에서 활성화된 evidence다. 실제 외부 SMTP 장애를
-운영 DB에서 유발해 복구한 결과나 provider deliverability를 의미하지는 않는다.
-
-## 근거
-
-- `src/main/java/com/townpet/notification/NotificationRepository.java`
-- `src/main/java/com/townpet/notification/NotificationEventHandler.java`
-- `src/main/java/com/townpet/operations/EventPublicationRecovery.java`
-- `src/main/resources/application.yml`
-- `deploy/netcup.env.example`
-- `src/main/resources/db/migration/V066__notification_dedup.sql`
-- `src/test/java/com/townpet/notification/NotificationEventHandlerIntegrationTest.java`
-- `src/test/java/com/townpet/operations/EventPublicationRecoveryTest.java`
-- `src/test/java/com/townpet/operations/EventPublicationRecoveryIntegrationTest.java`
+운영 서버에서도 재시도를 켜 두었다. 운영에서 일부러 장애를 내 본 적은 없고, 메일이 실제로 도착하는지는 이 테스트의 범위가 아니다.

@@ -1,53 +1,32 @@
-# Gathering concurrency evidence
+# 정원 3명 모임에 10명이 동시에 신청하면
 
-## 문제와 재현
+모임 신청은 "자리가 있는지 확인"하고 "참가자를 저장"하는 두 단계다. 여러 명이 동시에 신청하면 모두 자리가 있다고 읽은 뒤 저장해서 정원을 넘길 수 있다. 같은 사람이 버튼을 여러 번 눌러 두 번 신청되는 문제도 있다.
 
-정원 3명 모임에 서로 다른 10명의 회원이 동시에 참가하면, 요청이 정원을
-확인한 뒤 저장하는 순서가 엇갈려 정원 초과가 발생할 수 있다. 같은 회원이
-중복 신청하면 별도의 중복 행이 생길 수 있다.
+## 수정
 
-회귀 테스트는 두 상황을 분리한다.
+두 문제를 서로 다른 방법으로 막는다.
 
-- `GatheringControllerTest.concurrentJoinsNeverExceedCapacityOrDuplicateParticipant`
-  는 10명의 서로 다른 principal을 latch 뒤에 실행해 200 응답 3개, 409 응답
-  7개, 5xx 0개와 최종 participant 3명을 확인한다.
-- `GatheringControllerTest.concurrentDuplicateJoinsForSameMemberCreateOneParticipant`
-  는 같은 principal의 동시 10회 신청과 최종 DB 행 1개를 확인한다.
+| 지켜야 할 규칙 | 막는 방법 |
+|---|---|
+| 정원을 넘지 않는다 | 모임 행을 잠그고(`findForUpdate`) 인원을 센 뒤 저장한다. 같은 모임의 신청은 한 명씩 차례로 처리된다. |
+| 한 회원은 한 번만 참가한다 | `(gathering_id, member_id)` unique 제약(`V022`) |
 
-검증 명령:
+하나로 둘 다 막을 수는 없다. unique 제약은 서로 다른 회원 네 명이 들어오는 것을 막지 못한다. 행 잠금은 이 코드를 거치지 않고 저장하는 경로를 막지 못한다.
+
+## 결과
+
+`GatheringControllerTest`가 PostgreSQL에서 확인한다.
+
+- 서로 다른 회원 10명이 동시에 신청: 성공 3, 거절(409) 7, 서버 오류 0, 최종 참가자 3명
+- 같은 회원이 동시에 10번 신청: 저장된 참가 1건
 
 ```bash
 ./gradlew integrationTest --tests com.townpet.gathering.GatheringControllerTest
 ```
 
-## 선택과 역할 분리
+## 다른 방법과 대가
 
-`GatheringService.join`은 `GatheringRepository.findForUpdate`로 모임 부모 행을
-비관적 잠금한다. 따라서 같은 모임의 정원 확인과 participant insert가 한 번에
-직렬화되고, 정원이 차면 후속 요청은 409로 끝난다.
+- **참가자 수를 따로 저장하고 `UPDATE ... WHERE count < capacity`:** 잠금이 짧다. 대신 숫자와 실제 참가자 목록이 어긋나지 않게 관리해야 한다.
+- **version으로 충돌 감지:** 자리가 남아 있어도 동시에 누른 사람은 실패하므로 재시도 처리가 필요하다.
 
-`V022__gathering.sql`의
-`gathering_participant_uq (gathering_id, member_id)`는 같은 회원의 중복 행을
-막는 database-level invariant다. 애플리케이션의 사전 조회는 정상적인
-idempotent 응답을 만들고, unique constraint는 동시 실행에서도 최종 상태를
-보호한다.
-
-두 장치는 서로 대체하지 않는다. 부모 row lock은 정원이라는 aggregate-wide
-불변식을 보호하고, unique constraint는 한 회원의 membership 중복만 보호한다.
-
-## Trade-off와 한계
-
-목록 조회의 SQL statement 수에 대한 별도 수치(`N+1 → N` 등)는 현재 공개하지
-않는다. `GatheringService.list`는 모임 목록 후 participant count를
-`countByGatheringIdIn` 한 번으로 집계한다는 코드 근거만 기록하며, datasource 또는
-Hibernate statement-count 측정 artifact가 없는 상태에서 숫자 개선률을 주장하지
-않는다.
-
-- row lock은 같은 모임에 대한 참가 요청을 직렬화하므로 contention이 높으면
-  대기 시간이 늘어난다.
-- 조건부 `UPDATE ... WHERE participant_count < capacity`는 별도 counter 관리와
-  참가자 행 정합성 대사가 필요하다.
-- optimistic locking은 충돌 시 재시도·409 정책이 필요하며, 현재 제품의
-  작은 모임 참가 흐름에는 부모 row lock이 더 직접적인 선택이다.
-- 이 테스트는 애플리케이션 단일 인스턴스가 아니라 PostgreSQL의 실제 잠금·FK·
-  unique 동작을 사용하지만, 운영 트래픽의 최대 처리량을 주장하지 않는다.
+행 잠금은 같은 모임에 신청이 몰리면 줄을 서게 된다. 동네 모임 규모에서는 문제가 되지 않는다고 보고 가장 단순한 방법을 골랐다. 신청이 아주 많이 몰릴 때의 처리량은 재지 않았다.
