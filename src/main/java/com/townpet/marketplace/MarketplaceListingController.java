@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,9 +69,11 @@ class MarketplaceListingController {
   }
 
   @GetMapping("/{listingId}")
-  ListingResponse get(@PathVariable UUID listingId) {
+  ListingResponse get(
+      @PathVariable UUID listingId,
+      @CurrentMember(required = false) @Nullable UUID currentMemberId) {
     return listings
-        .find(listingId)
+        .find(listingId, currentMemberId)
         .map(MarketplaceListingController::toResponse)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }

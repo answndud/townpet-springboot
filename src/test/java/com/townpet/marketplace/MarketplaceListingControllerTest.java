@@ -171,6 +171,69 @@ class MarketplaceListingControllerTest {
         .andExpect(status().isBadRequest());
   }
 
+  @Test
+  void reservedListingStaysReadableAndFinishedListingIsOwnerOnly() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    Cookie other = login("demo-member-2@townpet.local");
+    String id =
+        new com.fasterxml.jackson.databind.ObjectMapper()
+            .readTree(
+                mockMvc
+                    .perform(
+                        post("/api/v1/marketplace/listings")
+                            .cookie(owner)
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(
+                                "{\"kind\":\"SELL\",\"title\":\"Cat tower\","
+                                    + "\"description\":\"Sturdy\",\"priceKrw\":9000}"))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .path("id")
+            .asText();
+
+    changeStatus(owner, id, "RESERVED", 0);
+    expectReadable(id, "RESERVED", owner);
+    expectReadable(id, "RESERVED", other);
+    mockMvc.perform(get("/api/v1/marketplace/listings/{id}", id)).andExpect(status().isOk());
+    mockMvc.perform(get("/marketplace/{id}", id)).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/v1/marketplace/listings").param("q", "Cat tower"))
+        .andExpect(jsonPath("$").isEmpty());
+
+    changeStatus(owner, id, "AVAILABLE", 1);
+    expectReadable(id, "AVAILABLE", owner);
+
+    changeStatus(owner, id, "COMPLETED", 2);
+    expectReadable(id, "COMPLETED", owner);
+    mockMvc
+        .perform(get("/api/v1/marketplace/listings/{id}", id).cookie(other))
+        .andExpect(status().isNotFound());
+    mockMvc.perform(get("/api/v1/marketplace/listings/{id}", id)).andExpect(status().isNotFound());
+    mockMvc.perform(get("/marketplace/{id}", id)).andExpect(status().isNotFound());
+  }
+
+  private void changeStatus(Cookie owner, String id, String nextStatus, long version)
+      throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/v1/marketplace/listings/{id}/status", id)
+                .cookie(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"" + nextStatus + "\",\"version\":" + version + "}"))
+        .andExpect(status().isOk());
+  }
+
+  private void expectReadable(String id, String expectedStatus, Cookie viewer) throws Exception {
+    mockMvc
+        .perform(get("/api/v1/marketplace/listings/{id}", id).cookie(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value(expectedStatus));
+  }
+
   private Cookie login(String email) throws Exception {
     MvcResult result =
         mockMvc

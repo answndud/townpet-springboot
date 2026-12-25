@@ -21,7 +21,7 @@ class MarketplaceSeoProvider implements PublicSeoProvider {
   @Override
   public Optional<SeoPage> find(UUID id) {
     return listings
-        .find(id)
+        .find(id, null)
         .map(
             listing ->
                 new SeoPage(
