@@ -181,9 +181,12 @@ class PublicationService implements PublicationModeration {
   @Override
   @Transactional
   public int setAuthorContentVisibility(UUID authorMemberId, boolean visible) {
-    PublicationLifecycle from = visible ? PublicationLifecycle.HIDDEN : PublicationLifecycle.ACTIVE;
-    PublicationLifecycle to = visible ? PublicationLifecycle.ACTIVE : PublicationLifecycle.HIDDEN;
-    return publications.updateLifecycleByAuthor(authorMemberId, from, to, java.time.Instant.now(clock));
+    java.time.Instant now = java.time.Instant.now(clock);
+    if (visible) {
+      return publications.restoreBulkHiddenByAuthor(authorMemberId, java.sql.Timestamp.from(now));
+    }
+    return publications.updateLifecycleByAuthor(
+        authorMemberId, PublicationLifecycle.ACTIVE, PublicationLifecycle.HIDDEN, now);
   }
 
   @Transactional
@@ -252,7 +255,13 @@ class PublicationService implements PublicationModeration {
       throw new PublicationOwnershipException();
     }
     requireCurrentVersion(publication, expectedVersion);
-    if (publications.countHidesWhileDeleted(publicationId) > 0) {
+    // A bulk hide skips deleted posts, so one that came after the deletion is checked here.
+    boolean hiddenInBulk =
+        publications
+            .findLastBulkAction(memberId, java.sql.Timestamp.from(publication.getUpdatedAt()))
+            .filter("HIDE_CONTENT"::equals)
+            .isPresent();
+    if (hiddenInBulk || publications.countHidesWhileDeleted(publicationId) > 0) {
       throw new PublicationStateConflictException();
     }
     publication.restore(java.time.Instant.now(clock));

@@ -72,13 +72,52 @@ class DeletedPublicationModerationTest {
   void anEarlierLiftedHideDoesNotStopTheAuthorFromRestoring() {
     UUID id = newPublication();
     setVisible(id, false);
-    // The bulk restore records no action for the individual publication.
-    service.setAuthorContentVisibility(AUTHOR, true);
+    setVisible(id, true);
     service.delete(AUTHOR, id, version(id));
 
     service.restore(AUTHOR, id, version(id));
 
     assertEquals(PublicationLifecycle.ACTIVE, find(id).getLifecycle());
+  }
+
+  @Test
+  void aBulkRestoreLeavesPostsThatWereHiddenOneByOne() {
+    UUID hiddenAlone = newPublication();
+    UUID hiddenInBulk = newPublication();
+    setVisible(hiddenAlone, false);
+    bulk(false);
+
+    bulk(true);
+
+    assertEquals(PublicationLifecycle.HIDDEN, find(hiddenAlone).getLifecycle());
+    assertEquals(PublicationLifecycle.ACTIVE, find(hiddenInBulk).getLifecycle());
+  }
+
+  @Test
+  void aBulkHideStopsTheAuthorFromRestoringAnAlreadyDeletedPostUntilItIsLifted() {
+    UUID id = newPublication();
+    service.delete(AUTHOR, id, version(id));
+    bulk(false);
+    assertThrows(
+        PublicationStateConflictException.class, () -> service.restore(AUTHOR, id, version(id)));
+
+    bulk(true);
+    service.restore(AUTHOR, id, version(id));
+
+    assertEquals(PublicationLifecycle.ACTIVE, find(id).getLifecycle());
+  }
+
+  /** Does what the member moderation endpoint does: changes the posts, then records the action. */
+  private void bulk(boolean visible) {
+    service.setAuthorContentVisibility(AUTHOR, visible);
+    jdbc.update(
+        "INSERT INTO moderation_action (id, actor_member_id, target_member_id, target_type,"
+            + " target_id, action) VALUES (?, ?, ?, 'MEMBER', ?, ?)",
+        UUID.randomUUID(),
+        MODERATOR,
+        AUTHOR,
+        AUTHOR,
+        visible ? "RESTORE_CONTENT" : "HIDE_CONTENT");
   }
 
   private UUID newPublication() {

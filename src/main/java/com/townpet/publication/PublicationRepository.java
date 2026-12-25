@@ -1,6 +1,7 @@
 package com.townpet.publication;
 
 import com.townpet.publication.api.ActivePublication;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -57,6 +58,32 @@ interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
               + " AND target_id = :id AND action = 'HIDE_DELETED'",
       nativeQuery = true)
   long countHidesWhileDeleted(@Param("id") UUID id);
+
+  /** The last bulk action on the author's posts since the given time, if any. */
+  @Query(
+      value =
+          "SELECT action FROM moderation_action WHERE target_type = 'MEMBER'"
+              + " AND target_id = :authorMemberId AND created_at >= :since"
+              + " AND action IN ('HIDE_CONTENT', 'RESTORE_CONTENT')"
+              + " ORDER BY created_at DESC LIMIT 1",
+      nativeQuery = true)
+  Optional<String> findLastBulkAction(
+      @Param("authorMemberId") UUID authorMemberId, @Param("since") Timestamp since);
+
+  /** Makes the author's hidden posts visible, except those a moderator hid one by one. */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          "UPDATE publication SET lifecycle = 'ACTIVE', updated_at = :changedAt,"
+              + " version = version + 1"
+              + " WHERE author_member_id = :authorMemberId AND lifecycle = 'HIDDEN'"
+              + " AND COALESCE((SELECT m.action FROM moderation_action m"
+              + " WHERE m.target_type = 'PUBLICATION' AND m.target_id = publication.id"
+              + " AND m.action IN ('HIDE', 'MAKE_VISIBLE')"
+              + " ORDER BY m.created_at DESC LIMIT 1), '') <> 'HIDE'",
+      nativeQuery = true)
+  int restoreBulkHiddenByAuthor(
+      @Param("authorMemberId") UUID authorMemberId, @Param("changedAt") Timestamp changedAt);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
