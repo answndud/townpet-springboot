@@ -143,6 +143,22 @@ tasks.named<Test>("integrationTest") {
     useJUnitPlatform {
         includeTags("integration")
     }
+    // CI splits the classes over several runners with -PintegrationShard=1/4. A shard leaves out
+    // the classes of the others, so a class this scan misses runs everywhere instead of nowhere.
+    providers.gradleProperty("integrationShard").orNull?.let { shard ->
+        val (index, count) = shard.split("/").map(String::toInt)
+        require(index in 1..count) { "integrationShard must look like 1/4" }
+        val sources = file("src/test/java")
+        val classes = sources.walk()
+            .filter { it.extension == "java" && it.readText().contains("@Tag(\"integration\")") }
+            .map { it.relativeTo(sources).path.removeSuffix(".java").replace(File.separatorChar, '.') }
+            .sorted()
+            .toList()
+        filter {
+            classes.filterIndexed { position, _ -> position % count != index - 1 }
+                .forEach { excludeTestsMatching(it) }
+        }
+    }
 }
 tasks.named<Test>("modulithTest") {
     filter {

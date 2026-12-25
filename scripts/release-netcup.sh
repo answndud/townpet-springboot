@@ -45,16 +45,19 @@ origin_sha="$(git rev-parse "origin/$BRANCH")"
   exit 1
 }
 
-ci_run_id="$(gh run list \
+# CI skips a push that changes only documents, so the newest run may be for an earlier commit.
+read -r ci_run_id ci_sha <<<"$(gh run list \
   --repo "$REPO" \
   --workflow ci.yml \
   --branch "$BRANCH" \
-  --commit "$head_sha" \
   --event push \
   --status success \
   --limit 1 \
-  --json databaseId \
-  --jq '.[0].databaseId // empty')"
+  --json databaseId,headSha \
+  --jq '.[0] // empty | "\(.databaseId) \(.headSha)"')"
+if [[ -n "$ci_sha" ]] && ! git diff --quiet "$ci_sha" "$head_sha" -- . ':!*.md' ':!portfolio'; then
+  ci_run_id=""
+fi
 
 [[ "$ci_run_id" =~ ^[0-9]+$ ]] || {
   echo "no successful main CI run is available for $head_sha; wait for CI before release" >&2

@@ -14,14 +14,18 @@ on:
     outputs:
       backend_digest:
         description: Digest of the tested backend image
-        value: ${{ jobs.publish_images.outputs.backend_digest }}
+        value: ${{ jobs.package.outputs.backend_digest }}
       web_digest:
         description: Digest of the tested frontend image
-        value: ${{ jobs.publish_images.outputs.web_digest }}
+        value: ${{ jobs.package.outputs.web_digest }}
+  # No test or image reads the documents, so a change to them alone starts nothing.
+  # To release after such a push, use the last run before it.
   pull_request:
     branches: [main]
+    paths-ignore: ['**/*.md', 'portfolio/**']
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', 'portfolio/**']
   workflow_dispatch:
     inputs:
       deep_checks:
@@ -37,9 +41,73 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PUBLISH: ${{ inputs.publish_images == true || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+
 jobs:
+  # A successful run leaves an artifact named after the content it tested. The same content is
+  # not tested again, for example when a tested pull request is merged. A manual run tests all.
+  plan:
+    name: Find untested content
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      backend_key: ${{ steps.plan.outputs.backend_key }}
+      frontend_key: ${{ steps.plan.outputs.frontend_key }}
+      images_key: ${{ steps.plan.outputs.images_key }}
+      backend: ${{ steps.plan.outputs.backend }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+      package: ${{ steps.plan.outputs.package }}
+      images_run: ${{ steps.plan.outputs.images_run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compare with earlier successful runs
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          key() { sha256sum | cut -c1-40; }
+          # Anything not listed here counts as code, so a new folder is tested by default.
+          not_code=(':!*.md' ':!portfolio' ':!loadtest' ':!scripts' ':!deploy' ':!.github')
+          workflow="$(git ls-files -s -- .github/workflows/ci.yml)"
+          backend_key="tested-backend-$({ echo "$workflow"; git ls-files -s -- . "${not_code[@]}" ':!frontend'; } | key)"
+          frontend_key="tested-frontend-$({ echo "$workflow"; git ls-files -s -- frontend; } | key)"
+          images_key="built-images-$({ echo "$workflow"; git ls-files -s -- . "${not_code[@]}"; git ls-files -s -- deploy/Dockerfile.backend deploy/Dockerfile.frontend.release deploy/nginx.conf.template deploy/frontend-assets.sh; } | key)"
+
+          # Prints the id of the run that left the artifact, or nothing. A failed lookup prints
+          # nothing, so the work is done again. A fork can choose any artifact name, so only
+          # runs from this repository's own branches count.
+          earlier_run() {
+            [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] || return 0
+            local id
+            if id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" --jq "
+                [.artifacts[] | select(.expired == false) | .workflow_run
+                  | select(.head_repository_id == .repository_id) $2 | .id][0] // empty")" \
+                && [[ "$id" =~ ^[0-9]+$ ]]; then
+              echo "$id"
+            fi
+          }
+
+          backend=run frontend=run package=run images_run=
+          [[ -z "$(earlier_run "$backend_key" '')" ]] || backend=skip
+          [[ -z "$(earlier_run "$frontend_key" '')" ]] || frontend=skip
+          if [[ "$PUBLISH" == true ]]; then
+            images_run="$(earlier_run "$images_key" '| select(.head_branch == "main")')"
+            [[ -z "$images_run" ]] || package=skip
+          elif [[ "$backend $frontend" == 'skip skip' ]]; then
+            package=skip
+          fi
+          for name in backend_key frontend_key images_key backend frontend package images_run; do
+            echo "$name=${!name}" | tee -a "$GITHUB_OUTPUT"
+          done
+
   backend:
-    name: Backend
+    name: Backend unit
+    needs: plan
+    if: needs.plan.outputs.backend == 'run'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -48,19 +116,32 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - name: Run compact deployment gate and build once
-        run: ./gradlew releaseCheck bootJar --configuration-cache --no-daemon --parallel
-      - name: Upload tested backend artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - run: ./gradlew test --no-daemon --parallel
+
+  integration:
+    name: Backend integration
+    needs: plan
+    if: needs.plan.outputs.backend == 'run'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
-          name: townpet-backend-jar
-          path: build/libs/*.jar
-          if-no-files-found: error
-          retention-days: 1
+          distribution: temurin
+          java-version: '25'
+      # Only the unit job saves the cache; four more copies would cost time and space.
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: true
+      - run: ./gradlew integrationTest -PintegrationShard=${{ matrix.shard }} --no-daemon --parallel
 
   frontend:
     name: Frontend
+    needs: plan
+    if: needs.plan.outputs.frontend == 'run'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -79,14 +160,6 @@ jobs:
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm test
-      - run: corepack pnpm build
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: townpet-frontend-dist
-          path: frontend/dist
-          if-no-files-found: error
-          retention-days: 1
 
   repository-security:
     name: Repository security policy
@@ -125,7 +198,7 @@ jobs:
   browser-smoke:
     name: Browser smoke (manual)
     if: github.event_name == 'workflow_dispatch' && inputs.deep_checks == true
-    needs: [backend, frontend]
+    needs: [backend, integration, frontend, package]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -154,7 +227,7 @@ jobs:
   live-publication-e2e:
     name: Live publication E2E
     if: github.event_name == 'workflow_dispatch' && inputs.deep_checks == true
-    needs: [backend, frontend, repository-security]
+    needs: [backend, integration, frontend, package, repository-security]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -196,10 +269,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  publish_images:
-    name: Publish tested images
-    if: inputs.publish_images == true || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [backend, frontend, repository-security]
+  # Runs beside the tests to save time. The images cannot be released until the record job,
+  # which waits for every test, writes their digests into the promotion manifest.
+  package:
+    name: Production build
+    needs: plan
+    if: needs.plan.outputs.package == 'run'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -210,26 +285,56 @@ jobs:
       web_digest: ${{ steps.web-build.outputs.digest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: true
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.12.4
+          run_install: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: corepack enable
+      - name: Build the backend and the frontend
+        run: |
+          set -euo pipefail
+          ./gradlew bootJar --no-daemon &
+          backend=$!
+          (cd frontend && corepack pnpm install --frozen-lockfile && corepack pnpm build)
+          wait "$backend"
+          mkdir -p release-artifacts
+          cp build/libs/*.jar release-artifacts/
+          cp -R frontend/dist release-artifacts/frontend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: townpet-frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 1
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: env.PUBLISH == 'true'
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        if: env.PUBLISH == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: townpet-backend-jar
-          path: release-artifacts
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: townpet-frontend-dist
-          path: release-artifacts/frontend
       - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        if: env.PUBLISH == 'true'
         id: backend-meta
         with:
           images: ghcr.io/${{ github.repository_owner }}/townpet-backend
           tags: type=sha,format=long
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        if: env.PUBLISH == 'true'
         id: backend-build
         with:
           context: .
@@ -241,11 +346,13 @@ jobs:
           provenance: true
           sbom: true
       - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        if: env.PUBLISH == 'true'
         id: web-meta
         with:
           images: ghcr.io/${{ github.repository_owner }}/townpet-web
           tags: type=sha,format=long
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        if: env.PUBLISH == 'true'
         id: web-build
         with:
           context: .
@@ -257,6 +364,7 @@ jobs:
           provenance: true
           sbom: true
       - name: Smoke the exact published frontend image
+        if: env.PUBLISH == 'true'
         env:
           WEB_DIGEST: ${{ steps.web-build.outputs.digest }}
         run: |
@@ -282,22 +390,65 @@ jobs:
           entry_js="$(docker exec townpet-web-smoke sh -c 'cd /srv/assets && ls index-*.js | head -n 1')"
           check_asset "$entry_js" 200 "public, max-age=31536000, immutable"
           check_asset missing-00000000.js 404 "no-store"
+
+  record:
+    name: Record the result
+    needs: [plan, backend, integration, frontend, repository-security, package]
+    # A skipped job is fine here: its content passed before.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
       - name: Record promotion manifest
+        if: env.PUBLISH == 'true'
         env:
-          BACKEND_DIGEST: ${{ steps.backend-build.outputs.digest }}
-          WEB_DIGEST: ${{ steps.web-build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+          IMAGES_RUN: ${{ needs.plan.outputs.images_run }}
+          BACKEND_DIGEST: ${{ needs.package.outputs.backend_digest }}
+          WEB_DIGEST: ${{ needs.package.outputs.web_digest }}
         run: |
-          test -n "$BACKEND_DIGEST"
-          test -n "$WEB_DIGEST"
+          set -euo pipefail
           mkdir -p release-images
-          {
-            printf 'backend_image=ghcr.io/%s/townpet-backend@%s\n' "$GITHUB_REPOSITORY_OWNER" "$BACKEND_DIGEST"
-            printf 'web_image=ghcr.io/%s/townpet-web@%s\n' "$GITHUB_REPOSITORY_OWNER" "$WEB_DIGEST"
-            printf 'source_sha=%s\n' "$GITHUB_SHA"
-          } > release-images/images.env
+          if [[ -n "$IMAGES_RUN" ]]; then
+            gh run download "$IMAGES_RUN" --repo "$GITHUB_REPOSITORY" \
+              --name townpet-release-images --dir earlier
+            grep -E '^(backend|web)_image=' earlier/images.env > release-images/images.env
+          else
+            test -n "$BACKEND_DIGEST"
+            test -n "$WEB_DIGEST"
+            {
+              printf 'backend_image=ghcr.io/%s/townpet-backend@%s\n' "$GITHUB_REPOSITORY_OWNER" "$BACKEND_DIGEST"
+              printf 'web_image=ghcr.io/%s/townpet-web@%s\n' "$GITHUB_REPOSITORY_OWNER" "$WEB_DIGEST"
+            } > release-images/images.env
+          fi
+          test "$(wc -l < release-images/images.env)" -eq 2
+          printf 'source_sha=%s\n' "$GITHUB_SHA" >> release-images/images.env
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: env.PUBLISH == 'true'
         with:
           name: townpet-release-images
           path: release-images/images.env
           if-no-files-found: error
           retention-days: 30
+      - run: echo "$GITHUB_RUN_ID" > passed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: needs.backend.result == 'success' && needs.integration.result == 'success'
+        with:
+          name: ${{ needs.plan.outputs.backend_key }}
+          path: passed
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: needs.frontend.result == 'success'
+        with:
+          name: ${{ needs.plan.outputs.frontend_key }}
+          path: passed
+          retention-days: 30
+      # Images are rebuilt after a week so that their system packages stay current.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: env.PUBLISH == 'true' && needs.package.result == 'success'
+        with:
+          name: ${{ needs.plan.outputs.images_key }}
+          path: passed
+          retention-days: 7
