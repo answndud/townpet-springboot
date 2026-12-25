@@ -74,7 +74,7 @@ class BoardController {
                   : Set.of(COMMON_BOARD_TYPES.get(normalizedBoard)));
       FeedItemDetails.Lookup lookup = details.load(page.items());
       return new FeedController.FeedResponse(
-          page.items().stream().map(item -> toResponse(item, lookup)).toList(),
+          page.items().stream().map(item -> FeedController.toResponse(item, null, lookup)).toList(),
           new FeedController.PageInfo(page.nextCursor(), page.hasNext()));
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid common board request");
@@ -87,28 +87,5 @@ class BoardController {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown common board");
     }
     return code;
-  }
-
-  private static FeedController.FeedItemResponse toResponse(
-      CommunityFeed.Item item, FeedItemDetails.Lookup lookup) {
-    return new FeedController.FeedItemResponse(
-        item.sourceId(),
-        item.itemKind(),
-        item.itemType(),
-        item.title(),
-        item.summary(),
-        item.authorId(),
-        lookup.nickname(item),
-        item.neighborhoodId(),
-        null,
-        item.status(),
-        item.status(),
-        item.createdAt(),
-        item.updatedAt(),
-        0L,
-        item.targetPath(),
-        lookup.likes(item),
-        lookup.comments(item),
-        lookup.views(item));
   }
 }

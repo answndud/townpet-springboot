@@ -86,15 +86,17 @@ class FeedController {
               parseTypes(type));
       FeedItemDetails.Lookup lookup = details.load(page.items());
       return new FeedResponse(
-          page.items().stream().map(item -> toResponse(item, lookup)).toList(),
+          page.items().stream().map(item -> toResponse(item, item.animalInterestCode(), lookup)).toList(),
           new PageInfo(page.nextCursor(), page.hasNext()));
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
     }
   }
 
-  private static FeedItemResponse toResponse(
-      CommunityFeed.Item item, FeedItemDetails.Lookup lookup) {
+  static FeedItemResponse toResponse(
+      CommunityFeed.Item item,
+      @Nullable String animalInterestCode,
+      FeedItemDetails.Lookup lookup) {
     return new FeedItemResponse(
         item.sourceId(),
         item.itemKind(),
@@ -104,7 +106,7 @@ class FeedController {
         item.authorId(),
         lookup.nickname(item),
         item.neighborhoodId(),
-        item.animalInterestCode(),
+        animalInterestCode,
         item.status(),
         item.status(),
         item.createdAt(),
