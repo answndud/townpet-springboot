@@ -63,8 +63,9 @@ class CareApplicationService {
     if (!request.getStartsAt().isAfter(Instant.now(clock))) {
       throw new CareStateConflictException("Request has expired");
     }
-    if (status != CareApplicationStatus.ACCEPTED && status != CareApplicationStatus.DECLINED) {
-      throw new CareStateConflictException("Only ACCEPTED or DECLINED is allowed");
+    // Accepting also creates the assignment, so it only goes through CareAssignmentService.accept.
+    if (status != CareApplicationStatus.DECLINED) {
+      throw new CareStateConflictException("Only DECLINED is allowed");
     }
     CareApplicationEntity application =
         applications

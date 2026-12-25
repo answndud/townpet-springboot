@@ -7,11 +7,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.townpet.support.PostgresTestContainer;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.Objects;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,6 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -286,6 +292,7 @@ class CareControllerTest {
             .path("version")
             .asLong();
     org.assertj.core.api.Assertions.assertThat(completedVersion).isGreaterThan(inProgressVersion);
+    expectRequestStatus(requestId, "MATCHED");
 
     mockMvc
         .perform(
@@ -296,6 +303,116 @@ class CareControllerTest {
                 .content("{\"body\":\"안전하게 완료했습니다\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.body").value("안전하게 완료했습니다"));
+  }
+
+  @Test
+  void acceptingThroughTheDecisionEndpointIsRejectedAndTheRealAcceptStillWorks() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    String requestId = createRequest(owner);
+    JsonNode application = applyTo(requestId, login("demo-member-2@townpet.local"));
+
+    mockMvc
+        .perform(
+            patch(
+                    "/api/v1/care/requests/{requestId}/applications/{applicationId}",
+                    requestId,
+                    application.path("id").asText())
+                .cookie(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"status\":\"ACCEPTED\",\"version\":" + application.path("version") + "}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CARE_STATE_CONFLICT"));
+
+    accept(owner, requestId, application);
+    expectRequestStatus(requestId, "MATCHED");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "CANCELLED_BY_REQUESTER, demo-member-1@townpet.local",
+    "CANCELLED_BY_CAREGIVER, demo-member-2@townpet.local",
+    "ABORTED, demo-member-2@townpet.local"
+  })
+  void endingAnAssignmentEarlyCancelsItsRequest(String next, String actor) throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    String requestId = createRequest(owner);
+    JsonNode application = applyTo(requestId, login("demo-member-2@townpet.local"));
+    JsonNode assignment = accept(owner, requestId, application);
+
+    mockMvc
+        .perform(
+            patch("/api/v1/care/assignments/{id}/status", assignment.path("id").asText())
+                .cookie(login(actor))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"status\":\"" + next + "\",\"version\":" + assignment.path("version") + "}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value(next));
+
+    expectRequestStatus(requestId, "CANCELLED");
+    createRequest(owner);
+  }
+
+  private String createRequest(Cookie owner) throws Exception {
+    Instant start = Instant.now().plusSeconds(86400);
+    return json(
+            mockMvc
+                .perform(
+                    post("/api/v1/care/requests")
+                        .cookie(owner)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"title\":\"산책 돌봄\",\"description\":\"저녁 산책\","
+                                + "\"location\":\"마포구\",\"startsAt\":\""
+                                + start
+                                + "\",\"endsAt\":\""
+                                + start.plusSeconds(3600)
+                                + "\"}"))
+                .andExpect(status().isCreated()))
+        .path("id")
+        .asText();
+  }
+
+  private JsonNode applyTo(String requestId, Cookie caregiver) throws Exception {
+    return json(
+        mockMvc
+            .perform(
+                post("/api/v1/care/requests/{requestId}/applications", requestId)
+                    .cookie(caregiver)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"message\":\"도와드릴게요\"}"))
+            .andExpect(status().isCreated()));
+  }
+
+  private JsonNode accept(Cookie owner, String requestId, JsonNode application) throws Exception {
+    return json(
+        mockMvc
+            .perform(
+                post(
+                        "/api/v1/care/requests/{requestId}/applications/{applicationId}/accept",
+                        requestId,
+                        application.path("id").asText())
+                    .cookie(owner)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"version\":" + application.path("version") + "}"))
+            .andExpect(status().isOk()));
+  }
+
+  private void expectRequestStatus(String requestId, String expected) throws Exception {
+    mockMvc
+        .perform(get("/api/v1/care/requests/{id}", requestId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value(expected));
+  }
+
+  private static JsonNode json(ResultActions result) throws Exception {
+    return new ObjectMapper().readTree(result.andReturn().getResponse().getContentAsString());
   }
 
   private Cookie login(String email) throws Exception {

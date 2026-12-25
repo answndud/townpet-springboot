@@ -27,7 +27,7 @@ export function CareDetailPage() {
       : Promise.resolve(null),
     [request, member?.id, member?.role],
   );
-  // Accepting an applicant creates the assignment and marks the request MATCHED together, and MATCHED is final.
+  // An active or completed assignment keeps the request MATCHED; ending it early makes the request CANCELLED.
   const { data: assignment } = useAbortableRequest<CareAssignment | null>(
     (signal) => request?.status === "MATCHED" && member?.role === "MEMBER"
       ? careApi.assignment(request.id, signal).catch(() => null)

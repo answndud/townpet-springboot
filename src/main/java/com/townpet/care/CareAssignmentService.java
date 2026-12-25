@@ -76,7 +76,14 @@ class CareAssignmentService {
         && !request.getRequesterMemberId().equals(actor)) throw new CareAccessDeniedException();
     if (status == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
         && !assignment.getCaregiverMemberId().equals(actor)) throw new CareAccessDeniedException();
-    assignment.transition(status, Instant.now(clock));
+    Instant now = Instant.now(clock);
+    assignment.transition(status, now);
+    if (status == CareAssignmentStatus.CANCELLED_BY_REQUESTER
+        || status == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
+        || status == CareAssignmentStatus.ABORTED) {
+      request.cancelMatched(now);
+      requests.save(request);
+    }
     return assignments.saveAndFlush(assignment);
   }
 

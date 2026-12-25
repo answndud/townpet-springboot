@@ -75,6 +75,14 @@ class CareRequestEntity {
     updatedAt = now;
   }
 
+  /** The assignment ended early, so a matched request closes with it. */
+  void cancelMatched(Instant now) {
+    if (status != CareRequestStatus.MATCHED)
+      throw new CareStateConflictException("Care request is not matched");
+    status = CareRequestStatus.CANCELLED;
+    updatedAt = now;
+  }
+
   void markMatched(Instant now) {
     if (status != CareRequestStatus.OPEN)
       throw new CareStateConflictException("Care request is not open");
