@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ApiError, STORED_CURSORS_PREFIX } from "../api/client";
 
 export type CursorPage<T> = {
   items: T[];
@@ -14,6 +15,28 @@ type CursorCache<T> = {
   pages: Map<number, CursorPage<T>>;
   cursors: Map<number, string | null>;
 };
+
+/** Remembers where each page starts for this tab, so that opening page 50 again takes one request. */
+function readCursors(queryKey: string): [number, string][] {
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(STORED_CURSORS_PREFIX + queryKey) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((entry) => Array.isArray(entry) && typeof entry[0] === "number" && typeof entry[1] === "string") as [number, string][] : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCursors(queryKey: string, cursors: Map<number, string | null>) {
+  try {
+    sessionStorage.setItem(STORED_CURSORS_PREFIX + queryKey, JSON.stringify([...cursors].filter(([, cursor]) => cursor)));
+  } catch {
+    // Without storage the pages are walked from the start again.
+  }
+}
+
+function firstPageCursor(): [number, string | null] {
+  return [1, null];
+}
 
 type CursorPaginationOptions<T> = {
   enabled?: boolean;
@@ -54,7 +77,7 @@ export function useCursorPagination<T>({ enabled = true, page, pageSize, queryKe
     const controller = new AbortController();
     const cache: CursorCache<T> = caches.current.get(queryKey) ?? {
       pages: new Map<number, CursorPage<T>>(),
-      cursors: new Map<number, string | null>([[1, null]]),
+      cursors: new Map<number, string | null>([firstPageCursor(), ...readCursors(queryKey)]),
     };
     caches.current.set(queryKey, cache);
     const targetPage = Math.max(1, page);
@@ -69,8 +92,8 @@ export function useCursorPagination<T>({ enabled = true, page, pageSize, queryKe
     void (async () => {
       try {
         let startPage = 1;
-        for (const knownPage of cache.pages.keys()) {
-          if (knownPage < targetPage && knownPage > startPage) startPage = knownPage;
+        for (const [knownPage, knownCursor] of cache.cursors) {
+          if (knownCursor && knownPage <= targetPage && knownPage > startPage) startPage = knownPage;
         }
         let cursor = cache.cursors.get(startPage) ?? null;
         let currentPage: CursorPage<T> | null = null;
@@ -80,10 +103,23 @@ export function useCursorPagination<T>({ enabled = true, page, pageSize, queryKe
             cursor = cache.cursors.get(requestedPage + 1) ?? null;
             continue;
           }
-          const response = await fetchPageRef.current(cursor ?? undefined, controller.signal);
+          let response: CursorPageResponse<T>;
+          try {
+            response = await fetchPageRef.current(cursor ?? undefined, controller.signal);
+          } catch (error) {
+            // The server no longer accepts a remembered cursor: forget them and walk from the start.
+            if (!(error instanceof ApiError && error.status === 400 && cursor && requestedPage === startPage)) throw error;
+            cache.cursors = new Map([firstPageCursor()]);
+            cache.pages.clear();
+            cursor = null;
+            startPage = 1;
+            requestedPage = 0;
+            continue;
+          }
           currentPage = normalizePage(response);
           cache.pages.set(requestedPage, currentPage);
           cache.cursors.set(requestedPage + 1, currentPage.page.nextCursor);
+          writeCursors(queryKey, cache.cursors);
           cursor = currentPage.page.nextCursor;
           if (!currentPage.page.hasNext && requestedPage < targetPage) break;
         }

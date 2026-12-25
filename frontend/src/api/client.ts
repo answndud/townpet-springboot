@@ -290,6 +290,33 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     .split("; ")
     .find((cookie) => cookie.startsWith("XSRF-TOKEN="))
     ?.split("=")[1];
+  const deadline = method === "GET" ? withDeadline(init?.signal) : null;
+  try {
+    return await sendRequest<T>(path, deadline ? { ...init, signal: deadline.signal } : init, method, csrf, startedAt);
+  } finally {
+    deadline?.clear();
+  }
+}
+
+const GET_TIMEOUT_MS = 15_000;
+
+/** A stalled read ends as an error the page can show; writes are never cut off half way. */
+function withDeadline(callerSignal?: AbortSignal | null) {
+  const controller = new AbortController();
+  const abort = () => controller.abort(callerSignal?.reason);
+  if (callerSignal?.aborted) abort();
+  callerSignal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => controller.abort(new DOMException("The request timed out.", "TimeoutError")), GET_TIMEOUT_MS);
+  return {
+    signal: controller.signal,
+    clear() {
+      clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", abort);
+    },
+  };
+}
+
+async function sendRequest<T>(path: string, init: RequestInit | undefined, method: string, csrf: string | undefined, startedAt: number): Promise<T> {
   const response = await fetch(path, {
     credentials: "include",
     ...init,
@@ -386,10 +413,30 @@ function invalidateCachedGets(prefix: string) {
   }
 }
 
+const FEED_TTL_MS = 30_000;
+
+function feedPage<T>(path: string, signal?: AbortSignal) {
+  return cachedGet<T>(`feed:${path}`, path, signal, FEED_TTL_MS);
+}
+
+export const STORED_CURSORS_PREFIX = "townpet:cursors:";
+
+function forgetStoredCursors() {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(STORED_CURSORS_PREFIX)) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Storage can be unavailable; then nothing was stored either.
+  }
+}
+
 /** Drops viewer-dependent responses so the next account never sees the previous one's data. */
 function notifyAuthChange() {
   invalidateCachedGets("member:");
   invalidateCachedGets("publication:");
+  invalidateCachedGets("feed:");
+  forgetStoredCursors();
   window.dispatchEvent(new Event("townpet:auth-change"));
 }
 
@@ -413,15 +460,20 @@ export function getCsrfToken(): Promise<string> {
   return csrfRequest;
 }
 
+const LIST_NEUTRAL_WRITES = /\/(view|share|log|web-vitals)$/;
+
 export async function apiMutate<T>(path: string, init: RequestInit): Promise<T> {
   const csrfToken = await getCsrfToken();
-  return apiFetch<T>(path, {
+  const result = await apiFetch<T>(path, {
     ...init,
     headers: {
       ...(init.headers ?? {}),
       "X-XSRF-TOKEN": csrfToken,
     },
   });
+  // Most writes can change a list. Opening a post cannot, and must keep the list for "back".
+  if (!LIST_NEUTRAL_WRITES.test(path)) invalidateCachedGets("feed:");
+  return result;
 }
 
 function currentMember(signal?: AbortSignal) {
@@ -783,7 +835,7 @@ export const publicationApi = {
     if (to) search.set("to", to);
     if (animalInterestCodes) search.set("animals", animalInterestCodes.join(","));
     if (type) search.set("type", type);
-    return apiFetch<FeedPageResponse>(`/api/v1/discovery?${search}`, { signal }).then(normalizeFeedPage);
+    return feedPage<FeedPageResponse>(`/api/v1/discovery?${search}`, signal).then(normalizeFeedPage);
   },
   popular({ limit = 20, cursor, signal, query, searchField = "ALL" }: {
     limit?: number;
@@ -796,7 +848,7 @@ export const publicationApi = {
     if (cursor) search.set("cursor", cursor);
     if (query) search.set("query", query);
     if (searchField !== "ALL") search.set("searchField", searchField);
-    return apiFetch<PopularFeedPageResponse>(`/api/v1/discovery/popular?${search}`, { signal }).then(normalizePopularFeedPage);
+    return feedPage<PopularFeedPageResponse>(`/api/v1/discovery/popular?${search}`, signal).then(normalizePopularFeedPage);
   },
 };
 
@@ -821,9 +873,9 @@ export const communityApi = {
     if (options.query) search.set("query", options.query);
     if (options.searchField && options.searchField !== "ALL") search.set("searchField", options.searchField);
     if (options.sort === "POPULAR") search.set("sort", options.sort);
-    return apiFetch<CommunityFeedPage & FeedPageResponse>(
+    return feedPage<CommunityFeedPage & FeedPageResponse>(
       `/api/v1/communities/${encodeURIComponent(animalCode)}/feed?${search}`,
-      { signal: options.signal },
+      options.signal,
     ).then((response) => ({
       ...normalizeFeedPage(response),
       animalCode: response?.animalCode ?? animalCode,
@@ -849,9 +901,9 @@ export const commonBoardApi = {
     if (options.cursor) search.set("cursor", options.cursor);
     if (options.query) search.set("query", options.query);
     if (options.searchField && options.searchField !== "ALL") search.set("searchField", options.searchField);
-    return apiFetch<FeedPageResponse>(
+    return feedPage<FeedPageResponse>(
       `/api/v1/boards/${encodeURIComponent(board)}/feed?${search}`,
-      { signal: options.signal },
+      options.signal,
     ).then(normalizeFeedPage);
   },
 };
