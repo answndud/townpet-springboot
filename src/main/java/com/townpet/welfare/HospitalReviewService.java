@@ -1,6 +1,7 @@
 package com.townpet.welfare;
 
 import com.townpet.common.UuidV7;
+import com.townpet.welfare.api.HospitalReviewDirectory;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
@@ -9,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class HospitalReviewService {
+class HospitalReviewService implements HospitalReviewDirectory {
   private static final int PUBLIC_LIMIT = 100;
   private final JdbcTemplate jdbc;
 
@@ -33,6 +34,14 @@ class HospitalReviewService {
     Object[] limited = java.util.Arrays.copyOf(args, args.length + 1);
     limited[args.length] = PUBLIC_LIMIT;
     return limited;
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public boolean exists(UUID reviewId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM hospital_review WHERE id = ?)", Boolean.class, reviewId));
   }
 
   @Transactional(readOnly = true)

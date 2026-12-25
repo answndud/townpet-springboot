@@ -16,6 +16,9 @@ public interface PublicationAccess {
   /** Finds an active publication, whether it was written by a member or a guest. */
   Optional<ActivePublication> findActive(UUID publicationId);
 
+  /** As {@link #findActive}, and keeps others from changing it until the transaction ends. */
+  Optional<ActivePublication> lockActive(UUID publicationId);
+
   /**
    * Finds the publications the viewer may read, in the order of the given ids. Publications that
    * are not active, or whose member author the viewer has blocked, are left out.

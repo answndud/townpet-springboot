@@ -2,6 +2,7 @@ package com.townpet.media;
 
 import com.townpet.common.DomainProblemException;
 import com.townpet.media.api.MediaOperations;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
 import java.sql.Timestamp;
@@ -25,6 +26,7 @@ class MediaService implements MediaOperations {
   private final UploadAssetRepository assets;
   private final PublicationAccess publications;
   private final BlockDirectory blocks;
+  private final MemberDirectory members;
   private final ObjectStoragePort storage;
   private final Clock clock;
   private final JdbcTemplate jdbc;
@@ -33,12 +35,14 @@ class MediaService implements MediaOperations {
       UploadAssetRepository assets,
       PublicationAccess publications,
       BlockDirectory blocks,
+      MemberDirectory members,
       ObjectStoragePort storage,
       JdbcTemplate jdbc,
       Clock clock) {
     this.assets = assets;
     this.publications = publications;
     this.blocks = blocks;
+    this.members = members;
     this.storage = storage;
     this.jdbc = jdbc;
     this.clock = clock;
@@ -193,12 +197,10 @@ class MediaService implements MediaOperations {
     UploadAssetEntity asset = ownedAsset(ownerMemberId, assetId);
     UUID authorId =
         publications
-            .findActive(publicationId)
+            .lockActive(publicationId)
             .orElseThrow(MediaPublicationNotFoundException::new)
             .authorMemberId();
     if (authorId == null || !authorId.equals(ownerMemberId)) throw new MediaOwnershipException();
-    jdbc.queryForObject(
-        "SELECT id FROM publication WHERE id = ? FOR UPDATE", UUID.class, publicationId);
     Integer attachmentCount =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM upload_asset WHERE publication_id = ? AND status = 'ATTACHED'",
@@ -216,8 +218,7 @@ class MediaService implements MediaOperations {
   }
 
   private void reserveUploadQuota(UUID ownerMemberId, long byteSize, Instant now) {
-    jdbc.queryForObject(
-        "SELECT id FROM member_account WHERE id = ? FOR UPDATE", UUID.class, ownerMemberId);
+    members.lock(ownerMemberId);
     Instant dayStart =
         LocalDate.ofInstant(now, ZoneOffset.UTC).atStartOfDay().toInstant(ZoneOffset.UTC);
     Integer uploadsToday =

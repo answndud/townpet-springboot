@@ -2,6 +2,7 @@ package com.townpet.operations;
 
 import com.townpet.common.MemberOnly;
 import com.townpet.common.UuidV7;
+import com.townpet.welfare.api.HospitalReviewDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -19,9 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/hospital-reviews")
 class HospitalReviewFlagController {
   private final JdbcTemplate jdbc;
+  private final HospitalReviewDirectory reviews;
 
-  HospitalReviewFlagController(JdbcTemplate jdbc) {
+  HospitalReviewFlagController(JdbcTemplate jdbc, HospitalReviewDirectory reviews) {
     this.jdbc = jdbc;
+    this.reviews = reviews;
   }
 
   @PostMapping("/{reviewId}/flags")
@@ -32,10 +35,7 @@ class HospitalReviewFlagController {
       @PathVariable UUID reviewId,
       @AuthenticationPrincipal UserDetails principal,
       @Valid @RequestBody FlagRequest request) {
-    Integer reviewCount =
-        jdbc.queryForObject(
-            "SELECT COUNT(*) FROM hospital_review WHERE id = ?", Integer.class, reviewId);
-    if (reviewCount == null || reviewCount == 0) {
+    if (!reviews.exists(reviewId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     Integer open =

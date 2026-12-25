@@ -12,6 +12,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class MemberDirectory {
@@ -30,16 +32,10 @@ public class MemberDirectory {
     return members.existsById(memberId);
   }
 
-  public Optional<MemberPublicationContext> findPublicationContext(UUID memberId) {
-    return members
-        .findById(memberId)
-        .map(
-            member ->
-                new MemberPublicationContext(
-                    profiles
-                        .findByMemberId(memberId)
-                        .map(profile -> profile.getNeighborhoodId())
-                        .orElse(null)));
+  /** Makes other transactions that lock the same member wait until this one ends. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lock(UUID memberId) {
+    members.findLockedById(memberId);
   }
 
   public boolean isPublicPosts(UUID memberId) {
@@ -92,8 +88,6 @@ public class MemberDirectory {
                   memberPets);
             });
   }
-
-  public record MemberPublicationContext(@Nullable UUID neighborhoodId) {}
 
   public record PublicProfile(
       UUID id,

@@ -58,6 +58,17 @@ class PublicationAccessAdapter implements PublicationAccess {
   }
 
   @Override
+  @Transactional
+  public Optional<ActivePublication> lockActive(UUID publicationId) {
+    return publications
+        .findLockedById(publicationId)
+        .filter(publication -> publication.getLifecycle() == PublicationLifecycle.ACTIVE)
+        .map(
+            publication ->
+                new ActivePublication(publication.getId(), publication.getAuthorMemberId()));
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public List<PublicationView> findVisible(Collection<UUID> publicationIds, UUID viewerMemberId) {
     if (publicationIds.isEmpty()) return List.of();
