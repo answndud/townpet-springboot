@@ -66,7 +66,7 @@ class PublicationModerationController {
   }
 
   record VisibilityRequest(
-      @NotNull Boolean visible, @NotBlank @Size(max = 1000) String reason) {}
+      @NotNull Boolean visible, @NotBlank @Size(max = 500) String reason) {}
 
   record Response(UUID id, String lifecycle) {}
 }

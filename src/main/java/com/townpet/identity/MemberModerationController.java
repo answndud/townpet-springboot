@@ -91,7 +91,7 @@ class MemberModerationController {
 
   record MemberRequest(
       @NotNull UUID memberId,
-      @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 1000)
+      @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500)
           String reason) {}
 
   record Response(UUID memberId, String action, int affectedPublications) {}
