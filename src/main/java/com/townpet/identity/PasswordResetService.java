@@ -112,7 +112,7 @@ public class PasswordResetService {
     audit.save(new AuthAuditEntity(credential.getMemberId(), "PASSWORD_RESET", Instant.now(clock)));
     tokens.flush();
     tokens.deleteConsumedOrExpired(credential.getMemberId(), now);
-    sessionRevocation.revokeAll(credential.getMemberId());
+    sessionRevocation.revokeAllAfterCommit(credential.getMemberId());
   }
 
   private static void validatePassword(String password) {

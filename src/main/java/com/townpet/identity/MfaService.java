@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -75,7 +76,7 @@ class MfaService {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "MFA is already enabled");
     }
     if (factor.getEnrollmentExpiresAt().isBefore(now)
-        || !totp.matches(cipher.decrypt(factor.getSecretCiphertext()), code, now)) {
+        || !acceptCode(factor, code, now)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired MFA code");
     }
     factor.enable(now);
@@ -99,13 +100,13 @@ class MfaService {
   void verify(UUID memberId, String code) {
     MfaFactorEntity factor =
         factors
-            .findById(memberId)
+            .findLockedByMemberId(memberId)
             .filter(item -> item.getEnabledAt() != null)
             .orElseThrow(
                 () ->
                     new ResponseStatusException(
                         HttpStatus.FORBIDDEN, "MFA enrollment is required"));
-    if (!totp.matches(cipher.decrypt(factor.getSecretCiphertext()), code, Instant.now(clock))) {
+    if (!acceptCode(factor, code, Instant.now(clock))) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid MFA code");
     }
     audit.save(new AuthAuditEntity(memberId, "MFA_VERIFIED", Instant.now(clock)));
@@ -126,6 +127,12 @@ class MfaService {
       }
     }
     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid MFA recovery code");
+  }
+
+  /** The caller holds the row lock, so two requests cannot both use the same code. */
+  private boolean acceptCode(MfaFactorEntity factor, String code, Instant now) {
+    OptionalLong step = totp.matchingStep(cipher.decrypt(factor.getSecretCiphertext()), code, now);
+    return step.isPresent() && factor.useStep(step.getAsLong(), now);
   }
 
   private static String recoveryCode() {

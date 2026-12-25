@@ -69,12 +69,34 @@ class MemberModerationController {
     if (request.memberId().equals(currentMemberId)) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot target self");
     }
+    if ("MODERATOR".equals(credential.getRole())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot be sanctioned");
+    }
     credential.setEnabled(false);
     credentials.saveAndFlush(credential);
     recordAction(
         currentMemberId, request.memberId(), request.memberId(), "SANCTION", request.reason());
     sessionRevocation.revokeAllAfterCommit(request.memberId());
     return new Response(credential.getMemberId(), "SANCTION", 0);
+  }
+
+  @PostMapping("/lift-sanction")
+  @Transactional
+  Response liftSanction(
+      @RequestBody @Valid MemberRequest request, @CurrentMember UUID currentMemberId) {
+    CredentialEntity credential =
+        credentials
+            .findByMemberId(request.memberId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    // Moderators are disabled outside this API, so it must not switch one back on.
+    if (credential.isEnabled() || "MODERATOR".equals(credential.getRole())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Member is not sanctioned");
+    }
+    credential.setEnabled(true);
+    credentials.saveAndFlush(credential);
+    recordAction(
+        currentMemberId, request.memberId(), request.memberId(), "LIFT_SANCTION", request.reason());
+    return new Response(credential.getMemberId(), "LIFT_SANCTION", 0);
   }
 
   private void recordAction(

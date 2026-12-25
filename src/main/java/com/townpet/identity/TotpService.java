@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.OptionalLong;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -22,13 +23,14 @@ final class TotpService {
     return encode(secret);
   }
 
-  boolean matches(String secret, String code, Instant now) {
-    if (!code.matches("\\d{" + CODE_DIGITS + "}")) return false;
+  /** The time step the code belongs to, or empty when it is wrong or out of the allowed window. */
+  OptionalLong matchingStep(String secret, String code, Instant now) {
+    if (!code.matches("\\d{" + CODE_DIGITS + "}")) return OptionalLong.empty();
     long counter = now.getEpochSecond() / PERIOD_SECONDS;
     for (long offset = -1; offset <= 1; offset++) {
-      if (generate(secret, counter + offset).equals(code)) return true;
+      if (generate(secret, counter + offset).equals(code)) return OptionalLong.of(counter + offset);
     }
-    return false;
+    return OptionalLong.empty();
   }
 
   String generate(String secret, long counter) {

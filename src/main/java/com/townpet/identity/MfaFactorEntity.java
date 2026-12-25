@@ -23,6 +23,8 @@ class MfaFactorEntity {
 
   @Nullable private Instant enabledAt;
 
+  @Nullable private Long lastUsedStep;
+
   @Column(nullable = false)
   private Instant createdAt;
 
@@ -56,6 +58,14 @@ class MfaFactorEntity {
     return enabledAt;
   }
 
+  /** Accepts each time step once, so a code that was seen in use cannot be used again. */
+  boolean useStep(long step, Instant now) {
+    if (lastUsedStep != null && step <= lastUsedStep) return false;
+    lastUsedStep = step;
+    updatedAt = now;
+    return true;
+  }
+
   void enable(Instant now) {
     enabledAt = now;
     updatedAt = now;
@@ -65,6 +75,7 @@ class MfaFactorEntity {
     this.secretCiphertext = secretCiphertext;
     this.enrollmentExpiresAt = expiresAt;
     this.enabledAt = null;
+    this.lastUsedStep = null;
     this.updatedAt = now;
   }
 }

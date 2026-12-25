@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -89,6 +90,12 @@ public class SessionController {
     rateLimiter.requireCapacity(
         "login", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
     String email = request.email().trim();
+    // Guessing one account's password from many addresses stops here.
+    rateLimiter.requireCapacity(
+        "login-account", email.toLowerCase(Locale.ROOT), 30, Duration.ofMinutes(5));
+    // Read before the password check, so a password change during the login shows up below.
+    String passwordHash =
+        credentials.findByEmailIgnoreCase(email).map(CredentialEntity::getPasswordHash).orElse(null);
     Authentication authentication;
     try {
       authentication =
@@ -114,9 +121,12 @@ public class SessionController {
     context.setAuthentication(authentication);
     SecurityContextHolder.setContext(context);
     securityContexts.saveContext(context, httpRequest, httpResponse);
-    // The session is already stored (flush-mode: immediate). A sanction that committed after the
-    // password check may have missed it, so check the credential once more.
-    if (!credentials.findByMemberId(memberId).map(CredentialEntity::isEnabled).orElse(false)) {
+    // The session is already stored (flush-mode: immediate). A sanction or password reset that
+    // committed after the password check may have missed it, so check the credential once more.
+    if (credentials
+        .findByMemberId(memberId)
+        .filter(current -> current.isEnabled() && current.getPasswordHash().equals(passwordHash))
+        .isEmpty()) {
       SecurityContextHolder.clearContext();
       httpRequest.getSession().invalidate();
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");

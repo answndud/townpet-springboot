@@ -78,6 +78,7 @@ class IdentityMemberControllerTest {
   @Autowired MfaFactorRepository mfaFactors;
   @Autowired MfaRecoveryCodeRepository mfaRecoveryCodes;
   @Autowired TotpService totp;
+  @Autowired MfaService mfa;
   @Autowired JdbcTemplate jdbc;
   @Autowired PlatformTransactionManager transactions;
 
@@ -362,6 +363,31 @@ class IdentityMemberControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(memberLogin))
         .andExpect(status().isUnauthorized());
+
+    String target = "{\"memberId\":\"" + MEMBER_ID + "\",\"reason\":\"appeal\"}";
+    mockMvc
+        .perform(
+            post("/api/admin/moderation/users/lift-sanction")
+                .cookie(moderatorSession)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(target))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            post("/api/v1/auth/sessions")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(memberLogin))
+        .andExpect(status().isCreated());
+    mockMvc
+        .perform(
+            post("/api/admin/moderation/users/lift-sanction")
+                .cookie(moderatorSession)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(target))
+        .andExpect(status().isConflict());
     org.assertj.core.api.Assertions.assertThat(
             sessions.findByPrincipalName(MODERATOR_ID.toString()))
         .isNotEmpty();
@@ -396,6 +422,64 @@ class IdentityMemberControllerTest {
     Session stored = repository.createSession();
     stored.setAttribute("probe", "value");
     org.assertj.core.api.Assertions.assertThat(repository.findById(stored.getId())).isNotNull();
+  }
+
+  @Test
+  void loginOverlappingAPasswordResetLeavesNoSession() throws Exception {
+    verifyCredential();
+    sessions.findByPrincipalName(MEMBER_ID.toString()).keySet().forEach(sessions::deleteById);
+    doAnswer(
+            invocation -> {
+              Object matches = invocation.callRealMethod();
+              updateMemberInAnotherTransaction(
+                  "UPDATE identity_credential SET password_hash = 'changed' WHERE member_id = ?");
+              return matches;
+            })
+        .when(passwordEncoder)
+        .matches(any(), any());
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/sessions")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"mango@example.com\",\"password\":\"password123!\"}"))
+        .andExpect(status().isUnauthorized());
+
+    org.assertj.core.api.Assertions.assertThat(sessions.findByPrincipalName(MEMBER_ID.toString()))
+        .isEmpty();
+  }
+
+  @Test
+  void guessingOneAccountIsLimitedAcrossAddresses() throws Exception {
+    for (int attempt = 0; attempt < 31; attempt++) {
+      String address = "198.51.100." + attempt;
+      mockMvc
+          .perform(
+              post("/api/v1/auth/sessions")
+                  .with(csrf())
+                  .with(
+                      request -> {
+                        request.setRemoteAddr(address);
+                        return request;
+                      })
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"email\":\"Nobody@example.com\",\"password\":\"wrong-guess\"}"))
+          .andExpect(attempt < 30 ? status().isUnauthorized() : status().isTooManyRequests());
+    }
+  }
+
+  @Test
+  void anMfaCodeWorksOnlyOnce() {
+    MfaService.Enrollment enrollment = mfa.startEnrollment(MODERATOR_ID);
+    long step = java.time.Instant.now().getEpochSecond() / 30;
+    mfa.confirmEnrollment(MODERATOR_ID, totp.generate(enrollment.secret(), step));
+    String next = totp.generate(enrollment.secret(), step + 1);
+
+    mfa.verify(MODERATOR_ID, next);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> mfa.verify(MODERATOR_ID, next))
+        .hasMessageContaining("Invalid MFA code");
   }
 
   @Test
