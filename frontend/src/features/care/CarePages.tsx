@@ -81,6 +81,8 @@ export function CareDetailPage() {
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "돌봄 요청을 불러오지 못했습니다.", canonicalPath: `/care/${requestId}`, indexable: false });
   }, [error, request, requestError, requestId]);
 
+  const owner = member?.role === "MEMBER" && member.id === request?.requesterMemberId;
+
   async function apply(event: FormEvent) {
     event.preventDefault();
     if (!message.trim() || pendingAction) return;
@@ -103,6 +105,11 @@ export function CareDetailPage() {
     catch { setActionError("돌봄 상태를 변경하지 못했습니다."); }
     finally { setPendingAction(null); }
   }
+  function cancelAssignment() {
+    if (window.confirm("돌봄을 취소할까요? 요청도 함께 취소되고 되돌릴 수 없습니다.")) {
+      void transition(owner ? "CANCELLED_BY_REQUESTER" : "CANCELLED_BY_CAREGIVER");
+    }
+  }
   async function leaveFeedback(event: FormEvent) {
     event.preventDefault();
     if (!assignment || !feedback?.trim() || pendingAction) return;
@@ -114,7 +121,6 @@ export function CareDetailPage() {
 
   if (error && !request) return <PageState message={error}><Link className="button button-soft" to="/care">돌봄 목록</Link></PageState>;
   if (!request || loading) return <PageState loading message="돌봄 요청을 불러오는 중..." />;
-  const owner = member?.role === "MEMBER" && member.id === request.requesterMemberId;
   const { open } = careState(request);
   return (
     <BoardPage>
@@ -139,6 +145,7 @@ export function CareDetailPage() {
           <div className="post-actions post-actions-start section-actions">
             {assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}
             {assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}
+            {assignment.status === "MATCHED" || assignment.status === "IN_PROGRESS" ? <button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={cancelAssignment}>돌봄 취소</button> : null}
             {assignment.status === "COMPLETED" && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
           </div>
           {assignment.status === "COMPLETED" && feedback !== null ? (

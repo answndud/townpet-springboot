@@ -82,6 +82,31 @@ describe("Care detail journeys", () => {
     expect(count(`GET ${detailPath}/assignment`)).toBe(0);
   });
 
+  it.each([
+    [ownerId, "CANCELLED_BY_REQUESTER"],
+    [caregiverId, "CANCELLED_BY_CAREGIVER"],
+  ])("lets %s cancel the assignment only after confirming", async (id, expected) => {
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    vi.stubGlobal("confirm", confirm);
+    const sent: unknown[] = [];
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(id)),
+      [`GET ${detailPath}`]: () => response(careRequest("MATCHED")),
+      [`GET ${detailPath}/assignment`]: () => response(careAssignment("IN_PROGRESS", 4)),
+      [`GET ${detailPath}/applications`]: () => response([]),
+      "PATCH /api/v1/care/assignments/assignment-1/status": (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return response(careAssignment(expected, 5));
+      },
+    });
+
+    const cancel = await screen.findByRole("button", { name: "돌봄 취소" });
+    fireEvent.click(cancel);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(cancel);
+    await waitFor(() => expect(sent).toEqual([{ status: expected, version: 4 }]));
+  });
+
   it("does not ask for the assignment as a moderator", async () => {
     const me = deferred();
     const { count } = openDetail({
