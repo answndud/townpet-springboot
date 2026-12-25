@@ -651,6 +651,37 @@ class PublicationControllerTest {
         .andExpect(status().isOk());
   }
 
+  @Test
+  void listsCarryTheStartOfABodyButSearchAllOfIt() throws Exception {
+    UUID id = UUID.fromString("00000000-0000-4000-8000-000000000331");
+    String body = "가".repeat(300) + "숨은단어";
+    insertPublication(id, "긴 글", "ACTIVE", "2026-08-10T10:06:00Z");
+    jdbc.update("UPDATE publication SET body = ? WHERE id = ?", body, id);
+    jdbc.update(
+        "INSERT INTO content_animal_community (content_kind, content_id, animal_code)"
+            + " VALUES ('PUBLICATION', ?, 'DOG')",
+        id);
+    insertReactions(id, 20);
+
+    for (String path :
+        new String[] {
+          "/api/v1/discovery",
+          "/api/v1/discovery/popular",
+          "/api/v1/communities/dog/feed",
+          "/api/v1/communities/dog/feed?sort=POPULAR",
+          "/api/posts"
+        }) {
+      mockMvc
+          .perform(get(path).queryParam("query", "숨은단어"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.items.length()").value(1))
+          .andExpect(jsonPath("$.items[0].body").value("가".repeat(200)));
+    }
+    mockMvc
+        .perform(get("/api/v1/publications/{id}", id))
+        .andExpect(jsonPath("$.body").value(body));
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void aBlockHidesPostsInEveryListButKeepsGuestPosts(boolean blockedByAuthor) throws Exception {

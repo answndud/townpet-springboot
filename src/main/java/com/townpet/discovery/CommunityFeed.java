@@ -1,6 +1,7 @@
 package com.townpet.discovery;
 
 import com.townpet.common.PageCursor;
+import com.townpet.publication.api.PublicationFeed;
 import com.townpet.relationship.api.BlockDirectory;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -32,6 +33,8 @@ class CommunityFeed {
   private static final Field<String> POST_TYPE = DSL.field(DSL.name("p", "type"), String.class);
   private static final Field<String> POST_TITLE = DSL.field(DSL.name("p", "title"), String.class);
   private static final Field<String> POST_BODY = DSL.field(DSL.name("p", "body"), String.class);
+  private static final Field<String> POST_BODY_EXCERPT =
+      DSL.left(POST_BODY, DSL.inline(PublicationFeed.LIST_BODY_LENGTH)).as("body_excerpt");
   private static final Field<UUID> POST_AUTHOR_ID =
       DSL.field(DSL.name("p", "author_member_id"), UUID.class);
   private static final Field<String> POST_ANIMAL_INTEREST_CODE =
@@ -332,7 +335,7 @@ class CommunityFeed {
                 POST_ID,
                 POST_TYPE,
                 POST_TITLE,
-                POST_BODY,
+                POST_BODY_EXCERPT,
                 POST_AUTHOR_ID,
                 animalCode,
                 POST_LIFECYCLE,
@@ -350,7 +353,7 @@ class CommunityFeed {
                         "PUBLICATION",
                         record.get(POST_TYPE),
                         record.get(POST_TITLE),
-                        record.get(POST_BODY),
+                        record.get(POST_BODY_EXCERPT),
                         record.get(POST_AUTHOR_ID),
                         null,
                         record.get(animalCode),
@@ -393,7 +396,7 @@ class CommunityFeed {
         record.get(CommunityFeedQuery.ITEM_KIND),
         record.get(CommunityFeedQuery.ITEM_TYPE),
         record.get(CommunityFeedQuery.TITLE),
-        record.get(CommunityFeedQuery.SUMMARY),
+        record.get(CommunityFeedQuery.SUMMARY_EXCERPT),
         record.get(CommunityFeedQuery.AUTHOR_ID),
         record.get(CommunityFeedQuery.NEIGHBORHOOD_ID),
         record.get(CommunityFeedQuery.ANIMAL_INTEREST_CODE),

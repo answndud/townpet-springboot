@@ -2,6 +2,7 @@ package com.townpet.publication.api;
 
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.left;
 import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
@@ -27,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class PublicationFeed {
+  /** Lists carry only the start of a body; searches still match all of it. */
+  public static final int LIST_BODY_LENGTH = 200;
+
   private static final long HOT_MIN_RECOMMENDATIONS = 20L;
   private static final Table<?> PUBLICATION = table(name("publication")).as("p");
   private static final Field<UUID> ID = field(name("p", "id"), UUID.class);
@@ -36,6 +40,8 @@ public class PublicationFeed {
       field(name("p", "animal_interest_code"), String.class);
   private static final Field<String> TITLE = field(name("p", "title"), String.class);
   private static final Field<String> BODY = field(name("p", "body"), String.class);
+  private static final Field<String> BODY_EXCERPT =
+      left(BODY, inline(LIST_BODY_LENGTH)).as("body_excerpt");
   private static final Field<String> LIFECYCLE = field(name("p", "lifecycle"), String.class);
   private static final Field<OffsetDateTime> CREATED_AT =
       field(name("p", "created_at"), OffsetDateTime.class);
@@ -122,7 +128,7 @@ public class PublicationFeed {
                 TYPE,
                 ANIMAL_INTEREST_CODE,
                 TITLE,
-                BODY,
+                BODY_EXCERPT,
                 LIFECYCLE,
                 CREATED_AT,
                 UPDATED_AT,
@@ -174,7 +180,7 @@ public class PublicationFeed {
         record.get(ID),
         record.get(TYPE),
         record.get(TITLE),
-        record.get(BODY),
+        record.get(BODY_EXCERPT),
         record.get(AUTHOR_ID),
         record.get(ANIMAL_INTEREST_CODE),
         record.get(LIFECYCLE),
@@ -278,7 +284,7 @@ public class PublicationFeed {
                 TYPE,
                 ANIMAL_INTEREST_CODE,
                 TITLE,
-                BODY,
+                BODY_EXCERPT,
                 LIFECYCLE,
                 CREATED_AT,
                 UPDATED_AT,
@@ -293,7 +299,7 @@ public class PublicationFeed {
                         record.get(ID),
                         record.get(TYPE),
                         record.get(TITLE),
-                        record.get(BODY),
+                        record.get(BODY_EXCERPT),
                         record.get(AUTHOR_ID),
                         record.get(ANIMAL_INTEREST_CODE),
                         record.get(LIFECYCLE),

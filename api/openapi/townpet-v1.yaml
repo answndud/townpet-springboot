@@ -674,7 +674,7 @@ components:
               kind: { type: string }
               type: { type: string }
               title: { type: string }
-              body: { type: string }
+              body: { type: string, maxLength: 200, description: The first 200 characters. The item itself has the whole text. }
               authorId: { type: [string, "null"], format: uuid }
               authorNickname: { type: [string, "null"] }
               animalInterestCode: { type: [string, "null"] }

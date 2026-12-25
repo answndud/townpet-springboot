@@ -1,5 +1,6 @@
 package com.townpet.discovery;
 
+import com.townpet.publication.api.PublicationFeed;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -34,6 +35,8 @@ final class CommunityFeedQuery {
   static final Field<String> ITEM_TYPE = DSL.field(DSL.name("f", "item_type"), String.class);
   static final Field<String> TITLE = DSL.field(DSL.name("f", "title"), String.class);
   static final Field<String> SUMMARY = DSL.field(DSL.name("f", "summary"), String.class);
+  static final Field<String> SUMMARY_EXCERPT =
+      DSL.left(SUMMARY, DSL.inline(PublicationFeed.LIST_BODY_LENGTH)).as("summary");
   static final Field<UUID> AUTHOR_ID = DSL.field(DSL.name("f", "author_member_id"), UUID.class);
   static final Field<UUID> NEIGHBORHOOD_ID =
       DSL.field(DSL.name("f", "neighborhood_id"), UUID.class);
@@ -63,6 +66,9 @@ final class CommunityFeedQuery {
           CREATED_AT,
           UPDATED_AT,
           TARGET_PATH);
+  // Only the merged page is shortened, so searches inside a source still see the whole text.
+  private static final List<Field<?>> RESULT_FIELDS =
+      FIELDS.stream().<Field<?>>map(field -> field == SUMMARY ? SUMMARY_EXCERPT : field).toList();
 
   private CommunityFeedQuery() {}
 
@@ -82,10 +88,10 @@ final class CommunityFeedQuery {
   /** Sends a long block list once, as one array that every source checks as a hashed set. */
   private static SelectSelectStep<Record> selectFields(
       DSLContext query, @Nullable Set<UUID> blockedAuthorIds) {
-    if (blockedAuthorIds == null || blockedAuthorIds.isEmpty()) return query.select(FIELDS);
+    if (blockedAuthorIds == null || blockedAuthorIds.isEmpty()) return query.select(RESULT_FIELDS);
     Field<UUID> ids =
         DSL.field("unnest({0})", UUID.class, DSL.val(blockedAuthorIds.toArray(UUID[]::new)));
-    return query.with(BLOCKED.fields("id").as(DSL.select(ids))).select(FIELDS);
+    return query.with(BLOCKED.fields("id").as(DSL.select(ids))).select(RESULT_FIELDS);
   }
 
   /** The newest matching rows of one source; {@code item_kind} is constant within a source. */
