@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.townpet.publication.api.PublicationAccess;
+import com.townpet.relationship.api.BlockDirectory;
 
 class MediaServiceClockTest {
   private static final Instant NOW = Instant.parse("2026-04-01T08:00:00Z");
@@ -24,6 +25,7 @@ class MediaServiceClockTest {
       new MediaService(
           assets,
           mock(PublicationAccess.class),
+          mock(BlockDirectory.class),
           mock(ObjectStoragePort.class),
           mock(JdbcTemplate.class),
           Clock.fixed(NOW, ZoneOffset.UTC));

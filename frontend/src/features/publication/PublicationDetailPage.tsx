@@ -22,6 +22,7 @@ import { useCurrentBoard } from "../../components/BoardNav";
 import { PostRows, SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS } from "../community/boards";
+import { PublicationAttachments } from "./components/PublicationAttachments";
 import { PublicationCommentThread } from "./components/PublicationCommentThread";
 
 const BOARD_PATHS: Record<Publication["type"], string> = {
@@ -504,6 +505,7 @@ export default function PublicationDetailPage() {
             <button className="button button-primary" type="submit" disabled={guestManagePassword.length < 8}>수정 저장</button>
           </form>
         ) : <div className="post-body">{publication.body}</div>}
+        <PublicationAttachments publicationId={publication.id} />
         <div className="post-actions" role="group" aria-label="게시글 반응">
           {memberViewer ? (
             <button

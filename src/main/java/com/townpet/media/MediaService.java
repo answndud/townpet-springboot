@@ -3,6 +3,7 @@ package com.townpet.media;
 import com.townpet.common.DomainProblemException;
 import com.townpet.media.api.MediaOperations;
 import com.townpet.publication.api.PublicationAccess;
+import com.townpet.relationship.api.BlockDirectory;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ class MediaService implements MediaOperations {
   static final long MAX_STORED_BYTES_PER_MEMBER = 100L * 1024 * 1024;
   private final UploadAssetRepository assets;
   private final PublicationAccess publications;
+  private final BlockDirectory blocks;
   private final ObjectStoragePort storage;
   private final Clock clock;
   private final JdbcTemplate jdbc;
@@ -29,11 +32,13 @@ class MediaService implements MediaOperations {
   MediaService(
       UploadAssetRepository assets,
       PublicationAccess publications,
+      BlockDirectory blocks,
       ObjectStoragePort storage,
       JdbcTemplate jdbc,
       Clock clock) {
     this.assets = assets;
     this.publications = publications;
+    this.blocks = blocks;
     this.storage = storage;
     this.jdbc = jdbc;
     this.clock = clock;
@@ -77,7 +82,29 @@ class MediaService implements MediaOperations {
     if (asset.getStatus() != MediaAssetStatus.ATTACHED) {
       throw new MediaAssetStateException();
     }
-    return storage.createReadUrl(asset.getObjectKey(), Instant.now(clock).plus(5, ChronoUnit.MINUTES));
+    return temporaryReadUrl(asset);
+  }
+
+  String temporaryReadUrl(UploadAssetEntity asset) {
+    return storage.createReadUrl(
+        asset.getObjectKey(), Instant.now(clock).plus(5, ChronoUnit.MINUTES));
+  }
+
+  /** Attachments are as visible as the publication they belong to. */
+  @Transactional(readOnly = true)
+  List<UploadAssetEntity> attachments(UUID publicationId, @Nullable UUID viewerMemberId) {
+    UUID authorId =
+        publications
+            .findActive(publicationId)
+            .orElseThrow(MediaPublicationNotFoundException::new)
+            .authorMemberId();
+    if (viewerMemberId != null
+        && authorId != null
+        && blocks.isBlocked(viewerMemberId, authorId)) {
+      throw new MediaPublicationNotFoundException();
+    }
+    return assets.findByPublicationIdAndStatusOrderByCreatedAtAscIdAsc(
+        publicationId, MediaAssetStatus.ATTACHED);
   }
 
   @Transactional

@@ -755,6 +755,8 @@ li.post-row:hover { background:var(--surface-muted); }
 .post-meta { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:8px; color:var(--muted-text); font-size:14px; }
 .post-meta strong { color:var(--text); font-weight:500; }
 .post-body { max-width:680px; padding:22px 0; font-size:16px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
+.post-attachments { display:grid; gap:12px; margin:0; padding:0 0 22px; list-style:none; }
+.post-attachments img { display:block; max-width:100%; height:auto; }
 .post-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
 .post-actions-start { justify-content:flex-start; }
 .post-actions .button { min-height:44px; }

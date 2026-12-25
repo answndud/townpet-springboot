@@ -59,6 +59,58 @@ class MediaControllerTest {
   }
 
   @Test
+  void attachmentsArePublicExactlyWhenTheirPublicationIsVisible() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    Cookie viewer = login("demo-member-2@townpet.local");
+    String publicationId = createPublication(author);
+    String path = "/api/v1/publications/" + publicationId + "/attachments";
+
+    String assetId = createUpload(author);
+    storage.put(objectKey(assetId), "image/jpeg", JPEG_BYTES);
+    UUID authorId =
+        Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT owner_member_id FROM upload_asset WHERE id = ?",
+                UUID.class,
+                UUID.fromString(assetId)));
+    media.finalizeUpload(authorId, UUID.fromString(assetId), CHECKSUM);
+    mockMvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    media.attachToPublication(
+        authorId, UUID.fromString(assetId), UUID.fromString(publicationId));
+
+    mockMvc
+        .perform(get(path))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(assetId))
+        .andExpect(jsonPath("$[0].contentType").value("image/jpeg"))
+        .andExpect(jsonPath("$[0].byteSize").value(JPEG_BYTES.length))
+        .andExpect(
+            jsonPath("$[0].url")
+                .value(org.hamcrest.Matchers.startsWith("http://local-object-storage.test/")))
+        .andExpect(jsonPath("$[0].ownerMemberId").doesNotExist())
+        .andExpect(jsonPath("$[0].objectKey").doesNotExist());
+    mockMvc.perform(get(path).cookie(viewer)).andExpect(status().isOk());
+
+    jdbc.update(
+        "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at)"
+            + " VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+        UUID.randomUUID(),
+        UUID.fromString("00000000-0000-4000-8000-000000000202"),
+        authorId);
+    mockMvc
+        .perform(get(path).cookie(viewer))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("MEDIA_PUBLICATION_NOT_FOUND"));
+
+    jdbc.update(
+        "UPDATE publication SET lifecycle = 'DELETED' WHERE id = ?",
+        UUID.fromString(publicationId));
+    mockMvc.perform(get(path)).andExpect(status().isNotFound());
+    mockMvc.perform(get(path).cookie(author)).andExpect(status().isNotFound());
+  }
+
+  @Test
   void uploadCreationIsLimitedPerMemberPerUtcDay() throws Exception {
     Cookie author = login("demo-member-1@townpet.local");
 

@@ -144,6 +144,7 @@ export type Bookmark = {
   active: boolean;
 };
 export type PublicationStats = { viewCount: number };
+export type PublicationAttachment = { id: string; contentType: string; byteSize: number; url: string };
 export type MediaUpload = { id: string; uploadUrl: string; uploadFields: Record<string, string>; objectKey: string; checksumSha256: string; contentType: string; byteSize: number; status: string; publicationId: string | null; expiresAt: string; version: number };
 export type CareRequest = { id: string; requesterMemberId: string; title: string; description: string; location: string; startsAt: string; endsAt: string; rewardHint: string | null; status: "OPEN" | "MATCHED" | "CANCELLED" | "EXPIRED"; createdAt: string; updatedAt: string; version: number };
 export type CareApplication = { id: string; requestId: string; applicantMemberId: string; message: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN"; createdAt: string; updatedAt: string; version: number };
@@ -640,6 +641,9 @@ export const publicationApi = {
   detail(publicationId: string, signal?: AbortSignal) {
     const path = `/api/v1/publications/${encodeURIComponent(publicationId)}`;
     return cachedGet<Publication>(`publication:${publicationId}`, path, signal, 30_000);
+  },
+  attachments(publicationId: string, signal?: AbortSignal) {
+    return apiFetch<PublicationAttachment[]>(`/api/v1/publications/${encodeURIComponent(publicationId)}/attachments`, { signal });
   },
   async edit(publicationId: string, input: EditPublicationInput) {
     const updated = await mutate<Publication>(`/api/v1/publications/${encodeURIComponent(publicationId)}`, {

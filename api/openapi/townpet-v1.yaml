@@ -166,6 +166,23 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/publications/{publicationId}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/PublicationId"
+    get:
+      tags: [publications]
+      summary: List a publication's attachments, oldest first
+      description: Visible to whoever can read the publication. Each `url` expires after five minutes.
+      security: []
+      responses:
+        "200":
+          description: The attachments; empty when there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PublicationAttachment" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/publications/{publicationId}/comments:
     parameters:
       - $ref: "#/components/parameters/PublicationId"
@@ -455,6 +472,14 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    PublicationAttachment:
+      type: object
+      required: [id, contentType, byteSize, url]
+      properties:
+        id: { type: string, format: uuid }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/gif, application/pdf] }
+        byteSize: { type: integer, format: int64 }
+        url: { type: string }
     Problem:
       type: object
       required: [status, title, code, traceId]

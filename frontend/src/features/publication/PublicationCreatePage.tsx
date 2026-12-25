@@ -8,6 +8,7 @@ import {
 } from "../../api/client";
 import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
+import { withoutPhotoMetadata } from "../../utils/image";
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20_000;
@@ -60,11 +61,12 @@ export default function PublicationCreatePage() {
       });
       createdPublicationId = publication.id;
       if (file) {
-        const bytes = await file.arrayBuffer();
+        const upload = await withoutPhotoMetadata(file);
+        const bytes = await upload.arrayBuffer();
         const digest = await crypto.subtle.digest("SHA-256", bytes);
         const checksum = Array.from(new Uint8Array(digest), (item) => item.toString(16).padStart(2, "0")).join("");
-        const asset = await mediaApi.create({ checksumSha256: checksum, contentType: file.type, byteSize: file.size });
-        await mediaApi.uploadPresigned(asset, file);
+        const asset = await mediaApi.create({ checksumSha256: checksum, contentType: upload.type, byteSize: upload.size });
+        await mediaApi.uploadPresigned(asset, upload);
         await mediaApi.finalize(asset.id, checksum);
         await mediaApi.attach(asset.id, publication.id);
       }
