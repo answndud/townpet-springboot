@@ -9,6 +9,7 @@ import HomeFeedPage from "./HomeFeedPage";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
 import ErrorBoundary from "./components/ErrorBoundary";
+import PageState from "./components/PageState";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
 
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
@@ -185,7 +186,7 @@ function ModeratorRoute({ children }: { children: ReactNode }) {
 
   if (status === "error") return <AuthError />;
   if (status !== "authenticated" || member?.role !== "MODERATOR") {
-    return <main className="page placeholder-page"><section className="surface-card" role="status">운영자 권한을 확인하는 중...</section></main>;
+    return <PageState loading message="운영자 권한을 확인하는 중..." />;
   }
   return <>{children}</>;
 }
@@ -202,7 +203,7 @@ function MemberRoute({ children }: { children: ReactNode }) {
 
   if (status === "error") return <AuthError />;
   if (status !== "authenticated" || member?.role !== "MEMBER") {
-    return <main className="page placeholder-page"><section className="surface-card" role="status">회원 권한을 확인하는 중...</section></main>;
+    return <PageState loading message="회원 권한을 확인하는 중..." />;
   }
   return <>{children}</>;
 }
@@ -217,29 +218,18 @@ function NonModeratorRoute({ children }: { children: ReactNode }) {
 
   if (status === "error") return <AuthError />;
   if (status === "loading" || (status === "authenticated" && member?.role === "MODERATOR")) {
-    return <main className="page placeholder-page"><section className="surface-card" role="status">접근 권한을 확인하는 중...</section></main>;
+    return <PageState loading message="접근 권한을 확인하는 중..." />;
   }
   return <>{children}</>;
 }
 
 function AuthError() {
   const { refresh } = useAuth();
-  return <main className="page placeholder-page"><section className="surface-card"><p className="form-error" role="alert">로그인 상태 확인 실패</p><button className="button button-soft" type="button" onClick={refresh}>다시 시도</button></section></main>;
+  return <PageState message="로그인 상태를 확인하지 못했습니다."><button className="button button-soft" type="button" onClick={refresh}>다시 시도</button></PageState>;
 }
 
 function NotFoundPage() {
-  return (
-    <main className="page placeholder-page">
-      <section className="surface-card">
-
-        <h1>페이지를 찾을 수 없습니다</h1>
-        <p>주소 없음 또는 비공개</p>
-        <Link className="button button-primary" to="/">
-          홈으로 돌아가기
-        </Link>
-      </section>
-    </main>
-  );
+  return <PageState title="페이지를 찾을 수 없습니다" message="주소가 잘못되었거나, 지워졌거나, 공개되지 않은 페이지입니다."><Link className="button button-primary" to="/">홈으로 돌아가기</Link></PageState>;
 }
 
 function RoutePerformanceProbe({ path, startedAt }: { path: string; startedAt: number }) {
@@ -362,7 +352,7 @@ function AppShell() {
       <a className="skip-link" href="#main-content">본문으로 바로가기</a>
       <Header />
       <div id="main-content" tabIndex={-1}>
-      <Suspense fallback={<main className="page placeholder-page"><section className="surface-card" role="status">화면을 준비하는 중...</section></main>}>
+      <Suspense fallback={<PageState loading message="화면을 준비하는 중..." />}>
         <ErrorBoundary>
           <RoutePerformanceProbe path={routeKey} startedAt={routeStartRef.current.startedAt} />
           <Routes>

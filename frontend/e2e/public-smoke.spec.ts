@@ -51,7 +51,7 @@ test("volunteer opportunities load publicly with a clear login action", async ({
   await page.goto("/volunteer");
   await expect(page.getByRole("heading", { name: "봉사 기회", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "보호소 산책 봉사" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "로그인", exact: true })).toHaveAttribute("href", "/login?next=/volunteer");
+  await expect(page.getByRole("main").getByRole("link", { name: "로그인하고 신청하기" })).toHaveAttribute("href", "/login?next=/volunteer");
 });
 
 test("unknown direct URLs render TownPet's not-found page", async ({ page }) => {

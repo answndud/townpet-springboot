@@ -20,7 +20,7 @@ export default function AnimalCommunitySelector({
   value,
   onChange,
   label = "동물 게시판 분류",
-  help = "선택 게시판에 노출",
+  help = "고른 동물의 게시판에도 글이 보입니다.",
 }: AnimalCommunitySelectorProps) {
   const selected = new Set(value);
 
@@ -30,7 +30,7 @@ export default function AnimalCommunitySelector({
 
   return (
     <details className="animal-community-picker">
-      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_GROUPS.flatMap(group => group.options).filter(option => selected.has(option.code)).map(option => option.label).join(" · ") || "선택 안 함"}</small></summary>
+      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_GROUPS.flatMap(group => group.options).filter(option => selected.has(option.code)).map(option => option.label).join(", ") || "선택 안 함"}</small></summary>
     <fieldset className="animal-community-selector">
       <legend>{label}</legend>
       <p className="field-help">{help}</p>

@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ApiError, guestApi } from "../../api/client";
+import FormPage, { BoardForm } from "../../components/FormPage";
 
 export default function GuestPublicationCreatePage() {
   const navigate = useNavigate();
@@ -21,30 +22,22 @@ export default function GuestPublicationCreatePage() {
       navigate(`/posts/${publication.id}/guest`);
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : null;
-      if (status === 400) setError("비밀번호 8자 이상 · 제목·본문 입력 필요");
+      if (status === 400) setError("비밀번호는 8자 이상이어야 하고, 제목과 본문을 모두 적어야 합니다.");
       else if (status === 401) setError("이 브라우저에서 전에 쓴 글 관리 비밀번호와 일치하지 않습니다.");
-      else if (status === 429) setError("요청 횟수 초과 · 잠시 후 재시도");
-      else setError("비회원 글 등록 실패");
+      else if (status === 429) setError("글을 너무 자주 썼습니다. 잠시 후 다시 시도해 주세요.");
+      else setError("글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className="page publication-page">
-      <section className="publication-hero">
-        <div><h1>비회원 글쓰기</h1></div>
-        <Link className="publication-text-link" to="/?view=all">피드로 돌아가기</Link>
-      </section>
-      <form className="publication-form" onSubmit={submit} noValidate>
-        <section className="surface-card publication-fields">
-          <label>글 관리 비밀번호<input type="password" minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><span className="field-help">8–72자</span></label>
-          <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-          <label>본문<textarea maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-        </section>
-        {error ? <p className="form-error publication-error" role="alert">{error}</p> : null}
-        <footer className="publication-submit-row"><Link className="publication-text-link" to="/?view=all">취소</Link><button className="button button-primary" type="submit" disabled={submitting || password.length < 8 || !title.trim() || !body.trim()}>{submitting ? "등록 중..." : "비회원으로 등록"}</button></footer>
-      </form>
-    </main>
+    <FormPage title="비회원 글쓰기" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
+      <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="비회원으로 등록" pendingLabel="등록 중..." pending={submitting} disabled={password.length < 8 || !title.trim() || !body.trim()}>
+        <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label>본문<textarea rows={12} maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label>글 관리 비밀번호<input aria-label="글 관리 비밀번호" type="password" minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><span className="field-help">8자 이상. 나중에 글을 고치거나 지울 때 필요합니다.</span></label>
+      </BoardForm>
+    </FormPage>
   );
 }

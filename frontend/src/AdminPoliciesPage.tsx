@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
 import { adminPolicyApi, ApiError, type PolicyDocument } from "./api/client";
+import AdminPage from "./components/AdminPage";
+import { ListState, ListTabs } from "./components/BoardPage";
+import { BoardForm } from "./components/FormPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
@@ -13,9 +15,6 @@ export default function AdminPoliciesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadError = requestError ? "정책을 불러오지 못했습니다." : null;
-  const error = loadError ?? actionError;
-
   useEffect(() => {
     if (item) {
       setTitle(item.title);
@@ -23,7 +22,8 @@ export default function AdminPoliciesPage() {
     }
   }, [item]);
 
-  async function save() {
+  async function save(event: FormEvent) {
+    event.preventDefault();
     if (pending) return;
     setPending(true); setActionError(null); setNotice(null);
     try { await adminPolicyApi.update({ key, title: title.trim(), body: body.trim() }); setNotice("정책을 저장했습니다."); retry(); }
@@ -31,5 +31,17 @@ export default function AdminPoliciesPage() {
     finally { setPending(false); }
   }
 
-  return <main className="page localcare-page"><section className="localcare-hero"><h1>정책 관리</h1></section><div className="localcare-tabs"><button className={key === "TERMS" ? "market-filter active" : "market-filter"} type="button" onClick={() => { setKey("TERMS"); setTitle(""); setBody(""); setNotice(null); }}>이용약관</button><button className={key === "PRIVACY" ? "market-filter active" : "market-filter"} type="button" onClick={() => { setKey("PRIVACY"); setTitle(""); setBody(""); setNotice(null); }}>개인정보 처리방침</button></div>{error ? <p role="alert">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}{loading ? <section className="surface-card" role="status">정책을 불러오는 중...</section> : <section className="surface-card publication-fields"><label>제목<input value={title} onChange={(e) => setTitle(e.target.value)} /></label><label>본문<textarea value={body} onChange={(e) => setBody(e.target.value)} /></label><button className="button button-primary" disabled={pending} type="button" onClick={() => void save()}>{pending ? "저장 중..." : "저장"}</button>{item ? <small>최종 수정: {formatDateTime(item.updatedAt)}</small> : null}</section>}<Link className="publication-text-link" to="/admin">운영 콘솔</Link></main>;
+  return (
+    <AdminPage title="정책 관리" notice={notice}>
+      <ListTabs label="정책 종류" tabs={[["TERMS", "이용약관"], ["PRIVACY", "개인정보 처리방침"]]} value={key} onChange={(next) => { if (next === key) return; setKey(next); setTitle(""); setBody(""); setNotice(null); setActionError(null); }}>
+        {item ? <span className="toolbar-note">최종 수정 {formatDateTime(item.updatedAt)}</span> : null}
+      </ListTabs>
+      <ListState loading={loading} loadingText="정책을 불러오는 중..." error={requestError ? "정책을 불러오지 못했습니다." : null} onRetry={retry}>
+        <BoardForm onSubmit={save} error={actionError} submitLabel="저장" pendingLabel="저장 중..." pending={pending}>
+          <label>제목<input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label>본문<textarea required rows={16} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+        </BoardForm>
+      </ListState>
+    </AdminPage>
+  );
 }

@@ -1,13 +1,24 @@
-import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ApiError, apiFetch } from "./api/client";
+import { apiFetch } from "./api/client";
+import AdminPage, { ReviewState, useModeratorRedirect } from "./components/AdminPage";
+import { Entry, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
+
 type Correction = { id: string; memberId: string; title: string; body: string; status: string; createdAt: string };
+
 export default function AdminCorrectionPage() {
-  const navigate = useNavigate();
-  const { data: items, error: requestError, loading } = useAbortableRequest<Correction[]>((signal) => apiFetch<Correction[]>("/api/admin/corrections", { signal }), []);
-  useEffect(() => { if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true }); }, [navigate, requestError]);
-  const error = requestError ? "정정 요청을 불러오지 못했습니다." : null;
-  return <main className="page notification-page"><section className="localcare-hero"><h1>정정 요청</h1></section>{error ? <p role="alert">{error}</p> : null}<section className="notification-list" aria-busy={loading}>{(items ?? []).map((item) => <article className="surface-card notification-item" key={item.id}><span className="publication-chip">{item.status}</span><h2>{item.title}</h2><p>{item.body}</p><small>{item.memberId} · {formatDateTime(item.createdAt)}</small></article>)}{!items?.length && !error && !loading ? <p>정정 요청 없음</p> : null}</section><Link className="publication-text-link" to="/admin">운영 콘솔</Link></main>;
+  const { data, error, loading, retry } = useAbortableRequest<Correction[]>((signal) => apiFetch<Correction[]>("/api/admin/corrections", { signal }), []);
+  useModeratorRedirect(error);
+  const items = data ?? [];
+  return (
+    <AdminPage title="정정 요청">
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="정정 요청을 불러오는 중..." error={error ? "정정 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "정정 요청 없음"}>
+          <ul className="entry-list" aria-label="정정 요청 목록">
+            {items.map((item) => <Entry key={item.id} title={item.title} state={<ReviewState status={item.status} />} meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time><span className="entry-id">{item.memberId}</span></>}>{item.body}</Entry>)}
+          </ul>
+        </ListState>
+      </section>
+    </AdminPage>
+  );
 }

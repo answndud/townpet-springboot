@@ -24,7 +24,7 @@ export default function PasswordResetPage() {
       await authApi.requestPasswordReset(email);
       setRequestSent(true);
     } catch {
-      setError("재설정 요청 실패");
+      setError("재설정 메일을 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setRequesting(false);
     }
@@ -58,7 +58,6 @@ export default function PasswordResetPage() {
 
   return (
     <AuthPageLayout
-      eyebrow="계정 복구"
       title="비밀번호 재설정"
     >
       <div className="auth-steps">
@@ -78,7 +77,7 @@ export default function PasswordResetPage() {
             />
           </label>
           {requestSent ? (
-            <div className="form-success" role="status" aria-live="polite">
+            <div className="action-notice start" role="status" aria-live="polite">
               <p>계정이 있으면 재설정 메일을 보냅니다.</p>
             </div>
           ) : null}
@@ -94,7 +93,7 @@ export default function PasswordResetPage() {
         <form onSubmit={confirmReset} className="auth-form auth-step">
           <div>
             <h2>2. 새 비밀번호 설정</h2>
-            <p>10자 이상 · 대/소문자·숫자·특수문자 포함</p>
+            <p>10자 이상으로 영문 대문자와 소문자, 숫자, 특수문자를 모두 넣어 주세요.</p>
           </div>
           <label>
             재설정 토큰
@@ -137,7 +136,7 @@ export default function PasswordResetPage() {
             </p>
           ) : null}
           {resetComplete ? (
-            <p className="form-success" role="status" aria-live="polite">
+            <p className="action-notice start" role="status" aria-live="polite">
               비밀번호가 재설정되었습니다. <Link to="/login">로그인으로 이동</Link>
             </p>
           ) : null}

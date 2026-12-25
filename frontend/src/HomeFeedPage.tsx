@@ -1,13 +1,11 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { lostFoundApi, publicationApi, type FeedItem, type LostFoundAlert, type PopularFeedItem, type PopularFeedPage } from "./api/client";
 import BoardSidebar from "./components/BoardSidebar";
 import CursorPagination from "./components/CursorPagination";
-import { CommentCount, PostRows, SectionHeading } from "./components/PostRows";
-import { boardLabel } from "./features/community/boards";
+import { PopularRows, PostRows, SectionHeading } from "./components/PostRows";
 import LostFoundRows from "./features/lostfound/LostFoundRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { useCursorPagination } from "./hooks/useCursorPagination";
-import { formatListTime } from "./utils/date";
 
 const TYPE_TABS = [
   ["", "전체"],
@@ -24,20 +22,6 @@ const SEARCH_FIELD_TABS = [
 ] as const;
 
 type SearchField = (typeof SEARCH_FIELD_TABS)[number][0];
-
-function PopularRows({ items, withDetails = false }: { items: PopularFeedItem[]; withDetails?: boolean }) {
-  return (
-    <ul className={withDetails ? "popular-rows" : "popular-rows two-columns"} aria-label="인기글 목록">
-      {items.map((item) => (
-        <li key={item.id}>
-          <span className="popular-board">{boardLabel(item)}</span>
-          <span className="popular-title"><Link to={`/posts/${item.id}`}>{item.title}</Link><CommentCount count={item.commentCount} /></span>
-          {withDetails ? <span className="popular-meta">추천 {item.recommendationCount}<time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time></span> : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** What the front page shows above the newest posts. */
 function HomeHighlights() {

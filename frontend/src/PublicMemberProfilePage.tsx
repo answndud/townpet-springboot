@@ -2,9 +2,15 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, memberApi, publicationApi, type PublicMember, type PublicMemberComment, type PublicMemberPublication, type PublicMemberReaction, type Relationship } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
+import BoardPage, { BoardHeading, DataRows, ListState, ListTabs, type DataRow } from "./components/BoardPage";
+import PageState from "./components/PageState";
+import PetList from "./components/PetList";
+import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { formatListTime } from "./utils/date";
 
 type ActivityTab = "posts" | "comments" | "reactions";
+const ACTIVITY_TABS = [["posts", "작성글"], ["comments", "댓글"], ["reactions", "추천"]] as const;
 type Activity = PublicMemberPublication[] | PublicMemberComment[] | PublicMemberReaction[];
 
 export default function PublicMemberProfilePage() {
@@ -25,8 +31,8 @@ export default function PublicMemberProfilePage() {
   useEffect(() => {
     if (profileError instanceof ApiError && profileError.status === 401) navigate(`/login?next=/members/${encodeURIComponent(memberId)}`, { replace: true });
   }, [memberId, navigate, profileError]);
-  if (error) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p><Link className="button button-soft" to="/?view=all">게시판으로</Link></section></main>;
-  if (!profile || profileLoading) return <main className="page placeholder-page"><section className="surface-card" role="status">프로필을 불러오는 중...</section></main>;
+  if (error) return <PageState message={error}><Link className="button button-soft" to="/">홈으로</Link></PageState>;
+  if (!profile || profileLoading) return <PageState loading message="프로필을 불러오는 중..." />;
   const ownProfile = viewer?.id === profile.id;
   async function toggle(kind: "following" | "blocking") {
     if (!relationship || saving) return;
@@ -36,5 +42,31 @@ export default function PublicMemberProfilePage() {
     catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/members/${memberId}`, { replace: true }); }
     finally { setSaving(false); }
   }
-  return <main className="page profile-page"><section className="surface-card profile-card"><h1>{profile.nickname}님의 프로필</h1><p>{profile.bio ?? "소개 없음"}</p><h2 className="profile-section-title">반려동물</h2>{profile.showPublicPets ? (profile.pets.length ? <ul>{profile.pets.map((pet) => <li key={pet.id}>{pet.name} · {pet.species}</li>)}</ul> : <p>반려동물 없음</p>) : <p>비공개</p>}{relationship && !ownProfile ? <div className="profile-actions"><button className="button button-primary" type="button" disabled={saving} onClick={() => void toggle("following")}>{relationship.following ? "팔로잉" : "팔로우"}</button><button className="button button-soft" type="button" disabled={saving} onClick={() => void toggle("blocking")}>{relationship.blocking ? "차단 해제" : "차단"}</button></div> : null}<section className="profile-activity" aria-label="회원 활동"><div className="profile-actions"><button className="button button-soft" type="button" onClick={() => setTab("posts")} aria-pressed={tab === "posts"}>작성글</button><button className="button button-soft" type="button" onClick={() => setTab("comments")} aria-pressed={tab === "comments"}>댓글</button><button className="button button-soft" type="button" onClick={() => setTab("reactions")} aria-pressed={tab === "reactions"}>반응</button></div>{!tabVisible ? <p>비공개</p> : activityLoading ? <p role="status">불러오는 중...</p> : !activity?.length ? <p>공개 활동 없음</p> : null}{tab === "posts" && tabVisible ? <ul>{(activity as PublicMemberPublication[] | undefined)?.map((item) => <li key={item.id}><Link to={`/posts/${item.id}`}>{item.title}</Link><p>{item.body}</p></li>)}</ul> : null}{tab === "comments" && tabVisible ? <ul>{(activity as PublicMemberComment[] | undefined)?.map((item) => <li key={item.id}><Link to={`/posts/${item.publicationId}`}>{item.body}</Link></li>)}</ul> : null}{tab === "reactions" && tabVisible ? <ul>{(activity as PublicMemberReaction[] | undefined)?.map((item) => <li key={`${item.publicationId}-${item.createdAt}`}><Link to={`/posts/${item.publicationId}`}>좋아요한 게시글 보기</Link></li>)}</ul> : null}</section></section></main>;
+  const time = (value: string) => <time dateTime={value}>{formatListTime(value)}</time>;
+  const rows: DataRow[] = !activity || !tabVisible ? []
+    : tab === "posts" ? (activity as PublicMemberPublication[]).map((item) => ({ key: item.id, href: `/posts/${item.id}`, title: item.title, cells: [time(item.createdAt)] }))
+      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `/posts/${item.publicationId}`, title: item.body, cells: [time(item.createdAt)] }))
+        : (activity as PublicMemberReaction[]).map((item) => ({ key: `${item.publicationId}-${item.createdAt}`, href: `/posts/${item.publicationId}`, title: "추천한 글 보기", cells: [time(item.createdAt)] }));
+  return (
+    <BoardPage>
+      <BoardHeading title={`${profile.nickname}님의 프로필`} note={profile.bio || "아직 소개가 없습니다."}>
+        {relationship && !ownProfile ? (
+          <div className="post-actions">
+            <button className="button button-primary" type="button" disabled={saving} aria-pressed={relationship.following} onClick={() => void toggle("following")}>{relationship.following ? "팔로우 취소" : "팔로우"}</button>
+            <button className="button button-soft" type="button" disabled={saving} aria-pressed={relationship.blocking} onClick={() => void toggle("blocking")}>{relationship.blocking ? "차단 해제" : "차단"}</button>
+          </div>
+        ) : null}
+      </BoardHeading>
+      <section>
+        <SectionHeading title="반려동물" />
+        {profile.showPublicPets ? <PetList pets={profile.pets} /> : <p className="list-state">비공개</p>}
+      </section>
+      <section aria-label="회원 활동" aria-busy={activityLoading}>
+        <ListTabs label="활동 종류" tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
+        <ListState loading={tabVisible && activityLoading} loadingText="불러오는 중..." empty={!tabVisible ? "비공개" : rows.length ? null : "공개 활동 없음"}>
+          <DataRows label="회원 활동 목록" title={tab === "comments" ? "댓글" : "제목"} columns={[{ label: "시간", width: "64px", number: true }]} rows={rows} />
+        </ListState>
+      </section>
+    </BoardPage>
+  );
 }

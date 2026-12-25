@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, apiFetch, catalogApi, normalizeFeedPage, type Breed, type FeedPage, type Member } from "./api/client";
+import { ApiError, apiFetch, catalogApi, normalizeFeedPage, type Breed, type FeedPage } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
-import { formatDateTime } from "./utils/date";
+import BoardPage, { BoardHeading, ListState } from "./components/BoardPage";
+import PageState from "./components/PageState";
+import { PostRows } from "./components/PostRows";
 
 export default function BreedLoungePage() {
   const { breedCode = "" } = useParams();
   const [breed, setBreed] = useState<Breed | null>(null);
   const [feed, setFeed] = useState<FeedPage | null>(null);
-  const [viewerRole, setViewerRole] = useState<Member["role"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { member } = useAuth();
   useEffect(() => {
@@ -23,8 +24,18 @@ export default function BreedLoungePage() {
     });
     return () => controller.abort();
   }, [breedCode]);
-  useEffect(() => setViewerRole(member?.role ?? null), [member?.role]);
-  if (error) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p><Link className="button button-soft" to="/?view=all">전체글</Link></section></main>;
-  if (!breed || !feed) return <main className="page placeholder-page"><section className="surface-card" role="status">품종 정보를 불러오는 중...</section></main>;
-  return <main className="page feed-page"><section className="feed-hero"><div><p className="eyebrow">품종 게시판</p><h1>{breed.name}</h1><p>{breed.description}</p></div>{viewerRole !== "MODERATOR" ? <Link className="button button-write" to="/posts/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link> : null}</section><section className="surface-card feed-list" aria-label={`${breed.name} 게시글`}>{feed.items.map((item) => <article className="feed-item" key={item.id}><Link className="feed-item-title" to={item.href || `/posts/${item.id}`}><h2>{item.title}</h2></Link><small className="feed-item-meta">{formatDateTime(item.createdAt)}</small></article>)}{!feed.items.length ? <p>게시글 없음</p> : null}</section></main>;
+  if (error) return <PageState message={error}><Link className="button button-soft" to="/">전체 글</Link></PageState>;
+  if (!breed || !feed) return <PageState loading message="품종 정보를 불러오는 중..." />;
+  return (
+    <BoardPage>
+      <BoardHeading title={`${breed.name} 게시판`} note={breed.description}>
+        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/posts/new">글쓰기</Link> : null}
+      </BoardHeading>
+      <section className="ruled-list">
+        <ListState loading={false} empty={feed.items.length ? null : "아직 이 품종이 나온 글이 없습니다."}>
+          <PostRows items={feed.items} label={`${breed.name} 게시글`} />
+        </ListState>
+      </section>
+    </BoardPage>
+  );
 }

@@ -7,7 +7,7 @@ test.describe("TownPet shell parity", () => {
     await expect(page.getByRole("heading", { name: "최신글" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "게시판", exact: true })).toBeVisible();
     await expect(page.getByTestId("header-login-link-home")).toHaveAttribute("href", "/login");
-    await expect(page.locator("img[alt=TownPet]")).toBeVisible();
+    await expect(page.getByRole("link", { name: "TownPet 홈으로 이동", exact: true })).toBeVisible();
   });
 
   test("mobile shell keeps the topic row usable", async ({ page }) => {

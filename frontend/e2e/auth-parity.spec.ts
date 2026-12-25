@@ -36,12 +36,12 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/profile");
-  await expect(page.getByRole("alert")).toHaveText("로그인이 만료되었습니다.");
+  await expect(page).toHaveURL(/\/login\?next=\/profile$/);
 
   await page.goto("/password/reset");
   await page.getByLabel("이메일").fill(memberEmail);
   await page.getByRole("button", { name: "재설정 메일 요청" }).click();
-  await expect(page.getByText(/필요한 경우 재설정 메일을 보냈습니다/)).toBeVisible();
+  await expect(page.getByText("계정이 있으면 재설정 메일을 보냅니다.")).toBeVisible();
   const resetToken = await capturedToken(page, "PASSWORD_RESET", memberEmail);
 
   await page.goto(`/password/reset?token=${encodeURIComponent(resetToken)}`);
@@ -64,7 +64,7 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
 
   await page.goto(`/verify-email?email=${encodeURIComponent(verificationEmail)}`);
   await page.getByRole("button", { name: "인증 메일 요청" }).click();
-  await expect(page.getByText(/필요한 경우 인증 메일을 보냈습니다/)).toBeVisible();
+  await expect(page.getByText("계정이 있으면 인증 메일을 보냅니다.")).toBeVisible();
   const verificationToken = await capturedToken(page, "EMAIL_VERIFICATION", verificationEmail);
 
   await page.goto(`/verify-email?token=${encodeURIComponent(verificationToken)}`);

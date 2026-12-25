@@ -20,9 +20,9 @@ describe("Animal community journeys", () => {
 
     render(<MemoryRouter initialEntries={["/boards/all"]}><App /></MemoryRouter>);
 
-    expect(await screen.findByRole("heading", { name: "동네 산책 코스" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "동네 산책 코스" })).toBeInTheDocument();
     expect(within(screen.getByRole("main")).getByRole("link", { name: "글쓰기" })).toHaveAttribute("href", "/posts/new");
-    expect(screen.getByText("추천 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "동네 산책 코스" }).closest("li")).toHaveTextContent("추천 3");
   });
 
   it("does not present an anonymous publication as an operations-team post", async () => {
@@ -38,7 +38,7 @@ describe("Animal community journeys", () => {
 
     render(<MemoryRouter initialEntries={["/animals/dog/free"]}><App /></MemoryRouter>);
 
-    expect(await screen.findByText("익명 이웃")).toBeInTheDocument();
+    expect(await screen.findByText("비회원")).toBeInTheDocument();
     expect(screen.queryByText("TownPet 운영팀")).not.toBeInTheDocument();
   });
 
@@ -49,8 +49,9 @@ describe("Animal community journeys", () => {
     vi.stubGlobal("fetch",fetchMock);
     render(<MemoryRouter initialEntries={["/boards/marketplace?q=용품&searchField=TITLE"]}><App /></MemoryRouter>);
     expect(await screen.findByRole("heading",{name:"동네 거래"})).toBeInTheDocument();
-    expect(await screen.findByRole("heading",{name:"강아지 용품 거래"})).toBeInTheDocument();
-    expect(screen.getByText("12,000원")).toBeInTheDocument();
+    const list = await screen.findByRole("list",{name:"거래 목록"});
+    expect(within(list).getByRole("link",{name:"강아지 용품 거래"})).toBeInTheDocument();
+    expect(within(list).getByText("12,000원")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/marketplace/listings?limit=30&q=%EC%9A%A9%ED%92%88&searchField=TITLE",expect.objectContaining({credentials:"include"}));
   });
 });

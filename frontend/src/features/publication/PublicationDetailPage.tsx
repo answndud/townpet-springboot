@@ -466,10 +466,10 @@ export default function PublicationDetailPage() {
 
   if (error) {
     return (
-      <main className="page">
+      <main className="page page-state">
         <h1>글을 열 수 없습니다</h1>
-        <p className="list-state" role="alert">{error}</p>
-        <Link className="button button-soft" to="/">전체 글 보기</Link>
+        <p role="alert">{error}</p>
+        <div className="post-actions post-actions-start"><Link className="button button-soft" to="/">전체 글 보기</Link></div>
       </main>
     );
   }
@@ -498,10 +498,10 @@ export default function PublicationDetailPage() {
           </p>
         </header>
         {guestEditing ? (
-          <form className="publication-guest-edit" onSubmit={updateGuestPublication}>
+          <form className="board-form guest-edit" onSubmit={updateGuestPublication}>
             <label>관리 비밀번호<input type="password" minLength={8} value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} /></label>
             <label>제목<input value={guestTitle} onChange={(event) => setGuestTitle(event.target.value)} /></label>
-            <label>본문<textarea value={guestBody} onChange={(event) => setGuestBody(event.target.value)} /></label>
+            <label>본문<textarea rows={10} value={guestBody} onChange={(event) => setGuestBody(event.target.value)} /></label>
             <button className="button button-primary" type="submit" disabled={guestManagePassword.length < 8}>수정 저장</button>
           </form>
         ) : <div className="post-body">{publication.body}</div>}
@@ -580,23 +580,23 @@ export default function PublicationDetailPage() {
         </div>
         {mutationError ? <p className="action-notice" role="alert">{mutationError}</p> : null}
         {reportOpen ? (
-          <form className="form-box publication-fields" onSubmit={(event) => { event.preventDefault(); void reportPublication(); }}>
+          <form className="form-box board-form" onSubmit={(event) => { event.preventDefault(); void reportPublication(); }}>
             <h2>게시글 신고</h2>
             <label>사유<select value={reportReason} onChange={(event) => setReportReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
             <label>상세 설명<textarea maxLength={1000} value={reportDetail} onChange={(event) => setReportDetail(event.target.value)} /></label>
-            <div className="profile-actions"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportOpen(false)}>취소</button></div>
+            <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportOpen(false)}>취소</button></div>
           </form>
         ) : null}
       </article>
       <section className="publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={commentsLoading}>
         <SectionHeading id="comments-heading" title={<>댓글 <span className="comment-count">{comments.length}{commentsNextCursor ? "+" : ""}</span></>} />
-        {commentError ? <p className="form-error publication-error" role="alert">{commentError}</p> : null}
-        {reportingComment ? <form className="surface-card publication-fields" onSubmit={reportComment}>
+        {commentError ? <p className="form-error" role="alert">{commentError}</p> : null}
+        {reportingComment ? <form className="form-box board-form" onSubmit={reportComment}>
           <h3>댓글 신고</h3>
           <p>{reportingComment.body}</p>
           <label>사유<select value={reportReason} onChange={(event) => setReportReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
           <label>상세 설명<textarea maxLength={1000} value={reportDetail} onChange={(event) => setReportDetail(event.target.value)} /></label>
-          <div className="profile-actions"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportingComment(null)}>취소</button></div>
+          <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportingComment(null)}>취소</button></div>
         </form> : null}
         {commentsLoading ? (
           <p className="publication-comments-state" role="status">댓글을 불러오는 중...</p>

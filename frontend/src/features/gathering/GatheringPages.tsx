@@ -2,18 +2,41 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, gatheringApi, type Gathering } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
+import FormPage, { BoardForm } from "../../components/FormPage";
+import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateCompactTime, formatDateMediumTime } from "../../utils/date";
+import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 
-function date(value: string) { return formatDateMediumTime(value); }
+function gatheringState(item: Gathering) {
+  if (item.status === "CANCELLED") return { label: "취소", open: false };
+  if (new Date(item.startsAt).getTime() <= Date.now()) return { label: "지난 모임", open: false };
+  return item.participantCount >= item.capacity ? { label: "마감", open: false } : { label: "모집 중", open: true };
+}
+
+function GatheringState({ item }: { item: Gathering }) {
+  const { label, open } = gatheringState(item);
+  return <strong className={open ? "state-label" : "state-label ended"}>{label}</strong>;
+}
 
 export function GatheringListPage() {
   const { member } = useAuth();
-  const { data: items, error: requestError, loading } = useAbortableRequest<Gathering[]>((signal) => gatheringApi.list(signal), []);
-  const error = requestError ? "모임을 불러오지 못했습니다." : null;
+  const { data: items, error: requestError, loading, retry } = useAbortableRequest<Gathering[]>((signal) => gatheringApi.list(signal), []);
   const gatherings = items ?? [];
-  return <main className="page gathering-page"><section className="localcare-hero"><div><h1>동네 모임</h1></div>{member?.role !== "MODERATOR" ? <Link className="button button-write" to="/gatherings/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>모임 만들기</span></Link> : null}</section>{error ? <p role="alert">{error}</p> : null}<section className="gathering-grid" aria-busy={loading}>{gatherings.map((item) => { const past = new Date(item.startsAt).getTime() <= Date.now(); return <Link className="surface-card gathering-card" key={item.id} to={`/gatherings/${item.id}`}><div className="gathering-date"><time dateTime={item.startsAt}>{new Intl.DateTimeFormat("ko-KR", {month:"short", day:"numeric"}).format(new Date(item.startsAt))}</time></div><span className="publication-chip publication-chip-primary">{item.status === "CANCELLED" ? "취소된 모임" : past ? "지난 모임" : `${item.participantCount}/${item.capacity}명`}</span><h2>{item.title}</h2><p>{item.description}</p><strong className="card-location">{item.location}</strong><small>{formatDateCompactTime(item.startsAt)}</small></Link>; })}</section>{!gatherings.length && !error && !loading ? <p className="surface-card">예정된 모임 없음</p> : null}</main>;
+  return (
+    <BoardPage>
+      <BoardHeading title="동네 모임" note="산책이나 정보 나눔처럼 직접 만나는 모임입니다.">
+        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/gatherings/new">모임 만들기</Link> : null}
+      </BoardHeading>
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : "예정된 모임이 없습니다."}>
+          <DataRows label="모임 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "인원", width: "52px", number: true }]}
+            rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
+        </ListState>
+      </section>
+    </BoardPage>
+  );
 }
 
 export function GatheringDetailPage() {
@@ -23,16 +46,34 @@ export function GatheringDetailPage() {
   const { data: item, error: requestError, loading, retry } = useAbortableRequest<Gathering>((signal) => gatheringApi.detail(gatheringId, signal), [gatheringId]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const error = requestError instanceof ApiError && requestError.status === 404 ? "모임을 찾을 수 없습니다." : requestError ? "모임을 불러오지 못했습니다." : actionError;
+  const error = requestError instanceof ApiError && requestError.status === 404 ? "모임을 찾을 수 없습니다." : requestError ? "모임을 불러오지 못했습니다." : null;
   useEffect(() => {
     if (item) setDynamicSeo({ title: item.title, description: item.description, canonicalPath: `/gatherings/${item.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "모임을 불러오지 못했습니다.", canonicalPath: `/gatherings/${gatheringId}`, indexable: false });
   }, [error, gatheringId, item, requestError]);
   async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.status === 409) setActionError("모임 정원이 가득 찼습니다."); else setActionError(requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다."); } finally { setSaving(false); } }
-  if (error && !item) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p><Link className="button button-soft" to="/gatherings">목록으로</Link></section></main>;
-  if (!item || loading) return <main className="page placeholder-page"><section className="surface-card" role="status">모임을 불러오는 중...</section></main>;
-  const past = new Date(item.startsAt).getTime() <= Date.now();
-  return <main className="page gathering-page"><Link className="publication-text-link" to="/gatherings">목록으로</Link><article className="surface-card gathering-detail"><span className="publication-chip publication-chip-primary">{past ? "지난 모임" : `${item.participantCount}/${item.capacity}명 참여`}</span><h1>{item.title}</h1><p>{item.description}</p><dl><dt>일시</dt><dd>{date(item.startsAt)}</dd><dt>장소</dt><dd>{item.location}</dd></dl>{error ? <p className="form-error" role="alert">{error}</p> : null}<div className="profile-actions">{!past && item.status === "ACTIVE" && !member ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인</Link> : null}{!past && member?.role === "MEMBER" && item.status === "ACTIVE" && !item.joined && member.id !== item.hostMemberId ? <button className="button button-primary" type="button" disabled={saving} onClick={() => void change("join")}>참여하기</button> : null}{!past && member?.role === "MEMBER" && item.joined ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void change("leave")}>참여 취소</button> : null}{!past && member?.role === "MEMBER" && item.status === "ACTIVE" && member.id === item.hostMemberId ? <button className="button button-danger" type="button" disabled={saving} onClick={() => void change("cancel")}>모임 취소</button> : null}</div></article></main>;
+  if (error && !item) return <PageState message={error}><Link className="button button-soft" to="/gatherings">모임 목록</Link></PageState>;
+  if (!item || loading) return <PageState loading message="모임을 불러오는 중..." />;
+  const upcoming = item.status === "ACTIVE" && new Date(item.startsAt).getTime() > Date.now();
+  const host = member?.role === "MEMBER" && member.id === item.hostMemberId;
+  return (
+    <BoardPage>
+      <article className="post">
+        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={item.title} meta={<span>{item.participantCount}/{item.capacity}명 참여</span>} />
+        <FactList facts={[["상태", <GatheringState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location]]} />
+        <div className="post-body">{item.description}</div>
+        {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+        {upcoming ? (
+          <div className="post-actions post-actions-start">
+            {!member ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인하고 참여하기</Link> : null}
+            {member?.role === "MEMBER" && !host && !item.joined ? <button className="button button-primary" type="button" disabled={saving} onClick={() => void change("join")}>참여하기</button> : null}
+            {member?.role === "MEMBER" && item.joined ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void change("leave")}>참여 취소</button> : null}
+            {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => void change("cancel")}>모임 취소</button> : null}
+          </div>
+        ) : null}
+      </article>
+    </BoardPage>
+  );
 }
 
 export function GatheringCreatePage() {
@@ -40,6 +81,18 @@ export function GatheringCreatePage() {
   const [form, setForm] = useState({ title: "", description: "", location: "", startsAt: "", capacity: "8" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const created = await gatheringApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }); navigate(`/gatherings/${created.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/gatherings/new"); else setError("모임을 만들지 못했습니다."); } finally { setSaving(false); } }
-  return <main className="page gathering-page"><section className="surface-card publication-form"><h1>모임 만들기</h1><form onSubmit={submit}><label>제목<input required maxLength={160} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label><label>설명<textarea required maxLength={5000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label><label>장소<input required maxLength={200} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label><label>일시<input required type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} /></label><label>정원<input required min="2" max="100" type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></label>{error ? <p role="alert" aria-live="polite">{error}</p> : null}{!saving ? <button className="button button-primary" type="submit">모임 만들기</button> : <button className="button button-primary" disabled type="button" onClick={() => {}}>생성 중...</button>}</form></section></main>;
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const created = await gatheringApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }); navigate(`/gatherings/${created.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/gatherings/new"); else setError("모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요."); } finally { setSaving(false); } }
+  return (
+    <FormPage title="모임 만들기" note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
+      <BoardForm onSubmit={submit} error={error} cancelHref="/gatherings" submitLabel="모임 만들기" pendingLabel="만드는 중..." pending={saving}>
+        <label>제목<input required maxLength={160} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+        <div className="field-pair">
+          <label>일시<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
+          <label>정원<input required min="2" max="100" type="number" inputMode="numeric" value={form.capacity} onChange={(event) => setForm({ ...form, capacity: event.target.value })} /></label>
+        </div>
+        <label>장소<input required maxLength={200} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
+        <label>설명<textarea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+      </BoardForm>
+    </FormPage>
+  );
 }

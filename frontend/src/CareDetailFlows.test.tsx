@@ -139,11 +139,11 @@ describe("Care detail journeys", () => {
     fireEvent.click(await screen.findByRole("button", { name: "수락" }));
     fireEvent.click(await screen.findByRole("button", { name: "진행 시작" }));
     fireEvent.click(await screen.findByRole("button", { name: "완료 처리" }));
-    expect(await screen.findByRole("button", { name: "후기" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "후기 쓰기" })).toBeInTheDocument();
 
     expect(sentVersions).toEqual([0, 1]);
     expect(count(`GET ${detailPath}/assignment`)).toBe(3);
     expect(count(`GET ${detailPath}/applications`)).toBe(4);
-    expect(screen.getByText("ACCEPTED")).toBeInTheDocument();
+    expect(screen.getByText("수락함")).toBeInTheDocument();
   });
 });

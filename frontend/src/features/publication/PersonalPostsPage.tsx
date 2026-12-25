@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, memberApi, type Publication } from "../../api/client";
+import BoardPage, { BoardHeading, DataRows, ListState } from "../../components/BoardPage";
+import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateTime } from "../../utils/date";
+import { formatListTime } from "../../utils/date";
+import { boardLabel, publicationAnimal } from "../community/boards";
 
 export default function PersonalPostsPage({ saved = false }: { saved?: boolean }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
-  const searchFieldParam = searchParams.get("searchField");
-  const searchField = searchFieldParam === "TITLE" || searchFieldParam === "BODY" ? searchFieldParam : "ALL";
+  const searchField = searchFieldOf(searchParams.get("searchField"));
   const { data: firstPage, error: requestError, loading } = useAbortableRequest<{ items: Publication[]; nextCursor: string | null }>((signal) => saved ? memberApi.savedPosts(signal).then((items) => ({ items, nextCursor: null })) : memberApi.myPosts(signal), [saved]);
   const [moreItems, setMoreItems] = useState<Publication[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -51,40 +53,29 @@ export default function PersonalPostsPage({ saved = false }: { saved?: boolean }
     });
   }, [items, query, searchField]);
   return (
-    <main className="page feed-page">
-      <header className="feed-hero">
-        <div>
-          <p className="feed-location" aria-label="현재 위치">
-            <span>프로필</span>
-            <span aria-hidden="true">/</span>
-            <strong>{saved ? "북마크" : "내 작성글"}</strong>
-          </p>
-          <h1>{saved ? "저장한 글" : "내가 쓴 글"}</h1>
+    <BoardPage>
+      <BoardHeading title={saved ? "저장한 글" : "내가 쓴 글"}><Link className="button button-primary" to="/posts/new">글쓰기</Link></BoardHeading>
+      <section aria-label={saved ? "저장한 게시글 목록" : "내 게시글 목록"} aria-busy={loading}>
+        <div className="list-toolbar">
+          <nav aria-label="내 글 메뉴">
+            <Link to="/my-posts" aria-current={saved ? undefined : "page"}>내가 쓴 글</Link>
+            <Link to="/saved" aria-current={saved ? "page" : undefined}>저장한 글</Link>
+          </nav>
         </div>
-        <Link className="button button-write" to="/posts/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link>
-      </header>
-      {error ? <p role="alert">{error}</p> : null}
-      {loading ? <p className="surface-card" role="status">게시글을 불러오는 중...</p> : null}
-      {!loading && !filteredItems.length && !error ? (
-        <section className="surface-card feed-empty">
-          <h2>{query ? "검색 결과 없음" : "게시글 없음"}</h2>
-          <Link className="button button-write" to="/posts/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link>
-        </section>
-      ) : null}
-      {!loading && filteredItems.length ? <section className="surface-card feed-list" aria-label={saved ? "저장한 게시글 목록" : "내 게시글 목록"} aria-live="polite">{filteredItems.map((item) => <article className="feed-item" key={item.id}><Link className="feed-item-title" to={`/posts/${item.id}`}><h2>{item.title}</h2></Link><time className="feed-item-meta" dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time></article>)}</section> : null}
-      {moreError ? <p role="alert">게시글을 더 불러오지 못했습니다.</p> : null}
-      {!loading && nextCursor ? <button className="button button-soft" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "불러오는 중..." : "더 보기"}</button> : null}
-      <form aria-label="게시글 검색" className="search-panel community-bottom-search feed-bottom-search" onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const nextQuery = String(form.get("q") ?? "").trim();
-        const nextField = String(form.get("searchField") ?? "ALL");
-        setSearchParams({ ...(nextQuery ? { q: nextQuery } : {}), ...(nextField !== "ALL" ? { searchField: nextField } : {}) });
-      }}>
-        <label><span className="search-label">검색 위치</span><select aria-label="검색 위치" name="searchField" defaultValue={searchField}><option value="ALL">제목+내용</option><option value="TITLE">제목</option><option value="BODY">내용</option></select></label>
-        <label><span className="search-label">게시글 검색</span><input aria-label="검색어" name="q" defaultValue={query} /></label>
-        <button className="button button-soft" type="submit">검색</button>
-      </form>
-    </main>
+        <ListState loading={loading} loadingText="게시글을 불러오는 중..." error={error}
+          empty={filteredItems.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : saved ? "저장한 글이 없습니다. 글 아래의 저장 버튼을 누르면 여기에 모입니다." : "아직 쓴 글이 없습니다."}>
+          <DataRows label={saved ? "저장한 글" : "내가 쓴 글"} lead={{ label: "게시판", width: "84px" }}
+            columns={[...(saved ? [{ label: "글쓴이", width: "96px" }] : []), { label: "시간", width: "64px", number: true }]}
+            rows={filteredItems.map((item) => {
+              const time = <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>;
+              return { key: item.id, href: `/posts/${item.id}`, lead: boardLabel({ ...item, animalInterestCode: publicationAnimal(item) }), title: item.title, cells: saved ? [item.authorNickname ?? (item.authorId ? "회원" : "비회원"), time] : [time] };
+            })} />
+        </ListState>
+        {moreError ? <p className="list-state" role="alert">게시글을 더 불러오지 못했습니다.</p> : null}
+        {!loading && nextCursor ? <p className="list-more"><button className="button button-soft" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "불러오는 중..." : "더 보기"}</button></p> : null}
+        <BoardSearch label="게시글 검색" inputLabel="검색어" query={query} field={searchField}
+          onSearch={(q, field) => setSearchParams({ ...(q ? { q } : {}), ...(field !== "ALL" ? { searchField: field } : {}) })} />
+      </section>
+    </BoardPage>
   );
 }

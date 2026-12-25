@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 
 function safeNextPath(candidate: string | null) {
@@ -23,7 +24,7 @@ export default function MfaPage() {
     let active = true;
     void authApi.startMfaEnrollment()
       .then((response) => { if (active) setEnrollment(response); })
-      .catch(() => { if (active) setError("MFA 등록 시작 실패"); });
+      .catch(() => { if (active) setError("등록을 시작하지 못했습니다. 새로고침해 주세요."); });
     return () => { active = false; };
   }, [mode]);
 
@@ -46,8 +47,8 @@ export default function MfaPage() {
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 429
-          ? "인증 시도 초과 · 잠시 후 다시 시도"
-          : "인증 코드 오류",
+          ? "너무 여러 번 시도했습니다. 잠시 후 다시 시도해 주세요."
+          : "코드가 맞지 않습니다. 새 코드로 다시 입력해 주세요.",
       );
     } finally {
       setSubmitting(false);
@@ -56,37 +57,23 @@ export default function MfaPage() {
 
   if (recoveryCodes) {
     return (
-      <main className="page placeholder-page">
-        <section className="surface-card profile-card">
-
-          <h1>복구 코드 보관</h1>
-          <p>복구 코드 · 1회 표시</p>
-          <pre aria-label="MFA 복구 코드">{recoveryCodes.join("\n")}</pre>
-          <button className="button button-primary" type="button" onClick={() => navigate(nextPath, { replace: true })}>운영 콘솔로 이동</button>
-        </section>
-      </main>
+      <AuthPageLayout title="복구 코드 보관" description="인증 앱을 쓸 수 없을 때 필요합니다. 지금 한 번만 보여 드리니 안전한 곳에 적어 두세요.">
+        <pre className="setup-code" aria-label="복구 코드">{recoveryCodes.join("\n")}</pre>
+        <button className="button button-primary" type="button" onClick={() => navigate(nextPath, { replace: true })}>운영 콘솔로 이동</button>
+      </AuthPageLayout>
     );
   }
 
   return (
-    <main className="page placeholder-page">
-      <section className="surface-card profile-card">
-
-        <h1>{mode === "enroll" ? "운영자 MFA 등록" : "운영자 MFA 확인"}</h1>
-        {mode === "enroll" ? (
-          <>
-            <p>QR 또는 키 등록 · 6자리 코드 입력</p>
-            {enrollment ? <><code>{enrollment.secret}</code><p><small>{enrollment.otpauthUri}</small></p></> : <p role="status">등록 정보를 준비하는 중...</p>}
-          </>
-        ) : <p>인증 앱 코드 · 6자리</p>}
-        <form className="auth-form" onSubmit={submit}>
-          <label>{recoveryMode ? "복구 코드" : "인증 코드"}<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} maxLength={recoveryMode ? 16 : 6} /></label>
-          {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <button className="button button-primary" type="submit" disabled={submitting || (mode === "enroll" && !enrollment)}>{submitting ? "확인 중..." : "확인"}</button>
-          {mode === "verify" ? <button className="button button-soft" type="button" onClick={() => { setRecoveryMode((value) => !value); setCode(""); setError(null); }}>{recoveryMode ? "인증 앱 코드 사용" : "복구 코드 사용"}</button> : null}
-        </form>
-        <Link to="/" className="button button-soft">홈으로 돌아가기</Link>
-      </section>
-    </main>
+    <AuthPageLayout title={mode === "enroll" ? "운영자 추가 인증 등록" : "운영자 추가 인증"}
+      description={mode === "enroll" ? "인증 앱에 아래 등록 키를 넣은 뒤, 앱에 나온 6자리 코드를 입력해 주세요." : recoveryMode ? "보관해 둔 복구 코드 하나를 입력해 주세요." : "인증 앱에 나온 6자리 코드를 입력해 주세요."}>
+      {mode === "enroll" ? enrollment ? <div className="setup-code"><code>{enrollment.secret}</code><small>{enrollment.otpauthUri}</small></div> : error ? null : <p className="list-state" role="status">등록 정보를 준비하는 중...</p> : null}
+      <form className="auth-form" onSubmit={submit}>
+        <label>{recoveryMode ? "복구 코드" : "인증 코드"}<input required inputMode={recoveryMode ? "text" : "numeric"} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} maxLength={recoveryMode ? 16 : 6} /></label>
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        <button className="button button-primary" type="submit" disabled={submitting || (mode === "enroll" && !enrollment)}>{submitting ? "확인 중..." : "확인"}</button>
+        {mode === "verify" ? <button className="button button-soft" type="button" onClick={() => { setRecoveryMode((value) => !value); setCode(""); setError(null); }}>{recoveryMode ? "인증 앱 코드 사용" : "복구 코드 사용"}</button> : null}
+      </form>
+    </AuthPageLayout>
   );
 }

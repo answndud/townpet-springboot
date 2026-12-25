@@ -8,8 +8,12 @@ import {
   type MarketplaceListingStatus,
 } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import BoardPage, { BoardHeading, DataRows, FactList, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
+import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
+import FormPage, { BoardForm } from "../../components/FormPage";
+import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateCompactTime, formatDateTime } from "../../utils/date";
+import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 
 const KIND_LABELS: Record<MarketplaceListingKind, string> = {
@@ -28,66 +32,45 @@ function formatPrice(price: number | null) {
   return price === null ? "무료 나눔" : `${price.toLocaleString("ko-KR")}원`;
 }
 
-function MarketplaceHeader({ action = true }: { action?: boolean }) {
-  return (
-    <header className="marketplace-hero">
-      <div>
+const KINDS = Object.keys(KIND_LABELS) as MarketplaceListingKind[];
+const KIND_TABS: Array<[MarketplaceListingKind | "", string]> = [["", "전체"], ...KINDS.map((kind): [MarketplaceListingKind, string] => [kind, KIND_LABELS[kind]])];
 
-        <h1>동네 거래</h1>
-      </div>
-      {action ? <Link className="button button-write" to="/marketplace/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>물품 등록</span></Link> : null}
-    </header>
-  );
+function ListingState({ status }: { status: MarketplaceListingStatus }) {
+  return <strong className={status === "AVAILABLE" ? "state-label" : "state-label ended"}>{STATUS_LABELS[status]}</strong>;
 }
 
 export function MarketplaceListPage() {
   const [params, setParams] = useSearchParams();
   const kindParam = params.get("kind") ?? "";
   const kind = kindParam in KIND_LABELS ? kindParam as MarketplaceListingKind : "";
-  const setKind = (value: string) => { const next = new URLSearchParams(params); if (value) next.set("kind",value); else next.delete("kind"); setParams(next); };
   const query = params.get("q") ?? "";
-  const fieldParam = params.get("searchField");
-  const searchField = fieldParam === "TITLE" || fieldParam === "BODY" ? fieldParam : "ALL";
+  const searchField = searchFieldOf(params.get("searchField"));
   const { member } = useAuth();
-  const { data: items, error: requestError, loading } = useAbortableRequest<MarketplaceListing[]>((signal) => marketplaceApi.list(kind || undefined, 30, signal, { query, searchField }), [kind, query, searchField]);
+  const { data: items, error: requestError, loading, retry } = useAbortableRequest<MarketplaceListing[]>((signal) => marketplaceApi.list(kind || undefined, 30, signal, { query, searchField }), [kind, query, searchField]);
   const listings = items ?? [];
-  const viewerRole = member?.role ?? null;
-  const error = requestError ? "거래 목록을 불러오지 못했습니다." : null;
+
+  function change(changes: Record<string, string>) {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value); else next.delete(key);
+    }
+    setParams(next);
+  }
 
   return (
-    <main className="page marketplace-page">
-      <MarketplaceHeader action={viewerRole !== "MODERATOR"} />
-      <div className="marketplace-toolbar">
-        <div className="marketplace-filters" aria-label="거래 유형 필터">
-          <button className={!kind ? "market-filter active" : "market-filter"} aria-pressed={!kind} type="button" onClick={() => setKind("")}>전체</button>
-          {(Object.keys(KIND_LABELS) as MarketplaceListingKind[]).map((option) => (
-            <button className={kind === option ? "market-filter active" : "market-filter"} aria-pressed={kind === option} key={option} type="button" onClick={() => setKind(option)}>{KIND_LABELS[option]}</button>
-          ))}
-        </div>
-        {!loading && !error ? <span className="marketplace-count">{listings.length}개</span> : null}
-      </div>
-      <form className="search-panel community-bottom-search" aria-label="거래 물품 검색" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); const next = new URLSearchParams(params); const value = String(data.get("q") ?? "").trim(); if (value) next.set("q",value); else next.delete("q"); next.set("searchField",String(data.get("searchField") ?? "ALL")); setParams(next); }}>
-        <label><span className="search-label">검색 위치</span><select aria-label="검색 위치" name="searchField" defaultValue={searchField}><option value="ALL">제목+내용</option><option value="TITLE">제목</option><option value="BODY">내용</option></select></label>
-        <label><span className="search-label">거래 검색</span><input aria-label="거래 검색" name="q" key={query} defaultValue={query} /></label><button className="button button-soft" type="submit">검색</button>
-      </form>
-      {error ? <p className="form-error marketplace-error" role="alert">{error}</p> : null}
-      {loading ? <section className="surface-card" role="status">거래 목록을 불러오는 중...</section> : null}
-      {!loading && !error && listings.length === 0 ? (
-        <section className="surface-card marketplace-empty"><h2>등록된 물품 없음</h2>{viewerRole !== "MODERATOR" ? <Link className="button button-write" to="/marketplace/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>물품 등록</span></Link> : null}</section>
-      ) : null}
-      {!loading && listings.length > 0 ? (
-        <section className="marketplace-grid" aria-label="거래 목록">
-          {listings.map((item) => (
-            <Link className="surface-card marketplace-card" key={item.id} to={`/marketplace/${item.id}`}>
-              <div className="marketplace-card-meta"><span className="publication-chip publication-chip-primary">{KIND_LABELS[item.kind]}</span><span className="publication-chip">{STATUS_LABELS[item.status]}</span></div>
-              <h2>{item.title}</h2><p>{item.description}</p>
-              <strong>{formatPrice(item.priceKrw)}</strong>
-              <small>{formatDateCompactTime(item.createdAt)}</small>
-            </Link>
-          ))}
-        </section>
-      ) : null}
-    </main>
+    <BoardPage>
+      <BoardHeading title="동네 거래" note="이웃끼리 반려용품을 사고팔거나 나누는 게시판입니다.">
+        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/marketplace/new">물품 등록</Link> : null}
+      </BoardHeading>
+      <section aria-busy={loading}>
+        <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개</span> : null}</ListTabs>
+        <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : "등록된 물품이 없습니다."}>
+          <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
+            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
+        </ListState>
+        <BoardSearch label="거래 물품 검색" inputLabel="거래 검색" query={query} field={searchField} onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
+      </section>
+    </BoardPage>
   );
 }
 
@@ -98,7 +81,7 @@ export function MarketplaceDetailPage() {
   const { data: listing, error: requestError, loading, retry } = useAbortableRequest<MarketplaceListing>((signal) => marketplaceApi.detail(listingId, signal), [listingId]);
   const [changing, setChanging] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const error = requestError instanceof ApiError && requestError.status === 404 ? "거래 정보를 찾을 수 없습니다." : requestError ? "거래 정보를 불러오지 못했습니다." : actionError;
+  const error = requestError instanceof ApiError && requestError.status === 404 ? "거래 정보를 찾을 수 없습니다." : requestError ? "거래 정보를 불러오지 못했습니다." : null;
   useEffect(() => {
     if (listing) setDynamicSeo({ title: listing.title, description: listing.description, canonicalPath: `/marketplace/${listing.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "거래 정보를 불러오지 못했습니다.", canonicalPath: `/marketplace/${listingId}`, indexable: false });
@@ -110,29 +93,32 @@ export function MarketplaceDetailPage() {
     try { await marketplaceApi.changeStatus(listing.id, status, listing.version); retry(); }
     catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/marketplace/${listing.id}`); return; }
-      setActionError(requestError instanceof ApiError && requestError.status === 409 ? "현재 상태에서 변경 불가" : "상태 변경 실패");
+      setActionError(requestError instanceof ApiError && requestError.status === 409 ? "지금 상태에서는 바꿀 수 없습니다. 새로고침해 주세요." : "거래 상태를 바꾸지 못했습니다.");
     } finally { setChanging(false); }
   }
 
-  if (loading) return <main className="page marketplace-page"><section className="surface-card" role="status">거래 정보를 불러오는 중...</section></main>;
-  if (!listing || error) return <main className="page marketplace-page marketplace-state"><section className="surface-card"><h1>{error ?? "거래 정보를 찾을 수 없습니다"}</h1><Link className="button button-soft" to="/marketplace">목록으로</Link></section></main>;
+  if (loading) return <PageState loading message="거래 정보를 불러오는 중..." />;
+  if (!listing) return <PageState title={error ?? "거래 정보를 찾을 수 없습니다."}><Link className="button button-soft" to="/marketplace">거래 목록</Link></PageState>;
   const owner = member?.role === "MEMBER" && member.id === listing.ownerMemberId;
+  const open = listing.status === "AVAILABLE" || listing.status === "RESERVED";
   return (
-    <main className="page marketplace-page">
-      <div className="marketplace-detail-nav"><Link className="publication-text-link" to="/marketplace">← 거래 목록</Link>{owner && listing.status === "AVAILABLE" ? <Link className="button button-soft" to={`/marketplace/${listing.id}/edit`}>수정</Link> : null}</div>
-      <article className="surface-card marketplace-detail-card">
-        <div className="marketplace-card-meta"><span className="publication-chip publication-chip-primary">{KIND_LABELS[listing.kind]}</span><span className="publication-chip">{STATUS_LABELS[listing.status]}</span></div>
-        <h1>{listing.title}</h1><p className="marketplace-price">{formatPrice(listing.priceKrw)}</p><p className="marketplace-description">{listing.description}</p>
-        <div className="marketplace-detail-meta"><span>TownPet 회원</span><span>·</span><time dateTime={listing.createdAt}>{formatDateTime(listing.createdAt)}</time></div>
-        {!owner ? <p className="field-help marketplace-share-help" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
-        {error ? <p className="form-error marketplace-error" role="alert">{error}</p> : null}
-        {owner && (listing.status === "AVAILABLE" || listing.status === "RESERVED") ? <div className="marketplace-actions">
-          {listing.status === "AVAILABLE" ? <button className="button button-primary" type="button" disabled={changing} onClick={() => changeStatus("RESERVED")}>예약 처리</button> : <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("AVAILABLE")}>예약 취소</button>}
-          <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("COMPLETED")}>거래 완료</button>
-          <button className="button button-danger" type="button" disabled={changing} onClick={() => changeStatus("CANCELLED")}>게시글 취소</button>
-        </div> : null}
+    <BoardPage>
+      <article className="post">
+        <PostHeader board={{ label: "거래", href: "/marketplace" }} title={listing.title} meta={<><strong>회원</strong><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
+        <FactList facts={[["가격", <strong className="price">{formatPrice(listing.priceKrw)}</strong>], ["유형", KIND_LABELS[listing.kind]], ["상태", <ListingState status={listing.status} />]]} />
+        <div className="post-body">{listing.description}</div>
+        {!owner ? <p className="post-note" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
+        {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+        {owner && open ? (
+          <div className="post-actions post-actions-start">
+            {listing.status === "AVAILABLE" ? <button className="button button-primary" type="button" disabled={changing} onClick={() => changeStatus("RESERVED")}>예약 처리</button> : <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("AVAILABLE")}>예약 취소</button>}
+            <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("COMPLETED")}>거래 완료</button>
+            {listing.status === "AVAILABLE" ? <Link className="button button-soft" to={`/marketplace/${listing.id}/edit`}>수정</Link> : null}
+            <button className="button button-danger" type="button" disabled={changing} onClick={() => changeStatus("CANCELLED")}>게시글 취소</button>
+          </div>
+        ) : null}
       </article>
-    </main>
+    </BoardPage>
   );
 }
 
@@ -157,7 +143,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
     event.preventDefault();
     const priceKrw = kind === "SHARE" ? null : Number(price);
     const invalidPrice = kind !== "SHARE" && (priceKrw === null || !Number.isInteger(priceKrw) || priceKrw < 0);
-    if (!title.trim() || !description.trim() || invalidPrice) { setError("제목·설명·가격 입력 오류"); return; }
+    if (!title.trim() || !description.trim() || invalidPrice) { setError("제목과 설명을 적고, 가격은 0원 이상의 숫자로 입력해 주세요."); return; }
     setSubmitting(true); setError(null);
     try {
       const input = { kind, title: title.trim(), description: description.trim(), priceKrw };
@@ -167,21 +153,19 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
       navigate(`/marketplace/${item.id}`);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=${edit ? `/marketplace/${listingId}/edit` : "/marketplace/new"}`); return; }
-      setError(requestError instanceof ApiError && requestError.status === 409 ? "예약 후 거래 조건 변경 불가" : "등록 정보 저장 실패");
+      setError(requestError instanceof ApiError && requestError.status === 409 ? "예약된 글은 거래 조건을 바꿀 수 없습니다." : "글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally { setSubmitting(false); }
   }
 
-  if (edit && loading) return <main className="page marketplace-page"><section className="surface-card" role="status">수정 정보를 불러오는 중...</section></main>;
+  if (edit && loading) return <PageState loading message="수정할 글을 불러오는 중..." />;
   return (
-    <main className="page marketplace-page"><section className="marketplace-hero"><div><h1>{edit ? "거래 글 수정" : "새 거래 글"}</h1></div></section>
-      <form className="surface-card marketplace-form" onSubmit={submit} noValidate>
-        <label>거래 유형<select value={kind} disabled={edit} onChange={(event) => setKind(event.target.value as MarketplaceListingKind)}>{(Object.keys(KIND_LABELS) as MarketplaceListingKind[]).map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
+    <FormPage title={edit ? "거래 글 수정" : "새 거래 글"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
+      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={edit ? `/marketplace/${listingId}` : "/marketplace"} submitLabel={edit ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={submitting}>
+        <label>거래 유형<select value={kind} disabled={edit} onChange={(event) => setKind(event.target.value as MarketplaceListingKind)}>{KINDS.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>설명<textarea maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-        {kind === "SHARE" ? null : <label>가격(원)<input type="number" min="0" step="1" value={price} onChange={(event) => setPrice(event.target.value)} /></label>}
-        {error ? <p className="form-error marketplace-error" role="alert">{error}</p> : null}
-        <div className="publication-submit-row"><Link className="publication-text-link" to={edit ? `/marketplace/${listingId}` : "/marketplace"}>취소</Link><button className="button button-primary" type="submit" disabled={submitting}>{submitting ? "저장 중..." : edit ? "수정 저장" : "등록"}</button></div>
-      </form>
-    </main>
+        {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setPrice(event.target.value)} /></label>}
+        <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      </BoardForm>
+    </FormPage>
   );
 }

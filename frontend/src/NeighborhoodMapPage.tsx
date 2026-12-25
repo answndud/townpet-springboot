@@ -1,10 +1,19 @@
-import { Link } from "react-router-dom";
 import { catalogApi, type Neighborhood } from "./api/client";
+import BoardPage, { BoardHeading, DataRows, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
 export default function NeighborhoodMapPage() {
-  const { data: loadedItems, error: requestError } = useAbortableRequest<Neighborhood[]>((signal) => catalogApi.neighborhoods(signal), []);
+  const { data: loadedItems, error: requestError, loading } = useAbortableRequest<Neighborhood[]>((signal) => catalogApi.neighborhoods(signal), []);
   const items = loadedItems ?? [];
   const error = requestError ? "지역 목록을 불러오지 못했습니다." : null;
-  return <main className="page localcare-page"><section className="localcare-hero"><h1>지역</h1></section>{error ? <p role="alert">{error}</p> : null}<section className="localcare-grid" aria-label="지역 목록">{items.map((item) => <Link className="surface-card localcare-card" to={`/towns/${item.slug}`} key={item.id}><span className="publication-chip publication-chip-primary">지역</span><h2>{item.name}</h2><p>게시판·입양·거래·가이드</p><small>{item.slug}</small></Link>)}{!items.length && !error ? <p className="surface-card localcare-empty">지역 없음</p> : null}</section></main>;
+  return (
+    <BoardPage>
+      <BoardHeading title="지역" note="동네를 고르면 그 지역의 게시판을 볼 수 있습니다." />
+      <section className="ruled-list">
+        <ListState loading={loading} loadingText="지역을 불러오는 중..." error={error} empty={items.length ? null : "등록된 지역이 없습니다."}>
+          <DataRows label="지역 목록" title="지역" rows={items.map((item) => ({ key: item.id, href: `/towns/${item.slug}`, title: item.name }))} />
+        </ListState>
+      </section>
+    </BoardPage>
+  );
 }

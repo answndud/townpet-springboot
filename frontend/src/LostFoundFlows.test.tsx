@@ -28,10 +28,10 @@ afterEach(() => vi.unstubAllGlobals());
 describe("LostFound journeys", () => {
   it("searches a named region without requesting or exposing exact coordinates", async () => {
     const fetchMock = vi.fn<typeof fetch>(input => String(input).endsWith("/api/v1/members/me")
-      ? Promise.resolve(response({detail:"Unauthorized"},401)) : Promise.resolve(response([alert])));
+      ? Promise.resolve(response({detail:"Unauthorized"},401)) : Promise.resolve(response(String(input).includes("/lost-found/") ? [alert] : [])));
     vi.stubGlobal("fetch",fetchMock);
     render(<MemoryRouter initialEntries={["/lost-found"]}><App /></MemoryRouter>);
-    expect(await screen.findByRole("heading",{name:"Mango를 찾습니다"})).toBeInTheDocument();
+    expect(await screen.findByRole("link",{name:"Mango를 찾습니다"})).toBeInTheDocument();
     expect(screen.queryByLabelText("위도")).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox",{name:"동네 선택"}),{target:{value:"마포·서대문"}});
     fireEvent.change(screen.getByRole("combobox",{name:"검색 거리"}),{target:{value:"2000"}});

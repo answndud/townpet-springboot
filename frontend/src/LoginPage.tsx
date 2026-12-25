@@ -39,8 +39,8 @@ export default function LoginPage() {
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 401
-          ? "이메일 인증 또는 로그인 정보 오류"
-          : "로그인 요청 실패",
+          ? "이메일이나 비밀번호가 맞지 않습니다. 이메일 인증 여부도 확인해 주세요."
+          : "로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
       setSubmitting(false);
@@ -56,7 +56,6 @@ export default function LoginPage() {
 
   return (
     <AuthPageLayout
-      eyebrow="계정 접속"
       title="로그인"
     >
       <form onSubmit={submit} className="auth-form" noValidate>
@@ -102,7 +101,7 @@ export default function LoginPage() {
           </button>
         </div>
         {capsLockOn ? (
-          <p className="form-notice" role="status" aria-live="polite">
+          <p className="field-help" role="status" aria-live="polite">
             Caps Lock이 켜져 있습니다.
           </p>
         ) : null}

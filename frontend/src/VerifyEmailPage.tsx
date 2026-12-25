@@ -22,7 +22,7 @@ export default function VerifyEmailPage() {
       await authApi.requestEmailVerification(email);
       setRequestSent(true);
     } catch {
-      setError("인증 요청 실패");
+      setError("인증 메일을 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setRequesting(false);
     }
@@ -49,9 +49,8 @@ export default function VerifyEmailPage() {
 
   return (
     <AuthPageLayout
-      eyebrow="계정 확인"
       title="이메일 인증"
-      description="로그인 전 이메일 인증"
+      description="이메일을 인증해야 로그인할 수 있습니다."
     >
       <div className="auth-steps">
         <form onSubmit={requestVerification} className="auth-form auth-step">
@@ -70,7 +69,7 @@ export default function VerifyEmailPage() {
             />
           </label>
           {requestSent ? (
-            <div className="form-success" role="status" aria-live="polite">
+            <div className="action-notice start" role="status" aria-live="polite">
               <p>계정이 있으면 인증 메일을 보냅니다.</p>
             </div>
           ) : null}
@@ -104,7 +103,7 @@ export default function VerifyEmailPage() {
             </p>
           ) : null}
           {verified ? (
-            <p className="form-success" role="status" aria-live="polite">
+            <p className="action-notice start" role="status" aria-live="polite">
               이메일 인증이 완료되었습니다. <Link to="/login">로그인으로 이동</Link>
             </p>
           ) : null}

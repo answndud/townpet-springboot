@@ -1,17 +1,25 @@
-import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ApiError, apiFetch } from "./api/client";
+import { apiFetch } from "./api/client";
+import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
+import { DataRows, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
+
 type Candidate = { publicationId: string; title: string; createdAt: string };
 type Ranking = { strategy: string; candidates: Candidate[] };
-const strategyLabels: Record<string, string> = { PUBLIC_VIEW_COUNT_RECENCY: "공개 조회·최신성" };
+const strategyLabels: Record<string, string> = { PUBLIC_VIEW_COUNT_RECENCY: "조회 수와 최신 순" };
+
 export default function AdminPersonalizationPage() {
-  const navigate = useNavigate();
-  const { data: ranking, error: requestError, loading } = useAbortableRequest<Ranking>((signal) => apiFetch<Ranking>("/api/admin/personalization", { signal }), []);
-  useEffect(() => { if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true }); }, [navigate, requestError]);
-  const error = requestError ? "개인화 정보를 불러오지 못했습니다." : null;
-  if (error) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p></section></main>;
-  if (!ranking || loading) return <main className="page placeholder-page"><section className="surface-card" role="status">개인화 정보를 불러오는 중...</section></main>;
-  return <main className="page notification-page"><section className="localcare-hero"><h1>피드 개인화 근거</h1><span className="publication-chip publication-chip-primary">{strategyLabels[ranking.strategy] ?? ranking.strategy}</span></section><section className="notification-list" aria-label="개인화 후보">{ranking.candidates.map((item) => <Link className="surface-card notification-item" to={`/posts/${item.publicationId}`} key={item.publicationId}><h2>{item.title}</h2><small>{formatDateTime(item.createdAt)}</small></Link>)}{!ranking.candidates.length ? <p>후보 없음</p> : null}</section><Link className="publication-text-link" to="/admin">운영 콘솔</Link></main>;
+  const { data: ranking, error, loading, retry } = useAbortableRequest<Ranking>((signal) => apiFetch<Ranking>("/api/admin/personalization", { signal }), []);
+  useModeratorRedirect(error);
+  const candidates = ranking?.candidates ?? [];
+  return (
+    <AdminPage title="피드 개인화 근거" note={ranking ? `고르는 기준: ${strategyLabels[ranking.strategy] ?? ranking.strategy}` : undefined}>
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="개인화 정보를 불러오는 중..." error={error ? "개인화 정보를 불러오지 못했습니다." : null} onRetry={retry} empty={candidates.length ? null : "후보 없음"}>
+          <DataRows label="개인화 후보" columns={[{ label: "작성", width: "170px" }]}
+            rows={candidates.map((item) => ({ key: item.publicationId, href: `/posts/${item.publicationId}`, title: item.title, cells: [<time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>] }))} />
+        </ListState>
+      </section>
+    </AdminPage>
+  );
 }

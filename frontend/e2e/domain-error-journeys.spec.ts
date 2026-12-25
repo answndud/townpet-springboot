@@ -26,12 +26,12 @@ test.describe("desktop domain write error journeys", () => {
     await page.getByLabel("설명").fill("서버 충돌 시 작성 내용이 유지되어야 합니다.");
     await page.getByLabel("가격(원)").fill("10000");
     await page.getByRole("button", { name: "등록" }).click();
-    await expect(page.getByRole("alert")).toHaveText("예약 후 거래 조건 변경 불가");
+    await expect(page.getByRole("alert")).toHaveText("예약된 글은 거래 조건을 바꿀 수 없습니다.");
     await expect(page.getByLabel("제목")).toHaveValue("충돌 검증 거래 글");
     expect(called).toBe(true);
   });
 
-  test("shows a lost-found validation error and preserves the coordinates", async ({ page }) => {
+  test("shows a lost-found validation error and keeps what was typed", async ({ page }) => {
     let called = false;
     await page.route("**/api/v1/lost-found/alerts**", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
@@ -41,11 +41,10 @@ test.describe("desktop domain write error journeys", () => {
     await login(page, MEMBER_EMAIL, MEMBER_PASSWORD, "/lost-found/new");
     await page.getByLabel("제목").fill("좌표 검증 분실 제보");
     await page.getByLabel("설명").fill("좌표 오류 응답을 확인합니다.");
-    await page.getByLabel("위도").fill("37.550");
-    await page.getByLabel("경도").fill("126.910");
-    await page.getByRole("button", { name: "제보 등록" }).click();
-    await expect(page.getByRole("alert")).toHaveText("제목·설명·위치 입력 오류");
-    await expect(page.getByLabel("위도")).toHaveValue("37.550");
+    await page.getByLabel("마지막으로 본 동네").selectOption({ label: "합정동" });
+    await page.getByRole("button", { name: "글 올리기" }).click();
+    await expect(page.getByRole("alert")).toHaveText("글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요.");
+    await expect(page.getByLabel("제목")).toHaveValue("좌표 검증 분실 제보");
     expect(called).toBe(true);
   });
 
@@ -60,9 +59,8 @@ test.describe("desktop domain write error journeys", () => {
     await login(page, MEMBER_EMAIL, MEMBER_PASSWORD, "/lost-found/new");
     await page.getByLabel("제목").fill("정상 생성 분실 제보");
     await page.getByLabel("설명").fill("정상 write 여정을 확인합니다.");
-    await page.getByLabel("위도").fill("37.550");
-    await page.getByLabel("경도").fill("126.910");
-    await page.getByRole("button", { name: "제보 등록" }).click();
+    await page.getByLabel("마지막으로 본 동네").selectOption({ label: "합정동" });
+    await page.getByRole("button", { name: "글 올리기" }).click();
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/lost-found/${alertId}`);
     expect(called).toBe(true);
   });
@@ -81,7 +79,7 @@ test.describe("desktop domain write error journeys", () => {
     await page.getByLabel("시작 시각").fill("2026-08-20T10:00");
     await page.getByLabel("종료 시각").fill("2026-08-20T12:00");
     await page.getByRole("button", { name: "등록" }).click();
-    await expect(page.getByRole("alert")).toHaveText("돌봄 요청 정보 오류");
+    await expect(page.getByRole("alert")).toHaveText("요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.");
     await expect(page.getByLabel("제목")).toHaveValue("돌봄 검증 요청");
     expect(called).toBe(true);
   });
@@ -118,7 +116,7 @@ test.describe("desktop domain write error journeys", () => {
     await page.getByLabel("일시").fill("2026-08-20T10:00");
     await page.getByLabel("정원").fill("8");
     await page.getByRole("button", { name: "모임 만들기" }).click();
-    await expect(page.getByRole("alert")).toHaveText("모임을 만들지 못했습니다.");
+    await expect(page.getByRole("alert")).toHaveText("모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.");
     await expect(page.getByLabel("제목")).toHaveValue("모임 검증 생성");
     expect(called).toBe(true);
   });

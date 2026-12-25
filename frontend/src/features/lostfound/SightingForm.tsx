@@ -2,39 +2,25 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundSighting } from "../../api/client";
 import { toDateTimeLocalValue } from "../../utils/date";
-import { NEIGHBORHOODS, nearbyNeighborhoods } from "./regions";
+import PlaceSelect, { EMPTY_PLACE, placePoint } from "./PlaceSelect";
+import { nearbyNeighborhoods } from "./regions";
 
 const OTHER = "other";
-const COORDINATES = "coordinates";
-
-function coordinate(value: string, limit: number) {
-  const number = Number(value);
-  return value.trim() && Number.isFinite(number) && Math.abs(number) <= limit ? number : null;
-}
 
 export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundAlert; onSubmitted: (sighting: LostFoundSighting) => void }) {
   const navigate = useNavigate();
   const nearby = nearbyNeighborhoods(alert.approximateLocation, 5);
   const [place, setPlace] = useState("");
-  const [otherPlace, setOtherPlace] = useState("");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
+  const [otherPlace, setOtherPlace] = useState(EMPTY_PLACE);
   const [seenAt, setSeenAt] = useState(() => toDateTimeLocalValue(new Date()));
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const chosen = place === OTHER ? otherPlace : place;
-
-  function location() {
-    if (chosen !== COORDINATES) return NEIGHBORHOODS.find((item) => item.label === chosen) ?? null;
-    const typed = { latitude: coordinate(latitude, 90), longitude: coordinate(longitude, 180) };
-    return typed.latitude === null || typed.longitude === null ? null : { latitude: typed.latitude, longitude: typed.longitude };
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const seen = location();
-    if (!seen) { setError(chosen === COORDINATES ? "위도와 경도를 숫자로 입력해 주세요." : "어느 동네에서 봤는지 골라 주세요."); return; }
+    const chosen = place === OTHER ? otherPlace : { ...EMPTY_PLACE, name: place };
+    const seen = placePoint(chosen);
+    if (!seen) { setError(chosen.name ? "위도와 경도를 숫자로 입력해 주세요." : "어느 동네에서 봤는지 골라 주세요."); return; }
     if (!seenAt) { setError("언제 봤는지 입력해 주세요."); return; }
     if (!description.trim()) { setError("어떤 모습이었는지 적어 주세요."); return; }
     setSaving(true);
@@ -42,11 +28,10 @@ export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundA
     try {
       const sighting = await lostFoundApi.createSighting(alert.id, {
         description: description.trim(),
-        latitude: seen.latitude,
-        longitude: seen.longitude,
+        ...seen,
         seenAt: new Date(seenAt).toISOString(),
       });
-      setPlace(""); setOtherPlace(""); setLatitude(""); setLongitude(""); setDescription("");
+      setPlace(""); setOtherPlace(EMPTY_PLACE); setDescription("");
       onSubmitted(sighting);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/lost-found/${alert.id}/sightings/new`); return; }
@@ -68,21 +53,7 @@ export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundA
           ))}
         </div>
       </fieldset>
-      {place === OTHER ? (
-        <label>동네 이름
-          <select value={otherPlace} onChange={(event) => setOtherPlace(event.target.value)}>
-            <option value="">골라 주세요</option>
-            {NEIGHBORHOODS.filter((item) => !nearby.includes(item)).map((item) => <option key={item.label}>{item.label}</option>)}
-            <option value={COORDINATES}>목록에 없음 (지도 좌표 입력)</option>
-          </select>
-        </label>
-      ) : null}
-      {chosen === COORDINATES ? (
-        <div className="lostfound-coordinate-grid">
-          <label>위도<input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} /></label>
-          <label>경도<input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} /></label>
-        </div>
-      ) : null}
+      {place === OTHER ? <PlaceSelect label="동네 이름" value={otherPlace} onChange={setOtherPlace} exclude={nearby.map((item) => item.label)} /> : null}
       <label>언제 봤나요?<input type="datetime-local" value={seenAt} onChange={(event) => setSeenAt(event.target.value)} /></label>
       <label>어떤 모습이었나요?<textarea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}

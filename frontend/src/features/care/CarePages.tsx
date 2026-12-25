@@ -2,18 +2,54 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, careApi, type CareApplication, type CareAssignment, type CareRequest } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
+import FormPage, { BoardForm } from "../../components/FormPage";
+import PageState from "../../components/PageState";
+import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateTime } from "../../utils/date";
+import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 
-const statusLabel = { OPEN: "모집 중", MATCHED: "매칭됨", CANCELLED: "취소", EXPIRED: "만료" } as const;
+const APPLICATION_LABELS: Record<CareApplication["status"], string> = { PENDING: "대기 중", ACCEPTED: "수락함", DECLINED: "거절함", WITHDRAWN: "지원 취소" };
+const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
+  MATCHED: "시작 전",
+  IN_PROGRESS: "진행 중",
+  COMPLETED: "완료",
+  CANCELLED_BY_REQUESTER: "요청자가 취소",
+  CANCELLED_BY_CAREGIVER: "돌보미가 취소",
+  ABORTED: "중단",
+};
+
+function careState(item: CareRequest) {
+  if (item.status === "MATCHED") return { label: "매칭됨", open: false };
+  if (item.status === "CANCELLED") return { label: "취소", open: false };
+  // Nobody can apply once the care should have started.
+  if (item.status === "EXPIRED" || new Date(item.startsAt).getTime() <= Date.now()) return { label: "만료", open: false };
+  return { label: "모집 중", open: true };
+}
+
+function CareState({ item }: { item: CareRequest }) {
+  const { label, open } = careState(item);
+  return <strong className={open ? "state-label" : "state-label ended"}>{label}</strong>;
+}
 
 export function CareListPage() {
   const { member } = useAuth();
-  const { data: items, error: requestError, loading } = useAbortableRequest<CareRequest[]>((signal) => careApi.list(signal), []);
-  const error = requestError ? "돌봄 요청을 불러오지 못했습니다." : null;
+  const { data: items, error: requestError, loading, retry } = useAbortableRequest<CareRequest[]>((signal) => careApi.list(signal), []);
   const requests = items ?? [];
-  return <main className="page localcare-page"><section className="localcare-hero"><div><h1>돌봄 요청</h1></div>{member?.role !== "MODERATOR" ? <Link className="button button-write" to="/care/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>요청 등록</span></Link> : null}</section>{error ? <p role="alert">{error}</p> : null}<section className="localcare-grid" aria-label="돌봄 요청 목록" aria-busy={loading}>{requests.map((item) => <Link className="surface-card localcare-card" to={`/care/${item.id}`} key={item.id}><span className="publication-chip publication-chip-primary">{item.status === "OPEN" && new Date(item.endsAt).getTime() < Date.now() ? "지난 요청" : statusLabel[item.status]}</span><h2>{item.title}</h2><p>{item.description}</p><strong className="card-location">{item.location}</strong><small>{formatDateTime(item.startsAt)} ~ {formatDateTime(item.endsAt)}</small>{item.rewardHint ? <small>사례: {item.rewardHint}</small> : null}</Link>)}{!requests.length && !error && !loading ? <p className="surface-card localcare-empty">열린 돌봄 요청 없음</p> : null}</section></main>;
+  return (
+    <BoardPage>
+      <BoardHeading title="돌봄 요청" note="집을 비우는 동안 돌봐 줄 이웃을 찾는 게시판입니다.">
+        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/care/new">요청 등록</Link> : null}
+      </BoardHeading>
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : "열린 돌봄 요청이 없습니다."}>
+          <DataRows label="돌봄 요청 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "시작", width: "148px" }, { label: "장소", width: "112px" }, { label: "사례", width: "104px" }]}
+            rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
+        </ListState>
+      </section>
+    </BoardPage>
+  );
 }
 
 export function CareDetailPage() {
@@ -35,20 +71,22 @@ export function CareDetailPage() {
     [request, member?.id, member?.role],
   );
   const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const error = requestError instanceof ApiError && requestError.status === 404 ? "돌봄 요청을 찾을 수 없습니다." : requestError ? "돌봄 요청을 불러오지 못했습니다." : actionError;
+  const error = requestError instanceof ApiError && requestError.status === 404 ? "돌봄 요청을 찾을 수 없습니다." : requestError ? "돌봄 요청을 불러오지 못했습니다." : null;
   useEffect(() => {
     if (request) setDynamicSeo({ title: request.title, description: request.description, canonicalPath: `/care/${request.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "돌봄 요청을 불러오지 못했습니다.", canonicalPath: `/care/${requestId}`, indexable: false });
   }, [error, request, requestError, requestId]);
 
-  async function apply() {
+  async function apply(event: FormEvent) {
+    event.preventDefault();
     if (!message.trim() || pendingAction) return;
     setPendingAction("apply"); setActionError(null); setNotice(null);
     try { await careApi.apply(requestId, message.trim()); setMessage(""); setNotice("지원이 등록되었습니다."); }
-    catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : "지원 불가"); }
+    catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : "지원하지 못했습니다. 이미 지원했거나 모집이 끝난 요청일 수 있습니다."); }
     finally { setPendingAction(null); }
   }
   async function accept(application: CareApplication) {
@@ -65,22 +103,78 @@ export function CareDetailPage() {
     catch { setActionError("돌봄 상태를 변경하지 못했습니다."); }
     finally { setPendingAction(null); }
   }
-  async function leaveFeedback() {
-    if (!assignment || pendingAction) return;
-    const body = window.prompt("돌봄 후기");
-    if (!body?.trim()) return;
+  async function leaveFeedback(event: FormEvent) {
+    event.preventDefault();
+    if (!assignment || !feedback?.trim() || pendingAction) return;
     setPendingAction("feedback"); setActionError(null); setNotice(null);
-    try { await careApi.feedback(assignment.id, body.trim()); setNotice("후기를 등록했습니다."); }
+    try { await careApi.feedback(assignment.id, feedback.trim()); setFeedback(null); setNotice("후기를 등록했습니다."); }
     catch { setActionError("후기를 등록하지 못했습니다."); }
     finally { setPendingAction(null); }
   }
 
-  if (error && !request) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p><Link className="button button-soft" to="/care">돌봄 목록</Link></section></main>;
-  if (!request || loading) return <main className="page placeholder-page"><section className="surface-card" role="status">돌봄 요청을 불러오는 중...</section></main>;
-  const owner = member?.id === request.requesterMemberId;
-  const expired = request.status === "OPEN" && new Date(request.startsAt).getTime() <= Date.now();
-  const displayedStatus = expired ? "EXPIRED" : request.status;
-  return <main className="page localcare-page"><Link className="publication-text-link" to="/care">← 돌봄 목록</Link><article className="surface-card localcare-detail"><span className="publication-chip publication-chip-primary">{statusLabel[displayedStatus]}</span><h1>{request.title}</h1><p className="localcare-summary">{request.description}</p><div className="localcare-content"><p>장소: {request.location}</p><p>시간: {formatDateTime(request.startsAt)} ~ {formatDateTime(request.endsAt)}</p>{request.rewardHint ? <p>사례: {request.rewardHint}</p> : null}</div>{notice ? <p role="status">{notice}</p> : null}{error ? <p role="alert">{error}</p> : null}{!expired && request.status === "OPEN" && authStatus === "anonymous" ? <Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인</Link> : null}{!expired && member?.role === "MEMBER" && !owner && request.status === "OPEN" ? <section className="surface-card"><label>지원 메시지<textarea value={message} onChange={(event) => setMessage(event.target.value)} /></label><button className="button button-primary" disabled={pendingAction === "apply"} type="button" onClick={() => void apply()}>{pendingAction === "apply" ? "지원 중..." : "지원"}</button></section> : null}{owner && member?.role === "MEMBER" ? <section aria-busy={!applications}>{applications ? <h2>지원자 {applications.length}명</h2> : <p role="status">지원자를 불러오는 중...</p>}{applications?.map((application) => <article className="surface-card notification-item" key={application.id}><span className="publication-chip">{application.status}</span><p>{application.message}</p>{application.status === "PENDING" ? <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button> : null}</article>)}</section> : null}{member?.role === "MEMBER" && assignment ? <section className="surface-card care-assignment"><h2>돌봄 진행</h2><span className="publication-chip publication-chip-primary">{assignment.status}</span>{assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}{assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}{assignment.status === "COMPLETED" ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => void leaveFeedback()}>후기</button> : null}</section> : null}</article></main>;
+  if (error && !request) return <PageState message={error}><Link className="button button-soft" to="/care">돌봄 목록</Link></PageState>;
+  if (!request || loading) return <PageState loading message="돌봄 요청을 불러오는 중..." />;
+  const owner = member?.role === "MEMBER" && member.id === request.requesterMemberId;
+  const { open } = careState(request);
+  return (
+    <BoardPage>
+      <article className="post">
+        <PostHeader board={{ label: "돌봄", href: "/care" }} title={request.title} meta={<><strong>회원</strong><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
+        <FactList facts={[
+          ["상태", <CareState item={request} />],
+          ["시작", <time dateTime={request.startsAt}>{formatDateTimeLong(request.startsAt)}</time>],
+          ["종료", <time dateTime={request.endsAt}>{formatDateTimeLong(request.endsAt)}</time>],
+          ["장소", request.location],
+          ...(request.rewardHint ? [["사례", request.rewardHint] as const] : []),
+        ]} />
+        <div className="post-body">{request.description}</div>
+        {open && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
+        {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
+        {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+      </article>
+      {member?.role === "MEMBER" && assignment ? (
+        <section>
+          <SectionHeading title="돌봄 진행" />
+          <FactList facts={[["진행 상태", <strong className="state-label">{ASSIGNMENT_LABELS[assignment.status]}</strong>]]} />
+          <div className="post-actions post-actions-start section-actions">
+            {assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}
+            {assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}
+            {assignment.status === "COMPLETED" && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
+          </div>
+          {assignment.status === "COMPLETED" && feedback !== null ? (
+            <form className="form-box inline-form" aria-label="돌봄 후기" onSubmit={leaveFeedback}>
+              <label>돌봄 후기<textarea required rows={3} autoFocus value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
+              <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setFeedback(null)}>취소</button><button className="button button-primary" type="submit" disabled={Boolean(pendingAction)}>{pendingAction === "feedback" ? "등록 중..." : "후기 등록"}</button></div>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
+      {open && member?.role === "MEMBER" && !owner ? (
+        <form className="form-box inline-form" aria-label="돌봄 지원" onSubmit={apply}>
+          <h2>지원하기</h2>
+          <label>지원 메시지<textarea required rows={3} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>
+          <div className="form-buttons"><button className="button button-primary" disabled={pendingAction === "apply"} type="submit">{pendingAction === "apply" ? "지원 중..." : "지원"}</button></div>
+        </form>
+      ) : null}
+      {owner ? (
+        <section aria-busy={!applications}>
+          {applications ? <SectionHeading title={`지원자 ${applications.length}명`} /> : <p className="list-state" role="status">지원자를 불러오는 중...</p>}
+          {applications && !applications.length ? <p className="list-state">아직 지원한 사람이 없습니다.</p> : null}
+          {applications?.length ? (
+            <ul className="entry-list">
+              {applications.map((application) => (
+                <li key={application.id}>
+                  <p className="comment-meta"><strong>{APPLICATION_LABELS[application.status]}</strong><time dateTime={application.createdAt}>{formatDateTimeLong(application.createdAt)}</time></p>
+                  <p className="entry-body">{application.message}</p>
+                  {application.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button></div> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+    </BoardPage>
+  );
 }
 
 export function CareCreatePage() {
@@ -88,6 +182,19 @@ export function CareCreatePage() {
   const [form, setForm] = useState({ title: "", description: "", location: "", startsAt: "", endsAt: "", rewardHint: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { await careApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }); navigate("/care"); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/care/new"); else setError("돌봄 요청 정보 오류"); } finally { setSaving(false); } }
-  return <main className="page localcare-page"><section className="localcare-hero"><h1>돌봄 요청 작성</h1></section><form className="surface-card publication-fields" onSubmit={submit}><label>제목<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label><label>설명<textarea required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label><label>장소<input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label><label>시작 시각<input required type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} /></label><label>종료 시각<input required type="datetime-local" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} /></label><label>사례<input value={form.rewardHint} onChange={(e) => setForm({ ...form, rewardHint: e.target.value })} /></label>{error ? <p role="alert">{error}</p> : null}<button className="button button-primary" disabled={saving} type="submit">{saving ? "등록 중..." : "등록"}</button></form></main>;
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { await careApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }); navigate("/care"); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/care/new"); else setError("요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요."); } finally { setSaving(false); } }
+  return (
+    <FormPage title="돌봄 요청 작성" note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
+      <BoardForm onSubmit={submit} error={error} cancelHref="/care" submitLabel="등록" pendingLabel="등록 중..." pending={saving}>
+        <label>제목<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+        <div className="field-pair">
+          <label>시작 시각<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
+          <label>종료 시각<input required type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
+        </div>
+        <label>장소<input required placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
+        <label>사례 (선택)<input placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
+        <label>설명<textarea required rows={8} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+      </BoardForm>
+    </FormPage>
+  );
 }

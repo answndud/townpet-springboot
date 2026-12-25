@@ -499,7 +499,7 @@ describe("Publication journeys", () => {
     );
 
     const list = await screen.findByRole("region", { name: "저장한 게시글 목록" });
-    expect(within(list).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(
+    expect((await within(list).findAllByRole("link", { name: /^저장한 산책 글/ })).map((link) => link.textContent)).toEqual(
       saved.map((item) => item.title),
     );
     const postRequests = fetchMock.mock.calls
@@ -509,7 +509,7 @@ describe("Publication journeys", () => {
 
     fireEvent.change(screen.getByLabelText("검색어"), { target: { value: "본문에만" } });
     fireEvent.submit(screen.getByRole("form", { name: "게시글 검색" }));
-    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1));
-    expect(screen.getByRole("heading", { name: "저장한 산책 글 3" })).toBeInTheDocument();
+    await waitFor(() => expect(within(list).getAllByRole("link", { name: /^저장한 산책 글/ })).toHaveLength(1));
+    expect(screen.getByRole("link", { name: "저장한 산책 글 3" })).toBeInTheDocument();
   });
 });

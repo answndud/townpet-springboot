@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { adminModerationApi, ApiError, apiFetch, apiMutate } from "./api/client";
+import AdminPage, { ReviewState, actionLabel, targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import { Entry, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
@@ -19,15 +21,7 @@ export default function AdminModeratorCasePage({ initialQueue }: { initialQueue?
   const [pendingMemberAction, setPendingMemberAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const error = requestError instanceof ApiError && [401, 403].includes(requestError.status)
-    ? "운영자 권한이 필요합니다."
-    : requestError
-      ? "운영 검토 건을 불러오지 못했습니다."
-      : actionError;
-
-  useEffect(() => {
-    if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true });
-  }, [navigate, requestError]);
+  useModeratorRedirect(requestError);
 
   const review = async (id: string, status: "REVIEWED" | "DISMISSED") => {
     if (pendingCaseId) return;
@@ -35,12 +29,12 @@ export default function AdminModeratorCasePage({ initialQueue }: { initialQueue?
     setActionError(null);
     setNotice(null);
     try {
-      const updated = await apiMutate<CaseItem>(`/api/admin/${queuePath}/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) });
-      void updated;
+      await apiMutate<CaseItem>(`/api/admin/${queuePath}/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) });
+      setNotice(status === "REVIEWED" ? "검토 완료로 처리했습니다." : "기각했습니다.");
       retry();
     } catch (requestError) {
       if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true });
-      else setActionError("운영 검토 건의 상태를 변경하지 못했습니다.");
+      else setActionError("상태를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setPendingCaseId(null);
     }
@@ -61,5 +55,40 @@ export default function AdminModeratorCasePage({ initialQueue }: { initialQueue?
     }
   };
 
-  return <main className="page notification-page"><section className="localcare-hero"><h1>{labels[queue] ?? "운영 검토 큐"}</h1></section>{error ? <p role="alert">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}<section className="surface-card publication-fields"><h2>회원 운영 조치</h2><label>회원 ID<input value={memberId} onChange={(e) => setMemberId(e.target.value)} /></label><label>사유<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label><div className="profile-actions"><button className="button button-danger" type="button" disabled={!memberId.trim() || Boolean(pendingMemberAction)} onClick={() => void memberAction("sanction")}>{pendingMemberAction === "sanction" ? "처리 중..." : "계정 제재"}</button><button className="button button-soft" type="button" disabled={!memberId.trim() || Boolean(pendingMemberAction)} onClick={() => void memberAction("hide-content")}>{pendingMemberAction === "hide-content" ? "처리 중..." : "콘텐츠 숨김"}</button><button className="button button-soft" type="button" disabled={!memberId.trim() || Boolean(pendingMemberAction)} onClick={() => void memberAction("restore-content")}>{pendingMemberAction === "restore-content" ? "처리 중..." : "콘텐츠 복구"}</button></div></section><section className="notification-list" aria-busy={loading}>{(items ?? []).map((item) => <article className="surface-card notification-item" key={item.id}><span className="publication-chip">{item.status}</span><h2>{item.subject}</h2><p>{item.detail ?? "상세 설명 없음"}</p><small>{item.targetType} · {item.targetId ?? "대상 없음"} · {formatDateTime(item.createdAt)}</small>{item.status === "OPEN" ? <div className="profile-actions"><button className="button button-primary" type="button" disabled={pendingCaseId === item.id || Boolean(pendingCaseId)} onClick={() => void review(item.id, "REVIEWED")}>{pendingCaseId === item.id ? "처리 중..." : "검토 완료"}</button><button className="button button-soft" type="button" disabled={pendingCaseId === item.id || Boolean(pendingCaseId)} onClick={() => void review(item.id, "DISMISSED")}>기각</button></div> : null}</article>)}{!items?.length && !error && !loading ? <p>대기 건 없음</p> : null}</section><Link className="publication-text-link" to="/admin">운영 콘솔</Link></main>;
+  const cases = items ?? [];
+  const actionDisabled = !memberId.trim() || Boolean(pendingMemberAction);
+  return (
+    <AdminPage title={labels[queue] ?? "운영 검토 큐"} error={actionError} notice={notice}>
+      <section className="form-box">
+        <h2>회원 운영 조치</h2>
+        <div className="board-form">
+          <div className="field-pair">
+            <label>회원 ID<input value={memberId} onChange={(e) => setMemberId(e.target.value)} /></label>
+            <label>사유<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>
+          </div>
+          <div className="post-actions post-actions-start">
+            <button className="button button-danger" type="button" disabled={actionDisabled} onClick={() => void memberAction("sanction")}>{pendingMemberAction === "sanction" ? "처리 중..." : "계정 제재"}</button>
+            <button className="button button-soft" type="button" disabled={actionDisabled} onClick={() => void memberAction("hide-content")}>{pendingMemberAction === "hide-content" ? "처리 중..." : "콘텐츠 숨김"}</button>
+            <button className="button button-soft" type="button" disabled={actionDisabled} onClick={() => void memberAction("restore-content")}>{pendingMemberAction === "restore-content" ? "처리 중..." : "콘텐츠 복구"}</button>
+          </div>
+        </div>
+      </section>
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="검토할 내용을 불러오는 중..." error={requestError ? "검토할 내용을 불러오지 못했습니다." : null} onRetry={retry} empty={cases.length ? null : "대기 건 없음"}>
+          <ul className="entry-list" aria-label="검토 목록">
+            {cases.map((item) => (
+              <Entry key={item.id} title={actionLabel(item.subject)} state={<ReviewState status={item.status} />}
+                meta={<><span>{targetLabel(item.targetType)}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.targetId ? <span className="entry-id">{item.targetId}</span> : null}</>}
+                actions={item.status === "OPEN" ? <>
+                  <button className="button button-primary" type="button" disabled={Boolean(pendingCaseId)} onClick={() => void review(item.id, "REVIEWED")}>{pendingCaseId === item.id ? "처리 중..." : "검토 완료"}</button>
+                  <button className="button button-soft" type="button" disabled={Boolean(pendingCaseId)} onClick={() => void review(item.id, "DISMISSED")}>기각</button>
+                </> : null}>
+                {item.detail ?? "상세 설명 없음"}
+              </Entry>
+            ))}
+          </ul>
+        </ListState>
+      </section>
+    </AdminPage>
+  );
 }

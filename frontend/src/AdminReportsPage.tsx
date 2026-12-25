@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { adminModerationApi, ApiError, apiFetch } from "./api/client";
+import AdminPage, { ReviewState, targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import { Entry, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
 type Report = { id: string; targetType: string; targetId: string; reason: string; detail: string | null; status: string; createdAt: string };
 
+const REASONS: Record<string, string> = { SPAM: "광고·도배", ABUSE: "욕설·괴롭힘", PRIVACY: "개인정보 노출", ILLEGAL: "불법 정보", OTHER: "기타" };
+
 export default function AdminReportsPage() {
-  const navigate = useNavigate();
   const { reportId } = useParams();
   const { data, error: requestError, loading, retry } = useAbortableRequest<Report | Report[]>((signal) => apiFetch<Report | Report[]>(reportId ? `/api/admin/reports/${encodeURIComponent(reportId)}` : "/api/admin/reports", { signal }), [reportId]);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -15,15 +18,7 @@ export default function AdminReportsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const detail = reportId && data && !Array.isArray(data) ? data : null;
   const content = detail ? [detail] : Array.isArray(data) ? data : [];
-  const error = requestError instanceof ApiError && [401, 403].includes(requestError.status)
-    ? "운영자 권한이 필요합니다."
-    : requestError
-      ? "신고 정보를 불러오지 못했습니다."
-      : actionError;
-
-  useEffect(() => {
-    if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true });
-  }, [navigate, requestError]);
+  useModeratorRedirect(requestError);
 
   async function act(item: Report, status: "REVIEWED" | "REJECTED") {
     if (pendingAction) return;
@@ -39,5 +34,28 @@ export default function AdminReportsPage() {
     catch { setActionError("게시글을 숨기지 못했습니다."); }
     finally { setPendingAction(null); }
   }
-  return <main className="page notification-page"><section className="localcare-hero"><h1>{detail ? "신고 상세" : "신고 큐"}</h1></section>{error ? <p role="alert">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}<section className="notification-list" aria-busy={loading}>{content.map((item) => <article className="surface-card notification-item" key={item.id}><Link to={`/admin/reports/${item.id}`}><span className="publication-chip">{item.reason}</span><h2>{item.targetType} · {item.targetId}</h2><p>{item.detail ?? "상세 설명 없음"}</p><small>{formatDateTime(item.createdAt)} · {item.status}</small></Link>{detail && item.status === "OPEN" ? <div className="profile-actions"><button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REVIEWED")}>{pendingAction === `${item.id}:REVIEWED` ? "처리 중..." : "검토 완료"}</button><button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REJECTED")}>{pendingAction === `${item.id}:REJECTED` ? "처리 중..." : "기각"}</button>{item.targetType === "PUBLICATION" ? <button className="button button-danger" disabled={Boolean(pendingAction)} type="button" onClick={() => void hide(item)}>{pendingAction === `${item.id}:hide` ? "처리 중..." : "게시글 숨김"}</button> : null}</div> : null}</article>)}</section>{!content.length && !error && !loading ? <p className="surface-card">처리할 신고 없음</p> : null}<Link className="publication-text-link" to={detail ? "/admin/reports" : "/admin"}>{detail ? "신고 큐로" : "운영 콘솔로"}</Link></main>;
+  return (
+    <AdminPage title={reportId ? "신고 상세" : "신고 큐"} back={reportId ? { label: "신고 큐", href: "/admin/reports" } : undefined} error={actionError} notice={notice}>
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="신고를 불러오는 중..." error={requestError ? "신고 정보를 불러오지 못했습니다." : null} onRetry={retry} empty={content.length ? null : "처리할 신고 없음"}>
+          <ul className="entry-list" aria-label="신고 목록">
+            {content.map((item) => {
+              const title = `${targetLabel(item.targetType)} 신고: ${REASONS[item.reason] ?? item.reason}`;
+              return (
+                <Entry key={item.id} title={detail ? title : <Link to={`/admin/reports/${item.id}`}>{title}</Link>} state={<ReviewState status={item.status} />}
+                  meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.targetType === "PUBLICATION" ? <Link to={`/posts/${item.targetId}`}>신고된 글 보기</Link> : <span className="entry-id">{item.targetId}</span>}</>}
+                  actions={detail && item.status === "OPEN" ? <>
+                    <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REVIEWED")}>{pendingAction === `${item.id}:REVIEWED` ? "처리 중..." : "검토 완료"}</button>
+                    <button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REJECTED")}>{pendingAction === `${item.id}:REJECTED` ? "처리 중..." : "기각"}</button>
+                    {item.targetType === "PUBLICATION" ? <button className="button button-danger" disabled={Boolean(pendingAction)} type="button" onClick={() => void hide(item)}>{pendingAction === `${item.id}:hide` ? "처리 중..." : "게시글 숨김"}</button> : null}
+                  </> : null}>
+                  {item.detail ?? "상세 설명 없음"}
+                </Entry>
+              );
+            })}
+          </ul>
+        </ListState>
+      </section>
+    </AdminPage>
+  );
 }

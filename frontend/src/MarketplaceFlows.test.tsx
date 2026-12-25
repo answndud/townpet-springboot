@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -34,6 +34,7 @@ describe("Marketplace journeys", () => {
     const listingsPending = new Promise<Response>((resolve) => { resolveListings = resolve; });
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const path = String(input);
+      if (path.endsWith("?limit=4")) return Promise.resolve(response([])); // the sidebar's own list
       if (path.includes("/api/v1/marketplace/listings?")) return listingsPending;
       return Promise.resolve(response({}));
     });
@@ -49,7 +50,7 @@ describe("Marketplace journeys", () => {
     expect(screen.queryByText("0개")).not.toBeInTheDocument();
 
     resolveListings(response([listing]));
-    expect(await screen.findByRole("heading", { name: "강아지 이동장" })).toBeInTheDocument();
+    expect(within(await screen.findByRole("list", { name: "거래 목록" })).getByRole("link", { name: "강아지 이동장" })).toBeInTheDocument();
     expect(screen.getByText("1개")).toBeInTheDocument();
   });
 
@@ -87,7 +88,7 @@ describe("Marketplace journeys", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "강아지 이동장" })).toBeInTheDocument();
+    expect(within(await screen.findByRole("list", { name: "거래 목록" })).getByRole("link", { name: "강아지 이동장" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "물품 등록" }));
     expect(await screen.findByRole("heading", { name: "새 거래 글" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("거래 유형"), { target: { value: "SELL" } });

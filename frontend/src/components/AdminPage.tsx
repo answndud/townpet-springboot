@@ -1,0 +1,42 @@
+import { useEffect, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ApiError } from "../api/client";
+import { BoardHeading } from "./BoardPage";
+
+export default function AdminPage({ title, note, action, error, notice, back = { label: "운영 콘솔", href: "/admin" }, children }: {
+  title: ReactNode; note?: ReactNode; action?: ReactNode; error?: string | null; notice?: string | null; back?: { label: string; href: string } | null; children: ReactNode;
+}) {
+  return (
+    <main className="page admin-page">
+      {back ? <Link className="post-board" to={back.href}>{back.label}</Link> : null}
+      <BoardHeading title={title} note={note}>{action}</BoardHeading>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
+      {children}
+    </main>
+  );
+}
+
+/** Someone whose moderator session has ended has no use for an admin page. */
+export function useModeratorRedirect(error: unknown) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (error instanceof ApiError && [401, 403].includes(error.status)) navigate("/", { replace: true });
+  }, [navigate, error]);
+}
+
+const TARGETS: Record<string, string> = {
+  PUBLICATION: "게시글", COMMENT: "댓글", MEMBER: "회원", HOSPITAL_REVIEW: "병원 후기", CARE_FEEDBACK: "돌봄 후기", CARE_ASSIGNMENT: "돌봄", REPORT: "신고",
+};
+const ACTIONS: Record<string, string> = {
+  HIDE: "숨김", HIDE_DELETED: "삭제된 글 숨김", MAKE_VISIBLE: "다시 공개", COMMENT_DELETED: "삭제", COMMENT_RESTORED: "복구",
+  HIDE_CONTENT: "콘텐츠 숨김", RESTORE_CONTENT: "콘텐츠 복구", SANCTION: "계정 제재", LIFT_SANCTION: "계정 제재 해제",
+};
+export const actionLabel = (action: string) => ACTIONS[action] ?? action;
+export const targetLabel = (type: string) => TARGETS[type] ?? type;
+
+const STATES: Record<string, string> = { OPEN: "대기", REVIEWED: "검토 완료", REJECTED: "기각", DISMISSED: "기각" };
+
+export function ReviewState({ status }: { status: string }) {
+  return <strong className={status === "OPEN" ? "state-label" : "state-label ended"}>{STATES[status] ?? status}</strong>;
+}

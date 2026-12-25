@@ -1,13 +1,29 @@
-import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ApiError, apiFetch } from "./api/client";
+import { apiFetch } from "./api/client";
+import AdminPage, { actionLabel, targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import { Entry, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
+
 type Log = { id: string; actorMemberId: string; targetMemberId: string | null; targetType: string; targetId: string | null; action: string; reason: string | null; createdAt: string };
+
 export default function AdminModerationLogsPage() {
-  const navigate = useNavigate();
-  const { data: items, error: requestError, loading } = useAbortableRequest<Log[]>((signal) => apiFetch<Log[]>("/api/admin/moderation-logs", { signal }), []);
-  useEffect(() => { if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true }); }, [navigate, requestError]);
-  const error = requestError ? "운영 로그를 불러오지 못했습니다." : null;
-  return <main className="page notification-page"><section className="localcare-hero"><h1>운영 로그</h1></section>{error ? <p role="alert">{error}</p> : null}<section className="notification-list" aria-busy={loading}>{(items ?? []).map((item) => <article className="surface-card notification-item" key={item.id}><span className="publication-chip">{item.action}</span><h2>{item.targetType} · {item.targetId ?? item.targetMemberId ?? "-"}</h2><p>{item.reason ?? "사유 없음"}</p><small>운영자 {item.actorMemberId} · {formatDateTime(item.createdAt)}</small></article>)}{!items?.length && !error && !loading ? <p>로그 없음</p> : null}</section><Link className="publication-text-link" to="/admin">운영 콘솔</Link></main>;
+  const { data, error, loading, retry } = useAbortableRequest<Log[]>((signal) => apiFetch<Log[]>("/api/admin/moderation-logs", { signal }), []);
+  useModeratorRedirect(error);
+  const items = data ?? [];
+  return (
+    <AdminPage title="운영 로그">
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="운영 로그를 불러오는 중..." error={error ? "운영 로그를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "로그 없음"}>
+          <ul className="entry-list" aria-label="운영 로그 목록">
+            {items.map((item) => (
+              <Entry key={item.id} title={`${targetLabel(item.targetType)} ${actionLabel(item.action)}`}
+                meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time><span className="entry-id">대상 {item.targetId ?? item.targetMemberId ?? "없음"}</span><span className="entry-id">운영자 {item.actorMemberId}</span></>}>
+                {item.reason ?? "사유 없음"}
+              </Entry>
+            ))}
+          </ul>
+        </ListState>
+      </section>
+    </AdminPage>
+  );
 }

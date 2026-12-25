@@ -1,74 +1,104 @@
-import { SEARCH_REGIONS, approximateArea } from "./regions";
 import { FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ApiError,
-  lostFoundApi,
-  type LostFoundAlert,
-  type LostFoundAlertKind,
-} from "../../api/client";
+import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertKind } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
+import FormPage, { BoardForm } from "../../components/FormPage";
+import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
+import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
+import { AlertState } from "./LostFoundRows";
+import PlaceSelect, { EMPTY_PLACE, placePoint } from "./PlaceSelect";
+import { SEARCH_REGIONS, approximateArea } from "./regions";
 
-const kindLabel: Record<LostFoundAlertKind, string> = { LOST: "분실", FOUND: "발견" };
-const statusLabel = { ACTIVE: "진행 중", RESOLVED: "해결", CLOSED: "종료" } as const;
-const dateText = formatDateTimeLong;
-
-function LostFoundHero({ canWrite }: { canWrite: boolean }) {
-  return <header className="lostfound-hero"><div><h1>분실·목격 제보</h1></div>{canWrite ? <Link className="button button-write" to="/lost-found/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>제보 등록</span></Link> : null}</header>;
-}
+const KIND_TABS = [["", "전체"], ["LOST", "찾는 중"], ["FOUND", "보호 중"]] as const;
 
 export function LostFoundListPage() {
   const [kind, setKind] = useState<LostFoundAlertKind | "">("");
   const [region, setRegion] = useState("");
   const [radius, setRadius] = useState("5000");
-  const [submitted, setSubmitted] = useState({ latitude: "", longitude: "", radius: "5000" });
+  const [submitted, setSubmitted] = useState({ region: "", radius: "5000" });
   const { member } = useAuth();
-  const invalidLocation = Boolean(submitted.latitude.trim() || submitted.longitude.trim()) && (!submitted.latitude.trim() || !submitted.longitude.trim());
-  const { data: items, error: requestError, loading } = useAbortableRequest<LostFoundAlert[]>((signal) => invalidLocation
-    ? Promise.resolve([])
-    : lostFoundApi.list({ kind: kind || undefined, latitude: submitted.latitude ? Number(submitted.latitude) : undefined, longitude: submitted.longitude ? Number(submitted.longitude) : undefined, radiusMeters: submitted.latitude ? Number(submitted.radius) : undefined, limit: 30, signal }), [kind, invalidLocation, submitted.latitude, submitted.longitude, submitted.radius]);
+  const area = SEARCH_REGIONS.find((item) => item.label === submitted.region);
+  const { data: items, error: requestError, loading, retry } = useAbortableRequest<LostFoundAlert[]>((signal) =>
+    lostFoundApi.list({ kind: kind || undefined, latitude: area?.latitude, longitude: area?.longitude, radiusMeters: area ? Number(submitted.radius) : undefined, limit: 30, signal }),
+  [kind, area, submitted.radius]);
   const alerts = items ?? [];
-  const viewerRole = member?.role ?? null;
-  const error = invalidLocation ? "위도·경도 입력 필요" : requestError ? "분실·목격 목록 불러오기 실패" : null;
 
   return (
-    <main className="page lostfound-page">
-      <LostFoundHero canWrite={viewerRole !== "MODERATOR"} />
-      <div className="lostfound-toolbar">
-        <div className="lostfound-filters">
-          <button className={!kind ? "market-filter active" : "market-filter"} aria-pressed={!kind} onClick={() => setKind("")} type="button">전체</button>
-          <button className={kind === "LOST" ? "market-filter active" : "market-filter"} aria-pressed={kind === "LOST"} onClick={() => setKind("LOST")} type="button">분실</button>
-          <button className={kind === "FOUND" ? "market-filter active" : "market-filter"} aria-pressed={kind === "FOUND"} onClick={() => setKind("FOUND")} type="button">발견</button>
-        </div>
-        <span className="marketplace-count">{alerts.length}건</span>
-      </div>
-      <form className="lostfound-radius search-panel search-panel-location" aria-label="동네 근처 검색" onSubmit={(event) => { event.preventDefault(); const area = SEARCH_REGIONS.find(item => item.label === region); setSubmitted({ latitude: area ? String(area.latitude) : "", longitude: area ? String(area.longitude) : "", radius }); }}>
-        <label><span>서울 주요 지역</span><select aria-label="동네 선택" value={region} onChange={(event) => setRegion(event.target.value)}><option value="">전체 지역</option>{SEARCH_REGIONS.map(area => <option key={area.label}>{area.label}</option>)}</select></label>
-        <label><span>검색 거리</span><select aria-label="검색 거리" value={radius} onChange={(event) => setRadius(event.target.value)}><option value="2000">2km 이내</option><option value="5000">5km 이내</option><option value="10000">10km 이내</option></select></label>
+    <BoardPage>
+      <BoardHeading title="찾습니다" note="잃어버린 동물과 보호 중인 동물을 알리는 게시판입니다.">
+        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/lost-found/new">글 올리기</Link> : null}
+      </BoardHeading>
+      <form className="filter-form" aria-label="동네 근처 검색" onSubmit={(event) => { event.preventDefault(); setSubmitted({ region, radius }); }}>
+        <label>동네<select aria-label="동네 선택" value={region} onChange={(event) => setRegion(event.target.value)}><option value="">전체 지역</option>{SEARCH_REGIONS.map((item) => <option key={item.label}>{item.label}</option>)}</select></label>
+        <label>거리<select aria-label="검색 거리" value={radius} onChange={(event) => setRadius(event.target.value)}><option value="2000">2km 이내</option><option value="5000">5km 이내</option><option value="10000">10km 이내</option></select></label>
         <button className="button button-soft" type="submit">근처 검색</button>
       </form>
-      {error ? <p className="form-error marketplace-error" role="alert">{error}</p> : null}
-      {loading ? <section className="surface-card" role="status">목록을 불러오는 중...</section> : null}
-      {!loading && !alerts.length && !error ? <section className="surface-card marketplace-empty"><h2>등록된 제보 없음</h2></section> : null}
-      <section className="lostfound-grid" aria-label="분실·목격 목록">
-        {alerts.map((item) => <Link className="surface-card lostfound-card" key={item.id} to={`/lost-found/${item.id}`}><div className="marketplace-card-meta"><span className={`publication-chip ${item.kind === "LOST" ? "chip-alert" : "chip-success"}`}>{kindLabel[item.kind]}</span><span className="publication-chip">{statusLabel[item.status]}</span></div><h2>{item.title}</h2><p>{item.description}</p><small>마지막 확인 {dateText(item.lastSeenAt)} · {approximateArea(item.approximateLocation)}</small></Link>)}
+      <section aria-busy={loading}>
+        <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={setKind}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}건</span> : null}</ListTabs>
+        <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : area ? "이 근처에는 등록된 글이 없습니다. 거리를 넓혀 보세요." : "등록된 글이 없습니다."}>
+          <DataRows label="찾습니다 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "장소", width: "128px" }, { label: "마지막 확인", width: "76px", number: true }]}
+            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, cells: [approximateArea(item.approximateLocation), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
+        </ListState>
       </section>
-    </main>
+    </BoardPage>
   );
 }
 
 export function LostFoundAlertFormPage() {
   const navigate = useNavigate();
-  const [kind, setKind] = useState<LostFoundAlertKind>("LOST"); const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [latitude, setLatitude] = useState(""); const [longitude, setLongitude] = useState(""); const [lastSeenAt, setLastSeenAt] = useState(toDateTimeLocalValue(new Date())); const [error, setError] = useState<string | null>(null); const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setSaving(true); setError(null); try { const item = await lostFoundApi.create({ kind, title: title.trim(), description: description.trim(), latitude: Number(latitude), longitude: Number(longitude), lastSeenAt: new Date(lastSeenAt).toISOString() }); navigate(`/lost-found/${item.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) { navigate("/login?next=/lost-found/new"); return; } setError("제목·설명·위치 입력 오류"); } finally { setSaving(false); } }
-  return <main className="page lostfound-page"><section className="lostfound-hero"><div><h1>새 분실·발견 제보</h1><p>공통 게시판 · 공개 위치 약 250m 단위</p></div></section><form className="surface-card lostfound-form" onSubmit={submit}><label>유형<select value={kind} onChange={(event) => setKind(event.target.value as LostFoundAlertKind)}><option value="LOST">분실</option><option value="FOUND">발견</option></select></label><label>제목<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label><label>설명<textarea required maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} /></label><label>마지막 확인 시각<input required type="datetime-local" value={lastSeenAt} onChange={(event) => setLastSeenAt(event.target.value)} /></label><div className="lostfound-coordinate-grid"><label>위도<input required inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} /></label><label>경도<input required inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} /></label></div>{error ? <p className="form-error marketplace-error" role="alert">{error}</p> : null}<div className="publication-submit-row"><Link className="publication-text-link" to="/lost-found">취소</Link><button className="button button-primary" disabled={saving} type="submit">{saving ? "등록 중..." : "제보 등록"}</button></div></form></main>;
+  const [kind, setKind] = useState<LostFoundAlertKind>("LOST");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [place, setPlace] = useState(EMPTY_PLACE);
+  const [lastSeenAt, setLastSeenAt] = useState(() => toDateTimeLocalValue(new Date()));
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const point = placePoint(place);
+    if (!point) { setError(place.name ? "위도와 경도를 숫자로 입력해 주세요." : "동네를 골라 주세요."); return; }
+    setSaving(true);
+    setError(null);
+    try {
+      const item = await lostFoundApi.create({ kind, title: title.trim(), description: description.trim(), ...point, lastSeenAt: new Date(lastSeenAt).toISOString() });
+      navigate(`/lost-found/${item.id}`);
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 401) { navigate("/login?next=/lost-found/new"); return; }
+      setError("글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const lost = kind === "LOST";
+  return (
+    <FormPage title="찾습니다 글 올리기" note="공개되는 위치는 약 250m 범위로 흐려집니다.">
+      <BoardForm onSubmit={submit} error={error} cancelHref="/lost-found" submitLabel="글 올리기" pendingLabel="올리는 중..." pending={saving}>
+        <label>종류<select value={kind} onChange={(event) => setKind(event.target.value as LostFoundAlertKind)}><option value="LOST">잃어버렸어요</option><option value="FOUND">보호하고 있어요</option></select></label>
+        <label>제목<input required maxLength={120} placeholder={lost ? "예: 합정동에서 갈색 푸들을 찾습니다" : "예: 망원동에서 흰 고양이를 보호 중입니다"} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <PlaceSelect label={lost ? "마지막으로 본 동네" : "발견한 동네"} value={place} onChange={setPlace} />
+        <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<input required type="datetime-local" value={lastSeenAt} onChange={(event) => setLastSeenAt(event.target.value)} /></label>
+        <label>설명<textarea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      </BoardForm>
+    </FormPage>
+  );
 }
 
 export function LostFoundExactLocationPage() {
   const { sightingId = "" } = useParams();
-  const { data: location, error: requestError } = useAbortableRequest<{ sightingId: string; latitude: number; longitude: number }>((signal) => lostFoundApi.exactLocation(sightingId, signal), [sightingId]);
-  const error = requestError ? "정확한 위치는 작성자만 확인 가능" : null;
-  return <main className="page lostfound-page marketplace-state"><section className="surface-card"><h1>정확한 목격 위치</h1>{location ? <p className="lostfound-exact">{location.latitude}, {location.longitude}<br /><small>이 조회는 접근 기록에 저장되었습니다.</small></p> : <p className="form-error" role="alert">{error ?? "정확 위치를 확인하는 중..."}</p>}<Link className="button button-soft" to="/lost-found">목록으로</Link></section></main>;
+  const { data: location, error, loading } = useAbortableRequest<{ sightingId: string; latitude: number; longitude: number }>((signal) => lostFoundApi.exactLocation(sightingId, signal), [sightingId]);
+  const back = <Link className="button button-soft" to="/lost-found">찾습니다 목록</Link>;
+  if (loading) return <PageState loading message="정확한 위치를 확인하는 중..." />;
+  if (error || !location) return <PageState title="정확한 위치를 볼 수 없습니다" message="제보한 사람이 정확한 위치를 남기지 않았거나, 이 글을 올린 회원이 아닙니다.">{back}</PageState>;
+  return (
+    <main className="page page-state">
+      <h1>정확한 목격 위치</h1>
+      <dl className="fact-list"><div><dt>위도</dt><dd>{location.latitude}</dd></div><div><dt>경도</dt><dd>{location.longitude}</dd></div></dl>
+      <p>이 조회는 접근 기록에 저장되었습니다.</p>
+      <div className="post-actions post-actions-start">{back}</div>
+    </main>
+  );
 }

@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError, catalogApi, memberApi } from "./api/client";
 import type { Member, Neighborhood } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
+import FormPage, { BoardForm } from "./components/FormPage";
+import PageState from "./components/PageState";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
 type PetDraft = {
@@ -39,7 +41,7 @@ export default function OnboardingPage() {
     setNeighborhoodId(member.neighborhoodId ?? neighborhoods[0]?.id ?? "");
     setPets(member.pets.map((pet) => createPetDraft(pet.name, pet.species)));
   }, [member, authStatus, navigate, neighborhoods]);
-  useEffect(() => { if (authStatus === "error" || neighborhoodError) setError("온보딩 정보를 불러오지 못했습니다."); }, [authStatus, neighborhoodError]);
+  useEffect(() => { if (authStatus === "error" || neighborhoodError) setError("설정을 불러오지 못했습니다."); }, [authStatus, neighborhoodError]);
 
   function updatePet(key: string, field: "name" | "species", value: string) {
     setPets((current) =>
@@ -70,157 +72,47 @@ export default function OnboardingPage() {
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 400
-          ? "동네·반려동물 정보 오류"
-          : "온보딩 정보를 저장하지 못했습니다.",
+          ? "동네와 반려동물 이름을 확인해 주세요."
+          : "설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) {
-    return (
-      <main className="page onboarding-page">
-        <section className="surface-card" role="status">
-          온보딩 정보를 불러오는 중...
-        </section>
-      </main>
-    );
-  }
-
-  if (error && !member) {
-    return (
-      <main className="page onboarding-page">
-        <section className="surface-card">
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-          <Link className="button button-primary" to="/login?next=/onboarding">
-            로그인으로 이동
-          </Link>
-        </section>
-      </main>
-    );
-  }
+  if (loading) return <PageState loading message="설정을 불러오는 중..." />;
+  if (error && !member) return <PageState message={error}><Link className="button button-primary" to="/login?next=/onboarding">로그인으로 이동</Link></PageState>;
 
   return (
-    <main className="page onboarding-page">
-      <header className="onboarding-heading">
-
-        <h1>내 동네와 반려동물 설정</h1>
-      </header>
-
-      <form className="onboarding-form" onSubmit={save}>
-        <section className="surface-card form-section">
-          <div>
-            <h2>내 동네</h2>
-          </div>
-          <label>
-            대표 동네
-            <select
-              data-testid="onboarding-neighborhood"
-              required
-              value={neighborhoodId}
-              onChange={(event) => {
-                setNeighborhoodId(event.target.value);
-                setSaved(false);
-              }}
-            >
-              <option value="" disabled>
-                동네 선택
-              </option>
-              {options.map((neighborhood) => (
-                <option key={neighborhood.id} value={neighborhood.id}>
-                  {neighborhood.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            소개 (선택)
-            <textarea
-              maxLength={500}
-              value={bio}
-              onChange={(event) => {
-                setBio(event.target.value);
-                setSaved(false);
-              }}
-            />
-            <span className="field-help">{bio.length}/500</span>
-          </label>
+    <FormPage title="내 동네와 반려동물 설정">
+      <BoardForm onSubmit={save} error={error} submitLabel="설정 저장" pendingLabel="저장 중..." pending={saving} disabled={!neighborhoodId || pets.some((pet) => !pet.name.trim())}>
+        <label>
+          대표 동네
+          <select data-testid="onboarding-neighborhood" required value={neighborhoodId} onChange={(event) => { setNeighborhoodId(event.target.value); setSaved(false); }}>
+            <option value="" disabled>동네 선택</option>
+            {options.map((neighborhood) => <option key={neighborhood.id} value={neighborhood.id}>{neighborhood.name}</option>)}
+          </select>
+        </label>
+        <label>
+          소개 (선택)
+          <textarea rows={3} maxLength={500} value={bio} onChange={(event) => { setBio(event.target.value); setSaved(false); }} />
+          <span className="field-help">{bio.length}/500</span>
+        </label>
+        <section>
+          <div className="section-heading"><h2>반려동물</h2><span className="toolbar-note">{pets.length}/10마리</span></div>
+          {pets.map((pet, index) => (
+            <fieldset key={pet.key} className="pet-row">
+              <legend className="visually-hidden">반려동물 {index + 1}</legend>
+              <label>이름<input required maxLength={40} value={pet.name} onChange={(event) => updatePet(pet.key, "name", event.target.value)} /></label>
+              <label>종류<select value={pet.species} onChange={(event) => updatePet(pet.key, "species", event.target.value)}><option value="DOG">강아지</option><option value="CAT">고양이</option><option value="OTHER">기타</option></select></label>
+              <button type="button" className="button button-soft" onClick={() => removePet(pet.key)} aria-label={`반려동물 ${index + 1} 삭제`}>삭제</button>
+            </fieldset>
+          ))}
+          {pets.length ? null : <p className="list-state">등록한 반려동물이 없습니다.</p>}
+          <button type="button" className="button button-soft add-pet" disabled={pets.length >= 10} onClick={() => setPets((current) => [...current, createPetDraft()])}>반려동물 추가</button>
         </section>
-
-        <section className="surface-card form-section">
-          <div className="section-heading-row">
-            <div>
-              <h2>반려동물</h2>
-              <p>최대 10마리</p>
-            </div>
-            <button
-              type="button"
-              className="button button-soft"
-              disabled={pets.length >= 10}
-              onClick={() => setPets((current) => [...current, createPetDraft()])}
-            >
-              반려동물 추가
-            </button>
-          </div>
-          <div className="pet-drafts">
-            {pets.map((pet, index) => (
-              <fieldset key={pet.key} className="pet-draft">
-                <legend>반려동물 {index + 1}</legend>
-                <label>
-                  이름
-                  <input
-                    required
-                    maxLength={40}
-                    value={pet.name}
-                    onChange={(event) => updatePet(pet.key, "name", event.target.value)}
-                  />
-                </label>
-                <label>
-                  종류
-                  <select
-                    value={pet.species}
-                    onChange={(event) => updatePet(pet.key, "species", event.target.value)}
-                  >
-                    <option value="DOG">강아지</option>
-                    <option value="CAT">고양이</option>
-                    <option value="OTHER">기타</option>
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => removePet(pet.key)}
-                  aria-label={`반려동물 ${index + 1} 삭제`}
-                >
-                  삭제
-                </button>
-              </fieldset>
-            ))}
-          </div>
-        </section>
-
-        {error ? (
-          <p role="alert" className="form-error" aria-live="polite">
-            {error}
-          </p>
-        ) : null}
-        {saved ? (
-          <p className="form-success" role="status" aria-live="polite">
-            내 동네와 반려동물 정보가 저장되었습니다. <Link to="/profile">프로필 보기</Link>
-          </p>
-        ) : null}
-        <button
-          data-testid="onboarding-submit"
-          className="button button-primary onboarding-submit"
-          type="submit"
-          disabled={saving || !neighborhoodId || pets.some((pet) => !pet.name.trim())}
-        >
-          {saving ? "저장 중..." : "설정 저장"}
-        </button>
-      </form>
-    </main>
+        {saved ? <p className="action-notice start" role="status">내 동네와 반려동물 정보가 저장되었습니다. <Link to="/profile">프로필 보기</Link></p> : null}
+      </BoardForm>
+    </FormPage>
   );
 }

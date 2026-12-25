@@ -75,13 +75,13 @@ function CommentItem({
       <div className="publication-comment-meta">
         <strong>{comment.authorType === "GUEST" ? "비회원" : comment.authorNickname ?? "회원"}</strong>
         <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>
-        {memberViewer && viewerId === comment.authorId ? <button className="text-button comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button> : null}
+        {memberViewer && viewerId === comment.authorId ? <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button> : null}
         {guestViewer && comment.authorType === "GUEST" ? <>
-          <button className="text-button comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
-          <button className="text-button comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
+          <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
+          <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
         </> : null}
-        {memberViewer && viewerId !== comment.authorId ? <button className="text-button comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
-        {memberViewer || guestViewer ? <button ref={replyButtonRef} className="text-button comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
+        {memberViewer && viewerId !== comment.authorId ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
+        {memberViewer || guestViewer ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
       </div>
       {comment.parentCommentId ? <span className="publication-comment-reply-label">답글</span> : null}
       <p>{comment.body}</p>
@@ -99,7 +99,7 @@ function CommentItem({
         <form id={`reply-form-${comment.id}`} className="publication-comment-form publication-comment-form-inline" aria-label="답글 작성" onSubmit={onSubmit} noValidate>
           <div className="publication-replying">
             <span>답글 작성</span>
-            <button className="text-button comment-action" type="button" onClick={onCancelReply}>취소</button>
+            <button className="comment-action" type="button" onClick={onCancelReply}>취소</button>
           </div>
           <label>
             답글

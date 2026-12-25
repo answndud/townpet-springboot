@@ -1,8 +1,11 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, localResourceApi, type LocalResource, type LocalResourceKind } from "../../api/client";
+import BoardPage, { BoardHeading, DataRows, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
+import BoardSearch from "../../components/BoardSearch";
+import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateOnly } from "../../utils/date";
+import { formatDateOnly, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 
 const labels: Record<LocalResourceKind, string> = { LOCAL_GUIDE: "지역 가이드", WELFARE: "복지 안내", CARE: "케어 가이드" };
@@ -17,49 +20,29 @@ function publicSourceUrl(value: string | null | undefined): string | null {
   }
 }
 
+const KIND_TABS: Array<[LocalResourceKind | "", string]> = [["", "전체"], ["LOCAL_GUIDE", labels.LOCAL_GUIDE], ["WELFARE", labels.WELFARE], ["CARE", labels.CARE]];
+
 export function LocalCareListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialKind = searchParams.get("kind") as LocalResourceKind | null;
-  const initialQuery = searchParams.get("q") ?? "";
-  const [kind, setKind] = useState<LocalResourceKind | undefined>(initialKind && initialKind in labels ? initialKind : undefined);
-  const [query, setQuery] = useState(initialQuery);
-  const [submittedQuery, setSubmittedQuery] = useState(initialQuery);
-  const { data: loadedItems, error: requestError, loading } = useAbortableRequest<LocalResource[]>((signal) => localResourceApi.list(kind, submittedQuery, signal), [kind, submittedQuery]);
+  const kindParam = searchParams.get("kind") ?? "";
+  const kind = kindParam in labels ? kindParam as LocalResourceKind : "";
+  const query = searchParams.get("q") ?? "";
+  const { data: loadedItems, error: requestError, loading, retry } = useAbortableRequest<LocalResource[]>((signal) => localResourceApi.list(kind || undefined, query, signal), [kind, query]);
   const items = loadedItems ?? [];
-  const error = requestError ? "정보를 불러오지 못했습니다." : null;
-
-  function load(event: FormEvent) {
-    event.preventDefault();
-    const nextQuery = query.trim();
-    setSubmittedQuery(nextQuery);
-    setSearchParams({ ...(kind ? { kind } : {}), ...(nextQuery ? { q: nextQuery } : {}) });
-  }
+  const show = (nextKind: string, nextQuery: string) => setSearchParams({ ...(nextKind ? { kind: nextKind } : {}), ...(nextQuery ? { q: nextQuery } : {}) });
 
   return (
-    <main className="page localcare-page">
-      <section className="localcare-hero">
-
-        <h1>우리 동네 반려생활 가이드</h1>
+    <BoardPage>
+      <BoardHeading title="우리 동네 반려생활 가이드" note="병원, 산책, 복지처럼 동네에서 필요한 정보를 모았습니다." />
+      <section aria-busy={loading}>
+        <ListTabs label="정보 유형" tabs={KIND_TABS} value={kind} onChange={(value) => show(value, query)} />
+        <ListState loading={loading} loadingText="가이드를 불러오는 중..." error={requestError ? "정보를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : "등록된 가이드가 없습니다."}>
+          <DataRows label="가이드 목록" lead={{ label: "유형", width: "84px" }} columns={[{ label: "출처", width: "150px" }, { label: "업데이트", width: "72px", number: true }]}
+            rows={items.map((item) => ({ key: item.id, href: `/guides/${item.id}`, lead: labels[item.kind], title: item.title, cells: [item.sourceName, <time dateTime={item.updatedAt}>{formatListTime(item.updatedAt)}</time>] }))} />
+        </ListState>
+        <BoardSearch label="지역 생활 정보 검색" inputLabel="정보 검색" query={query} onSearch={(next) => show(kind, next)} />
       </section>
-      <div className="localcare-tabs" role="group" aria-label="정보 유형 필터">
-        <button className={!kind ? "market-filter active" : "market-filter"} aria-pressed={!kind} type="button" onClick={() => { setKind(undefined); setSearchParams(submittedQuery ? { q: submittedQuery } : {}); }}>전체</button>
-        {(Object.keys(labels) as LocalResourceKind[]).map((item) => (
-          <button className={kind === item ? "market-filter active" : "market-filter"} aria-pressed={kind === item} key={item} type="button" onClick={() => { setKind(item); setSearchParams({ kind: item, ...(submittedQuery ? { q: submittedQuery } : {}) }); }}>
-            {labels[item]}
-          </button>
-        ))}
-      </div>
-      <form aria-label="지역 생활 정보 검색" className="search-panel feed-bottom-search" onSubmit={load}>
-        <label><span className="search-label">정보 검색</span><input aria-label="정보 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <button className="button button-soft" type="submit">검색</button>
-      </form>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <section className="localcare-grid" aria-label="지역 생활 정보" aria-busy={loading}>
-        {items.map((item) => <Link className="surface-card localcare-card" key={item.id} to={`/guides/${item.id}`}><span className="publication-chip publication-chip-primary">{labels[item.kind]}</span><h2>{item.title}</h2><p>{item.summary}</p><small>{item.sourceName} · {formatDateOnly(item.updatedAt)} 업데이트</small></Link>)}
-      </section>
-      {!items.length && !error && !loading ? <p className="surface-card localcare-empty">검색 결과 없음</p> : null}
-
-    </main>
+    </BoardPage>
   );
 }
 
@@ -72,7 +55,18 @@ export function LocalCareDetailPage() {
     if (item) setDynamicSeo({ title: item.title, description: item.summary, canonicalPath: `/guides/${item.id}`, type: "article", dateModified: item.updatedAt, citationUrl: sourceUrl ?? undefined });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "정보를 불러오지 못했습니다.", canonicalPath: `/guides/${resourceId}`, indexable: false });
   }, [error, item, requestError, resourceId, sourceUrl]);
-  if (error) return <main className="page placeholder-page"><section className="surface-card"><p role="alert">{error}</p><Link className="button button-soft" to="/guides">목록으로</Link></section></main>;
-  if (!item) return <main className="page placeholder-page"><section className="surface-card" role="status">정보를 불러오는 중...</section></main>;
-  return <main className="page localcare-page"><Link className="publication-text-link" to="/guides">목록으로</Link><article className="surface-card localcare-detail"><span className="publication-chip publication-chip-primary">{labels[item.kind]}</span><h1>{item.title}</h1><p className="localcare-summary">{item.summary}</p><div className="localcare-content">{item.content}</div><footer><span>출처: {item.sourceName}</span><span>최종 확인: {formatDateOnly(item.updatedAt)}</span>{sourceUrl ? <a href={sourceUrl} rel="noreferrer noopener" target="_blank">원문 보기</a> : null}</footer></article></main>;
+  if (error) return <PageState message={error}><Link className="button button-soft" to="/guides">가이드 목록</Link></PageState>;
+  if (!item) return <PageState loading message="정보를 불러오는 중..." />;
+  return (
+    <BoardPage>
+      <article className="post">
+        <PostHeader board={{ label: "가이드", href: "/guides" }} title={item.title} meta={<><span>{labels[item.kind]}</span><span>출처 {item.sourceName}</span><time dateTime={item.updatedAt}>{formatDateOnly(item.updatedAt)} 확인</time></>} />
+        <div className="post-body"><p className="post-summary">{item.summary}</p>{item.content}</div>
+        <div className="post-actions post-actions-start">
+          {sourceUrl ? <a className="button button-primary" href={sourceUrl} rel="noreferrer noopener" target="_blank">원문 보기</a> : null}
+          <Link className="button button-soft" to="/guides">가이드 목록</Link>
+        </div>
+      </article>
+    </BoardPage>
+  );
 }

@@ -24,6 +24,8 @@ function mockApi(viewer: "MEMBER" | "MODERATOR" | "guest", replies: Record<strin
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     const path = String(input).replace("/api/v1/members/", "");
     const method = init?.method ?? "GET";
+    // The sidebar's own lists are not what these tests count.
+    if (!String(input).startsWith("/api/v1/members/")) return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     let reply: Reply | Promise<Reply>;
     if (path === "me") {
       reply = viewer === "guest" ? { status: 401 } : { body: { ...profile(VIEWER_ID, VISIBLE), role: viewer } };
@@ -102,8 +104,8 @@ describe("Public member profile requests", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "댓글" }));
     expect(await screen.findByRole("link", { name: "좋은 글이에요" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "반응" }));
-    expect(await screen.findByRole("link", { name: "좋아요한 게시글 보기" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "추천" }));
+    expect(await screen.findByRole("link", { name: "추천한 글 보기" })).toBeInTheDocument();
     await settle();
     expect(requests.filter((path) => path.endsWith("/comments"))).toHaveLength(1);
     expect(requests.filter((path) => path.endsWith("/reactions"))).toHaveLength(1);
@@ -113,7 +115,7 @@ describe("Public member profile requests", () => {
     const { requests } = mockApi("MEMBER", { [MEMBER_A]: { body: profile(MEMBER_A, HIDDEN) } });
     renderPage();
 
-    for (const name of ["작성글", "댓글", "반응", "작성글"]) {
+    for (const name of ["작성글", "댓글", "추천", "작성글"]) {
       fireEvent.click(await screen.findByRole("button", { name }));
       await settle();
       expect(screen.getAllByText("비공개")).toHaveLength(2); // pets and the open tab

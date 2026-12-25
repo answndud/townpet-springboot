@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, notificationApi, type Notification } from "./api/client";
+import BoardPage, { BoardHeading, ListState, ListTabs } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
-import { formatDateTime } from "./utils/date";
+import { formatListTime } from "./utils/date";
+
+const TYPE_LABELS: Record<string, string> = { COMMENT: "댓글", REACTION: "추천" };
 
 export default function NotificationPage() {
   const navigate = useNavigate();
@@ -20,7 +23,7 @@ export default function NotificationPage() {
     ? "로그인이 필요합니다."
     : requestError
       ? "알림을 불러오지 못했습니다."
-      : actionError;
+      : null;
 
   useEffect(() => {
     if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/notifications", { replace: true });
@@ -42,5 +45,26 @@ export default function NotificationPage() {
     }
   }
 
-  return <main className="page notification-page"><section className="localcare-hero"><h1>알림 {unreadCount ? <span className="publication-chip publication-chip-primary">읽지 않음 {unreadCount}</span> : null}</h1></section>{error ? <p role="alert">{error}</p> : null}<button className="button button-soft" type="button" onClick={() => setUnreadOnly((current) => !current)}>{unreadOnly ? "전체 알림" : "읽지 않은 알림"}</button><section className="notification-list" aria-busy={loading}>{items.map((item) => <button className={item.readAt ? "surface-card notification-item read" : "surface-card notification-item"} key={item.id} type="button" disabled={readingId === item.id} onClick={() => void read(item)}><span className="publication-chip">{item.type}</span><h2>{item.title}</h2><p>{item.body}</p><small>{formatDateTime(item.createdAt)}</small></button>)}</section>{!items.length && !error && !loading ? <p className="surface-card">알림 없음</p> : null}</main>;
+  return (
+    <BoardPage>
+      <BoardHeading title="알림" note={unreadCount ? `읽지 않은 알림 ${unreadCount}개` : undefined} />
+      <section aria-busy={loading}>
+        <ListTabs label="알림 종류" tabs={[["all", "전체"], ["unread", "읽지 않음"]]} value={unreadOnly ? "unread" : "all"} onChange={(value) => setUnreadOnly(value === "unread")} />
+        {actionError ? <p className="list-state" role="alert">{actionError}</p> : null}
+        <ListState loading={loading} loadingText="알림을 불러오는 중..." error={error} empty={items.length ? null : unreadOnly ? "읽지 않은 알림이 없습니다." : "아직 알림이 없습니다."}>
+          <ul className="notice-rows" aria-label="알림 목록">
+            {items.map((item) => (
+              <li key={item.id}>
+                <button className={item.readAt ? "read" : undefined} type="button" disabled={readingId === item.id} onClick={() => void read(item)}>
+                  <span className="notice-kind">{TYPE_LABELS[item.type] ?? "소식"}</span>
+                  <span><strong>{item.title}</strong>{item.readAt ? null : <span className="notice-new">안 읽음</span>}<span className="notice-body">{item.body}</span></span>
+                  <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </ListState>
+      </section>
+    </BoardPage>
+  );
 }

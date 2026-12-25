@@ -2,11 +2,15 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi, memberApi } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
+import PageState from "./components/PageState";
+import PetList from "./components/PetList";
+import { SectionHeading } from "./components/PostRows";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { member, status: authStatus, updateMember } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [visibilitySaved, setVisibilitySaved] = useState(false);
@@ -27,12 +31,12 @@ export default function ProfilePage() {
 
   async function logout() {
     setLoggingOut(true);
-    setError(null);
+    setActionError(null);
     try {
       await authApi.logout();
       navigate("/login");
     } catch {
-      setError("로그아웃 요청을 처리하지 못했습니다.");
+      setActionError("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       setLoggingOut(false);
     }
   }
@@ -42,7 +46,7 @@ export default function ProfilePage() {
     if (!member) return;
     setSavingVisibility(true);
     setVisibilitySaved(false);
-    setError(null);
+    setActionError(null);
     try {
       const updated = await memberApi.updateProfile({
         showPublicPosts,
@@ -53,69 +57,50 @@ export default function ProfilePage() {
       updateMember(updated);
       setVisibilitySaved(true);
     } catch {
-      setError("공개 범위 설정을 저장하지 못했습니다.");
+      setActionError("공개 범위를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setSavingVisibility(false);
     }
   }
 
-  if (error) {
-    return (
-      <main className="page placeholder-page">
-        <section className="surface-card">
-          <p role="alert">{error}</p>
-          <button className="button button-primary" type="button" onClick={() => navigate("/login")}>로그인으로</button>
-        </section>
-      </main>
-    );
-  }
+  if (error) return <PageState message={error}><button className="button button-primary" type="button" onClick={() => navigate("/login")}>로그인으로</button></PageState>;
+  if (!member) return <PageState loading message="프로필을 불러오는 중..." />;
 
+  const isMember = member.role === "MEMBER";
   return (
-    <main className="page profile-page">
-      <section className="surface-card profile-card">
-
-        <h1>{member ? `${member.nickname}님의 프로필` : "프로필 불러오는 중..."}</h1>
-        {member ? (
-          <>
-            <p>{member.bio ?? "소개 없음"}</p>
-            {member.role === "MEMBER" ? (
-              <div className="profile-actions">
-                <Link className="button button-soft" to="/my-posts">내 작성글</Link>
-                <Link className="button button-soft" to="/bookmarks">북마크</Link>
-              </div>
-            ) : null}
-            <h2 className="profile-section-title">반려동물</h2>
-            {member.pets.length ? <ul>{member.pets.map((pet) => <li key={pet.id}>{pet.name} · {pet.species}</li>)}</ul> : <p>반려동물 없음</p>}
-            {member.role === "MEMBER" ? (
-              <form className="form-section" onSubmit={saveVisibility}>
-                <h2>공개 범위</h2>
-                <label><input type="checkbox" checked={showPublicPosts} onChange={(event) => setShowPublicPosts(event.target.checked)} /> 게시글 공개</label>
-                <label><input type="checkbox" checked={showPublicComments} onChange={(event) => setShowPublicComments(event.target.checked)} /> 댓글 활동 공개</label>
-                <label><input type="checkbox" checked={showPublicPets} onChange={(event) => setShowPublicPets(event.target.checked)} /> 반려동물 공개</label>
-                <label><input type="checkbox" checked={showPublicReactions} onChange={(event) => setShowPublicReactions(event.target.checked)} /> 좋아요 활동 공개</label>
-                {visibilitySaved ? <p className="form-success" role="status">공개 범위가 저장되었습니다.</p> : null}
-                <button className="button button-soft" type="submit" disabled={savingVisibility}>{savingVisibility ? "저장 중..." : "공개 범위 저장"}</button>
-              </form>
-            ) : (
-              <section className="form-section">
-                <h2>운영자 프로필</h2>
-                <p>프로필 설정 미지원</p>
-                <Link className="button button-soft" to="/admin">운영 콘솔</Link>
-              </section>
-            )}
-          </>
-        ) : null}
-        <div className="profile-actions">
-          {member?.role === "MEMBER" ? (
-            <Link className="button button-soft" to="/onboarding">
-              내 동네 설정
-            </Link>
-          ) : null}
-          <button className="button button-soft" type="button" onClick={logout} disabled={!member || loggingOut}>
-            {loggingOut ? "로그아웃 중..." : "로그아웃"}
-          </button>
-        </div>
-      </section>
+    <main className="page form-page">
+      <header className="form-heading"><h1>{member.nickname}님의 프로필</h1><p>{member.bio || (isMember ? "아직 소개가 없습니다." : "운영자 계정입니다.")}</p></header>
+      {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+      {isMember ? (
+        <>
+          <nav className="link-rows" aria-label="내 활동">
+            <Link to="/my-posts">내 작성글</Link>
+            <Link to="/saved">저장한 글</Link>
+            <Link to="/notifications">알림</Link>
+            <Link to="/onboarding">내 동네 설정</Link>
+          </nav>
+          <section>
+            <SectionHeading title="반려동물" />
+            <PetList pets={member.pets} />
+          </section>
+          <section>
+            <SectionHeading title="공개 범위" />
+            <form className="check-form" onSubmit={saveVisibility}>
+              <p>끄면 다른 회원이 내 프로필에서 볼 수 없습니다.</p>
+              <label><input type="checkbox" checked={showPublicPosts} onChange={(event) => setShowPublicPosts(event.target.checked)} /> 게시글 공개</label>
+              <label><input type="checkbox" checked={showPublicComments} onChange={(event) => setShowPublicComments(event.target.checked)} /> 댓글 활동 공개</label>
+              <label><input type="checkbox" checked={showPublicPets} onChange={(event) => setShowPublicPets(event.target.checked)} /> 반려동물 공개</label>
+              <label><input type="checkbox" checked={showPublicReactions} onChange={(event) => setShowPublicReactions(event.target.checked)} /> 추천 활동 공개</label>
+              {visibilitySaved ? <p className="action-notice start" role="status">공개 범위가 저장되었습니다.</p> : null}
+              <button className="button button-primary" type="submit" disabled={savingVisibility}>{savingVisibility ? "저장 중..." : "공개 범위 저장"}</button>
+            </form>
+          </section>
+        </>
+      ) : null}
+      <div className="post-actions post-actions-start">
+        {isMember ? null : <Link className="button button-primary" to="/admin">운영 콘솔</Link>}
+        <button className="button button-soft" type="button" onClick={logout} disabled={loggingOut}>{loggingOut ? "로그아웃 중..." : "로그아웃"}</button>
+      </div>
     </main>
   );
 }

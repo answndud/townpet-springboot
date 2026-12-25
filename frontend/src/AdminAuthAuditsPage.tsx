@@ -1,14 +1,26 @@
-import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ApiError, apiFetch } from "./api/client";
+import { apiFetch } from "./api/client";
+import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
+import { DataRows, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
 type AuthAudit = { memberId: string; action: string; createdAt: string };
+const ACTIONS: Record<string, string> = {
+  PASSWORD_RESET: "비밀번호 재설정", EMAIL_VERIFIED: "이메일 인증", MFA_ENROLLMENT_STARTED: "추가 인증 등록 시작", MFA_ENROLLED: "추가 인증 등록", MFA_VERIFIED: "추가 인증 확인", MFA_RECOVERY_USED: "복구 코드 사용",
+};
+
 export default function AdminAuthAuditsPage() {
-  const navigate = useNavigate();
-  const { data: items, error: requestError, loading } = useAbortableRequest<AuthAudit[]>((signal) => apiFetch<AuthAudit[]>("/api/admin/auth-audits", { signal }), []);
-  useEffect(() => { if (requestError instanceof ApiError && [401, 403].includes(requestError.status)) navigate("/", { replace: true }); }, [navigate, requestError]);
-  const error = requestError ? "인증 감사 기록을 불러오지 못했습니다." : null;
-  return <main className="page notification-page"><section className="localcare-hero"><h1>인증 감사 기록</h1><a className="button button-soft" href="/api/admin/auth-audits/export">CSV 내보내기</a></section>{error ? <p role="alert">{error}</p> : null}<section className="notification-list" aria-label="인증 감사 목록" aria-busy={loading}>{(items ?? []).map((item) => <article className="surface-card notification-item" key={`${item.memberId}-${item.createdAt}-${item.action}`}><span className="publication-chip">{item.action}</span><h2>{item.memberId}</h2><small>{formatDateTime(item.createdAt)}</small></article>)}{!items?.length && !error && !loading ? <p>기록 없음</p> : null}</section><Link className="publication-text-link" to="/admin">운영 콘솔</Link></main>;
+  const { data, error, loading, retry } = useAbortableRequest<AuthAudit[]>((signal) => apiFetch<AuthAudit[]>("/api/admin/auth-audits", { signal }), []);
+  useModeratorRedirect(error);
+  const items = data ?? [];
+  return (
+    <AdminPage title="인증 감사 기록" action={<a className="button button-soft" href="/api/admin/auth-audits/export">CSV 내보내기</a>}>
+      <section className="ruled-list" aria-busy={loading}>
+        <ListState loading={loading} loadingText="기록을 불러오는 중..." error={error ? "인증 감사 기록을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "기록 없음"}>
+          <DataRows label="인증 감사 목록" lead={{ label: "종류", width: "150px" }} title="회원 ID" columns={[{ label: "시각", width: "170px" }]}
+            rows={items.map((item) => ({ key: `${item.memberId}-${item.createdAt}-${item.action}`, lead: ACTIONS[item.action] ?? item.action, title: <span className="entry-id">{item.memberId}</span>, cells: [<time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>] }))} />
+        </ListState>
+      </section>
+    </AdminPage>
+  );
 }
