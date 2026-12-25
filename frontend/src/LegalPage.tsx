@@ -3,5 +3,5 @@ import { Link, useLocation } from "react-router-dom";
 export default function LegalPage() {
   const { pathname } = useLocation();
   const privacy = pathname === "/privacy";
-  return <main className="page legal-page"><article className="surface-card legal-card"><h1>{privacy ? "개인정보 처리방침" : "이용약관"}</h1><p>{privacy ? "TownPet은 합성 계정을 사용하는 포트폴리오입니다. 실제 개인정보를 수집하지 않습니다." : "TownPet은 반려생활 정보를 공유하는 포트폴리오입니다. 공개 콘텐츠와 신고 기능은 운영 정책에 따라 관리됩니다."}</p><h2>{privacy ? "수집하지 않는 정보" : "서비스 이용"}</h2><p>{privacy ? "실제 주민등록번호, 연락처, 정확한 위치와 같은 민감한 개인정보를 저장하거나 공개하지 않습니다." : "다른 회원의 권리를 침해하거나 허위·불법 정보를 게시해서는 안 됩니다."}</p><Link className="button button-soft" to="/">홈으로</Link></article></main>;
+  return <main className="page legal-page"><article className="surface-card legal-card"><h1>{privacy ? "개인정보 처리방침" : "이용약관"}</h1><p>{privacy ? "TownPet은 회원의 이메일, 닉네임, 프로필과 작성한 글, 댓글, 사진을 저장합니다. 비밀번호는 원래 값을 알 수 없는 형태로 바꿔 저장합니다." : "TownPet은 반려생활 정보를 나누는 커뮤니티입니다. 공개 콘텐츠와 신고 기능은 운영 정책에 따라 관리됩니다."}</p><h2>{privacy ? "민감한 정보" : "서비스 이용"}</h2><p>{privacy ? "주민등록번호와 전화번호는 입력받지 않습니다. 분실 동물을 목격한 정확한 위치는 그 분실 글을 올린 회원에게만 보여줍니다." : "다른 회원의 권리를 침해하거나 허위·불법 정보를 게시해서는 안 됩니다."}</p><Link className="button button-soft" to="/">홈으로</Link></article></main>;
 }

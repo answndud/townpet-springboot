@@ -148,7 +148,7 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="header-inner">
-        <p>포트폴리오용 가상 데이터입니다</p>
+        <p>처음 오신 분을 위한 예시 글이 섞여 있습니다</p>
         <nav aria-label="서비스 안내">
           <Link to="/terms">이용약관</Link>
           <Link to="/privacy">개인정보처리방침</Link>

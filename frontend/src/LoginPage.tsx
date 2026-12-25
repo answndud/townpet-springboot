@@ -122,15 +122,15 @@ export default function LoginPage() {
       </form>
 
       {DEMO_DATA_ENABLED && DEMO_EMAIL && DEMO_PASSWORD ? (
-        <aside className="demo-credential" aria-label="포트폴리오 데모 계정">
+        <aside className="demo-credential" aria-label="체험용 계정">
           <div>
-            <strong>데모 계정</strong>
-            <p>합성 데모 계정 · 데이터 주기 초기화</p>
+            <strong>체험용 계정</strong>
+            <p>둘러보기용 계정입니다. 작성한 내용은 지워질 수 있습니다.</p>
           </div>
           <code>{DEMO_EMAIL}</code>
           <code>{DEMO_PASSWORD}</code>
           <button type="button" className="button button-soft" onClick={fillDemoCredential}>
-            데모 계정 입력
+            체험용 계정 입력
           </button>
         </aside>
       ) : null}
