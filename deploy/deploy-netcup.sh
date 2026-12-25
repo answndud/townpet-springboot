@@ -166,12 +166,19 @@ if [[ -z "$schema_before" ]]; then
 fi
 log_event "success" "schema_version_present=true"
 set_phase "application"
-compose_bounded up -d minio minio-init backend web
-log_event "success"
+attempts="$MAX_ATTEMPTS"
+# up fails when the backend never becomes healthy. web is then not started, so
+# there is nothing to wait for: go straight to diagnostics and rollback.
+if compose_bounded up -d minio minio-init backend web; then
+  log_event "success"
+else
+  log_event "failed" "reason=compose_up_failed"
+  attempts=0
+fi
 
 ready=1
 set_phase "web_local_readiness"
-for _ in $(seq 1 "$MAX_ATTEMPTS"); do
+for _ in $(seq 1 "$attempts"); do
   backend_health="$(docker inspect --format '{{.State.Health.Status}}' townpet-backend 2>/dev/null || true)"
   web_health="$(docker inspect --format '{{.State.Health.Status}}' townpet-web 2>/dev/null || true)"
   web_status="$(docker inspect --format '{{.State.Status}}' townpet-web 2>/dev/null || true)"
@@ -189,7 +196,7 @@ for _ in $(seq 1 "$MAX_ATTEMPTS"); do
 done
 
 if [[ "$ready" -ne 0 ]]; then
-  log_event "failed" "reason=readiness_timeout backend_health=${backend_health:-unknown} web_health=${web_health:-unknown} web_status=${web_status:-unknown} web_local_http=${web_local_http:-unknown} attempts=$MAX_ATTEMPTS"
+  log_event "failed" "reason=readiness_timeout backend_health=${backend_health:-unknown} web_health=${web_health:-unknown} web_status=${web_status:-unknown} web_local_http=${web_local_http:-unknown} attempts=$attempts"
   # Preserve the failed image's state and logs before rollback replaces the
   # container. Otherwise a restart loop is indistinguishable from a healthy
   # rollback container in the final diagnostics.
