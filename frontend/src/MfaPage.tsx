@@ -1,3 +1,4 @@
+import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
@@ -66,8 +67,8 @@ export default function MfaPage() {
 
   return (
     <AuthPageLayout title={mode === "enroll" ? "운영자 추가 인증 등록" : "운영자 추가 인증"}
-      description={mode === "enroll" ? "인증 앱에 아래 등록 키를 넣은 뒤, 앱에 나온 6자리 코드를 입력해 주세요." : recoveryMode ? "보관해 둔 복구 코드 하나를 입력해 주세요." : "인증 앱에 나온 6자리 코드를 입력해 주세요."}>
-      {mode === "enroll" ? enrollment ? <div className="setup-code"><code>{enrollment.secret}</code><small>{enrollment.otpauthUri}</small></div> : error ? null : <p className="list-state" role="status">등록 정보를 준비하는 중...</p> : null}
+      description={mode === "enroll" ? "인증 앱으로 QR 코드를 찍은 뒤, 앱에 나온 6자리 코드를 입력해 주세요." : recoveryMode ? "보관해 둔 복구 코드 하나를 입력해 주세요." : "인증 앱에 나온 6자리 코드를 입력해 주세요."}>
+      {mode === "enroll" ? enrollment ? <div className="setup-code"><QRCodeSVG value={enrollment.otpauthUri} size={200} marginSize={4} title="인증 앱 등록 QR 코드" /><small>QR 코드를 찍을 수 없으면 앱에 이 키를 직접 넣어 주세요.</small><code>{enrollment.secret}</code></div> : error ? null : <p className="list-state" role="status">등록 정보를 준비하는 중...</p> : null}
       <form className="auth-form" onSubmit={submit}>
         <label>{recoveryMode ? "복구 코드" : "인증 코드"}<input required inputMode={recoveryMode ? "text" : "numeric"} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} maxLength={recoveryMode ? 16 : 6} /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}

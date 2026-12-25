@@ -352,6 +352,7 @@ nav.auth-form { margin-top:12px; }
 .auth-step + .auth-step { border-top:1px solid var(--surface-border); padding-top:28px; }
 .auth-step div > p { margin-top:4px; color:var(--muted-text); font-size:14px; }
 .setup-code { display:grid; gap:8px; margin:0 0 20px; border:1px solid var(--surface-border); border-radius:var(--radius); background:var(--surface-muted); padding:14px; font-size:15px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.setup-code svg { justify-self:center; max-width:100%; }
 .setup-code small { color:var(--muted-text); font-size:13px; }
 
 /* Moderator pages */

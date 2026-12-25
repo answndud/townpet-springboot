@@ -25,6 +25,7 @@ describe("MfaPage", () => {
     render(<MemoryRouter initialEntries={["/admin/mfa?mode=enroll&next=%2Fadmin"]}><MfaPage /></MemoryRouter>);
 
     expect(await screen.findByText("JBSWY3DPEHPK3PXP")).toBeInTheDocument();
+    expect(screen.getByTitle("인증 앱 등록 QR 코드")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("인증 코드"), { target: { value: "123456" } });
     fireEvent.submit(screen.getByRole("button", { name: "확인" }).closest("form")!);
     await waitFor(() => expect(screen.getByText("ABCD1234EFGH5678")).toBeInTheDocument());
