@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.townpet.support.PostgresTestContainer;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -171,7 +173,9 @@ class GatheringControllerTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         "{\"title\":\"동시성 테스트 모임\",\"description\":\"정원 경합 검증\",\"location\":\"온라인\","
-                            + "\"startsAt\":\"2027-01-01T09:00:00Z\",\"capacity\":"
+                            + "\"startsAt\":\""
+                            + Instant.now().plus(Duration.ofDays(30))
+                            + "\",\"capacity\":"
                             + capacity
                             + "}"))
             .andExpect(status().isCreated())
