@@ -49,6 +49,24 @@ WHERE schemaname = 'public' \gexec
 SELECT format('ALTER SEQUENCE %I.%I OWNER TO %I', sequence_schema, sequence_name, :'migration_user')
 FROM information_schema.sequences
 WHERE sequence_schema = 'public' \gexec
+
+-- A migration can only replace the views and functions it owns. Those of extensions stay as they are.
+SELECT format('ALTER VIEW %s OWNER TO %I', c.oid::regclass, :'migration_user')
+FROM pg_class c
+WHERE c.relnamespace = 'public'::regnamespace
+  AND c.relkind = 'v'
+  AND NOT EXISTS (
+    SELECT FROM pg_depend d
+    WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
+  ) \gexec
+
+SELECT format('ALTER ROUTINE %s OWNER TO %I', p.oid::regprocedure, :'migration_user')
+FROM pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace
+  AND NOT EXISTS (
+    SELECT FROM pg_depend d
+    WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e'
+  ) \gexec
 SQL
 
 echo "runtime database role grants applied"
