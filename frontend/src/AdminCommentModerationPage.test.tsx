@@ -20,6 +20,7 @@ afterEach(() => {
 });
 
 describe("Admin comment moderation", () => {
+  // Proven: caught help text that had become part of the reason field's label.
   it("finds and removes a comment without a report, retaining the action reason", async () => {
     let removed = false;
     const comment = () => ({

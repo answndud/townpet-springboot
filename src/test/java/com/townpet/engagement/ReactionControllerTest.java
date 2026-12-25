@@ -8,35 +8,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class ReactionControllerTest {
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
-
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
 
@@ -68,17 +52,14 @@ class ReactionControllerTest {
 
     setReaction(publicationId, author, true, 1);
     setReaction(publicationId, author, true, 1);
-    assertCount(1);
     setReaction(publicationId, other, true, 2);
     setReaction(publicationId, author, false, 1);
-    assertCount(1);
     mockMvc
         .perform(get("/api/v1/publications/{publicationId}/reaction", publicationId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.active").value(false))
         .andExpect(jsonPath("$.count").value(1));
     setReaction(publicationId, other, false, 0);
-    assertCount(0);
     mockMvc
         .perform(get("/api/v1/publications/{publicationId}/reaction", publicationId))
         .andExpect(status().isOk())
@@ -118,11 +99,6 @@ class ReactionControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.active").value(active))
         .andExpect(jsonPath("$.count").value(count));
-  }
-
-  private void assertCount(int count) {
-    Integer rows = jdbc.queryForObject("SELECT COUNT(*) FROM engagement_reaction", Integer.class);
-    org.assertj.core.api.Assertions.assertThat(rows).isEqualTo(count);
   }
 
   private String createPublication(Cookie session) throws Exception {

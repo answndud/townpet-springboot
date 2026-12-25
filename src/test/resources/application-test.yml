@@ -3,3 +3,7 @@ townpet:
     enabled: true
     refresh:
       enabled: false
+  # Off by default; the tests cover the endpoint.
+  engagement:
+    guest-comments:
+      enabled: true

@@ -8,33 +8,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.notification.api.NotificationEvent;
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.RecordedStatements;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Interactions check publication access with one narrow query and never load the body. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@PostgresSpringTest
 @RecordApplicationEvents
-@Tag("integration")
 class PublicationAccessQueryTest {
   private static final UUID AUTHOR = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID READER = UUID.fromString("00000000-0000-4000-8000-000000000202");
@@ -42,14 +30,6 @@ class PublicationAccessQueryTest {
   private static final UUID GUEST_POST = UUID.fromString("00000000-0000-4000-8000-000000000512");
   private static final UUID HIDDEN_POST = UUID.fromString("00000000-0000-4000-8000-000000000513");
   private static final UUID GUEST = UUID.fromString("00000000-0000-4000-8000-000000000611");
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-    registry.add(
-        "spring.jpa.properties.hibernate.session_factory.statement_inspector",
-        PublicationSelects.class::getName);
-  }
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -74,7 +54,7 @@ class PublicationAccessQueryTest {
     insertPublication(MEMBER_POST, AUTHOR, null, "ACTIVE");
     insertPublication(GUEST_POST, null, GUEST, "ACTIVE");
     insertPublication(HIDDEN_POST, AUTHOR, null, "HIDDEN");
-    PublicationSelects.SQL.clear();
+    RecordedStatements.clear();
   }
 
   @Test
@@ -182,21 +162,11 @@ class PublicationAccessQueryTest {
   }
 
   private static void assertOneNarrowPublicationSelect() {
-    assertThat(PublicationSelects.SQL)
+    assertThat(RecordedStatements.all())
+        .filteredOn(sql -> sql.startsWith("select") && sql.contains(" from publication "))
         .singleElement()
         .asString()
         .doesNotContain(".body")
         .doesNotContain(".title");
-  }
-
-  /** Records the Hibernate selects that read the publication table. */
-  public static final class PublicationSelects implements StatementInspector {
-    static final List<String> SQL = new CopyOnWriteArrayList<>();
-
-    @Override
-    public String inspect(String sql) {
-      if (sql.startsWith("select") && sql.contains(" from publication ")) SQL.add(sql);
-      return sql;
-    }
   }
 }

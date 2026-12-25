@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,26 +18,15 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Compares the counter-backed popular lists with an aggregate over the likes themselves. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class PopularFeedLikeCountTest {
   private static final UUID VIEWER = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID BLOCKED = UUID.fromString("00000000-0000-4000-8000-000000000202");
@@ -45,11 +34,6 @@ class PopularFeedLikeCountTest {
   private static final String RECOUNT =
       "(SELECT publication_id, count(*) AS n FROM engagement_reaction WHERE type = 'LIKE' "
           + "GROUP BY publication_id) r";
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

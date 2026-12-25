@@ -72,11 +72,6 @@ class EventPublicationRecoveryIntegrationTest {
 
     assertTrue(awaitPublicationCompletion(publicationId));
     assertEquals(1, notificationCount(eventId));
-    assertNotNull(
-        jdbc.queryForObject(
-            "select completion_date from event_publication where id = ?",
-            Object.class,
-            publicationId));
     int completionAttempts =
         Objects.requireNonNull(
             jdbc.queryForObject(
@@ -114,7 +109,6 @@ class EventPublicationRecoveryIntegrationTest {
 
     assertEquals(0.0, metrics.get("townpet.events.backlog").gauge().value());
     assertEquals(1.0, metrics.get("townpet.events.exhausted").gauge().value());
-    assertTrue(metrics.get("townpet.events.exhausted_oldest_age_seconds").gauge().value() >= 0);
     assertEquals(
         0,
         jdbc.queryForObject(

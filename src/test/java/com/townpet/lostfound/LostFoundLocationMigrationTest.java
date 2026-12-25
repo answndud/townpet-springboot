@@ -2,6 +2,7 @@ package com.townpet.lostfound;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.townpet.support.PostgresTestContainer;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,29 +11,16 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
-@Testcontainers
 @Tag("integration")
 class LostFoundLocationMigrationTest {
 
-  @Container
-  static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>(
-              DockerImageName.parse("postgis/postgis:18-3.6").asCompatibleSubstituteFor("postgres"))
-          .withDatabaseName("townpet")
-          .withUsername("townpet_app")
-          .withPassword("townpet_local_dev");
+  private static final PostgresTestContainer.Database DATABASE = PostgresTestContainer.empty();
 
   @Test
   void existingPublicLocationsAreSnappedAndExactLocationsAreKept() throws SQLException {
-    try (Connection connection = POSTGRES.createConnection("");
+    try (Connection connection = DATABASE.open();
         Statement statement = connection.createStatement()) {
-      statement.execute("CREATE EXTENSION IF NOT EXISTS postgis");
-      statement.execute("CREATE EXTENSION IF NOT EXISTS citext");
       migrateTo(MigrationVersion.fromVersion("69"));
       statement.execute(
           "INSERT INTO lost_found_alert "
@@ -64,7 +52,7 @@ class LostFoundLocationMigrationTest {
 
   private static void migrateTo(MigrationVersion target) {
     Flyway.configure()
-        .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+        .dataSource(DATABASE.url(), DATABASE.username(), DATABASE.password())
         .locations("classpath:db/migration")
         .target(target)
         .load()

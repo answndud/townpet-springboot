@@ -10,6 +10,7 @@ afterEach(() => {
 
 describe("TownPet Vite shell", () => {
 
+  // Proven: caught the header menu opening before the member was known (404b00c).
   it("does not render the moderator console for a member", async () => {
     vi.stubGlobal("fetch", vi.fn((input) => {
       const path = String(input);

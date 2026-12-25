@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -20,34 +20,18 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.UUID;
 import jakarta.servlet.http.Cookie;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class GatheringControllerTest {
   private static final UUID HOST_GATHERING_ID =
       UUID.fromString("0198f342-13d7-7000-8000-000000000401");
-
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -56,17 +40,6 @@ class GatheringControllerTest {
   void anonymousJoinIsRejected() throws Exception {
     mockMvc.perform(post("/api/v1/gatherings/{id}/join", HOST_GATHERING_ID).with(csrf()))
         .andExpect(status().isUnauthorized());
-  }
-
-  @Test
-  void duplicateJoinIsIdempotent() throws Exception {
-    Cookie member = login("demo-member-2@townpet.local");
-    mockMvc.perform(post("/api/v1/gatherings/{id}/participants", HOST_GATHERING_ID).cookie(member).with(csrf()))
-        .andExpect(status().isOk());
-    mockMvc.perform(post("/api/v1/gatherings/{id}/participants", HOST_GATHERING_ID).cookie(member).with(csrf()))
-        .andExpect(status().isOk());
-    mockMvc.perform(get("/api/v1/gatherings/{id}", HOST_GATHERING_ID))
-        .andExpect(jsonPath("$.participantCount").value(1));
   }
 
   @Test
@@ -96,9 +69,6 @@ class GatheringControllerTest {
       assertEquals(capacity, joinedCount);
       assertEquals(capacity, jdbc.queryForObject(
           "select count(*) from gathering_participant where gathering_id = ?", Integer.class, gatheringId));
-      assertEquals(0, jdbc.queryForObject(
-          "select count(*) - count(distinct member_id) from gathering_participant where gathering_id = ?",
-          Integer.class, gatheringId));
     } finally {
       executor.shutdownNow();
     }

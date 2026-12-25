@@ -49,6 +49,7 @@ class ModeratorMfaFilterTest {
         // Spring routes on the decoded path, so an encoded letter must not skip the filter.
         "/api/%61dmin/reports"
       })
+  // Proven: caught moderator routes that skipped the second factor (71fe186).
   void moderatorWithoutMfaIsRejected(String path) throws Exception {
     mockMvc
         .perform(get(URI.create(path)).with(user("moderator").roles("MODERATOR")))

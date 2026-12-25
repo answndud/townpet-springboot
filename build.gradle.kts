@@ -85,7 +85,6 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.modulith:spring-modulith-starter-test")
-    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.1")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
@@ -138,7 +137,6 @@ registerVerificationTestTask("integrationTest", "Runs integration tests.")
 registerVerificationTestTask("modulithTest", "Runs Spring Modulith architecture tests.")
 registerVerificationTestTask("migrationTest", "Runs database migration tests.")
 registerVerificationTestTask("performanceTest", "Runs controlled performance tests.")
-registerVerificationTestTask("parityInventoryTest", "Runs legacy page and API inventory tests.")
 tasks.named<Test>("integrationTest") {
     useJUnitPlatform {
         includeTags("integration")
@@ -149,8 +147,9 @@ tasks.named<Test>("integrationTest") {
         val (index, count) = shard.split("/").map(String::toInt)
         require(index in 1..count) { "integrationShard must look like 1/4" }
         val sources = file("src/test/java")
+        val marks = listOf("@Tag(\"integration\")", "@PostgresSpringTest")
         val classes = sources.walk()
-            .filter { it.extension == "java" && it.readText().contains("@Tag(\"integration\")") }
+            .filter { it.extension == "java" && marks.any(it.readText()::contains) }
             .map { it.relativeTo(sources).path.removeSuffix(".java").replace(File.separatorChar, '.') }
             .sorted()
             .toList()
@@ -168,11 +167,6 @@ tasks.named<Test>("modulithTest") {
 tasks.named<Test>("migrationTest") {
     filter {
         includeTestsMatching("com.townpet.platform.*")
-    }
-}
-tasks.named<Test>("parityInventoryTest") {
-    filter {
-        includeTestsMatching("com.townpet.parity.*")
     }
 }
 tasks.named<Test>("performanceTest") {

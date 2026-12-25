@@ -33,6 +33,8 @@ test("author edits and lifecycle-deletes a free-board post", async ({ page }, te
   await expect(page.getByRole("heading", { name: originalTitle })).toBeVisible();
 
   const detailUrl = page.url();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: originalTitle })).toBeVisible();
   await page.getByRole("link", { name: "수정", exact: true }).click();
   await expect(page).toHaveURL(/\/posts\/[0-9a-f-]+\/edit$/);
   await page.getByLabel("제목").fill(editedTitle);

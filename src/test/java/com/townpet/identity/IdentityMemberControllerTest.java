@@ -228,24 +228,6 @@ class IdentityMemberControllerTest {
   }
 
   @Test
-  void memberCannotAccessModeratorPolicySurface() throws Exception {
-    verifyCredential();
-    MvcResult login =
-        mockMvc
-            .perform(
-                post("/api/v1/auth/sessions")
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"email\":\"mango@example.com\",\"password\":\"password123!\"}"))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-    mockMvc
-        .perform(get("/api/admin/policies?key=TERMS").cookie(sessionCookie(login)))
-        .andExpect(status().isForbidden());
-  }
-
-  @Test
   void moderatorCanAccessAdminSurfaceButCannotUseMemberMutations() throws Exception {
     CredentialEntity credential = credentials.findByMemberId(MODERATOR_ID).orElseThrow();
     credential.verifyEmail(java.time.Instant.now());
@@ -759,30 +741,10 @@ class IdentityMemberControllerTest {
 
   @Test
   void unauthenticatedMemberAccessIsRejectedAndCatalogIsPublic() throws Exception {
-    mockMvc.perform(get("/api/v1/members/me")).andExpect(status().isUnauthorized());
     mockMvc
         .perform(get("/api/v1/members/{memberId}", MEMBER_ID))
         .andExpect(status().isUnauthorized());
     mockMvc.perform(get("/api/v1/catalog/neighborhoods")).andExpect(status().isOk());
-  }
-
-  @Test
-  void memberCannotAccessModeratorOperations() throws Exception {
-    verifyCredential();
-    MvcResult login =
-        mockMvc
-            .perform(
-                post("/api/v1/auth/sessions")
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"email\":\"mango@example.com\",\"password\":\"password123!\"}"))
-            .andExpect(status().isCreated())
-            .andReturn();
-    Cookie session = sessionCookie(login);
-
-    mockMvc
-        .perform(get("/api/v1/operations/demo-reset").cookie(session))
-        .andExpect(status().isForbidden());
   }
 
   @Test

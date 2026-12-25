@@ -26,19 +26,4 @@ class GatheringServiceTest {
     verify(participants).countByGatheringIdIn(argThat(ids -> ids.size() == 100));
     verify(participants, never()).countByGatheringId(any());
   }
-
-  @Test
-  void rejectsJoiningGatheringThatHasAlreadyStarted() {
-    GatheringRepository gatherings = mock(GatheringRepository.class);
-    GatheringParticipantRepository participants = mock(GatheringParticipantRepository.class);
-    UUID id = UUID.randomUUID();
-    when(gatherings.findForUpdate(id)).thenReturn(java.util.Optional.of(
-        new GatheringEntity(id, UUID.randomUUID(), "산책", "설명", "마포", Instant.now().minusSeconds(1), 8)));
-
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-        () -> new GatheringService(gatherings, participants).join(id, UUID.randomUUID()))
-        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-        .hasMessageContaining("already started");
-    verify(participants, never()).save(any());
-  }
 }

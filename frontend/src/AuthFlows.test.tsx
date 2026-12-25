@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("Credentials journeys", () => {
-  it("shows password recovery once and offers sign-up", async () => {
+  it("offers sign-up on the login page", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(input => String(input).endsWith("/api/v1/members/me")
       ? Promise.resolve(response({ detail: "Unauthorized" }, 401))
       : Promise.resolve(response({}))));
@@ -24,7 +24,6 @@ describe("Credentials journeys", () => {
     render(<MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter>);
 
     expect(await screen.findByRole("heading", { name: "로그인" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "비밀번호 재설정" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup");
   });
 

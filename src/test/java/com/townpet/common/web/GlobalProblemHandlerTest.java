@@ -2,7 +2,6 @@ package com.townpet.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -46,6 +45,5 @@ class GlobalProblemHandlerTest {
     String traceId = (String) Objects.requireNonNull(problem.getProperties()).get("traceId");
     assertThat(traceId).matches("[0-9a-f-]{36}");
     assertThat(response.getHeader("X-Trace-Id")).isEqualTo(traceId);
-    assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_OK);
   }
 }

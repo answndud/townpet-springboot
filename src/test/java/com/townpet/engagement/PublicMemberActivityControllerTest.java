@@ -9,51 +9,32 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.townpet.support.PostgresTestContainer;
-import jakarta.persistence.EntityManagerFactory;
+import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.RecordedStatements;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class PublicMemberActivityControllerTest {
   private static final UUID AUTHOR_ID = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-4000-8000-000000000202");
   private static final Instant BASE_TIME = Instant.parse("2026-01-01T00:00:00Z");
 
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
-
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
-  @Autowired EntityManagerFactory entityManagerFactory;
 
   private Cookie viewer;
 
@@ -207,13 +188,12 @@ class PublicMemberActivityControllerTest {
   }
 
   private long countStatements(String activity, int expectedRows) throws Exception {
-    Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-    statistics.clear();
+    RecordedStatements.clear();
     mockMvc
         .perform(get("/api/v1/members/{id}/{activity}", MEMBER_ID, activity).cookie(viewer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$", hasSize(expectedRows)));
-    return statistics.getPrepareStatementCount();
+    return RecordedStatements.all().stream().filter(sql -> !sql.contains("SPRING_SESSION")).count();
   }
 
   private void insertActivity(int from, int to) {

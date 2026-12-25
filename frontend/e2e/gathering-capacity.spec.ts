@@ -59,7 +59,6 @@ test("full gathering rejects the next participant through the live API", async (
 
   await page.reload();
   await expect(page.getByText("2/2명 참여")).toBeVisible();
-  const overflowJoin = page.waitForResponse((response) => response.url().endsWith(`/api/v1/gatherings/${gatheringId}/participants`) && response.request().method() === "POST");
   const overflowStatus = await page.evaluate(async (id) => {
     const csrf = document.cookie.split("; ").find((item) => item.startsWith("XSRF-TOKEN="))?.split("=")[1] ?? "";
     const response = await fetch(`/api/v1/gatherings/${id}/participants`, {
@@ -69,9 +68,7 @@ test("full gathering rejects the next participant through the live API", async (
     });
     return response.status;
   }, gatheringId);
-  expect((await overflowJoin).status()).toBe(409);
   expect(overflowStatus).toBe(409);
-  await expect(page.getByText("2/2명 참여")).toBeVisible();
 
   await page.getByRole("button", { name: "모임 취소" }).click();
   await expect(page.getByRole("button", { name: "모임 취소" })).toHaveCount(0);

@@ -2,6 +2,7 @@ package com.townpet.discovery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.townpet.support.PostgresTestContainer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,22 +13,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
-import org.flywaydb.core.Flyway;
 import org.jooq.DSLContext;
 import org.jooq.SQLDialect;
 import org.jooq.conf.ParamType;
 import org.jooq.impl.DSL;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 @Tag("integration")
 class CommunityFeedQueryPlanIntegrationTest {
   private static final int LIMIT = 20;
-  private static PostgreSQLContainer<?> container;
   private static Target target;
 
   @BeforeAll
@@ -41,32 +37,9 @@ class CommunityFeedQueryPlanIntegrationTest {
               requiredEnv("TOWNPET_QUERY_PLAN_DB_PASSWORD"));
       return;
     }
-    container =
-        new PostgreSQLContainer<>(
-                DockerImageName.parse("postgis/postgis:18-3.6")
-                    .asCompatibleSubstituteFor("postgres"))
-            .withDatabaseName("townpet")
-            .withUsername("townpet_app")
-            .withPassword("townpet_performance");
-    container.start();
-    target = new Target(container.getJdbcUrl(), container.getUsername(), container.getPassword());
-    try (Connection connection = target.open();
-        Statement statement = connection.createStatement()) {
-      statement.execute("CREATE EXTENSION IF NOT EXISTS postgis");
-      statement.execute("CREATE EXTENSION IF NOT EXISTS citext");
-    }
-    Flyway.configure()
-        .dataSource(target.url(), target.user(), target.password())
-        .locations("classpath:db/migration")
-        .cleanDisabled(true)
-        .load()
-        .migrate();
+    PostgresTestContainer.Database database = PostgresTestContainer.migrated();
+    target = new Target(database.url(), database.username(), database.password());
     seedFixture();
-  }
-
-  @AfterAll
-  static void tearDown() {
-    if (container != null) container.stop();
   }
 
   @Test
