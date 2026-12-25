@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,6 +20,10 @@ interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
       Collection<UUID> ids, PublicationLifecycle lifecycle);
 
   boolean existsByIdAndLifecycle(UUID id, PublicationLifecycle lifecycle);
+
+  @Query("select p.id from PublicationEntity p where p.id in :ids and p.lifecycle = :lifecycle")
+  Set<UUID> findIdsByIdInAndLifecycle(
+      @Param("ids") Collection<UUID> ids, @Param("lifecycle") PublicationLifecycle lifecycle);
 
   @Query(
       "select new com.townpet.publication.api.ActivePublication(p.id, p.authorMemberId)"

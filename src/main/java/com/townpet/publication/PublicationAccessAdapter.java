@@ -40,6 +40,14 @@ class PublicationAccessAdapter implements PublicationAccess {
 
   @Override
   @Transactional(readOnly = true)
+  public Set<UUID> findActiveIds(Collection<UUID> publicationIds) {
+    Set<UUID> distinctIds = Set.copyOf(publicationIds);
+    if (distinctIds.isEmpty()) return Set.of();
+    return publications.findIdsByIdInAndLifecycle(distinctIds, PublicationLifecycle.ACTIVE);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public Optional<ActivePublication> findActive(UUID publicationId) {
     return publications.findAccessById(publicationId, PublicationLifecycle.ACTIVE);
   }
