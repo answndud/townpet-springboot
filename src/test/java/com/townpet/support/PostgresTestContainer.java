@@ -2,10 +2,12 @@ package com.townpet.support;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.flywaydb.core.Flyway;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -40,9 +42,27 @@ public final class PostgresTestContainer {
         .locations("classpath:db/migration")
         .load()
         .migrate();
+    useCheapPasswordHashes();
   }
 
   private PostgresTestContainer() {}
+
+  /**
+   * The demo accounts have production-strength hashes, which cost every login a quarter second.
+   * Here each of them, the moderator too, signs in with {@code townpet-demo-123!}.
+   */
+  private static void useCheapPasswordHashes() {
+    try (Connection connection =
+            DriverManager.getConnection(
+                url(MIGRATED), POSTGRES.getUsername(), POSTGRES.getPassword());
+        PreparedStatement update =
+            connection.prepareStatement("UPDATE identity_credential SET password_hash = ?")) {
+      update.setString(1, new BCryptPasswordEncoder(4).encode("townpet-demo-123!"));
+      update.executeUpdate();
+    } catch (SQLException exception) {
+      throw new IllegalStateException("Could not prepare the demo accounts", exception);
+    }
+  }
 
   /** A new database with every migration applied. */
   public static Database migrated() {

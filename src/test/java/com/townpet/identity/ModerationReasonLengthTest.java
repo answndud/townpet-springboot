@@ -50,12 +50,6 @@ class ModerationReasonLengthTest {
             "SELECT member_id FROM identity_credential WHERE email = ?",
             UUID.class,
             "demo-member-2@townpet.local");
-    // The seeded moderator has its own password; reuse the member's so the shared helper works.
-    jdbc.update(
-        "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
-            + " identity_credential WHERE email = ?) WHERE email = ?",
-        "demo-member-1@townpet.local",
-        "demo-moderator@townpet.local");
     Cookie moderator =
         MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
 

@@ -28,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
@@ -61,6 +62,9 @@ class IdentityMemberControllerTest {
   private static final UUID MODERATOR_ID = UUID.fromString("00000000-0000-4000-8000-000000000002");
   private static final UUID NEIGHBORHOOD_ID =
       UUID.fromString("00000000-0000-4000-8000-000000000101");
+
+  private static final String PASSWORD_HASH =
+      new BCryptPasswordEncoder(4).encode("password123!");
 
   @Autowired MockMvc mockMvc;
   @Autowired MemberRepository members;
@@ -99,12 +103,12 @@ class IdentityMemberControllerTest {
     members.save(new MemberEntity(MODERATOR_ID, "moderator-user"));
     credentials.save(
         new CredentialEntity(
-            MEMBER_ID, "mango@example.com", passwordEncoder.encode("password123!")));
+            MEMBER_ID, "mango@example.com", PASSWORD_HASH));
     credentials.save(
         new CredentialEntity(
             MODERATOR_ID,
             "moderator@example.com",
-            passwordEncoder.encode("password123!"),
+            PASSWORD_HASH,
             "MODERATOR"));
   }
 

@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -43,7 +42,6 @@ class SecurityAuthorizationMatrixTest {
   private static final String FORBIDDEN = "FORBIDDEN";
 
   @Autowired MockMvc mockMvc;
-  @Autowired JdbcTemplate jdbc;
 
   private Cookie member;
   private Cookie moderator;
@@ -51,12 +49,6 @@ class SecurityAuthorizationMatrixTest {
   @BeforeAll
   void signIn() throws Exception {
     member = login("demo-member-1@townpet.local");
-    // The seeded moderator has its own password; reuse the member's so the shared helper works.
-    jdbc.update(
-        "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
-            + " identity_credential WHERE email = ?) WHERE email = ?",
-        "demo-member-1@townpet.local",
-        "demo-moderator@townpet.local");
     moderator = MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
   }
 

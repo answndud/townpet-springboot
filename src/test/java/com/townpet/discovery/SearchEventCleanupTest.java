@@ -2,32 +2,17 @@ package com.townpet.discovery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
-// A long retention keeps the job that runs at startup away from the rows below.
-@SpringBootTest(properties = "townpet.security.search-event-retention=36500d")
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class SearchEventCleanupTest {
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
-
   @Autowired JdbcTemplate jdbc;
   @Autowired SearchEventRepository events;
 

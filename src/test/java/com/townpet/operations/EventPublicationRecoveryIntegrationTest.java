@@ -1,50 +1,39 @@
 package com.townpet.operations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.townpet.notification.api.NotificationEvent;
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(
-    properties = {
-      "townpet.events.recovery.enabled=true",
-      "townpet.events.recovery.min-age=PT0S",
-      "townpet.events.recovery.max-attempts=3",
-      "townpet.events.recovery.initial-delay-ms=3600000"
-    })
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class EventPublicationRecoveryIntegrationTest {
   private static final UUID ACTOR = UUID.fromString("00000000-0000-4000-8300-000000000002");
 
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
-
-  @Autowired EventPublicationRecovery recovery;
+  @Autowired IncompleteEventPublications publications;
   @Autowired ApplicationEventPublisher events;
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
-  @Autowired MeterRegistry metrics;
+  private final MeterRegistry metrics = new SimpleMeterRegistry();
+  private EventPublicationRecovery recovery;
+
+  @BeforeEach
+  void createRecovery() {
+    recovery = new EventPublicationRecovery(publications, jdbc, metrics, Duration.ZERO, 10, 10, 3);
+  }
 
   @Test
   void failedPublicationCompletesAfterDependencyRecoversWithoutRestart() {

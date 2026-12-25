@@ -3,27 +3,19 @@ package com.townpet.operations;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import com.townpet.support.PostgresTestContainer;
+import com.townpet.support.PostgresSpringTest;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
-@SpringBootTest(properties = "townpet.demo-data.refresh.enabled=true")
-@ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@Tag("integration")
+@PostgresSpringTest
 class DemoDataRefresherTest {
   private static final UUID HOST = UUID.fromString("00000000-0000-4000-8000-000000000201");
   // Fixture ids the refresher owns: a gathering (6 days ahead) and a care request (7 days ahead).
@@ -32,16 +24,12 @@ class DemoDataRefresherTest {
   private static final UUID FIXTURE_CARE_REQUEST =
       UUID.fromString("00000000-0000-4000-8000-000000009601");
 
-  @DynamicPropertySource
-  static void databaseProperties(DynamicPropertyRegistry registry) {
-    PostgresTestContainer.register(registry);
-  }
-
-  @Autowired DemoDataRefresher refresher;
   @Autowired JdbcTemplate jdbc;
+  private DemoDataRefresher refresher;
 
   @BeforeEach
   void clean() {
+    refresher = new DemoDataRefresher(jdbc, Clock.systemUTC());
     jdbc.update("DELETE FROM gathering");
     jdbc.update("DELETE FROM care_request");
   }

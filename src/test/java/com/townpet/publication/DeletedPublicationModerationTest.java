@@ -3,57 +3,24 @@ package com.townpet.publication;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.townpet.support.PostgresSpringTest;
 import java.time.Instant;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest(
-    properties = {
-      "spring.datasource.url=jdbc:h2:mem:deleted-publication;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE DOMAIN IF NOT EXISTS CITEXT AS VARCHAR(320)",
-      "spring.datasource.username=sa",
-      "spring.datasource.password=",
-      "spring.jpa.hibernate.ddl-auto=create-drop",
-      "spring.flyway.enabled=false",
-      "spring.sql.init.mode=always",
-      "spring.sql.init.schema-locations=classpath:security-rate-limit-h2.sql",
-      "spring.session.jdbc.initialize-schema=always",
-      "spring.modulith.events.jdbc.schema-initialization.enabled=true"
-    })
-@ActiveProfiles("test")
-@Tag("integration")
+@PostgresSpringTest
 @WithMockUser(roles = "MODERATOR")
 class DeletedPublicationModerationTest {
-  private static final UUID AUTHOR = UUID.fromString("00000000-0000-4000-8000-000000000c01");
-  private static final UUID MODERATOR = UUID.fromString("00000000-0000-4000-8000-000000000c02");
+  private static final UUID AUTHOR = UUID.fromString("00000000-0000-4000-8000-000000000201");
+  private static final UUID MODERATOR = UUID.fromString("00000000-0000-4000-8000-000000000204");
 
   @Autowired PublicationModerationController moderation;
   @Autowired PublicationService service;
   @Autowired PublicationRepository publications;
   @Autowired JdbcTemplate jdbc;
-
-  @BeforeEach
-  void createActionTable() {
-    jdbc.execute(
-        """
-        CREATE TABLE IF NOT EXISTS moderation_action (
-            id UUID PRIMARY KEY,
-            actor_member_id UUID NOT NULL,
-            target_member_id UUID,
-            target_type VARCHAR(30) NOT NULL,
-            target_id UUID,
-            action VARCHAR(40) NOT NULL,
-            reason VARCHAR(500),
-            created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-        """);
-  }
 
   @Test
   void hidingADeletedPublicationStopsItsAuthorFromRestoringIt() {
