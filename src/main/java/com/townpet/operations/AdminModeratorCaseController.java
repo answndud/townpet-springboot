@@ -133,7 +133,7 @@ class AdminModeratorCaseController {
       @NotBlank @Size(max = 80) String targetType,
       @NotNull UUID targetId,
       @NotBlank @Size(max = 80) String action,
-      @Size(max = 2000) String reason) {}
+      @Size(max = 500) String reason) {}
 
   record CaseResponse(
       UUID id,
