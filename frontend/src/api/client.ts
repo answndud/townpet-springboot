@@ -651,6 +651,7 @@ export const trustApi = {
   report(input: { targetType: string; targetId: string; reason: TrustReportReason; detail?: string }) { return mutate("/api/v1/trust-reports", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };
 
+export type MemberAction = "sanction" | "lift-sanction" | "hide-content" | "restore-content";
 export const adminModerationApi = {
   reviewReport(id: string, status: "REVIEWED" | "REJECTED") { return mutate(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
   async setPublicationVisibility(id: string, visible: boolean, reason: string) {
@@ -659,7 +660,7 @@ export const adminModerationApi = {
     return result;
   },
   moderateComment(id: string, action: "DELETE" | "RESTORE", reason: string) { return mutate<AdminComment>(`/api/admin/comments/${encodeURIComponent(id)}/moderation`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ action, reason }) }); },
-  async memberAction(action: "sanction" | "hide-content" | "restore-content", memberId: string, reason: string) {
+  async memberAction(action: MemberAction, memberId: string, reason: string) {
     const result = await mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason }) });
     invalidateCachedGets("publication:");
     return result;

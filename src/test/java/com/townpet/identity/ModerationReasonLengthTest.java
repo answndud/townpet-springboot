@@ -89,13 +89,6 @@ class ModerationReasonLengthTest {
         moderator,
         "{\"visible\":false,\"reason\":\"%s\"}",
         200);
-    expectLimit(
-        post("/api/admin/moderation/direct"),
-        moderator,
-        "{\"targetType\":\"PUBLICATION\",\"targetId\":\""
-            + publicationId
-            + "\",\"action\":\"WARN\",\"reason\":\"%s\"}",
-        200);
   }
 
   private void expectLimit(

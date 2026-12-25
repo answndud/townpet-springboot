@@ -140,7 +140,7 @@ test.describe("desktop domain write error journeys", () => {
     expect(called).toBe(true);
   });
 
-  test("shows moderator member-action errors on the direct queue", async ({ page }) => {
+  test("shows moderator member-action errors on the member action page", async ({ page }) => {
     let called = false;
     await page.route("**/api/admin/moderation/users/sanction", async (route) => {
       called = true;

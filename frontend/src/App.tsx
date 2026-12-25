@@ -26,6 +26,7 @@ const AdminCorrectionPage = lazy(() => import("./AdminCorrectionPage"));
 const AdminModerationLogsPage = lazy(() => import("./AdminModerationLogsPage"));
 const AdminBreedsPage = lazy(() => import("./AdminBreedsPage"));
 const AdminPersonalizationPage = lazy(() => import("./AdminPersonalizationPage"));
+const AdminMemberActionPage = lazy(() => import("./AdminMemberActionPage"));
 const AdminModeratorCasePage = lazy(() => import("./AdminModeratorCasePage"));
 const PublicMemberProfilePage = lazy(() => import("./PublicMemberProfilePage"));
 const PublicationCreatePage = lazy(() => import("./features/publication/PublicationCreatePage"));
@@ -398,7 +399,7 @@ function AppShell() {
         <Route path="/admin/corrections" element={<ModeratorRoute><AdminCorrectionPage /></ModeratorRoute>} />
         <Route path="/admin/hospital-review-flags" element={<ModeratorRoute><AdminModeratorCasePage initialQueue="hospital-review-flags" /></ModeratorRoute>} />
         <Route path="/admin/moderation-logs" element={<ModeratorRoute><AdminModerationLogsPage /></ModeratorRoute>} />
-        <Route path="/admin/moderation/direct" element={<ModeratorRoute><AdminModeratorCasePage initialQueue="moderation/direct" /></ModeratorRoute>} />
+        <Route path="/admin/moderation/direct" element={<ModeratorRoute><AdminMemberActionPage /></ModeratorRoute>} />
         <Route path="/admin/personalization" element={<ModeratorRoute><AdminPersonalizationPage /></ModeratorRoute>} />
         <Route path="/admin/policies" element={<ModeratorRoute><AdminPoliciesPage /></ModeratorRoute>} />
         <Route path="/guides" element={<LocalCareListPage />} />
