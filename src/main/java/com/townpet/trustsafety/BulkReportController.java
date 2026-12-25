@@ -1,9 +1,12 @@
 package com.townpet.trustsafety;
 
+import com.townpet.common.CurrentMember;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,16 +21,19 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('MODERATOR')")
 class BulkReportController {
   private final TrustReportRepository reports;
+  private final Clock clock;
 
-  BulkReportController(TrustReportRepository reports) {
+  BulkReportController(TrustReportRepository reports, Clock clock) {
     this.reports = reports;
+    this.clock = clock;
   }
 
   @PatchMapping
   @Transactional
-  Response update(@RequestBody @Valid Request request) {
+  Response update(@RequestBody @Valid Request request, @CurrentMember UUID currentMemberId) {
+    Instant now = Instant.now(clock);
     List<TrustReportEntity> selected = reports.findAllById(request.ids());
-    selected.forEach(report -> report.review(request.status()));
+    selected.forEach(report -> report.review(request.status(), currentMemberId, now));
     return new Response(selected.size(), request.status());
   }
 

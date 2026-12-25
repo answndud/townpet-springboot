@@ -1,6 +1,10 @@
 package com.townpet.trustsafety;
 
+import com.townpet.common.CurrentMember;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -16,9 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Validated
 class AdminReportController {
   private final TrustReportRepository reports;
+  private final Clock clock;
 
-  AdminReportController(TrustReportRepository reports) {
+  AdminReportController(TrustReportRepository reports, Clock clock) {
     this.reports = reports;
+    this.clock = clock;
   }
 
   @GetMapping
@@ -33,10 +39,12 @@ class AdminReportController {
   @PatchMapping("/{id}")
   @Transactional
   TrustReportController.ReportResponse review(
-      @PathVariable UUID id, @RequestBody TrustReportController.ReviewRequest request) {
+      @PathVariable UUID id,
+      @Valid @RequestBody TrustReportController.ReviewRequest request,
+      @CurrentMember UUID currentMemberId) {
     TrustReportEntity report =
         reports.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    report.review(request.status());
+    report.review(request.status(), currentMemberId, Instant.now(clock));
     return response(report);
   }
 

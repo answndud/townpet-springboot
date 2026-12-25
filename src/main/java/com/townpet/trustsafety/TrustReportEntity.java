@@ -3,6 +3,7 @@ package com.townpet.trustsafety;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 
 @Entity
 @Table(name = "trust_report")
@@ -29,6 +30,10 @@ class TrustReportEntity {
 
   @Column(nullable = false)
   private Instant createdAt;
+
+  @Nullable private UUID reviewedBy;
+
+  @Nullable private Instant reviewedAt;
 
   protected TrustReportEntity() {}
 
@@ -76,7 +81,9 @@ class TrustReportEntity {
     return createdAt;
   }
 
-  void review(String next) {
+  void review(String next, UUID reviewer, Instant now) {
     status = next;
+    reviewedBy = reviewer;
+    reviewedAt = now;
   }
 }

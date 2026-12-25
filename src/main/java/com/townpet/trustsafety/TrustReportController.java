@@ -68,10 +68,13 @@ class TrustReportController {
   @PatchMapping("/{id}")
   @org.springframework.security.access.prepost.PreAuthorize("hasRole('MODERATOR')")
   @org.springframework.transaction.annotation.Transactional
-  ReportResponse review(@PathVariable UUID id, @Valid @RequestBody ReviewRequest r) {
+  ReportResponse review(
+      @PathVariable UUID id,
+      @Valid @RequestBody ReviewRequest r,
+      @CurrentMember UUID currentMemberId) {
     TrustReportEntity report =
         reports.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    report.review(r.status());
+    report.review(r.status(), currentMemberId, Instant.now(clock));
     return response(report);
   }
 
