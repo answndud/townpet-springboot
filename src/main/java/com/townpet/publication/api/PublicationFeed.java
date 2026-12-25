@@ -1,7 +1,9 @@
 package com.townpet.publication.api;
 
 import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.name;
+import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.table;
 
 import com.townpet.relationship.api.BlockDirectory;
@@ -41,6 +43,12 @@ public class PublicationFeed {
   private static final Field<OffsetDateTime> UPDATED_AT =
       field(name("p", "updated_at"), OffsetDateTime.class);
   private static final Field<Long> VERSION = field(name("p", "version"), Long.class);
+  private static final Table<?> LIKE_COUNTS = table(name("engagement_like_count")).as("l");
+  private static final Field<UUID> LIKE_COUNT_PUBLICATION_ID =
+      field(name("l", "publication_id"), UUID.class);
+  private static final Field<OffsetDateTime> LIKE_COUNT_CREATED_AT =
+      field(name("l", "publication_created_at"), OffsetDateTime.class);
+  private static final Field<Long> LIKE_COUNT = field(name("l", "like_count"), Long.class);
 
   private final DSLContext query;
   private final BlockDirectory blocks;
@@ -91,31 +99,16 @@ public class PublicationFeed {
         && !searchField.equalsIgnoreCase("BODY")) {
       throw new IllegalArgumentException("Invalid feed search field");
     }
-    Table<?> REACTION = table(name("engagement_reaction")).as("r");
-    Field<UUID> REACTION_PUBLICATION_ID = field(name("r", "publication_id"), UUID.class);
-    Field<String> REACTION_TYPE = field(name("r", "type"), String.class);
-    Table<?> RECOMMENDATIONS =
-        query
-            .select(
-                REACTION_PUBLICATION_ID.as("publication_id"),
-                org.jooq.impl.DSL.count().cast(Long.class).as("recommendation_count"))
-            .from(REACTION)
-            .where(REACTION_TYPE.eq("LIKE"))
-            .groupBy(REACTION_PUBLICATION_ID)
-            .asTable("recommendation_count");
-    Field<UUID> RECOMMENDATION_PUBLICATION_ID =
-        field(name("recommendation_count", "publication_id"), UUID.class);
-    Field<Long> RECOMMENDATION_TOTAL =
-        field(name("recommendation_count", "recommendation_count"), Long.class);
     PopularCursor cursor = encodedCursor == null ? null : PopularCursor.decode(encodedCursor);
+    // Inlined so that the planner can match the partial index on this threshold.
     Condition condition =
         popularCondition(searchQuery, searchField)
-            .and(RECOMMENDATION_TOTAL.ge(HOT_MIN_RECOMMENDATIONS));
+            .and(LIKE_COUNT.ge(inline(HOT_MIN_RECOMMENDATIONS)));
     if (cursor != null) {
-      OffsetDateTime cursorTime = cursor.createdAt().atOffset(ZoneOffset.UTC);
       condition =
           condition.and(
-              CREATED_AT.lt(cursorTime).or(CREATED_AT.eq(cursorTime).and(ID.lt(cursor.id()))));
+              row(LIKE_COUNT_CREATED_AT, LIKE_COUNT_PUBLICATION_ID)
+                  .lt(cursor.createdAt().atOffset(ZoneOffset.UTC), cursor.id()));
     }
     List<PopularItem> fetched =
         query
@@ -130,16 +123,15 @@ public class PublicationFeed {
                 CREATED_AT,
                 UPDATED_AT,
                 VERSION,
-                RECOMMENDATION_TOTAL)
-            .from(PUBLICATION)
-            .join(RECOMMENDATIONS)
-            .on(RECOMMENDATION_PUBLICATION_ID.eq(ID))
+                LIKE_COUNT)
+            .from(LIKE_COUNTS)
+            .join(PUBLICATION)
+            .on(ID.eq(LIKE_COUNT_PUBLICATION_ID))
             .where(condition)
-            .orderBy(CREATED_AT.desc(), ID.desc())
+            .orderBy(LIKE_COUNT_CREATED_AT.desc(), LIKE_COUNT_PUBLICATION_ID.desc())
             .limit(limit + 1)
             .fetch(
-                record ->
-                    new PopularItem(toItem(record), valueOrZero(record.get(RECOMMENDATION_TOTAL))));
+                record -> new PopularItem(toItem(record), valueOrZero(record.get(LIKE_COUNT))));
     boolean hasNext = fetched.size() > limit;
     List<PopularItem> items =
         hasNext ? List.copyOf(fetched.subList(0, limit)) : List.copyOf(fetched);

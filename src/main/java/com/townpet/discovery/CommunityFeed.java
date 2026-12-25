@@ -24,30 +24,34 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class CommunityFeed {
   private static final long COMMUNITY_POPULAR_MIN_RECOMMENDATIONS = 10L;
-  private static final Table<?> ITEMS = DSL.table(DSL.name("townpet_public_feed_item")).as("f");
   private static final Table<?> COMMUNITY_ITEMS =
       DSL.table(DSL.name("townpet_community_feed_item")).as("c");
-  private static final Table<?> REACTION = DSL.table(DSL.name("engagement_reaction")).as("r");
-  private static final Field<UUID> SOURCE_ID = DSL.field(DSL.name("f", "source_id"), UUID.class);
-  private static final Field<String> ITEM_KIND =
-      DSL.field(DSL.name("f", "item_kind"), String.class);
-  private static final Field<String> ITEM_TYPE =
-      DSL.field(DSL.name("f", "item_type"), String.class);
-  private static final Field<String> TITLE = DSL.field(DSL.name("f", "title"), String.class);
-  private static final Field<String> SUMMARY = DSL.field(DSL.name("f", "summary"), String.class);
-  private static final Field<UUID> AUTHOR_ID =
-      DSL.field(DSL.name("f", "author_member_id"), UUID.class);
-  private static final Field<UUID> NEIGHBORHOOD_ID =
-      DSL.field(DSL.name("f", "neighborhood_id"), UUID.class);
-  private static final Field<String> ANIMAL_INTEREST_CODE =
-      DSL.field(DSL.name("f", "animal_interest_code"), String.class);
-  private static final Field<String> STATUS = DSL.field(DSL.name("f", "status"), String.class);
-  private static final Field<OffsetDateTime> CREATED_AT =
-      DSL.field(DSL.name("f", "created_at"), OffsetDateTime.class);
-  private static final Field<OffsetDateTime> UPDATED_AT =
-      DSL.field(DSL.name("f", "updated_at"), OffsetDateTime.class);
-  private static final Field<String> TARGET_PATH =
-      DSL.field(DSL.name("f", "target_path"), String.class);
+  // Popular lists hold publications only, so they join the table instead of the feed views. The
+  // planner cannot push a join on the id into the views' UNION ALL and reads every publication.
+  private static final Table<?> PUBLICATION = DSL.table(DSL.name("publication")).as("p");
+  private static final Field<UUID> POST_ID = DSL.field(DSL.name("p", "id"), UUID.class);
+  private static final Field<String> POST_TYPE = DSL.field(DSL.name("p", "type"), String.class);
+  private static final Field<String> POST_TITLE = DSL.field(DSL.name("p", "title"), String.class);
+  private static final Field<String> POST_BODY = DSL.field(DSL.name("p", "body"), String.class);
+  private static final Field<UUID> POST_AUTHOR_ID =
+      DSL.field(DSL.name("p", "author_member_id"), UUID.class);
+  private static final Field<String> POST_ANIMAL_INTEREST_CODE =
+      DSL.field(DSL.name("p", "animal_interest_code"), String.class);
+  private static final Field<String> POST_LIFECYCLE =
+      DSL.field(DSL.name("p", "lifecycle"), String.class);
+  private static final Field<OffsetDateTime> POST_CREATED_AT =
+      DSL.field(DSL.name("p", "created_at"), OffsetDateTime.class);
+  private static final Field<OffsetDateTime> POST_UPDATED_AT =
+      DSL.field(DSL.name("p", "updated_at"), OffsetDateTime.class);
+  private static final Table<?> ANIMAL_TAG =
+      DSL.table(DSL.name("content_animal_community")).as("a");
+  private static final Field<String> TAG_KIND =
+      DSL.field(DSL.name("a", "content_kind"), String.class);
+  private static final Field<UUID> TAG_CONTENT_ID =
+      DSL.field(DSL.name("a", "content_id"), UUID.class);
+  private static final Field<String> TAG_ANIMAL_CODE =
+      DSL.field(DSL.name("a", "animal_code"), String.class);
+  private static final Table<?> LIKE_COUNTS = DSL.table(DSL.name("engagement_like_count")).as("l");
   private static final Field<UUID> COMMUNITY_SOURCE_ID =
       DSL.field(DSL.name("c", "source_id"), UUID.class);
   private static final Field<String> COMMUNITY_ITEM_KIND =
@@ -72,9 +76,14 @@ class CommunityFeed {
       DSL.field(DSL.name("c", "updated_at"), OffsetDateTime.class);
   private static final Field<String> COMMUNITY_TARGET_PATH =
       DSL.field(DSL.name("c", "target_path"), String.class);
-  private static final Field<UUID> REACTION_PUBLICATION_ID =
-      DSL.field(DSL.name("r", "publication_id"), UUID.class);
-  private static final Field<String> REACTION_TYPE = DSL.field(DSL.name("r", "type"), String.class);
+  private static final Field<UUID> LIKE_COUNT_PUBLICATION_ID =
+      DSL.field(DSL.name("l", "publication_id"), UUID.class);
+  private static final Field<OffsetDateTime> LIKE_COUNT_CREATED_AT =
+      DSL.field(DSL.name("l", "publication_created_at"), OffsetDateTime.class);
+  private static final Field<Long> LIKE_COUNT = DSL.field(DSL.name("l", "like_count"), Long.class);
+  // Inlined so that the planner can match the partial index on this threshold.
+  private static final Condition IS_COMMUNITY_POPULAR =
+      LIKE_COUNT.ge(DSL.inline(COMMUNITY_POPULAR_MIN_RECOMMENDATIONS));
 
   private final DSLContext query;
   private final BlockDirectory blocks;
@@ -248,77 +257,18 @@ class CommunityFeed {
       @Nullable Instant from,
       @Nullable Instant to,
       @Nullable Set<String> itemTypes) {
-    validatePopularRequest(limit, searchQuery, searchField);
-    validateDateRange(from, to);
-    Table<?> recommendations = recommendationCounts();
-    Field<UUID> recommendationSourceId =
-        DSL.field(DSL.name("recommendation_count", "publication_id"), UUID.class);
-    Field<Long> recommendationTotal =
-        DSL.field(DSL.name("recommendation_count", "recommendation_count"), Long.class);
-    PopularCursor cursor = encodedCursor == null ? null : PopularCursor.decode(encodedCursor);
-    Condition condition =
-        ITEM_KIND
-            .eq("PUBLICATION")
-            .and(recommendationTotal.ge(COMMUNITY_POPULAR_MIN_RECOMMENDATIONS));
-    if (from != null) condition = condition.and(CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
-    if (to != null) condition = condition.and(CREATED_AT.lt(to.atOffset(ZoneOffset.UTC)));
-    if (itemTypes != null) {
-      condition =
-          itemTypes.isEmpty()
-              ? condition.and(DSL.falseCondition())
-              : condition.and(ITEM_TYPE.in(itemTypes));
-    }
-    if (searchQuery != null && !searchQuery.isBlank()) {
-      String term = "%" + searchQuery.trim().toLowerCase(Locale.ROOT) + "%";
-      condition = condition.and(searchCondition(TITLE, SUMMARY, term, searchField));
-    }
-    if (viewerMemberId != null && includeViewerNeighborhood) {
-      Set<UUID> blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
-      if (!blockedAuthorIds.isEmpty()) {
-        condition = condition.and(AUTHOR_ID.isNull().or(AUTHOR_ID.notIn(blockedAuthorIds)));
-      }
-    }
-    if (cursor != null) condition = afterPopularCursor(condition, CREATED_AT, SOURCE_ID, cursor);
-    List<Item> fetched =
-        query
-            .select(
-                SOURCE_ID,
-                ITEM_KIND,
-                ITEM_TYPE,
-                TITLE,
-                SUMMARY,
-                AUTHOR_ID,
-                NEIGHBORHOOD_ID,
-                ANIMAL_INTEREST_CODE,
-                STATUS,
-                CREATED_AT,
-                UPDATED_AT,
-                TARGET_PATH,
-                recommendationTotal)
-            .from(ITEMS)
-            .join(recommendations)
-            .on(recommendationSourceId.eq(SOURCE_ID))
-            .where(condition)
-            .orderBy(CREATED_AT.desc(), SOURCE_ID.desc())
-            .limit(limit + 1)
-            .fetch(
-                record ->
-                    toPopularItem(
-                        record,
-                        SOURCE_ID,
-                        ITEM_KIND,
-                        ITEM_TYPE,
-                        TITLE,
-                        SUMMARY,
-                        AUTHOR_ID,
-                        NEIGHBORHOOD_ID,
-                        ANIMAL_INTEREST_CODE,
-                        STATUS,
-                        CREATED_AT,
-                        UPDATED_AT,
-                        TARGET_PATH,
-                        recommendationTotal));
-    return popularPage(fetched, limit);
+    return popular(
+        LIKE_COUNTS.join(PUBLICATION).on(POST_ID.eq(LIKE_COUNT_PUBLICATION_ID)),
+        POST_ANIMAL_INTEREST_CODE,
+        viewerMemberId,
+        includeViewerNeighborhood,
+        itemTypes,
+        encodedCursor,
+        limit,
+        searchQuery,
+        searchField,
+        from,
+        to);
   }
 
   @Transactional(readOnly = true)
@@ -333,85 +283,107 @@ class CommunityFeed {
       String searchField,
       @Nullable Instant from,
       @Nullable Instant to) {
-    validatePopularRequest(limit, searchQuery, searchField);
-    validateDateRange(from, to);
     if (animalCode == null || animalCode.isBlank()) {
       throw new IllegalArgumentException("Animal community is required");
     }
-    Table<?> recommendations = recommendationCounts();
-    Field<UUID> recommendationSourceId =
-        DSL.field(DSL.name("recommendation_count", "publication_id"), UUID.class);
-    Field<Long> recommendationTotal =
-        DSL.field(DSL.name("recommendation_count", "recommendation_count"), Long.class);
+    return popular(
+        LIKE_COUNTS
+            .join(PUBLICATION)
+            .on(POST_ID.eq(LIKE_COUNT_PUBLICATION_ID))
+            .join(ANIMAL_TAG)
+            .on(
+                TAG_KIND
+                    .eq(DSL.inline("PUBLICATION"))
+                    .and(TAG_CONTENT_ID.eq(LIKE_COUNT_PUBLICATION_ID))
+                    .and(TAG_ANIMAL_CODE.eq(animalCode))),
+        TAG_ANIMAL_CODE,
+        viewerMemberId,
+        includeViewerNeighborhood,
+        boardTypes,
+        encodedCursor,
+        limit,
+        searchQuery,
+        searchField,
+        from,
+        to);
+  }
+
+  private Page popular(
+      Table<?> source,
+      Field<String> animalCode,
+      @Nullable UUID viewerMemberId,
+      boolean includeViewerNeighborhood,
+      @Nullable Set<String> publicationTypes,
+      @Nullable String encodedCursor,
+      int limit,
+      @Nullable String searchQuery,
+      String searchField,
+      @Nullable Instant from,
+      @Nullable Instant to) {
+    validatePopularRequest(limit, searchQuery, searchField);
+    validateDateRange(from, to);
     PopularCursor cursor = encodedCursor == null ? null : PopularCursor.decode(encodedCursor);
-    Condition condition =
-        COMMUNITY_ANIMAL_CODE
-            .eq(animalCode)
-            .and(COMMUNITY_ITEM_KIND.eq("PUBLICATION"))
-            .and(recommendationTotal.ge(COMMUNITY_POPULAR_MIN_RECOMMENDATIONS));
+    Condition condition = POST_LIFECYCLE.eq("ACTIVE").and(IS_COMMUNITY_POPULAR);
     if (from != null)
-      condition = condition.and(COMMUNITY_CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
-    if (to != null) condition = condition.and(COMMUNITY_CREATED_AT.lt(to.atOffset(ZoneOffset.UTC)));
-    if (boardTypes != null) {
+      condition = condition.and(LIKE_COUNT_CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
+    if (to != null)
+      condition = condition.and(LIKE_COUNT_CREATED_AT.lt(to.atOffset(ZoneOffset.UTC)));
+    if (publicationTypes != null) {
       condition =
-          boardTypes.isEmpty()
+          publicationTypes.isEmpty()
               ? condition.and(DSL.falseCondition())
-              : condition.and(COMMUNITY_ITEM_TYPE.in(boardTypes));
+              : condition.and(POST_TYPE.in(publicationTypes));
     }
     if (searchQuery != null && !searchQuery.isBlank()) {
       String term = "%" + searchQuery.trim().toLowerCase(Locale.ROOT) + "%";
-      condition =
-          condition.and(searchCondition(COMMUNITY_TITLE, COMMUNITY_SUMMARY, term, searchField));
+      condition = condition.and(searchCondition(POST_TITLE, POST_BODY, term, searchField));
     }
     if (viewerMemberId != null && includeViewerNeighborhood) {
       Set<UUID> blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
       if (!blockedAuthorIds.isEmpty()) {
         condition =
-            condition.and(
-                COMMUNITY_AUTHOR_ID.isNull().or(COMMUNITY_AUTHOR_ID.notIn(blockedAuthorIds)));
+            condition.and(POST_AUTHOR_ID.isNull().or(POST_AUTHOR_ID.notIn(blockedAuthorIds)));
       }
     }
-    if (cursor != null)
-      condition = afterPopularCursor(condition, COMMUNITY_CREATED_AT, COMMUNITY_SOURCE_ID, cursor);
+    if (cursor != null) {
+      condition =
+          condition.and(
+              DSL.row(LIKE_COUNT_CREATED_AT, LIKE_COUNT_PUBLICATION_ID)
+                  .lt(cursor.createdAt().atOffset(ZoneOffset.UTC), cursor.sourceId()));
+    }
     List<Item> fetched =
         query
             .select(
-                COMMUNITY_SOURCE_ID,
-                COMMUNITY_ITEM_KIND,
-                COMMUNITY_ITEM_TYPE,
-                COMMUNITY_TITLE,
-                COMMUNITY_SUMMARY,
-                COMMUNITY_AUTHOR_ID,
-                COMMUNITY_NEIGHBORHOOD_ID,
-                COMMUNITY_ANIMAL_CODE,
-                COMMUNITY_STATUS,
-                COMMUNITY_CREATED_AT,
-                COMMUNITY_UPDATED_AT,
-                COMMUNITY_TARGET_PATH,
-                recommendationTotal)
-            .from(COMMUNITY_ITEMS)
-            .join(recommendations)
-            .on(recommendationSourceId.eq(COMMUNITY_SOURCE_ID))
+                POST_ID,
+                POST_TYPE,
+                POST_TITLE,
+                POST_BODY,
+                POST_AUTHOR_ID,
+                animalCode,
+                POST_LIFECYCLE,
+                POST_CREATED_AT,
+                POST_UPDATED_AT,
+                LIKE_COUNT)
+            .from(source)
             .where(condition)
-            .orderBy(COMMUNITY_CREATED_AT.desc(), COMMUNITY_SOURCE_ID.desc())
+            .orderBy(LIKE_COUNT_CREATED_AT.desc(), LIKE_COUNT_PUBLICATION_ID.desc())
             .limit(limit + 1)
             .fetch(
                 record ->
-                    toPopularItem(
-                        record,
-                        COMMUNITY_SOURCE_ID,
-                        COMMUNITY_ITEM_KIND,
-                        COMMUNITY_ITEM_TYPE,
-                        COMMUNITY_TITLE,
-                        COMMUNITY_SUMMARY,
-                        COMMUNITY_AUTHOR_ID,
-                        COMMUNITY_NEIGHBORHOOD_ID,
-                        COMMUNITY_ANIMAL_CODE,
-                        COMMUNITY_STATUS,
-                        COMMUNITY_CREATED_AT,
-                        COMMUNITY_UPDATED_AT,
-                        COMMUNITY_TARGET_PATH,
-                        recommendationTotal));
+                    new Item(
+                        record.get(POST_ID),
+                        "PUBLICATION",
+                        record.get(POST_TYPE),
+                        record.get(POST_TITLE),
+                        record.get(POST_BODY),
+                        record.get(POST_AUTHOR_ID),
+                        null,
+                        record.get(animalCode),
+                        record.get(POST_LIFECYCLE),
+                        record.get(POST_CREATED_AT).toInstant(),
+                        record.get(POST_UPDATED_AT).toInstant(),
+                        "/posts/" + record.get(POST_ID),
+                        record.get(LIKE_COUNT)));
     return popularPage(fetched, limit);
   }
 
@@ -428,58 +400,6 @@ class CommunityFeed {
     if (from != null && to != null && !to.isAfter(from)) {
       throw new IllegalArgumentException("Invalid feed date range");
     }
-  }
-
-  private Table<?> recommendationCounts() {
-    return query
-        .select(
-            REACTION_PUBLICATION_ID.as("publication_id"),
-            DSL.count().cast(Long.class).as("recommendation_count"))
-        .from(REACTION)
-        .where(REACTION_TYPE.eq("LIKE"))
-        .groupBy(REACTION_PUBLICATION_ID)
-        .asTable("recommendation_count");
-  }
-
-  private static Condition afterPopularCursor(
-      Condition condition,
-      Field<OffsetDateTime> createdAt,
-      Field<UUID> sourceId,
-      PopularCursor cursor) {
-    OffsetDateTime cursorTime = cursor.createdAt().atOffset(ZoneOffset.UTC);
-    return condition.and(
-        createdAt.lt(cursorTime).or(createdAt.eq(cursorTime).and(sourceId.lt(cursor.sourceId()))));
-  }
-
-  private static Item toPopularItem(
-      Record record,
-      Field<UUID> sourceId,
-      Field<String> itemKind,
-      Field<String> itemType,
-      Field<String> title,
-      Field<String> summary,
-      Field<UUID> authorId,
-      Field<UUID> neighborhoodId,
-      Field<String> animalCode,
-      Field<String> status,
-      Field<OffsetDateTime> createdAt,
-      Field<OffsetDateTime> updatedAt,
-      Field<String> targetPath,
-      Field<Long> recommendationTotal) {
-    return new Item(
-        record.get(sourceId),
-        record.get(itemKind),
-        record.get(itemType),
-        record.get(title),
-        record.get(summary),
-        record.get(authorId),
-        record.get(neighborhoodId),
-        record.get(animalCode),
-        record.get(status),
-        record.get(createdAt).toInstant(),
-        record.get(updatedAt).toInstant(),
-        record.get(targetPath),
-        record.get(recommendationTotal));
   }
 
   private static Page popularPage(List<Item> fetched, int limit) {
