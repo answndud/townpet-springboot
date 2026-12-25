@@ -10,13 +10,14 @@ type Activity = PublicMemberPublication[] | PublicMemberComment[] | PublicMember
 export default function PublicMemberProfilePage() {
   const { memberId = "" } = useParams();
   const navigate = useNavigate();
-  const { member: viewer } = useAuth();
+  const { member: viewer, status: authStatus } = useAuth();
   const { data: loaded, error: profileError, loading: profileLoading } = useAbortableRequest<{ memberId: string; profile: PublicMember }>((signal) => memberApi.profile(memberId, signal).then((result) => ({ memberId, profile: result })), [memberId]);
   // Right after navigating between members the previous profile is still loaded; its flags must not apply to the next one.
   const profile = loaded?.memberId === memberId ? loaded.profile : null;
   const [tab, setTab] = useState<ActivityTab>("posts");
   // Posts are the default tab, so load them alongside the profile; other tabs wait until the profile says they are public.
-  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? true : tab === "comments" ? profile?.showPublicComments ?? false : profile?.showPublicReactions ?? false;
+  // A known guest only gets 401 here, so skip the early request; "loading" must count as visible or signing in would load twice.
+  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? authStatus !== "anonymous" : tab === "comments" ? profile?.showPublicComments ?? false : profile?.showPublicReactions ?? false;
   const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
   const { data: relationship, retry: reloadRelationship } = useAbortableRequest<Relationship | null>((signal) => viewer?.role === "MEMBER" && viewer.id !== memberId ? publicationApi.relationship(memberId, signal) : Promise.resolve(null), [viewer?.id, viewer?.role, memberId]);
   const [saving, setSaving] = useState(false);

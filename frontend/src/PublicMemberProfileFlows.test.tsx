@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthProvider } from "./auth/AuthContext";
+import { AuthProvider, useAuth } from "./auth/AuthContext";
 import PublicMemberProfilePage from "./PublicMemberProfilePage";
 
 const VIEWER_ID = "00000000-0000-4000-8000-000000000201";
@@ -51,12 +51,17 @@ function CurrentUrl() {
   return <output data-testid="url">{pathname + search}</output>;
 }
 
-function renderPage() {
+function AuthStatus() {
+  return <output data-testid="auth">{useAuth().status}</output>;
+}
+
+function renderPage(initialPath = `/members/${MEMBER_A}`) {
   render(
-    <MemoryRouter initialEntries={[`/members/${MEMBER_A}`]}>
+    <MemoryRouter initialEntries={[initialPath]}>
       <AuthProvider>
         <Link to={`/members/${MEMBER_B}`}>다음 회원</Link>
         <CurrentUrl />
+        <AuthStatus />
         <Routes>
           <Route path="/members/:memberId" element={<PublicMemberProfilePage />} />
           <Route path="/login" element={<p>로그인 화면</p>} />
@@ -125,6 +130,31 @@ describe("Public member profile requests", () => {
     await settle();
     expect([...requests].sort()).toEqual([MEMBER_A, `${MEMBER_A}/publications`]);
     expect(screen.queryByRole("button", { name: "팔로우" })).not.toBeInTheDocument();
+  });
+
+  it("requests posts once when the session resolves before the profile", async () => {
+    const pendingProfile = deferred();
+    const { requests } = mockApi("MEMBER", { [MEMBER_A]: pendingProfile.promise, [`${MEMBER_A}/publications`]: post("산책 후기") });
+    renderPage();
+    expect(screen.getByTestId("auth")).toHaveTextContent("loading");
+    await waitFor(() => expect(screen.getByTestId("auth")).toHaveTextContent("authenticated"));
+    await settle();
+    pendingProfile.resolve({ body: profile(MEMBER_A, VISIBLE) });
+
+    expect(await screen.findByRole("link", { name: "산책 후기" })).toBeInTheDocument();
+    await settle();
+    expect(requests.filter((path) => path.endsWith("/publications"))).toHaveLength(1);
+  });
+
+  it("requests only the profile for a known guest who opens it inside the app", async () => {
+    const { requests } = mockApi("guest", {});
+    renderPage("/");
+    await waitFor(() => expect(screen.getByTestId("auth")).toHaveTextContent("anonymous"));
+
+    fireEvent.click(screen.getByRole("link", { name: "다음 회원" }));
+    expect(await screen.findByText("로그인 화면")).toBeInTheDocument();
+    await settle();
+    expect(requests).toEqual([MEMBER_B]);
   });
 
   it("sends a guest to login without requesting the relationship", async () => {
