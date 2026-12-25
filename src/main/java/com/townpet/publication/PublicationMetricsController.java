@@ -1,5 +1,6 @@
 package com.townpet.publication;
 
+import com.townpet.publication.api.PublicationAccess;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,10 +11,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/posts/{publicationId}")
 class PublicationMetricsController {
-  private final PublicationService publications;
+  private final PublicationAccess publications;
   private final JdbcTemplate jdbc;
 
-  PublicationMetricsController(PublicationService publications, JdbcTemplate jdbc) {
+  PublicationMetricsController(PublicationAccess publications, JdbcTemplate jdbc) {
     this.publications = publications;
     this.jdbc = jdbc;
   }
@@ -58,7 +59,7 @@ class PublicationMetricsController {
   record ShareResponse(String path) {}
 
   private void requireVisible(UUID publicationId) {
-    if (publications.findVisible(publicationId, null).isEmpty()) {
+    if (!publications.existsActive(publicationId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
   }

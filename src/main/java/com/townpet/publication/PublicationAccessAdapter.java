@@ -24,10 +24,6 @@ class PublicationAccessAdapter implements PublicationAccess {
   @Override
   @Transactional(readOnly = true)
   public Optional<ActivePublication> findActive(UUID publicationId) {
-    return publications
-        .findByIdAndLifecycle(publicationId, PublicationLifecycle.ACTIVE)
-        .map(
-            publication ->
-                new ActivePublication(publication.getId(), publication.getAuthorMemberId()));
+    return publications.findAccessById(publicationId, PublicationLifecycle.ACTIVE);
   }
 }

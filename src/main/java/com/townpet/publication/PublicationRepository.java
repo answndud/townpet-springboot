@@ -1,5 +1,6 @@
 package com.townpet.publication;
 
+import com.townpet.publication.api.ActivePublication;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,12 @@ interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
   Optional<PublicationEntity> findByIdAndLifecycle(UUID id, PublicationLifecycle lifecycle);
 
   boolean existsByIdAndLifecycle(UUID id, PublicationLifecycle lifecycle);
+
+  @Query(
+      "select new com.townpet.publication.api.ActivePublication(p.id, p.authorMemberId)"
+          + " from PublicationEntity p where p.id = :id and p.lifecycle = :lifecycle")
+  Optional<ActivePublication> findAccessById(
+      @Param("id") UUID id, @Param("lifecycle") PublicationLifecycle lifecycle);
 
   @Query(
       "select p from PublicationEntity p where p.authorMemberId = :authorMemberId"
