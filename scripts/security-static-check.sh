@@ -34,5 +34,7 @@ grep -Fq 'RequestRateLimiter' src/main/java/com/townpet/identity/SessionControll
   || fail "login rate limiting is missing"
 grep -Fq 'RequestRateLimiter' src/main/java/com/townpet/identity/GuestStepUpController.java \
   || fail "guest step-up rate limiting is missing"
+[[ "$(grep -Fc 'max-size: 10m' deploy/compose/netcup.yml)" == "2" && "$(grep -Fc 'max-file: "3"' deploy/compose/netcup.yml)" == "2" ]] \
+  || fail "netcup backend and web container logs are not size-bounded"
 
 echo "security static checks passed"
