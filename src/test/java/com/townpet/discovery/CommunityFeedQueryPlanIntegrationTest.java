@@ -70,7 +70,7 @@ class CommunityFeedQueryPlanIntegrationTest {
   }
 
   @Test
-  void apiQueryAndNextCursorUseTheSameIntegratedViewQuery() throws Exception {
+  void firstPageAndNextCursorReadOnlyTheNewestRowsOfEachSource() throws Exception {
     DSLContext query;
     try (Connection connection = target.open()) {
       query = DSL.using(connection, SQLDialect.POSTGRES);
@@ -78,9 +78,9 @@ class CommunityFeedQueryPlanIntegrationTest {
           CommunityFeedQuery.build(
               query,
               new CommunityFeedQuery.Params(
-                  null, null, null, "ALL", null, null, null, null, LIMIT));
+                  null, null, null, null, "ALL", null, null, null, null, LIMIT));
       String firstSql = first.getSQL(ParamType.INDEXED);
-      assertThat(firstSql).as(firstSql).containsIgnoringCase("townpet_public_feed_item");
+      assertThat(firstSql).as(firstSql).containsIgnoringCase("union all");
       assertThat(firstSql).as(firstSql).containsIgnoringCase("order by");
       assertThat(firstSql).as(firstSql).containsIgnoringCase("fetch next");
       List<?> firstRows = first.fetch();
@@ -97,9 +97,11 @@ class CommunityFeedQueryPlanIntegrationTest {
           CommunityFeedQuery.build(
               query,
               new CommunityFeedQuery.Params(
-                  null, null, null, "ALL", null, null, null, cursor, LIMIT));
+                  null, null, null, null, "ALL", null, null, null, cursor, LIMIT));
       assertThat(next.fetch()).hasSize(LIMIT + 1);
 
+      assertReadsOnlyNewestPublications(connection, first);
+      assertReadsOnlyNewestPublications(connection, next);
       writePlanArtifact(first, next);
     }
   }
@@ -126,6 +128,22 @@ class CommunityFeedQueryPlanIntegrationTest {
         assertThat(result.getLong(1)).isEqualTo(100_000L);
       }
     }
+  }
+
+  /** With default planner settings the 100,000 publications must come from the feed index. */
+  private static void assertReadsOnlyNewestPublications(
+      Connection connection, org.jooq.Query query) throws SQLException {
+    StringBuilder plan = new StringBuilder();
+    try (PreparedStatement statement =
+        connection.prepareStatement("EXPLAIN (ANALYZE, BUFFERS) " + query.getSQL(ParamType.INDEXED))) {
+      bind(statement, query.getBindValues());
+      try (ResultSet result = statement.executeQuery()) {
+        while (result.next()) plan.append(result.getString(1)).append('\n');
+      }
+    }
+    assertThat(plan.toString())
+        .contains("Index Scan using publication_feed_cursor_ix on publication")
+        .doesNotContain("Seq Scan on publication");
   }
 
   private static void writePlanArtifact(org.jooq.Query first, org.jooq.Query next)
