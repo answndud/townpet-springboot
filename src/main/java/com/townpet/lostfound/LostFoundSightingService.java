@@ -44,10 +44,8 @@ class LostFoundSightingService {
             + "(id, alert_id, reporter_member_id, seen_at, description, approx_location, "
             + "exact_location, visibility) "
             + "VALUES (?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
-            + "CASE WHEN ? IS NULL OR ? IS NULL THEN NULL "
-            + "ELSE ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography END, "
-            + "CASE WHEN ? IS NULL OR ? IS NULL THEN 'PUBLIC_APPROXIMATE' "
-            + "ELSE 'OWNER_ONLY_EXACT' END)",
+            // ST_MakePoint is null for null input and, unlike "? IS NULL", gives the parameters a type.
+            + "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)",
         id,
         alertId,
         reporterMemberId,
@@ -57,10 +55,7 @@ class LostFoundSightingService {
         LostFoundAlertService.approximate(latitude),
         exactLongitude,
         exactLatitude,
-        exactLongitude,
-        exactLatitude,
-        exactLongitude,
-        exactLatitude);
+        exactLatitude == null ? "PUBLIC_APPROXIMATE" : "OWNER_ONLY_EXACT");
     return find(id).orElseThrow();
   }
 
