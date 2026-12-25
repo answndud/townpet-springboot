@@ -16,15 +16,13 @@ class BlockDirectoryAdapter implements BlockDirectory {
 
   @Override
   @Transactional(readOnly = true)
-  public boolean isBlocked(UUID viewerMemberId, UUID authorMemberId) {
-    return blocks
-        .findByBlockerMemberIdAndBlockedMemberId(viewerMemberId, authorMemberId)
-        .isPresent();
+  public boolean isBlocked(UUID memberId, UUID otherMemberId) {
+    return blocks.existsBetween(memberId, otherMemberId);
   }
 
   @Override
   @Transactional(readOnly = true)
-  public Set<UUID> blockedAuthorIds(UUID viewerMemberId) {
-    return Set.copyOf(blocks.findBlockedMemberIdsByBlockerMemberId(viewerMemberId));
+  public Set<UUID> blockedMemberIds(UUID memberId) {
+    return Set.copyOf(blocks.findMemberIdsBlockedEitherWay(memberId));
   }
 }

@@ -3,6 +3,7 @@ package com.townpet.publication.api;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.name;
+import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.table;
 
@@ -67,7 +68,7 @@ public class PublicationFeed {
 
   @Transactional(readOnly = true)
   public Page popular(int limit) {
-    PopularPage page = popularPage(limit, null, null, "ALL");
+    PopularPage page = popularPage(null, limit, null, null, "ALL");
     return new Page(
         page.items().stream().map(PopularItem::publication).toList(),
         page.nextCursor(),
@@ -82,12 +83,16 @@ public class PublicationFeed {
   @Transactional(readOnly = true)
   public List<PopularItem> popularRanked(
       int limit, @Nullable String searchQuery, String searchField) {
-    return popularPage(limit, null, searchQuery, searchField).items();
+    return popularPage(null, limit, null, searchQuery, searchField).items();
   }
 
   @Transactional(readOnly = true)
   public PopularPage popularPage(
-      int limit, @Nullable String encodedCursor, @Nullable String searchQuery, String searchField) {
+      @Nullable UUID viewerMemberId,
+      int limit,
+      @Nullable String encodedCursor,
+      @Nullable String searchQuery,
+      String searchField) {
     if (limit < 1 || limit > 50) throw new IllegalArgumentException("Invalid popular limit");
     if (searchQuery != null && searchQuery.length() > 80) {
       throw new IllegalArgumentException("Invalid feed query");
@@ -102,6 +107,7 @@ public class PublicationFeed {
     Condition condition =
         popularCondition(searchQuery, searchField)
             .and(LIKE_COUNT.ge(inline(HOT_MIN_RECOMMENDATIONS)));
+    if (viewerMemberId != null) condition = condition.and(visibleTo(viewerMemberId));
     if (cursor != null) {
       condition =
           condition.and(
@@ -140,6 +146,14 @@ public class PublicationFeed {
                 .encode()
             : null;
     return new PopularPage(items, nextCursor, hasNext);
+  }
+
+  /** Posts by guests have no author to block, so they stay visible. */
+  private Condition visibleTo(UUID viewerMemberId) {
+    Set<UUID> blockedAuthorIds = blocks.blockedMemberIds(viewerMemberId);
+    return blockedAuthorIds.isEmpty()
+        ? noCondition()
+        : AUTHOR_ID.isNull().or(AUTHOR_ID.notIn(blockedAuthorIds));
   }
 
   private static Condition popularCondition(@Nullable String searchQuery, String searchField) {
@@ -247,8 +261,7 @@ public class PublicationFeed {
                   ANIMAL_INTEREST_CODE.isNull().or(ANIMAL_INTEREST_CODE.in(animalInterestCodes)));
     }
     if (viewerMemberId != null && applyViewerPolicy) {
-      Set<UUID> blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
-      if (!blockedAuthorIds.isEmpty()) condition = condition.and(AUTHOR_ID.notIn(blockedAuthorIds));
+      condition = condition.and(visibleTo(viewerMemberId));
     }
     if (cursor != null) {
       OffsetDateTime cursorTime = cursor.createdAt().atOffset(ZoneOffset.UTC);

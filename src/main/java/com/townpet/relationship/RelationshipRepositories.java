@@ -34,6 +34,14 @@ interface BlockRepository extends JpaRepository<BlockEntity, UUID> {
   int insertIfAbsent(UUID id, UUID blockerId, UUID blockedId);
 
   @org.springframework.data.jpa.repository.Query(
-      "select b.blockedMemberId from BlockEntity b where b.blockerMemberId = :blockerId")
-  List<UUID> findBlockedMemberIdsByBlockerMemberId(UUID blockerId);
+      "select count(b) > 0 from BlockEntity b"
+          + " where (b.blockerMemberId = :memberId and b.blockedMemberId = :otherMemberId)"
+          + " or (b.blockerMemberId = :otherMemberId and b.blockedMemberId = :memberId)")
+  boolean existsBetween(UUID memberId, UUID otherMemberId);
+
+  @org.springframework.data.jpa.repository.Query(
+      "select case when b.blockerMemberId = :memberId then b.blockedMemberId"
+          + " else b.blockerMemberId end from BlockEntity b"
+          + " where b.blockerMemberId = :memberId or b.blockedMemberId = :memberId")
+  List<UUID> findMemberIdsBlockedEitherWay(UUID memberId);
 }

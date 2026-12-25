@@ -80,7 +80,7 @@ class PublicMemberActivityController {
   }
 
   private void requireVisibleMember(UUID viewerId, UUID memberId) {
-    if (!members.exists(memberId) || blocks.isBlockedEitherWay(viewerId, memberId)) {
+    if (!members.exists(memberId) || blocks.isBlocked(viewerId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
   }

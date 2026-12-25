@@ -33,7 +33,7 @@ class PublicMemberPublicationController {
 
   @GetMapping
   List<Response> list(@CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
-    if (!members.exists(memberId) || blocks.isBlockedEitherWay(currentMemberId, memberId)) {
+    if (!members.exists(memberId) || blocks.isBlocked(currentMemberId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     if (!members.isPublicPosts(memberId)) return List.of();

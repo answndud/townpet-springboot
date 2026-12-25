@@ -1,5 +1,6 @@
 package com.townpet.discovery;
 
+import com.townpet.common.CurrentMember;
 import com.townpet.publication.api.PublicationFeed;
 import java.time.Instant;
 import java.util.List;
@@ -26,12 +27,14 @@ class BestFeedController {
 
   @GetMapping
   FeedResponse list(
+      @CurrentMember(required = false) @Nullable UUID currentMemberId,
       @RequestParam(required = false) @Nullable String query,
       @RequestParam(defaultValue = "ALL") String searchField,
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "20") int limit) {
     try {
-      PublicationFeed.PopularPage page = feed.popularPage(limit, cursor, query, searchField);
+      PublicationFeed.PopularPage page =
+          feed.popularPage(currentMemberId, limit, cursor, query, searchField);
       Map<UUID, FeedItemDetails.Counts> counts =
           details.counts(page.items().stream().map(item -> item.publication().id()).toList());
       return new FeedResponse(

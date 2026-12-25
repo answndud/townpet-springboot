@@ -174,10 +174,9 @@ class PopularFeedLikeCountTest {
         " AND EXISTS (SELECT 1 FROM content_animal_community c WHERE c.content_id = p.id "
             + "AND c.animal_code = 'DOG')";
     for (int limit : new int[] {1, 3, 50}) {
-      // The hot list is the same for everyone, blocks included.
-      assertThat(pages("/api/v1/discovery/popular", viewer, limit)).isEqualTo(recount(20, ""));
+      assertThat(pages("/api/v1/discovery/popular", viewer, limit)).isEqualTo(recount(20, hidden));
       assertThat(pages("/api/v1/discovery/popular?query=WALK", viewer, limit))
-          .isEqualTo(recount(20, " AND p.body = 'walk'"));
+          .isEqualTo(recount(20, hidden + " AND p.body = 'walk'"));
       assertThat(pages("/api/v1/communities/all/feed?sort=POPULAR", viewer, limit))
           .isEqualTo(recount(10, hidden));
       assertThat(pages("/api/v1/communities/dog/feed?sort=POPULAR", viewer, limit))

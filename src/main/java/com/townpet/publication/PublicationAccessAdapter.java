@@ -72,7 +72,7 @@ class PublicationAccessAdapter implements PublicationAccess {
   @Transactional(readOnly = true)
   public List<PublicationView> findVisible(Collection<UUID> publicationIds, UUID viewerMemberId) {
     if (publicationIds.isEmpty()) return List.of();
-    Set<UUID> blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
+    Set<UUID> blockedAuthorIds = blocks.blockedMemberIds(viewerMemberId);
     Map<UUID, PublicationEntity> visible =
         publications.findByIdInAndLifecycle(publicationIds, PublicationLifecycle.ACTIVE).stream()
             .filter(

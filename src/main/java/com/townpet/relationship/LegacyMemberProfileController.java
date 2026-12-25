@@ -29,7 +29,7 @@ class LegacyMemberProfileController {
   ProfileSummary get(
       @CurrentMember(required = false) @Nullable UUID currentMemberId,
       @PathVariable UUID memberId) {
-    if (currentMemberId != null && blocks.isBlockedEitherWay(currentMemberId, memberId)) {
+    if (currentMemberId != null && blocks.isBlocked(currentMemberId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     PublicProfile profile =

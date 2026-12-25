@@ -115,7 +115,7 @@ class CommunityFeed {
     Cursor cursor = encodedCursor == null ? null : Cursor.decode(encodedCursor);
     Set<UUID> blockedAuthorIds = Set.of();
     if (viewerMemberId != null && includeViewerNeighborhood) {
-      blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
+      blockedAuthorIds = blocks.blockedMemberIds(viewerMemberId);
     }
 
     List<Item> fetched =
@@ -189,7 +189,7 @@ class CommunityFeed {
     Cursor cursor = encodedCursor == null ? null : Cursor.decode(encodedCursor);
     Set<UUID> blockedAuthorIds = Set.of();
     if (viewerMemberId != null && includeViewerNeighborhood) {
-      blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
+      blockedAuthorIds = blocks.blockedMemberIds(viewerMemberId);
     }
 
     List<Item> fetched =
@@ -314,7 +314,7 @@ class CommunityFeed {
       condition = condition.and(searchCondition(POST_TITLE, POST_BODY, term, searchField));
     }
     if (viewerMemberId != null && includeViewerNeighborhood) {
-      Set<UUID> blockedAuthorIds = blocks.blockedAuthorIds(viewerMemberId);
+      Set<UUID> blockedAuthorIds = blocks.blockedMemberIds(viewerMemberId);
       if (!blockedAuthorIds.isEmpty()) {
         condition =
             condition.and(POST_AUTHOR_ID.isNull().or(POST_AUTHOR_ID.notIn(blockedAuthorIds)));

@@ -28,7 +28,7 @@ class PublicMemberProfileController {
   @GetMapping
   Response response(@CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
     UUID viewerId = currentMemberId;
-    if (blocks.isBlockedEitherWay(viewerId, memberId)) {
+    if (blocks.isBlocked(viewerId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     PublicProfile profile =

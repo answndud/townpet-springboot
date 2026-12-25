@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -647,6 +649,43 @@ class PublicationControllerTest {
     mockMvc
         .perform(get("/api/v1/publications/{publicationId}", publicationId))
         .andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aBlockHidesPostsInEveryListButKeepsGuestPosts(boolean blockedByAuthor) throws Exception {
+    UUID memberPost = UUID.fromString("00000000-0000-4000-8000-000000000321");
+    UUID guestPost = UUID.fromString("00000000-0000-4000-8000-000000000322");
+    UUID guestAuthor = UUID.randomUUID();
+    UUID viewerId = UUID.fromString("00000000-0000-4000-8000-000000000202");
+    insertPublication(memberPost, "차단 관계의 글", "ACTIVE", "2026-08-10T10:06:00Z");
+    insertPublication(guestPost, "비회원 글", "ACTIVE", "2026-08-10T10:05:00Z");
+    jdbc.update(
+        "INSERT INTO guest_author (id, public_id, management_password_hash) VALUES (?, ?, 'x')",
+        guestAuthor,
+        UUID.randomUUID());
+    jdbc.update(
+        "UPDATE publication SET author_member_id = NULL, guest_author_id = ? WHERE id = ?",
+        guestAuthor,
+        guestPost);
+    insertReactions(memberPost, 20);
+    insertReactions(guestPost, 20);
+    jdbc.update(
+        "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at) "
+            + "VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+        UUID.randomUUID(),
+        blockedByAuthor ? MEMBER_ID : viewerId,
+        blockedByAuthor ? viewerId : MEMBER_ID);
+
+    Cookie viewer = login("demo-member-2@townpet.local");
+    for (String path : new String[] {"/api/v1/discovery", "/api/v1/discovery/popular", "/api/posts"}) {
+      mockMvc
+          .perform(get(path).cookie(viewer))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.items.length()").value(1))
+          .andExpect(jsonPath("$.items[0].id").value(guestPost.toString()));
+      mockMvc.perform(get(path)).andExpect(jsonPath("$.items.length()").value(2));
+    }
   }
 
   @Test

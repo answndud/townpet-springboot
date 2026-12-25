@@ -112,9 +112,10 @@ class BookmarkedPublicationsTest {
 
     block(AUTHOR, VIEWER);
     assertThat(ids(read(PATH, session)))
-        .as("being blocked by the author does not hide the post")
-        .containsExactly(guest, blocked, visible);
+        .as("a block by the author hides the post too")
+        .containsExactly(guest, visible);
 
+    jdbc.update("DELETE FROM relationship_block WHERE blocker_member_id = ?", AUTHOR);
     block(VIEWER, AUTHOR);
     JsonNode saved = read(PATH, session);
     assertThat(ids(saved)).containsExactly(guest, visible);

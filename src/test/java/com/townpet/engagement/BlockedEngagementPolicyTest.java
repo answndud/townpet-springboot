@@ -15,6 +15,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -64,9 +66,24 @@ class BlockedEngagementPolicyTest {
         AUTHOR_ID);
   }
 
-  @Test
-  void blockedMemberCannotReadOrMutateEngagementButGuestCanRead() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void blockedMemberCannotReadOrMutateEngagementButGuestCanRead(boolean blockedByAuthor)
+      throws Exception {
+    if (blockedByAuthor) {
+      jdbc.update(
+          "UPDATE relationship_block SET blocker_member_id = blocked_member_id,"
+              + " blocked_member_id = blocker_member_id WHERE blocked_member_id = ?",
+          AUTHOR_ID);
+    }
     Cookie blockedViewer = login("demo-member-2@townpet.local");
+    mockMvc
+        .perform(get("/api/v1/publications/{id}", PUBLICATION_ID).cookie(blockedViewer))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/api/v1/members/{id}/relationship", AUTHOR_ID).cookie(blockedViewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.blocking").value(!blockedByAuthor));
     mockMvc
         .perform(get("/api/v1/publications/{id}/comments", PUBLICATION_ID).cookie(blockedViewer))
         .andExpect(status().isNotFound());
