@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ApiError, memberApi, publicationApi, type Publication } from "../../api/client";
+import { ApiError, memberApi, type Publication } from "../../api/client";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTime } from "../../utils/date";
 
@@ -10,7 +10,7 @@ export default function PersonalPostsPage({ saved = false }: { saved?: boolean }
   const query = searchParams.get("q") ?? "";
   const searchFieldParam = searchParams.get("searchField");
   const searchField = searchFieldParam === "TITLE" || searchFieldParam === "BODY" ? searchFieldParam : "ALL";
-  const { data: firstPage, error: requestError, loading } = useAbortableRequest<{ items: Publication[]; nextCursor: string | null }>((signal) => saved ? memberApi.bookmarks(signal).then((ids) => Promise.all(ids.map((id) => publicationApi.detail(id, signal)))).then((items) => ({ items, nextCursor: null })) : memberApi.myPosts(signal), [saved]);
+  const { data: firstPage, error: requestError, loading } = useAbortableRequest<{ items: Publication[]; nextCursor: string | null }>((signal) => saved ? memberApi.savedPosts(signal).then((items) => ({ items, nextCursor: null })) : memberApi.myPosts(signal), [saved]);
   const [moreItems, setMoreItems] = useState<Publication[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
