@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -349,5 +349,114 @@ describe("Publication journeys", () => {
     expect(await screen.findByText("세 번째 댓글")).toBeInTheDocument();
     expect(screen.getAllByText("두 번째 댓글")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "댓글 더 보기" })).not.toBeInTheDocument();
+  });
+
+  describe("detail page requests", () => {
+    const OTHER_ID = "0198f342-13d7-7000-8000-000000000002";
+    const base = `/api/v1/publications/${PUBLICATION_ID}`;
+    const viewer = (role: string) => ({ id: "00000000-0000-4000-8000-000000000202", nickname: "viewer", role, pets: [] });
+
+    // Every request stays pending until the test answers it, and rejects when its signal is aborted.
+    function heldFetch() {
+      const calls: string[] = [];
+      const pending = new Map<string, (result: Response) => void>();
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+        const path = String(input);
+        calls.push(path);
+        return new Promise((resolve, reject) => {
+          pending.set(path, resolve);
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        });
+      }));
+      const count = (path: string) => calls.filter((call) => call === path).length;
+      const answer = async (path: string, body: unknown, status = 200) => {
+        await waitFor(() => expect(pending.has(path)).toBe(true));
+        await act(async () => pending.get(path)!(response(body, status)));
+      };
+      return { calls, count, answer };
+    }
+
+    function renderDetail() {
+      render(
+        <MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}>
+          <Link to={`/posts/${OTHER_ID}`}>다른 글</Link>
+          <App />
+        </MemoryRouter>,
+      );
+    }
+
+    it("asks for the reaction with the post and the bookmark once the member is known, each only once", async () => {
+      const { calls, count, answer } = heldFetch();
+      renderDetail();
+
+      await waitFor(() => expect(calls).toContain(`${base}/reaction`));
+      expect(calls).toContain(base);
+      expect(calls).not.toContain(`${base}/bookmark`);
+
+      await answer("/api/v1/members/me", viewer("MEMBER"));
+      await waitFor(() => expect(calls).toContain(`${base}/bookmark`));
+      expect(calls).not.toContain(`${base}/view`);
+
+      await answer(base, publication());
+      expect(await screen.findByRole("button", { name: "좋아요" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+
+      await answer(`${base}/reaction`, { active: true, count: 3 });
+      await answer(`${base}/bookmark`, { active: true });
+      expect(screen.getByRole("button", { name: "좋아요 취소" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "저장 취소" })).toBeEnabled();
+
+      await waitFor(() => expect(calls.some((call) => call.endsWith("/relationship"))).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(count(`${base}/reaction`)).toBe(1);
+      expect(count(`${base}/bookmark`)).toBe(1);
+    });
+
+    it("does not ask for the member-only bookmark and relationship as a moderator", async () => {
+      const { calls, count, answer } = heldFetch();
+      renderDetail();
+      await answer("/api/v1/members/me", viewer("MODERATOR"));
+      await answer(base, publication());
+      await answer(`${base}/reaction`, { active: false, count: 3 });
+
+      expect(await screen.findByLabelText("좋아요 수")).toHaveTextContent("좋아요 3");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(count(`${base}/reaction`)).toBe(1);
+      expect(calls.filter((call) => /\/(bookmark|relationship)$/.test(call))).toEqual([]);
+    });
+
+    it("keeps the like and bookmark buttons disabled when the previous post's requests are aborted", async () => {
+      const { answer } = heldFetch();
+      const other = `/api/v1/publications/${OTHER_ID}`;
+      renderDetail();
+      await answer("/api/v1/members/me", viewer("MEMBER"));
+      await answer(base, publication());
+      expect(await screen.findByRole("button", { name: "좋아요" })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole("link", { name: "다른 글" }));
+      await answer(other, { ...publication(), id: OTHER_ID, title: "다른 글 제목" });
+      expect(await screen.findByRole("heading", { name: "다른 글 제목" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "좋아요" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+
+      await answer(`${other}/reaction`, { active: true, count: 1 });
+      await answer(`${other}/bookmark`, { active: true });
+      expect(screen.getByRole("button", { name: "좋아요 취소" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "저장 취소" })).toBeEnabled();
+    });
+
+    it("shows the not-found state for a missing post even though its reaction also fails", async () => {
+      const { calls, answer } = heldFetch();
+      renderDetail();
+      await answer(`${base}/reaction`, { status: 404 }, 404);
+      await answer("/api/v1/members/me", undefined, 401);
+      await answer(base, { status: 404 }, 404);
+
+      expect(await screen.findByRole("heading", { name: "글을 열 수 없습니다" })).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("존재하지 않거나 삭제된 게시글입니다.");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(calls).not.toContain(`${base}/view`);
+      expect(calls).not.toContain(`${base}/bookmark`);
+    });
   });
 });
