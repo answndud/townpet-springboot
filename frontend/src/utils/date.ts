@@ -71,3 +71,17 @@ export function formatDateCompactTime(value: string, now = new Date()) {
     : DATE_COMPACT_WITH_YEAR_FORMATTER
   ).format(date);
 }
+
+/** Short time for a dense list: the hour for today, otherwise the date. */
+export function formatListTime(value: string, now = new Date()) {
+  const date = new Date(value);
+  const two = (number: number) => String(number).padStart(2, "0");
+  if (date.toDateString() === now.toDateString()) return `${two(date.getHours())}:${two(date.getMinutes())}`;
+  const day = `${two(date.getMonth() + 1)}.${two(date.getDate())}`;
+  return date.getFullYear() === now.getFullYear() ? day : `${two(date.getFullYear() % 100)}.${day}`;
+}
+
+export function formatMonthDay(value: string) {
+  const date = new Date(value);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}

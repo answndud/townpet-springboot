@@ -3,6 +3,7 @@ package com.townpet.discovery;
 import com.townpet.publication.api.PublicationFeed;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -16,9 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/discovery/popular")
 class BestFeedController {
   private final PublicationFeed feed;
+  private final FeedItemDetails details;
 
-  BestFeedController(PublicationFeed feed) {
+  BestFeedController(PublicationFeed feed, FeedItemDetails details) {
     this.feed = feed;
+    this.details = details;
   }
 
   @GetMapping
@@ -29,9 +32,11 @@ class BestFeedController {
       @RequestParam(defaultValue = "20") int limit) {
     try {
       PublicationFeed.PopularPage page = feed.popularPage(limit, cursor, query, searchField);
+      Map<UUID, FeedItemDetails.Counts> counts =
+          details.counts(page.items().stream().map(item -> item.publication().id()).toList());
       return new FeedResponse(
           java.util.stream.IntStream.range(0, page.items().size())
-              .mapToObj(index -> response(page.items().get(index), index + 1))
+              .mapToObj(index -> response(page.items().get(index), index + 1, counts))
               .toList(),
           new PageInfo(page.nextCursor(), page.hasNext()));
     } catch (IllegalArgumentException exception) {
@@ -39,10 +44,20 @@ class BestFeedController {
     }
   }
 
-  private static Response response(PublicationFeed.PopularItem ranked, int rank) {
+  private static Response response(
+      PublicationFeed.PopularItem ranked, int rank, Map<UUID, FeedItemDetails.Counts> counts) {
     PublicationFeed.Item item = ranked.publication();
+    FeedItemDetails.Counts found = counts.get(item.id());
     return new Response(
-        item.id(), item.title(), item.body(), item.createdAt(), ranked.recommendationCount(), rank);
+        item.id(),
+        item.type(),
+        item.animalInterestCode(),
+        item.title(),
+        item.body(),
+        item.createdAt(),
+        ranked.recommendationCount(),
+        found == null ? 0 : found.comments(),
+        rank);
   }
 
   record FeedResponse(List<Response> items, PageInfo page) {}
@@ -50,5 +65,13 @@ class BestFeedController {
   record PageInfo(@Nullable String nextCursor, boolean hasNext) {}
 
   record Response(
-      UUID id, String title, String body, Instant createdAt, long recommendationCount, int rank) {}
+      UUID id,
+      String type,
+      @Nullable String animalInterestCode,
+      String title,
+      String body,
+      Instant createdAt,
+      long recommendationCount,
+      long commentCount,
+      int rank) {}
 }

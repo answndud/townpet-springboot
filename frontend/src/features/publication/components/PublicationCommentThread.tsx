@@ -73,7 +73,7 @@ function CommentItem({
   return (
     <article className={comment.parentCommentId ? "publication-comment publication-comment-reply" : "publication-comment"} data-comment-id={comment.id}>
       <div className="publication-comment-meta">
-        <strong>{comment.authorType === "GUEST" ? "비회원" : "TownPet 회원"}</strong>
+        <strong>{comment.authorType === "GUEST" ? "비회원" : comment.authorNickname ?? "회원"}</strong>
         <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>
         {memberViewer && viewerId === comment.authorId ? <button className="text-button comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button> : null}
         {guestViewer && comment.authorType === "GUEST" ? <>

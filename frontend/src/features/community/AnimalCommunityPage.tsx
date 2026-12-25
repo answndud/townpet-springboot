@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { commonBoardApi, communityApi, type FeedItem } from "../../api/client";
 import { ANIMAL_BOARD_GROUPS } from "../member/AnimalBoardCatalog";
+import { animalBoardPath, animalLabel as shortAnimalLabel, siblingBoards } from "./boards";
 import CursorPagination from "../../components/CursorPagination";
 import { useCursorPagination } from "../../hooks/useCursorPagination";
 import { formatDateCompactTime } from "../../utils/date";
@@ -79,7 +80,7 @@ function writePath(mode: "animal" | "common", animalCode: string, board: string)
 function FeedCard({ item }: { item: FeedItem }) {
   const href = item.href || `/posts/${item.id}`;
   const authorLabel = item.authorId
-    ? "TownPet 회원"
+    ? item.authorNickname ?? "회원"
     : item.kind === "PUBLICATION"
       ? "익명 이웃"
       : "TownPet 운영팀";
@@ -190,6 +191,11 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
         {writeHref ? <Link className="button button-write" to={writeHref}><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link> : null}
       </header>
 
+      {mode === "animal" && siblingBoards(resolvedAnimalCode).length > 1 ? (
+        <nav className="sibling-boards" aria-label="비슷한 동물 게시판">
+          {siblingBoards(resolvedAnimalCode).map((code) => <Link key={code} to={animalBoardPath(code)} aria-current={code === resolvedAnimalCode ? "page" : undefined}>{shortAnimalLabel(code)}</Link>)}
+        </nav>
+      ) : null}
       {mode === "common" && boardCode !== "all" && ["marketplace", "lost-found", "gatherings", "care", "hospital-reviews", "volunteer"].includes(boardCode) ? <Link className="board-domain-link" to={`/${boardCode}`}>{boardLabel} 상세 조건으로 둘러보기 <span aria-hidden="true">→</span></Link> : null}
       <nav className="community-board-tabs" aria-label={`${pageLabel} 메뉴`}>
         {boardTabs.map(([code, label]) => (

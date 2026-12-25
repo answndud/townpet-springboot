@@ -398,12 +398,12 @@ describe("Publication journeys", () => {
       expect(calls).not.toContain(`${base}/view`);
 
       await answer(base, publication());
-      expect(await screen.findByRole("button", { name: "좋아요" })).toBeDisabled();
+      expect(await screen.findByRole("button", { name: "추천" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
 
       await answer(`${base}/reaction`, { active: true, count: 3 });
       await answer(`${base}/bookmark`, { active: true });
-      expect(screen.getByRole("button", { name: "좋아요 취소" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "추천 취소" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "저장 취소" })).toBeEnabled();
 
       await waitFor(() => expect(calls.some((call) => call.endsWith("/relationship"))).toBe(true));
@@ -419,7 +419,7 @@ describe("Publication journeys", () => {
       await answer(base, publication());
       await answer(`${base}/reaction`, { active: false, count: 3 });
 
-      expect(await screen.findByLabelText("좋아요 수")).toHaveTextContent("좋아요 3");
+      expect(await screen.findByLabelText("추천 수")).toHaveTextContent("추천 3");
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(count(`${base}/reaction`)).toBe(1);
       expect(calls.filter((call) => /\/(bookmark|relationship)$/.test(call))).toEqual([]);
@@ -431,17 +431,17 @@ describe("Publication journeys", () => {
       renderDetail();
       await answer("/api/v1/members/me", viewer("MEMBER"));
       await answer(base, publication());
-      expect(await screen.findByRole("button", { name: "좋아요" })).toBeDisabled();
+      expect(await screen.findByRole("button", { name: "추천" })).toBeDisabled();
 
       fireEvent.click(screen.getByRole("link", { name: "다른 글" }));
       await answer(other, { ...publication(), id: OTHER_ID, title: "다른 글 제목" });
       expect(await screen.findByRole("heading", { name: "다른 글 제목" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "좋아요" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "추천" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
 
       await answer(`${other}/reaction`, { active: true, count: 1 });
       await answer(`${other}/bookmark`, { active: true });
-      expect(screen.getByRole("button", { name: "좋아요 취소" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "추천 취소" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "저장 취소" })).toBeEnabled();
     });
 

@@ -4,9 +4,12 @@ import com.townpet.member.MemberPetRepository;
 import com.townpet.member.MemberProfileEntity;
 import com.townpet.member.MemberProfileRepository;
 import com.townpet.member.MemberRepository;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -54,6 +57,13 @@ public class MemberDirectory {
         .findByMemberId(memberId)
         .map(MemberProfileEntity::isShowPublicReactions)
         .orElse(true);
+  }
+
+  /** Display names for the given members; unknown members are left out. */
+  public Map<UUID, String> nicknames(Collection<UUID> memberIds) {
+    if (memberIds.isEmpty()) return Map.of();
+    return members.findAllById(memberIds).stream()
+        .collect(Collectors.toMap(member -> member.getId(), member -> member.getNickname()));
   }
 
   public Optional<PublicProfile> findPublicProfile(UUID memberId) {

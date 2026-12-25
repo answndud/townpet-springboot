@@ -539,6 +539,7 @@ components:
         id: { type: string, format: uuid }
         type: { $ref: "#/components/schemas/PublicationType" }
         authorId: { type: [string, "null"], format: uuid, description: Null for guest posts. }
+        authorNickname: { type: [string, "null"], description: Null for guest posts. }
         animalInterestCode: { type: [string, "null"] }
         animalCommunityCodes: { type: array, items: { type: string } }
         title: { type: string }
@@ -574,6 +575,7 @@ components:
         id: { type: string, format: uuid }
         publicationId: { type: string, format: uuid }
         authorId: { type: [string, "null"], format: uuid, description: Null for guest comments. }
+        authorNickname: { type: [string, "null"], description: Null for guest comments. }
         authorType: { type: string, enum: [MEMBER, GUEST] }
         parentCommentId: { type: [string, "null"], format: uuid }
         body: { type: string }
@@ -621,6 +623,7 @@ components:
               title: { type: string }
               body: { type: string }
               authorId: { type: [string, "null"], format: uuid }
+              authorNickname: { type: [string, "null"] }
               animalInterestCode: { type: [string, "null"] }
               status: { type: string }
               lifecycle: { type: string }
@@ -628,6 +631,9 @@ components:
               updatedAt: { type: string, format: date-time }
               version: { type: integer, format: int64 }
               href: { type: [string, "null"] }
+              recommendationCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications. }
+              commentCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications. }
+              viewCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications. }
         page:
           type: object
           required: [hasNext]

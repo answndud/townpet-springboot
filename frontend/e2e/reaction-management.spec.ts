@@ -25,20 +25,20 @@ test("member toggles a publication reaction and keeps the state after reload", a
   await page.getByRole("button", { name: "등록", exact: true }).click();
   await expect(page).toHaveURL(/\/posts\/[0-9a-f-]+$/);
 
-  const reaction = page.getByRole("button", { name: /좋아요/ });
+  const reaction = page.getByRole("button", { name: /추천/ });
   await expect(reaction).toHaveAttribute("aria-pressed", "false");
   await reaction.click();
   await expect(reaction).toHaveAttribute("aria-pressed", "true");
-  await expect(reaction).toContainText("좋아요 1");
+  await expect(reaction).toContainText("추천 1");
   await page.reload();
-  await expect(page.getByRole("button", { name: /좋아요/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: /좋아요/ })).toContainText("좋아요 1");
+  await expect(page.getByRole("button", { name: /추천/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /추천/ })).toContainText("추천 1");
 
-  await page.getByRole("button", { name: /좋아요/ }).click();
-  await expect(page.getByRole("button", { name: /좋아요/ })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("button", { name: /좋아요/ })).toContainText("좋아요 0");
+  await page.getByRole("button", { name: /추천/ }).click();
+  await expect(page.getByRole("button", { name: /추천/ })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: /추천/ })).toContainText("추천 0");
   await page.reload();
-  await expect(page.getByRole("button", { name: /좋아요/ })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("button", { name: /좋아요/ })).toContainText("좋아요 0");
+  await expect(page.getByRole("button", { name: /추천/ })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: /추천/ })).toContainText("추천 0");
   expect(browserErrors).toEqual([]);
 });

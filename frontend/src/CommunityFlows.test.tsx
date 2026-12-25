@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -21,7 +21,7 @@ describe("Animal community journeys", () => {
     render(<MemoryRouter initialEntries={["/boards/all"]}><App /></MemoryRouter>);
 
     expect(await screen.findByRole("heading", { name: "동네 산책 코스" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "글쓰기" })).toHaveAttribute("href", "/posts/new");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "글쓰기" })).toHaveAttribute("href", "/posts/new");
     expect(screen.getByText("추천 3")).toBeInTheDocument();
   });
 

@@ -1,6 +1,7 @@
 package com.townpet.publication;
 
 import com.townpet.catalog.api.AnimalCommunityTagger;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.ActivePublication;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.publication.api.PublicationView;
@@ -14,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,14 +24,17 @@ class PublicationAccessAdapter implements PublicationAccess {
   private final PublicationRepository publications;
   private final BlockDirectory blocks;
   private final AnimalCommunityTagger communityTags;
+  private final MemberDirectory members;
 
   PublicationAccessAdapter(
       PublicationRepository publications,
       BlockDirectory blocks,
-      AnimalCommunityTagger communityTags) {
+      AnimalCommunityTagger communityTags,
+      MemberDirectory members) {
     this.publications = publications;
     this.blocks = blocks;
     this.communityTags = communityTags;
+    this.members = members;
   }
 
   @Override
@@ -65,21 +70,31 @@ class PublicationAccessAdapter implements PublicationAccess {
                         || !blockedAuthorIds.contains(publication.getAuthorMemberId()))
             .collect(Collectors.toMap(PublicationEntity::getId, Function.identity()));
     Map<UUID, List<String>> tags = communityTags.findAll("PUBLICATION", visible.keySet());
+    Map<UUID, String> nicknames =
+        members.nicknames(
+            visible.values().stream()
+                .flatMap(publication -> Stream.ofNullable(publication.getAuthorMemberId()))
+                .collect(Collectors.toSet()));
     return publicationIds.stream()
         .map(visible::get)
         .filter(Objects::nonNull)
         .map(
             publication ->
-                toView(publication, tags.getOrDefault(publication.getId(), List.of())))
+                toView(
+                    publication, nicknames, tags.getOrDefault(publication.getId(), List.of())))
         .toList();
   }
 
   private static PublicationView toView(
-      PublicationEntity publication, List<String> animalCommunityCodes) {
+      PublicationEntity publication,
+      Map<UUID, String> nicknames,
+      List<String> animalCommunityCodes) {
+    UUID authorId = publication.getAuthorMemberId();
     return new PublicationView(
         publication.getId(),
         publication.getType().name(),
-        publication.getAuthorMemberId(),
+        authorId,
+        authorId == null ? null : nicknames.get(authorId),
         publication.getAnimalInterestCode(),
         animalCommunityCodes,
         publication.getTitle(),

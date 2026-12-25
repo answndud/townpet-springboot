@@ -1,0 +1,54 @@
+import { type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import type { FeedItem } from "../api/client";
+import { boardLabel } from "../features/community/boards";
+import { formatListTime } from "../utils/date";
+
+export function SectionHeading({ id, title, href, more }: { id?: string; title: ReactNode; href?: string; more?: string }) {
+  return (
+    <div className="section-heading">
+      <h2 id={id}>{title}</h2>
+      {href ? <Link to={href}>{more ?? "더보기"}</Link> : null}
+    </div>
+  );
+}
+
+/** The no-break space keeps a short count from wrapping onto a line of its own. */
+export function CommentCount({ count }: { count?: number | null }) {
+  return count ? <>{"\u00a0"}<span className="comment-count" aria-label={`댓글 ${count}개`}>{count}</span></> : null;
+}
+
+function authorLabel(item: FeedItem) {
+  if (item.authorId) return item.authorNickname ?? "회원";
+  return item.kind === "PUBLICATION" ? "비회원" : "운영팀";
+}
+
+const WELL_LIKED = 20;
+
+export function PostRows({ items, currentId, label }: { items: FeedItem[]; currentId?: string; label: string }) {
+  return (
+    <div className="post-rows">
+      <div className="post-row post-row-head" aria-hidden="true">
+        <span>게시판</span><span>제목</span><span>글쓴이</span><span className="number">시간</span><span className="number">조회</span><span className="number">추천</span>
+      </div>
+      <ul aria-label={label}>
+        {items.map((item) => {
+          const current = item.id === currentId;
+          return (
+            <li className={current ? "post-row current" : "post-row"} key={`${item.kind}:${item.id}`}>
+              <span className="post-row-board">{boardLabel(item)}</span>
+              <span className="post-row-title">
+                <Link to={item.href || `/posts/${item.id}`} aria-current={current ? "page" : undefined}>{item.title}</Link>
+                <CommentCount count={item.commentCount} />
+              </span>
+              <span className="post-row-author">{authorLabel(item)}</span>
+              <time className="number" dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>
+              <span className="number">{item.viewCount != null ? <><span className="row-label">조회 </span>{item.viewCount.toLocaleString("ko-KR")}</> : null}</span>
+              <span className={(item.recommendationCount ?? 0) >= WELL_LIKED ? "number well-liked" : "number"}>{item.recommendationCount != null ? <><span className="row-label">추천 </span>{item.recommendationCount}</> : null}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ package com.townpet.publication;
 import com.townpet.catalog.api.ValidAnimalCommunityCodes;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -33,9 +34,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/publications")
 class PublicationController {
   private final PublicationService publications;
+  private final MemberDirectory members;
 
-  PublicationController(PublicationService publications) {
+  PublicationController(PublicationService publications, MemberDirectory members) {
     this.publications = publications;
+    this.members = members;
   }
 
   @PostMapping
@@ -75,11 +78,13 @@ class PublicationController {
     Map<UUID, List<String>> tags =
         publications.animalCommunityCodes(
             page.items().stream().map(PublicationEntity::getId).toList());
+    String nickname = members.nicknames(List.of(currentMemberId)).get(currentMemberId);
     return new MyPublicationsResponse(
         page.items().stream()
             .map(
                 publication ->
-                    toResponse(publication, tags.getOrDefault(publication.getId(), List.of())))
+                    toResponse(
+                        publication, nickname, tags.getOrDefault(publication.getId(), List.of())))
             .toList(),
         page.nextCursor());
   }
@@ -136,15 +141,22 @@ class PublicationController {
   }
 
   private PublicationResponse toResponse(PublicationEntity publication) {
-    return toResponse(publication, publications.animalCommunityCodes(publication.getId()));
+    UUID authorId = publication.getAuthorMemberId();
+    return toResponse(
+        publication,
+        authorId == null ? null : members.nicknames(List.of(authorId)).get(authorId),
+        publications.animalCommunityCodes(publication.getId()));
   }
 
   private static PublicationResponse toResponse(
-      PublicationEntity publication, List<String> animalCommunityCodes) {
+      PublicationEntity publication,
+      @Nullable String authorNickname,
+      List<String> animalCommunityCodes) {
     return new PublicationResponse(
         publication.getId(),
         publication.getType(),
         publication.getAuthorMemberId(),
+        authorNickname,
         publication.getAnimalInterestCode(),
         animalCommunityCodes,
         publication.getTitle(),
@@ -183,6 +195,7 @@ class PublicationController {
       UUID id,
       PublicationType type,
       @Nullable UUID authorId,
+      @Nullable String authorNickname,
       @Nullable String animalInterestCode,
       List<String> animalCommunityCodes,
       String title,
@@ -205,6 +218,7 @@ class PublicationController {
           id,
           type,
           authorId,
+          null,
           null,
           List.of(),
           title,

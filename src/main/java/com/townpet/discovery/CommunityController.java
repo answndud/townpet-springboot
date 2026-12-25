@@ -43,9 +43,11 @@ class CommunityController {
   private static final Set<String> ANIMAL_BOARD_TYPES =
       Set.of("FREE_BOARD", "QA_QUESTION", "PET_SHOWCASE", "PRODUCT_REVIEW");
   private final CommunityFeed feed;
+  private final FeedItemDetails details;
 
-  CommunityController(CommunityFeed feed) {
+  CommunityController(CommunityFeed feed, FeedItemDetails details) {
     this.feed = feed;
+    this.details = details;
   }
 
   @GetMapping("/{animalCode}/feed")
@@ -125,8 +127,9 @@ class CommunityController {
                     fromInstant,
                     toInstant);
       }
+      FeedItemDetails.Lookup lookup = details.load(page.items());
       return new CommunityFeedResponse(
-          page.items().stream().map(CommunityController::toResponse).toList(),
+          page.items().stream().map(item -> toResponse(item, lookup)).toList(),
           new PageInfo(page.nextCursor(), page.hasNext()),
           normalizedAnimal,
           normalizedBoard);
@@ -161,7 +164,8 @@ class CommunityController {
     return "all".equals(board) ? ANIMAL_BOARD_TYPES : Set.of(BOARD_TYPES.get(board));
   }
 
-  private static FeedItemResponse toResponse(CommunityFeed.Item item) {
+  private static FeedItemResponse toResponse(
+      CommunityFeed.Item item, FeedItemDetails.Lookup lookup) {
     return new FeedItemResponse(
         item.sourceId(),
         item.itemKind(),
@@ -169,6 +173,7 @@ class CommunityController {
         item.title(),
         item.summary(),
         item.authorId(),
+        lookup.nickname(item),
         item.neighborhoodId(),
         item.animalInterestCode(),
         item.status(),
@@ -177,7 +182,9 @@ class CommunityController {
         item.updatedAt(),
         0L,
         item.targetPath(),
-        item.recommendationCount());
+        lookup.likes(item),
+        lookup.comments(item),
+        lookup.views(item));
   }
 
   record CommunityFeedResponse(
@@ -192,6 +199,7 @@ class CommunityController {
       String title,
       String body,
       @Nullable UUID authorId,
+      @Nullable String authorNickname,
       @Nullable UUID neighborhoodId,
       @Nullable String animalCode,
       String status,
@@ -200,5 +208,7 @@ class CommunityController {
       Instant updatedAt,
       long version,
       @Nullable String href,
-      @Nullable Long recommendationCount) {}
+      @Nullable Long recommendationCount,
+      @Nullable Long commentCount,
+      @Nullable Long viewCount) {}
 }

@@ -2,6 +2,7 @@ package com.townpet.engagement;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -9,7 +10,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
@@ -30,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 })
 class CommentController {
   private final CommentService comments;
+  private final MemberDirectory members;
 
-  CommentController(CommentService comments) {
+  CommentController(CommentService comments, MemberDirectory members) {
     this.comments = comments;
+    this.members = members;
   }
 
   @GetMapping
@@ -42,8 +48,7 @@ class CommentController {
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "200") int limit) {
     CommentService.CommentPage page = comments.list(publicationId, currentMemberId, cursor, limit);
-    return new CommentListResponse(
-        page.items().stream().map(CommentController::toResponse).toList(), page.nextCursor());
+    return new CommentListResponse(toResponses(page.items()), page.nextCursor());
   }
 
   @PostMapping
@@ -55,7 +60,7 @@ class CommentController {
     CommentEntity comment =
         comments.create(
             currentMemberId, publicationId, request.parentCommentId(), request.body());
-    return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(comment));
+    return ResponseEntity.status(HttpStatus.CREATED).body(toResponses(List.of(comment)).getFirst());
   }
 
   @DeleteMapping("/{commentId}")
@@ -76,16 +81,27 @@ class CommentController {
       @PathVariable UUID publicationId,
       @PathVariable UUID commentId,
       @Valid @RequestBody EditCommentRequest request) {
-    return toResponse(
-        comments.edit(
-            currentMemberId, publicationId, commentId, request.version(), request.body()));
+    CommentEntity comment =
+        comments.edit(currentMemberId, publicationId, commentId, request.version(), request.body());
+    return toResponses(List.of(comment)).getFirst();
   }
 
-  private static CommentResponse toResponse(CommentEntity comment) {
+  private List<CommentResponse> toResponses(List<CommentEntity> page) {
+    Map<UUID, String> nicknames =
+        members.nicknames(
+            page.stream()
+                .flatMap(comment -> Stream.ofNullable(comment.getAuthorMemberId()))
+                .collect(Collectors.toSet()));
+    return page.stream().map(comment -> toResponse(comment, nicknames)).toList();
+  }
+
+  private static CommentResponse toResponse(CommentEntity comment, Map<UUID, String> nicknames) {
+    UUID authorId = comment.getAuthorMemberId();
     return new CommentResponse(
         comment.getId(),
         comment.getPublicationId(),
-        comment.getAuthorMemberId(),
+        authorId,
+        authorId == null ? null : nicknames.get(authorId),
         comment.getGuestAuthorId() == null ? CommentAuthorType.MEMBER : CommentAuthorType.GUEST,
         comment.getParentCommentId(),
         comment.getBody(),
@@ -109,6 +125,7 @@ class CommentController {
       UUID id,
       UUID publicationId,
       @Nullable UUID authorId,
+      @Nullable String authorNickname,
       CommentAuthorType authorType,
       @Nullable UUID parentCommentId,
       String body,

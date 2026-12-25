@@ -36,9 +36,11 @@ class BoardController {
       Set.copyOf(COMMON_BOARD_TYPES.values());
 
   private final CommunityFeed feed;
+  private final FeedItemDetails details;
 
-  BoardController(CommunityFeed feed) {
+  BoardController(CommunityFeed feed, FeedItemDetails details) {
     this.feed = feed;
+    this.details = details;
   }
 
   @GetMapping("/{boardCode}/feed")
@@ -70,8 +72,9 @@ class BoardController {
               "all".equals(normalizedBoard)
                   ? COMMON_BOARD_ITEM_TYPES
                   : Set.of(COMMON_BOARD_TYPES.get(normalizedBoard)));
+      FeedItemDetails.Lookup lookup = details.load(page.items());
       return new FeedController.FeedResponse(
-          page.items().stream().map(BoardController::toResponse).toList(),
+          page.items().stream().map(item -> toResponse(item, lookup)).toList(),
           new FeedController.PageInfo(page.nextCursor(), page.hasNext()));
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid common board request");
@@ -86,7 +89,8 @@ class BoardController {
     return code;
   }
 
-  private static FeedController.FeedItemResponse toResponse(CommunityFeed.Item item) {
+  private static FeedController.FeedItemResponse toResponse(
+      CommunityFeed.Item item, FeedItemDetails.Lookup lookup) {
     return new FeedController.FeedItemResponse(
         item.sourceId(),
         item.itemKind(),
@@ -94,6 +98,7 @@ class BoardController {
         item.title(),
         item.summary(),
         item.authorId(),
+        lookup.nickname(item),
         item.neighborhoodId(),
         null,
         item.status(),
@@ -102,6 +107,8 @@ class BoardController {
         item.updatedAt(),
         0L,
         item.targetPath(),
-        item.recommendationCount());
+        lookup.likes(item),
+        lookup.comments(item),
+        lookup.views(item));
   }
 }

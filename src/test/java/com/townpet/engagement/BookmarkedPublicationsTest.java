@@ -130,8 +130,8 @@ class BookmarkedPublicationsTest {
 
     insertBookmarkedPublications(3, 101);
 
-    // Bookmarks, blocked authors, publications and animal tags: one statement each.
-    assertThat(few).hasSize(4);
+    // Bookmarks, blocked authors, publications, animal tags and nicknames: one statement each.
+    assertThat(few).hasSize(5);
     assertThat(statementsFor(session)).hasSameSizeAs(few);
     assertThat(read(PATH, session)).hasSize(100);
   }

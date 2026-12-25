@@ -5,44 +5,25 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/discovery/**", route => route.fulfill({contentType:"application/json",body:JSON.stringify({items:[],page:{hasNext:false,nextCursor:null}})}));
 });
 
-test("navigation supports hover, keyboard and separate mobile account actions", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("link",{name:"TownPet 홈으로 이동",exact:true})).toHaveText("TownPet");
-  for (const label of ["동물 게시판", "공통게시판"]) {
-    const trigger = page.getByRole("button",{name:label,exact:true});
-    const menu = page.getByRole("menu",{name:label + " 바로가기",exact:true});
-    await trigger.hover();
-    await expect(trigger).toHaveAttribute("aria-expanded","true");
-    const bounds = await trigger.boundingBox();
-    await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height + 3);
-    await expect(menu).toBeVisible();
-    await menu.getByRole("menuitem").first().hover();
-    await expect(menu).toBeVisible();
-    await page.mouse.move(0,0);
-    await expect(trigger).toHaveAttribute("aria-expanded","false");
-    await expect(menu).toBeHidden();
-    await trigger.press("ArrowDown");
-    await expect(menu.getByRole("menuitem").first()).toBeFocused();
-    await menu.getByRole("menuitem").first().press("Escape");
-    await expect(trigger).toBeFocused();
-    await expect(menu).toBeHidden();
-    await trigger.hover();
-    await trigger.press("ArrowDown");
-    await expect(menu.getByRole("menuitem").first()).toBeFocused();
-    await menu.getByRole("menuitem").first().press("Escape");
-    await expect(menu).toBeHidden();
-  }
-  await page.setViewportSize({width:390,height:844});
+test("board navigation, search and login stay reachable on desktop and phone", async ({ page }) => {
   await page.route("**/api/v1/local-resources*", route => route.fulfill({contentType:"application/json",body:"[]"}));
   await page.goto("/");
-  await page.getByRole("button",{name:"메뉴",exact:true}).click();
-  const navigation = page.getByRole("navigation",{name:"모바일 주요 이동"});
-  await expect(navigation.getByRole("link",{name:"로그인",exact:true})).toHaveCount(0);
-  await expect(navigation.getByRole("link",{name:"내 프로필",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"TownPet 홈으로 이동",exact:true})).toHaveText("TownPet");
+  const boards = page.getByRole("navigation",{name:"게시판",exact:true});
+  await expect(boards.getByRole("link",{name:"전체",exact:true})).toHaveAttribute("aria-current","page");
+  await page.getByRole("searchbox",{name:"글 검색"}).fill("산책");
+  await page.getByRole("searchbox",{name:"글 검색"}).press("Enter");
+  await expect(page.getByRole("heading",{name:"‘산책’ 검색 결과"})).toBeVisible();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/");
+  await expect(page.getByRole("searchbox",{name:"글 검색"})).toBeHidden();
+  await page.getByRole("button",{name:"검색창 열기"}).click();
+  await expect(page.getByRole("searchbox",{name:"글 검색"})).toBeFocused();
   await expect(page.getByTestId("header-login-link-home")).toBeVisible();
-  await navigation.getByRole("link",{name:"지역 가이드",exact:true}).click();
+  await boards.getByRole("link",{name:"가이드",exact:true}).click();
   await expect(page.getByRole("heading",{name:"우리 동네 반려생활 가이드"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"메뉴",exact:true})).toHaveAttribute("aria-expanded","false");
+  await expect(boards.getByRole("link",{name:"가이드",exact:true})).toBeInViewport();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
 });
 
@@ -68,9 +49,9 @@ test("volunteer opportunities load publicly with a clear login action", async ({
   }));
 
   await page.goto("/volunteer");
-  await expect(page.getByRole("heading", { name: "반려동물 봉사 기회" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "봉사 기회", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "보호소 산책 봉사" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "로그인하고 신청" })).toHaveAttribute("href", "/login?next=/volunteer");
+  await expect(page.getByRole("main").getByRole("link", { name: "로그인", exact: true })).toHaveAttribute("href", "/login?next=/volunteer");
 });
 
 test("unknown direct URLs render TownPet's not-found page", async ({ page }) => {

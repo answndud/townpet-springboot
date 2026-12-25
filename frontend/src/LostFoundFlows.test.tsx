@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -37,5 +37,45 @@ describe("LostFound journeys", () => {
     fireEvent.change(screen.getByRole("combobox",{name:"검색 거리"}),{target:{value:"2000"}});
     fireEvent.click(screen.getByRole("button",{name:"근처 검색"}));
     await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("latitude=37.555&longitude=126.915&radiusMeters=2000"),expect.anything()));
+  });
+
+  const sighting = { id: "0198f342-13d7-7000-8000-000000000501", alertId: alert.id, seenAt: "2026-08-10T10:00:00Z", description: "골목에서 걸어갔어요.", approximateLocation: { latitude: 37.555, longitude: 126.905 }, createdAt: "2026-08-10T10:05:00Z" };
+
+  function stubDetail(session: Response) {
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(session);
+      if (path.includes("/sightings")) return Promise.resolve(init?.method === "POST" ? response(sighting, 201) : response([]));
+      if (path.endsWith(alert.id)) return Promise.resolve(response({ ...alert, reporterNickname: "성산동보리" }));
+      return Promise.resolve(response(path.endsWith("/csrf") ? { headerName: "X-CSRF-TOKEN", parameterName: "_csrf", token: "test" } : []));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={[`/lost-found/${alert.id}`]}><App /></MemoryRouter>);
+    return fetchMock;
+  }
+
+  it("reports a sighting by neighbourhood name and never sends an exact location", async () => {
+    const fetchMock = stubDetail(response({ id: "00000000-0000-4000-8000-000000000202", nickname: "demo", role: "MEMBER", pets: [] }));
+    const form = within(await screen.findByRole("form", { name: "목격 제보" }));
+
+    fireEvent.click(form.getByRole("button", { name: "제보 등록" }));
+    expect(form.getByRole("alert")).toHaveTextContent("동네에서 봤는지 골라 주세요");
+
+    fireEvent.click(form.getByRole("radio", { name: "망원동" }));
+    fireEvent.change(form.getByLabelText("어떤 모습이었나요?"), { target: { value: sighting.description } });
+    fireEvent.click(form.getByRole("button", { name: "제보 등록" }));
+
+    expect(await screen.findByText(sighting.description, { selector: "li p" })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(([input, init]) => String(input).includes("/sightings") && init?.method === "POST");
+    const body = JSON.parse(String(post?.[1]?.body));
+    expect(Object.keys(body).sort()).toEqual(["description", "latitude", "longitude", "seenAt"]);
+    expect(body).toMatchObject({ latitude: 37.556, longitude: 126.905 });
+  });
+
+  it("sends a guest to log in before reporting and brings them back to the form", async () => {
+    stubDetail(response({ detail: "Unauthorized" }, 401));
+
+    expect(await screen.findByRole("link", { name: "로그인하고 제보하기" })).toHaveAttribute("href", `/login?next=/lost-found/${alert.id}/sightings/new`);
+    expect(screen.queryByRole("form", { name: "목격 제보" })).not.toBeInTheDocument();
   });
 });

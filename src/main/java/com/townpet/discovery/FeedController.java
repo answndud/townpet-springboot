@@ -24,9 +24,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/discovery")
 class FeedController {
   private final CommunityFeed feed;
+  private final FeedItemDetails details;
 
-  FeedController(CommunityFeed feed) {
+  FeedController(CommunityFeed feed, FeedItemDetails details) {
     this.feed = feed;
+    this.details = details;
   }
 
   @GetMapping
@@ -82,15 +84,17 @@ class FeedController {
               to == null ? null : FeedDates.endOf(to),
               parseAnimals(animals),
               parseTypes(type));
+      FeedItemDetails.Lookup lookup = details.load(page.items());
       return new FeedResponse(
-          page.items().stream().map(FeedController::toResponse).toList(),
+          page.items().stream().map(item -> toResponse(item, lookup)).toList(),
           new PageInfo(page.nextCursor(), page.hasNext()));
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
     }
   }
 
-  private static FeedItemResponse toResponse(CommunityFeed.Item item) {
+  private static FeedItemResponse toResponse(
+      CommunityFeed.Item item, FeedItemDetails.Lookup lookup) {
     return new FeedItemResponse(
         item.sourceId(),
         item.itemKind(),
@@ -98,6 +102,7 @@ class FeedController {
         item.title(),
         item.summary(),
         item.authorId(),
+        lookup.nickname(item),
         item.neighborhoodId(),
         item.animalInterestCode(),
         item.status(),
@@ -106,7 +111,9 @@ class FeedController {
         item.updatedAt(),
         0L,
         item.targetPath(),
-        item.recommendationCount());
+        lookup.likes(item),
+        lookup.comments(item),
+        lookup.views(item));
   }
 
   record FeedResponse(List<FeedItemResponse> items, PageInfo page) {}
@@ -120,6 +127,7 @@ class FeedController {
       String title,
       String body,
       @Nullable UUID authorId,
+      @Nullable String authorNickname,
       @Nullable UUID neighborhoodId,
       @Nullable String animalInterestCode,
       String status,
@@ -128,7 +136,9 @@ class FeedController {
       Instant updatedAt,
       long version,
       @Nullable String href,
-      @Nullable Long recommendationCount) {
+      @Nullable Long recommendationCount,
+      @Nullable Long commentCount,
+      @Nullable Long viewCount) {
     FeedItemResponse(
         UUID id,
         String kind,
@@ -148,6 +158,7 @@ class FeedController {
           title,
           body,
           authorId,
+          null,
           neighborhoodId,
           null,
           lifecycle,
@@ -155,6 +166,8 @@ class FeedController {
           createdAt,
           updatedAt,
           version,
+          null,
+          null,
           null,
           null);
     }

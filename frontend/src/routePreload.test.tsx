@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as routePreload from "./routePreload";
 
@@ -41,25 +41,15 @@ it("swallows a failed preload", async () => {
   }
 });
 
-describe("header menus", () => {
-  beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 401 }))));
-  });
+it("preloads a board on hover and on focus only", () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 401 }))));
+  const preload = vi.spyOn(routePreload, "preloadRoute").mockImplementation(() => undefined);
+  render(<MemoryRouter><App /></MemoryRouter>);
+  const link = within(screen.getByRole("navigation", { name: "게시판" })).getByRole("link", { name: "강아지" });
+  expect(preload).not.toHaveBeenCalled();
 
-  it.each([
-    ["동물 게시판", "강아지 게시판", "/animals/dog"],
-    ["공통게시판", "이웃 돌봄", "/boards/care"],
-  ])("preloads a %s link on hover and on focus only", (menuLabel, linkLabel, href) => {
-    const preload = vi.spyOn(routePreload, "preloadRoute").mockImplementation(() => undefined);
-    render(<MemoryRouter><App /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button", { name: menuLabel }));
-    const menu = screen.getByRole("menu", { name: `${menuLabel} 바로가기` });
-    const link = within(menu).getByRole("menuitem", { name: linkLabel });
-    expect(preload).not.toHaveBeenCalled();
-
-    fireEvent.mouseEnter(link);
-    expect(preload.mock.calls).toEqual([[href]]);
-    fireEvent.focus(link);
-    expect(preload.mock.calls).toEqual([[href], [href]]);
-  });
+  fireEvent.mouseEnter(link);
+  expect(preload.mock.calls).toEqual([["/animals/dog"]]);
+  fireEvent.focus(link);
+  expect(preload.mock.calls).toEqual([["/animals/dog"], ["/animals/dog"]]);
 });

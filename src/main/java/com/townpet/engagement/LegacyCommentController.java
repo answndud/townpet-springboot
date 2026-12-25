@@ -44,6 +44,7 @@ class LegacyCommentController {
         comment.getId(),
         comment.getPublicationId(),
         comment.getAuthorMemberId(),
+        null,
         CommentAuthorType.MEMBER,
         comment.getParentCommentId(),
         comment.getBody(),

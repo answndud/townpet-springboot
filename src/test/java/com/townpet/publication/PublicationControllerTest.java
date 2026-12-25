@@ -16,6 +16,7 @@ import jakarta.servlet.http.Cookie;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class PublicationControllerTest {
   static void databaseProperties(DynamicPropertyRegistry registry) {
     PostgresTestContainer.register(registry);
   }
+
+  private static final UUID BUSY_POST_ID =
+      UUID.fromString("00000000-0000-4000-8000-000000000321");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -292,6 +296,63 @@ class PublicationControllerTest {
                 .content("{\"title\":\"동네 산책 모임\",\"body\":\"주말 아침에 만나요.\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.title").value("동네 산책 모임"));
+  }
+
+  @AfterEach
+  void removeActivityThatWouldKeepThePostFromBeingReset() {
+    jdbc.update("DELETE FROM engagement_comment WHERE publication_id = ?", BUSY_POST_ID);
+    jdbc.update("DELETE FROM publication_metric WHERE publication_id = ?", BUSY_POST_ID);
+  }
+
+  @Test
+  void listRowsShowTheAuthorAndActivityOfEachPost() throws Exception {
+    UUID quietId = UUID.fromString("00000000-0000-4000-8000-000000000320");
+    insertPublicationWithAnimal(BUSY_POST_ID, "반응이 많은 글", "DOG", "2026-08-10T10:04:00Z");
+    insertPublicationWithAnimal(quietId, "조용한 글", "DOG", "2026-08-10T10:03:00Z");
+    jdbc.update(
+        "INSERT INTO content_animal_community (content_kind, content_id, animal_code) "
+            + "VALUES ('PUBLICATION', ?, 'DOG'), ('PUBLICATION', ?, 'DOG')",
+        BUSY_POST_ID,
+        quietId);
+    insertReactions(BUSY_POST_ID, 20);
+    jdbc.update(
+        "INSERT INTO publication_metric (publication_id, view_count) VALUES (?, 7)", BUSY_POST_ID);
+    for (String lifecycle : new String[] {"ACTIVE", "ACTIVE", "DELETED"}) {
+      jdbc.update(
+          "INSERT INTO engagement_comment (id, publication_id, author_member_id, body, lifecycle, "
+              + "created_at, updated_at) VALUES (gen_random_uuid(), ?, ?, '댓글', ?, now(), now())",
+          BUSY_POST_ID,
+          MEMBER_ID,
+          lifecycle);
+    }
+    String nickname =
+        jdbc.queryForObject(
+            "SELECT nickname FROM member_account WHERE id = ?", String.class, MEMBER_ID);
+
+    for (String path : new String[] {"/api/v1/discovery", "/api/v1/communities/dog/feed"}) {
+      mockMvc
+          .perform(get(path))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.items[0].id").value(BUSY_POST_ID.toString()))
+          .andExpect(jsonPath("$.items[0].authorNickname").value(nickname))
+          .andExpect(jsonPath("$.items[0].commentCount").value(2))
+          .andExpect(jsonPath("$.items[0].viewCount").value(7))
+          .andExpect(jsonPath("$.items[0].recommendationCount").value(20))
+          .andExpect(jsonPath("$.items[1].commentCount").value(0))
+          .andExpect(jsonPath("$.items[1].viewCount").value(0))
+          .andExpect(jsonPath("$.items[1].recommendationCount").value(0));
+    }
+    mockMvc
+        .perform(get("/api/v1/discovery/popular"))
+        .andExpect(jsonPath("$.items[0].commentCount").value(2))
+        .andExpect(jsonPath("$.items[0].animalInterestCode").value("DOG"));
+    mockMvc
+        .perform(get("/api/v1/publications/{id}", BUSY_POST_ID))
+        .andExpect(jsonPath("$.authorNickname").value(nickname));
+    mockMvc
+        .perform(get("/api/v1/publications/{id}/comments", BUSY_POST_ID))
+        .andExpect(jsonPath("$.items.length()").value(2))
+        .andExpect(jsonPath("$.items[0].authorNickname").value(nickname));
   }
 
   @Test

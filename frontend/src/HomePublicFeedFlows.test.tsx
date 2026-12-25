@@ -40,6 +40,7 @@ describe("Publication feed journeys", () => {
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ detail: "Unauthorized" }, 401));
+      if (path.includes("/popular")) return Promise.resolve(response({ items: [], page: { nextCursor: null, hasNext: false } }));
       if (path.includes("cursor=next-page")) {
         return Promise.resolve(
           response({
@@ -58,17 +59,16 @@ describe("Publication feed journeys", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(
-      <MemoryRouter initialEntries={["/?view=all"]}>
+      <MemoryRouter initialEntries={["/"]}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "전체글" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "첫 번째 전체 글" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "첫 번째 전체 글" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
-    expect(await screen.findByRole("heading", { name: "두 번째 전체 글" })).toBeInTheDocument();
-    expect(screen.getAllByRole("article")).toHaveLength(1);
-    expect(fetchMock).toHaveBeenLastCalledWith(
+    expect(await screen.findByRole("link", { name: "두 번째 전체 글" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "첫 번째 전체 글" })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/discovery?limit=20&cursor=next-page",
       expect.objectContaining({ credentials: "include" }),
     );
@@ -85,11 +85,11 @@ describe("Publication feed journeys", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<MemoryRouter initialEntries={["/?view=all&page=2"]}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/?page=2"]}><App /></MemoryRouter>);
 
-    expect(await screen.findByRole("heading", { name: "두 번째 페이지" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "첫 번째 페이지" })).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenLastCalledWith(
+    expect(await screen.findByRole("link", { name: "두 번째 페이지" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "첫 번째 페이지" })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/discovery?limit=20&cursor=page-two",
       expect.objectContaining({ credentials: "include" }),
     );

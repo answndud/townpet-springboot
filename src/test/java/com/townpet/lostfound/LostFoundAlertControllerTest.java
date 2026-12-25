@@ -68,6 +68,7 @@ class LostFoundAlertControllerTest {
         .perform(get("/api/v1/lost-found/alerts/{id}", id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.kind").value("LOST"))
+        .andExpect(jsonPath("$.reporterNickname").isNotEmpty())
         .andExpect(jsonPath("$.approximateLocation.longitude").value(126.9125));
 
     mockMvc

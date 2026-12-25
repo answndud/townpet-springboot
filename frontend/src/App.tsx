@@ -1,4 +1,4 @@
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { authApi } from "./api/client";
 import LoginPage from "./LoginPage";
@@ -7,10 +7,8 @@ import VerifyEmailPage from "./VerifyEmailPage";
 import LegalPage from "./LegalPage";
 import HomeFeedPage from "./HomeFeedPage";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
-import NavigationMenu from "./components/NavigationMenu";
-import AnimalBoardMenu from "./features/member/AnimalBoardMenu";
+import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { preloadRoute } from "./routePreload";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
 
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
@@ -38,10 +36,9 @@ const MarketplaceDetailPage = lazy(() => import("./features/marketplace/Marketpl
 const MarketplaceFormPage = lazy(() => import("./features/marketplace/MarketplacePages").then(({ MarketplaceFormPage }) => ({ default: MarketplaceFormPage })));
 const MarketplaceListPage = lazy(() => import("./features/marketplace/MarketplacePages").then(({ MarketplaceListPage }) => ({ default: MarketplaceListPage })));
 const LostFoundAlertFormPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundAlertFormPage }) => ({ default: LostFoundAlertFormPage })));
-const LostFoundDetailPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundDetailPage }) => ({ default: LostFoundDetailPage })));
+const LostFoundDetailPage = lazy(() => import("./features/lostfound/LostFoundDetailPage"));
 const LostFoundExactLocationPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundExactLocationPage }) => ({ default: LostFoundExactLocationPage })));
 const LostFoundListPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundListPage }) => ({ default: LostFoundListPage })));
-const LostFoundSightingFormPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundSightingFormPage }) => ({ default: LostFoundSightingFormPage })));
 const LocalCareDetailPage = lazy(() => import("./features/localcare/LocalCarePages").then(({ LocalCareDetailPage }) => ({ default: LocalCareDetailPage })));
 const LocalCareListPage = lazy(() => import("./features/localcare/LocalCarePages").then(({ LocalCareListPage }) => ({ default: LocalCareListPage })));
 const GatheringCreatePage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringCreatePage }) => ({ default: GatheringCreatePage })));
@@ -64,55 +61,41 @@ const CareListPage = lazy(() => import("./features/care/CarePages").then(({ Care
 const VolunteerPage = lazy(() => import("./VolunteerPage"));
 const HospitalReviewPage = lazy(() => import("./HospitalReviewPage"));
 
-const COMMON_BOARD_LINKS = [
-  ["전체 공통게시판", "/boards/all"],
-  ["입양", "/boards/adoption"],
-  ["분실·목격", "/boards/lost-found"],
-  ["동물병원 후기", "/boards/hospital-reviews"],
-  ["동네 모임", "/boards/gatherings"],
-  ["동네 거래", "/boards/marketplace"],
-  ["이웃 돌봄", "/boards/care"],
-  ["봉사 기회", "/boards/volunteer"],
-] as const;
-
-const COMMON_BOARD_CODES = new Set(COMMON_BOARD_LINKS.map(([, href]) => href.split("/").pop()));
+const COMMON_BOARD_CODES = new Set(["all", "adoption", "lost-found", "hospital-reviews", "gatherings", "marketplace", "care", "volunteer"]);
 
 const MEMBER_ACCOUNT_LINKS = [
   ["내 프로필", "/profile"],
   ["알림", "/notifications"],
 ] as const;
 
+function SearchIcon() {
+  return <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M13.5 13.5 18 18" stroke="currentColor" strokeWidth="1.8" /></svg>;
+}
+
 function Header() {
   const { status, member } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  const location = useLocation();
-  const [panel, setPanel] = useState<"browse" | "account" | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
-  const browseButton = useRef<HTMLButtonElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
-  const openedBy = useRef<HTMLButtonElement | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const authenticated = status === "authenticated" && member;
-  useEffect(() => {
-    let mobile = window.innerWidth <= 760;
-    const close = () => {
-      const next = window.innerWidth <= 760;
-      if (next !== mobile) { setPanel(null); mobile = next; }
-    };
-    window.addEventListener("resize", close);
-    return () => window.removeEventListener("resize", close);
-  }, []);
+  const query = location.pathname === "/" ? new URLSearchParams(location.search).get("q") ?? "" : "";
   // Close on navigation while rendering: an effect runs after the new page is on screen and would shut a menu opened in between.
   const locationKey = `${location.pathname}${location.search}`;
   const [panelLocation, setPanelLocation] = useState(locationKey);
-  if (panelLocation !== locationKey) { setPanelLocation(locationKey); setPanel(null); }
+  if (panelLocation !== locationKey) { setPanelLocation(locationKey); setAccountOpen(false); setSearchOpen(false); }
+  useEffect(() => { if (searchOpen) searchInput.current?.focus(); }, [searchOpen]);
   useEffect(() => {
-    if (!panel) return;
-    const container = header.current?.querySelector<HTMLElement>(panel === "browse" ? "#mobile-navigation" : "#account-navigation");
+    if (!accountOpen) return;
+    const container = header.current?.querySelector<HTMLElement>("#account-navigation");
     container?.querySelector<HTMLElement>("a,button")?.focus();
     function keydown(event: globalThis.KeyboardEvent) {
-      if (event.key === "Escape") { setPanel(null); openedBy.current?.focus(); }
+      if (event.key === "Escape") { setAccountOpen(false); accountButton.current?.focus(); }
       if (event.key === "Tab" && container) {
         const items = Array.from(container.querySelectorAll<HTMLElement>("a,button"));
         const first = items[0], last = items.at(-1);
@@ -120,39 +103,44 @@ function Header() {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }
     }
-    function outside(event: PointerEvent) { if (!header.current?.contains(event.target as Node)) setPanel(null); }
+    function outside(event: PointerEvent) { if (!header.current?.contains(event.target as Node)) setAccountOpen(false); }
     document.addEventListener("keydown", keydown);
     document.addEventListener("pointerdown", outside);
     return () => { document.removeEventListener("keydown", keydown); document.removeEventListener("pointerdown", outside); };
-  }, [panel]);
-  function toggle(next: "browse" | "account", button: HTMLButtonElement | null) { openedBy.current = button; setPanel(current => current === next ? null : next); }
+  }, [accountOpen]);
   return <header ref={header} className="site-header">
     <div className="header-inner">
       <Link className="brand" to="/" aria-label="TownPet 홈으로 이동">TownPet</Link>
-      <nav aria-label="주요 이동" className="desktop-nav">
-        <NavLink to="/">홈</NavLink><AnimalBoardMenu onIntent={preloadRoute} /><NavigationMenu label="공통게시판" links={COMMON_BOARD_LINKS} onIntent={preloadRoute} /><NavLink to="/guides">지역 가이드</NavLink>
-      </nav>
+      <form key={query} id="site-search" className={searchOpen ? "site-search open" : "site-search"} role="search" onSubmit={(event) => {
+        event.preventDefault();
+        const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+        navigate(value ? `/?q=${encodeURIComponent(value)}` : "/");
+      }}>
+        <input ref={searchInput} type="search" name="q" aria-label="글 검색" placeholder="제목, 내용 검색" maxLength={80} defaultValue={query} />
+        <button type="submit" aria-label="검색"><SearchIcon /></button>
+      </form>
       <div className="header-account">
-        {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={panel === "account"} aria-controls="account-navigation" onClick={() => toggle("account",accountButton.current)}>내 계정</button> : <Link className="account-login" to="/login" data-testid="header-login-link-home">로그인</Link>}
-        <button ref={browseButton} className="mobile-menu-toggle" type="button" aria-expanded={panel === "browse"} aria-controls="mobile-navigation" onClick={() => toggle("browse",browseButton.current)}>{panel === "browse" ? "닫기" : "메뉴"}<span aria-hidden="true">{panel === "browse" ? "×" : "☰"}</span></button>
+        <button className="search-toggle" type="button" aria-label={searchOpen ? "검색창 닫기" : "검색창 열기"} aria-expanded={searchOpen} aria-controls="site-search" onClick={() => setSearchOpen((current) => !current)}><SearchIcon /></button>
+        {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={accountOpen} aria-controls="account-navigation" onClick={() => setAccountOpen((current) => !current)}>내 계정</button> : <Link className="account-login" to="/login" data-testid="header-login-link-home">로그인</Link>}
+        {/* Until the role is known only the button's space is held, so the header does not shift. */}
+        {status === "loading"
+          ? <span className="button button-primary" aria-hidden="true" style={{ visibility: "hidden" }}>글쓰기</span>
+          : member?.role !== "MODERATOR" ? <Link className="button button-primary" to={member?.role === "MEMBER" ? "/posts/new" : "/guest/posts/new"}>글쓰기</Link> : null}
       </div>
     </div>
-    {panel === "account" && authenticated ? <nav id="account-navigation" className="account-navigation" aria-label="내 계정">
+    {accountOpen && authenticated ? <nav id="account-navigation" className="account-navigation" aria-label="내 계정">
       {MEMBER_ACCOUNT_LINKS.filter(([,href]) => member.role === "MEMBER" || href === "/profile").map(([label,href]) => <Link key={href} to={href}>{label}</Link>)}
       {member.role === "MEMBER" ? <><Link to="/my-posts">내 글</Link><Link to="/saved">저장한 글</Link></> : null}
       {member.role === "MODERATOR" ? <Link to="/admin">운영 콘솔</Link> : null}
       <button className="account-logout" type="button" disabled={loggingOut} onClick={async () => {
         setLoggingOut(true); setLogoutError(null);
-        try { await authApi.logout(); setPanel(null); navigate("/login"); }
+        try { await authApi.logout(); setAccountOpen(false); navigate("/login"); }
         catch { setLogoutError("로그아웃 실패"); }
         finally { setLoggingOut(false); }
       }}>{loggingOut ? "로그아웃 중…" : "로그아웃"}</button>
       {logoutError ? <p className="form-error" role="alert">{logoutError}</p> : null}
     </nav> : null}
-    {panel === "browse" ? <nav id="mobile-navigation" className="mobile-navigation" aria-label="모바일 주요 이동">
-      <div><strong>게시판</strong><Link to="/">홈</Link><Link to="/animals/all">동물 게시판</Link><Link to="/boards/all">전체 공통게시판</Link></div>
-      <div><strong>지역 생활</strong><Link to="/marketplace">동네 거래</Link><Link to="/lost-found">분실·목격</Link><Link to="/gatherings">동네 모임</Link><Link to="/care">이웃 돌봄</Link><Link to="/boards/adoption">입양</Link><Link to="/hospital-reviews">병원 후기</Link><Link to="/volunteer">봉사</Link><Link to="/guides">지역 가이드</Link></div>
-    </nav> : null}
+    <BoardNav />
   </header>;
 }
 
@@ -160,7 +148,7 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="header-inner">
-        <div className="footer-brand"><strong>TownPet</strong><span>반려동물 커뮤니티</span><small>합성 데이터 · 포트폴리오</small></div>
+        <p>포트폴리오용 가상 데이터입니다</p>
         <nav aria-label="서비스 안내">
           <Link to="/terms">이용약관</Link>
           <Link to="/privacy">개인정보처리방침</Link>
@@ -177,6 +165,12 @@ function AnimalBoardRouteAlias() {
   ) : (
     <AnimalCommunityPage />
   );
+}
+
+/** The sighting form is part of the alert page; this address stays for links and the login return path. */
+function SightingFormRedirect() {
+  const { alertId = "" } = useParams();
+  return <Navigate to={`/lost-found/${alertId}#report`} replace />;
 }
 
 function ModeratorRoute({ children }: { children: ReactNode }) {
@@ -440,7 +434,7 @@ function AppShell() {
         <Route path="/lost-found" element={<LostFoundListPage />} />
         <Route path="/lost-found/new" element={<MemberRoute><LostFoundAlertFormPage /></MemberRoute>} />
         <Route path="/lost/new" element={<MemberRoute><LostFoundAlertFormPage /></MemberRoute>} />
-        <Route path="/lost-found/:alertId/sightings/new" element={<MemberRoute><LostFoundSightingFormPage /></MemberRoute>} />
+        <Route path="/lost-found/:alertId/sightings/new" element={<MemberRoute><SightingFormRedirect /></MemberRoute>} />
         <Route path="/lost-found/sightings/:sightingId/exact" element={<MemberRoute><LostFoundExactLocationPage /></MemberRoute>} />
         <Route path="/lost-found/:alertId" element={<LostFoundDetailPage />} />
         <Route path="/posts/:publicationId/sightings" element={<MemberRoute><PostSightingsPage /></MemberRoute>} />
@@ -455,5 +449,5 @@ function AppShell() {
 }
 
 export default function App() {
-  return <AuthProvider><AppShell /></AuthProvider>;
+  return <AuthProvider><CurrentBoardProvider><AppShell /></CurrentBoardProvider></AuthProvider>;
 }

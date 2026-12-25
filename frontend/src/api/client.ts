@@ -61,6 +61,7 @@ export type LostFoundLocation = { latitude: number; longitude: number };
 export type LostFoundAlert = {
   id: string;
   reporterMemberId: string;
+  reporterNickname?: string | null;
   kind: LostFoundAlertKind;
   status: LostFoundAlertStatus;
   title: string;
@@ -89,6 +90,7 @@ export type Publication = {
   title: string;
   body: string;
   authorId: string | null;
+  authorNickname?: string | null;
   animalInterestCode?: string | null;
   animalCommunityCodes?: string[];
   lifecycle: "ACTIVE" | "DELETED";
@@ -104,6 +106,7 @@ export type FeedItem = {
   title: string;
   body: string;
   authorId: string | null;
+  authorNickname?: string | null;
   neighborhoodId: string | null;
   animalInterestCode?: string | null;
   animalCode?: string | null;
@@ -114,12 +117,15 @@ export type FeedItem = {
   version: number;
   href: string;
   recommendationCount?: number | null;
+  commentCount?: number | null;
+  viewCount?: number | null;
 };
 
 export type Comment = {
   id: string;
   publicationId: string;
   authorId: string | null;
+  authorNickname?: string | null;
   authorType: "MEMBER" | "GUEST";
   parentCommentId: string | null;
   body: string;
@@ -216,6 +222,9 @@ export function normalizeFeedPage(response: FeedPageResponse | null | undefined)
 
 export type PopularFeedItem = {
   id: string;
+  type: string;
+  animalInterestCode?: string | null;
+  commentCount?: number;
   title: string;
   body: string;
   createdAt: string;

@@ -14,6 +14,7 @@ public record PublicationView(
     UUID id,
     String type,
     @Nullable UUID authorId,
+    @Nullable String authorNickname,
     @Nullable String animalInterestCode,
     List<String> animalCommunityCodes,
     String title,

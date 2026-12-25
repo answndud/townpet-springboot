@@ -2,11 +2,13 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
+  communityApi,
   guestApi,
   publicationApi,
   trustApi,
   type Comment,
   type Bookmark,
+  type FeedPage,
   type Relationship,
   type Publication,
   type Reaction,
@@ -15,31 +17,39 @@ import {
 import { useAuth } from "../../auth/AuthContext";
 import { formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
+import BoardSidebar from "../../components/BoardSidebar";
+import { useCurrentBoard } from "../../components/BoardNav";
+import { PostRows, SectionHeading } from "../../components/PostRows";
+import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS } from "../community/boards";
 import { PublicationCommentThread } from "./components/PublicationCommentThread";
 
-const PUBLICATION_BOARD_META: Record<Publication["type"], { label: string; path: string }> = {
-  FREE_BOARD: { label: "자유게시판", path: "" },
-  QA_QUESTION: { label: "질문·답변", path: "questions" },
-  PET_SHOWCASE: { label: "반려동물 자랑", path: "showcase" },
-  PRODUCT_REVIEW: { label: "용품 후기", path: "product-reviews" },
+const BOARD_PATHS: Record<Publication["type"], string> = {
+  FREE_BOARD: "",
+  QA_QUESTION: "/questions",
+  PET_SHOWCASE: "/showcase",
+  PRODUCT_REVIEW: "/product-reviews",
 };
 
-function publicationBoardLink(publication: Publication) {
-  const board = PUBLICATION_BOARD_META[publication.type];
-  if (!publication.animalInterestCode) return "/?view=all";
-  const animalCode = publication.animalInterestCode.toLowerCase();
-  return board.path ? `/animals/${animalCode}/${board.path}` : `/animals/${animalCode}`;
+function publicationBoard(publication: Publication) {
+  const animal = publicationAnimal(publication);
+  const type = TYPE_LABELS[publication.type];
+  return animal
+    ? { label: `${animalLabel(animal)} ${type}`, path: `${animalBoardPath(animal)}${BOARD_PATHS[publication.type]}` }
+    : { label: type, path: `/?type=${publication.type}` };
 }
 
-function ActionIcon({ type }: { type: "like" | "bookmark" }) {
+/** The board the post came from, so that a reader can pick the next post without going back. */
+function SameBoardPosts({ publication }: { publication: Publication }) {
+  const animal = publicationAnimal(publication);
+  const { data } = useAbortableRequest<FeedPage>((signal) => communityApi.feed(animal?.toLowerCase() ?? "all", "all", { limit: 10, signal }), [animal, publication.id]);
+  if (!data?.items.length) return null;
+  const title = animal ? `${animalLabel(animal)} 게시판` : "동물 게시판";
   return (
-    <svg className="publication-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {type === "like" ? (
-        <path d="M20.8 8.7c0 5.5-8.8 10.2-8.8 10.2S3.2 14.2 3.2 8.7C3.2 6.2 5 4.5 7.3 4.5c1.8 0 3.2 1 4.1 2.4.9-1.4 2.3-2.4 4.1-2.4 2.3 0 5.3 1.7 5.3 4.2Z" />
-      ) : (
-        <path d="M6 3.5h12v17l-6-3.7-6 3.7v-17Z" />
-      )}
-    </svg>
+    <section>
+      <SectionHeading title={title} href={animal ? animalBoardPath(animal) : "/animals/all"} more="목록" />
+      <PostRows items={data.items} currentId={publication.id} label={`${title} 글 목록`} />
+    </section>
   );
 }
 
@@ -211,6 +221,9 @@ export default function PublicationDetailPage() {
       });
     return () => controller.abort();
   }, [publication?.authorId, viewerId, viewerRole]);
+
+  const animal = publication ? publicationAnimal(publication) : null;
+  useCurrentBoard(animal ? animalBoardPath(animal) : null);
 
   const memberViewer = viewerRole === "MEMBER";
   const moderatorViewer = viewerRole === "MODERATOR";
@@ -398,7 +411,7 @@ export default function PublicationDetailPage() {
     if (!publication || guestManagePassword.length < 8 || !window.confirm("비회원 게시글을 삭제할까요?")) return;
     try {
       await guestApi.deletePublication(publication.id, { password: guestManagePassword, version: publication.version });
-      navigate("/?view=all", { replace: true });
+      navigate("/", { replace: true });
     } catch (requestError) {
       setMutationError(guestMutationError(requestError, "비회원 게시글을 삭제하지 못했습니다."));
     }
@@ -452,85 +465,36 @@ export default function PublicationDetailPage() {
 
   if (error) {
     return (
-      <main className="page publication-page publication-state-page">
-        <section className="surface-card">
-          <p className="eyebrow">게시글 상세</p>
-          <h1>글을 열 수 없습니다</h1>
-          <p role="alert">{error}</p>
-          <Link className="button button-soft" to="/?view=all">게시판으로</Link>
-        </section>
+      <main className="page">
+        <h1>글을 열 수 없습니다</h1>
+        <p className="list-state" role="alert">{error}</p>
+        <Link className="button button-soft" to="/">전체 글 보기</Link>
       </main>
     );
   }
 
   if (!publication) {
     return (
-      <main className="page publication-page">
-        <section className="surface-card" role="status">게시글을 불러오는 중...</section>
-      </main>
+      <main className="page"><p className="list-state" role="status">게시글을 불러오는 중...</p></main>
     );
   }
 
+  const board = publicationBoard(publication);
   return (
-    <main className="page publication-page publication-detail-page">
-      <div className="publication-detail-nav">
-        <Link className="publication-text-link" to="/">홈으로</Link>
-        <div className="publication-detail-actions">
-          {memberViewer && viewerId === publication.authorId ? (
-            <>
-              <Link className="button button-soft" to={`/posts/${publication.id}/edit`}>수정</Link>
-              <button
-                className="button button-danger"
-                type="button"
-                disabled={deleting}
-                onClick={deletePublication}
-              >
-                {deleting ? "삭제 중..." : "삭제"}
-              </button>
-            </>
-          ) : null}
-          {guestView && !moderatorViewer ? <>
-            <button className="button button-soft" type="button" onClick={() => setGuestEditing((current) => !current)}>{guestEditing ? "수정 취소" : "비회원 수정"}</button>
-            <button className="button button-danger" type="button" onClick={() => void deleteGuestPublication()}>비회원 삭제</button>
-          </> : null}
-          {!moderatorViewer ? <Link className="button button-write" to="/posts/new"><span className="button-write-icon" aria-hidden="true">＋</span><span>글쓰기</span></Link> : null}
-          <button className="button button-soft" type="button" disabled={shareSubmitting} onClick={sharePublication}>
-            {shareSubmitting ? "공유 중..." : "공유"}
-          </button>
-          {memberViewer && viewerId !== publication.authorId ? <button className="button button-soft" type="button" onClick={() => setReportOpen((current) => !current)}>신고</button> : null}
-        </div>
-      </div>
-      {reportOpen ? (
-        <form className="surface-card publication-fields" onSubmit={(event) => { event.preventDefault(); void reportPublication(); }}>
-          <h2>게시글 신고</h2>
-          <label>사유<select value={reportReason} onChange={(event) => setReportReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
-          <label>상세 설명<textarea maxLength={1000} value={reportDetail} onChange={(event) => setReportDetail(event.target.value)} /></label>
-          <div className="profile-actions"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportOpen(false)}>취소</button></div>
-        </form>
-      ) : null}
-      {mutationError ? (
-        <p className="form-error publication-error" role="alert">{mutationError}</p>
-      ) : null}
-      <article className="surface-card publication-detail-card">
-        <div className="publication-detail-chips">
-          <Link className="publication-chip publication-chip-primary publication-chip-link" to={publicationBoardLink(publication)}>
-            {PUBLICATION_BOARD_META[publication.type].label}
-          </Link>
-        </div>
-        <header className="publication-detail-heading">
+    <main className="page board-layout">
+      <div className="board-main">
+      <article className="post">
+        <header className="post-header">
+          <Link className="post-board" to={board.path}>{board.label}</Link>
           <h1>{publication.title}</h1>
-          <div className="publication-author-row">
-            <span className="publication-avatar" aria-hidden="true">T</span>
-            <div>
-              {publication.authorId ? (
-                <Link to={`/members/${publication.authorId}`}><strong>TownPet 회원</strong></Link>
-              ) : (
-                <strong>비회원</strong>
-              )}
-              <p>{formatDateTimeLong(publication.createdAt)}</p>
-            </div>
-          </div>
-          {viewCount !== null ? <span className="publication-view-count">조회 {viewCount.toLocaleString("ko-KR")}</span> : null}
+          <p className="post-meta">
+            {publication.authorId
+              ? <Link to={`/members/${publication.authorId}`}><strong>{publication.authorNickname ?? "회원"}</strong></Link>
+              : <strong>비회원</strong>}
+            <time dateTime={publication.createdAt}>{formatDateTimeLong(publication.createdAt)}</time>
+            {viewCount !== null ? <span>조회 {viewCount.toLocaleString("ko-KR")}</span> : null}
+            <span>댓글 {comments.length}{commentsNextCursor ? "+" : ""}</span>
+          </p>
         </header>
         {guestEditing ? (
           <form className="publication-guest-edit" onSubmit={updateGuestPublication}>
@@ -539,76 +503,91 @@ export default function PublicationDetailPage() {
             <label>본문<textarea value={guestBody} onChange={(event) => setGuestBody(event.target.value)} /></label>
             <button className="button button-primary" type="submit" disabled={guestManagePassword.length < 8}>수정 저장</button>
           </form>
-        ) : <div className="publication-body">{publication.body}</div>}
-        <div className="publication-engagement-row">
-          <div className="publication-engagement-group" aria-label="게시글 반응">
-            {memberViewer ? (
-              <button
-                className={reaction.active ? "engagement-button engagement-button-like active" : "engagement-button engagement-button-like"}
-                type="button"
-                aria-label={reaction.active ? "좋아요 취소" : "좋아요"}
-                aria-pressed={reaction.active}
-                disabled={reactionLoading || reactionSubmitting}
-                onClick={setPublicationReaction}
-              >
-                <ActionIcon type="like" /> 좋아요 {reaction.count}
-              </button>
-            ) : moderatorViewer ? (
-              <span className="engagement-stat" aria-label="좋아요 수"><ActionIcon type="like" /> 좋아요 {reaction.count}</span>
-            ) : (
-              <Link className="engagement-button engagement-button-like" to={`/login?next=/posts/${publication.id}`}>
-                <ActionIcon type="like" /> 좋아요 {reaction.count}
-              </Link>
-            )}
-            {memberViewer ? (
-              <button
-                className={bookmark.active ? "engagement-button engagement-button-bookmark active" : "engagement-button engagement-button-bookmark"}
-                type="button"
-                aria-label={bookmark.active ? "저장 취소" : "저장"}
-                aria-pressed={bookmark.active}
-                disabled={bookmarkLoading || bookmarkSubmitting}
-                onClick={setPublicationBookmark}
-              >
-                <ActionIcon type="bookmark" /> 저장
-              </button>
-            ) : moderatorViewer ? (
-              <span className="engagement-note">저장은 회원 전용</span>
-            ) : (
-              <Link className="engagement-button engagement-button-bookmark" to={`/login?next=/posts/${publication.id}`}>
-                <ActionIcon type="bookmark" /> 저장
-              </Link>
-            )}
-          </div>
+        ) : <div className="post-body">{publication.body}</div>}
+        <div className="post-actions" role="group" aria-label="게시글 반응">
+          {memberViewer ? (
+            <button
+              className="button like-button"
+              type="button"
+              aria-label={reaction.active ? "추천 취소" : "추천"}
+              aria-pressed={reaction.active}
+              disabled={reactionLoading || reactionSubmitting}
+              onClick={setPublicationReaction}
+            >
+              추천 {reaction.count}
+            </button>
+          ) : moderatorViewer ? (
+            <span className="button like-button" aria-label="추천 수">추천 {reaction.count}</span>
+          ) : (
+            <Link className="button like-button" to={`/login?next=/posts/${publication.id}`}>추천 {reaction.count}</Link>
+          )}
+          {memberViewer ? (
+            <button
+              className="button button-soft"
+              type="button"
+              aria-label={bookmark.active ? "저장 취소" : "저장"}
+              aria-pressed={bookmark.active}
+              disabled={bookmarkLoading || bookmarkSubmitting}
+              onClick={setPublicationBookmark}
+            >
+              {bookmark.active ? "저장됨" : "저장"}
+            </button>
+          ) : moderatorViewer ? null : (
+            <Link className="button button-soft" to={`/login?next=/posts/${publication.id}`}>저장</Link>
+          )}
+          <button className="button button-soft" type="button" disabled={shareSubmitting} onClick={sharePublication}>
+            {shareSubmitting ? "공유 중..." : "공유"}
+          </button>
+        </div>
+        <div className="post-tools">
           {memberViewer && publication.authorId && viewerId !== publication.authorId ? (
-            <div className="publication-engagement-group publication-relationship-actions" aria-label="작성자 관계">
+            <>
               <button
-                className={relationship.following ? "engagement-button active" : "engagement-button"}
                 type="button"
                 aria-label={relationship.following ? "팔로우 취소" : "팔로우"}
                 aria-pressed={relationship.following}
                 disabled={relationshipSubmitting}
                 onClick={() => setPublicationRelationship("following")}
               >
-                {relationship.following ? "팔로잉" : "팔로우"}
+                {relationship.following ? "팔로잉" : "글쓴이 팔로우"}
               </button>
               <button
-                className={relationship.blocking ? "engagement-button engagement-button-danger active" : "engagement-button engagement-button-danger"}
                 type="button"
                 aria-label={relationship.blocking ? "차단 해제" : "차단"}
                 aria-pressed={relationship.blocking}
                 disabled={relationshipSubmitting}
                 onClick={() => setPublicationRelationship("blocking")}
               >
-                {relationship.blocking ? "차단 해제" : "차단"}
+                {relationship.blocking ? "차단 해제" : "글쓴이 차단"}
               </button>
-            </div>
+            </>
+          ) : null}
+          {memberViewer && viewerId !== publication.authorId ? <button type="button" aria-expanded={reportOpen} onClick={() => setReportOpen((current) => !current)}>신고</button> : null}
+          {memberViewer && viewerId === publication.authorId ? (
+            <>
+              <Link to={`/posts/${publication.id}/edit`}>수정</Link>
+              <button className="danger" type="button" disabled={deleting} onClick={deletePublication}>{deleting ? "삭제 중..." : "삭제"}</button>
+            </>
+          ) : null}
+          {guestView && !moderatorViewer ? (
+            <>
+              <button type="button" onClick={() => setGuestEditing((current) => !current)}>{guestEditing ? "수정 취소" : "비회원 수정"}</button>
+              <button className="danger" type="button" onClick={() => void deleteGuestPublication()}>비회원 삭제</button>
+            </>
           ) : null}
         </div>
+        {mutationError ? <p className="action-notice" role="alert">{mutationError}</p> : null}
+        {reportOpen ? (
+          <form className="form-box publication-fields" onSubmit={(event) => { event.preventDefault(); void reportPublication(); }}>
+            <h2>게시글 신고</h2>
+            <label>사유<select value={reportReason} onChange={(event) => setReportReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
+            <label>상세 설명<textarea maxLength={1000} value={reportDetail} onChange={(event) => setReportDetail(event.target.value)} /></label>
+            <div className="profile-actions"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={() => setReportOpen(false)}>취소</button></div>
+          </form>
+        ) : null}
       </article>
-      <section className="surface-card publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={commentsLoading}>
-        <div className="publication-comments-heading">
-          <h2 id="comments-heading">댓글 <span className="publication-comment-count">{comments.length}</span></h2>
-        </div>
+      <section className="publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={commentsLoading}>
+        <SectionHeading id="comments-heading" title={<>댓글 <span className="comment-count">{comments.length}{commentsNextCursor ? "+" : ""}</span></>} />
         {commentError ? <p className="form-error publication-error" role="alert">{commentError}</p> : null}
         {reportingComment ? <form className="surface-card publication-fields" onSubmit={reportComment}>
           <h3>댓글 신고</h3>
@@ -655,7 +634,7 @@ export default function PublicationDetailPage() {
           </div>
         ) : null}
         {!replyingTo && (memberViewer || guestViewer) ? (
-          <form className="publication-comment-form" aria-label="댓글 작성" onSubmit={createComment} noValidate>
+          <form className="publication-comment-form form-box" aria-label="댓글 작성" onSubmit={createComment} noValidate>
             {guestViewer ? <>
               <label>댓글 관리 비밀번호 입력<input type="password" minLength={8} value={guestPassword} onChange={(event) => setGuestPassword(event.target.value)} autoComplete="current-password" /></label>
             </> : null}
@@ -679,6 +658,9 @@ export default function PublicationDetailPage() {
           <Link className="publication-login-prompt" to={`/login?next=/posts/${publication.id}#comments`}>로그인</Link>
         ) : null}
       </section>
+      <SameBoardPosts publication={publication} />
+      </div>
+      <BoardSidebar />
     </main>
   );
 }

@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertStatus, type LostFoundSighting } from "../../api/client";
+import { useAuth } from "../../auth/AuthContext";
+import BoardSidebar from "../../components/BoardSidebar";
+import { SectionHeading } from "../../components/PostRows";
+import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { formatDateTimeLong } from "../../utils/date";
+import { setDynamicSeo } from "../../utils/seo";
+import LostFoundRows, { AlertState } from "./LostFoundRows";
+import SightingForm from "./SightingForm";
+import { approximateArea } from "./regions";
+
+const STATUS_CHANGES = {
+  ACTIVE: { status: "ACTIVE", reopenReason: "추가 목격 제보" },
+  RESOLVED: { status: "RESOLVED", resolutionOutcome: "보호자에게 인계됨" },
+  CLOSED: { status: "CLOSED", closeReason: "제보 종료" },
+} as const;
+
+type Detail = { alert: LostFoundAlert; sightings: LostFoundSighting[] };
+
+export default function LostFoundDetailPage() {
+  const { alertId = "" } = useParams();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  const { status: authStatus, member } = useAuth();
+  const { data, error: requestError, loading, retry } = useAbortableRequest<Detail>((signal) =>
+    Promise.all([lostFoundApi.detail(alertId, signal), lostFoundApi.sightings(alertId, 50, signal)])
+      .then(([alert, sightings]) => ({ alert, sightings })), [alertId]);
+  const { data: others } = useAbortableRequest<LostFoundAlert[]>((signal) => lostFoundApi.list({ limit: 6, signal }), [alertId]);
+  const [added, setAdded] = useState<LostFoundSighting[]>([]);
+  const [changing, setChanging] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const report = useRef<HTMLElement>(null);
+  const alert = data?.alert ?? null;
+  const loadError = !requestError ? null
+    : requestError instanceof ApiError && requestError.status === 404 ? "글을 찾을 수 없습니다." : "글을 불러오지 못했습니다.";
+
+  useEffect(() => { setAdded([]); setNotice(null); setActionError(null); }, [alertId]);
+  useEffect(() => {
+    if (alert) setDynamicSeo({ title: alert.title, description: alert.description, canonicalPath: `/lost-found/${alert.id}` });
+    else if (loadError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: loadError, canonicalPath: `/lost-found/${alertId}`, indexable: false });
+  }, [alert, alertId, loadError]);
+  // The form exists only after the alert is loaded, so the browser cannot follow the address by itself.
+  useEffect(() => { if (alert && hash === "#report") report.current?.scrollIntoView?.(); }, [alert, hash]);
+
+  async function changeStatus(status: LostFoundAlertStatus) {
+    if (!alert || changing) return;
+    setChanging(true);
+    setActionError(null);
+    try {
+      await lostFoundApi.changeStatus(alert.id, STATUS_CHANGES[status]);
+      retry();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) { navigate(`/login?next=/lost-found/${alert.id}`); return; }
+      setActionError("상태를 변경하지 못했습니다.");
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/lost-found/${alertId}`);
+      setNotice("링크를 복사했습니다.");
+    } catch {
+      setNotice("링크를 복사하지 못했습니다. 주소창의 주소를 복사해 주세요.");
+    }
+  }
+
+  if (loading) return <main className="page"><p className="list-state" role="status">글을 불러오는 중...</p></main>;
+  if (!alert) return <main className="page"><h1>{loadError ?? "글을 찾을 수 없습니다."}</h1><p className="list-state"><Link className="button button-soft" to="/lost-found">찾습니다 목록</Link></p></main>;
+
+  const owner = member?.role === "MEMBER" && member.id === alert.reporterMemberId;
+  const active = alert.status === "ACTIVE";
+  const known = new Set(data?.sightings.map((item) => item.id));
+  const sightings = [...added.filter((item) => !known.has(item.id)), ...(data?.sightings ?? [])];
+  const otherAlerts = (Array.isArray(others) ? others : []).filter((item) => item.id !== alert.id).slice(0, 5);
+
+  return (
+    <main className="page board-layout">
+      <div className="board-main">
+        <article className="post">
+          <header className="post-header">
+            <Link className="post-board" to="/lost-found">찾습니다</Link>
+            <h1>{alert.title}</h1>
+            <p className="post-meta"><strong>{alert.reporterNickname ?? "회원"}</strong><time dateTime={alert.createdAt}>{formatDateTimeLong(alert.createdAt)}</time><span>제보 {sightings.length}</span></p>
+          </header>
+          <dl className="fact-list">
+            <div><dt>상태</dt><dd><AlertState alert={alert} /></dd></div>
+            <div><dt>{alert.kind === "LOST" ? "마지막 장소" : "발견 장소"}</dt><dd>{approximateArea(alert.approximateLocation)}</dd></div>
+            <div><dt>{alert.kind === "LOST" ? "마지막 시각" : "발견 시각"}</dt><dd>{formatDateTimeLong(alert.lastSeenAt)}</dd></div>
+          </dl>
+          <div className="post-body">{alert.description}</div>
+          <div className="post-actions post-actions-start">
+            {active && member?.role !== "MODERATOR" ? <a className="button button-primary" href="#report" onClick={(event) => { event.preventDefault(); report.current?.scrollIntoView?.(); }}>목격 제보하기</a> : null}
+            <button className="button button-soft" type="button" onClick={() => void copyLink()}>링크 복사</button>
+            {owner && active ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("RESOLVED")}>찾았어요</button> : null}
+            {owner && alert.status === "RESOLVED" ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("ACTIVE")}>다시 찾기</button> : null}
+            {owner && alert.status !== "CLOSED" ? <button className="button button-danger" type="button" disabled={changing} onClick={() => void changeStatus("CLOSED")}>글 종료</button> : null}
+          </div>
+          {notice ? <p className="action-notice" role="status">{notice}</p> : null}
+          {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+        </article>
+
+        <section>
+          <SectionHeading title={`목격 제보 ${sightings.length}`} />
+          {sightings.length ? (
+            <ul className="sighting-list">
+              {sightings.map((sighting) => (
+                <li key={sighting.id}>
+                  <p className="comment-meta"><strong>{approximateArea(sighting.approximateLocation)}</strong><time dateTime={sighting.seenAt}>{formatDateTimeLong(sighting.seenAt)}</time>{owner ? <Link to={`/lost-found/sightings/${sighting.id}/exact`}>정확 위치 보기</Link> : null}</p>
+                  <p>{sighting.description}</p>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="list-state">아직 제보가 없습니다.</p>}
+        </section>
+
+        {active && member?.role !== "MODERATOR" ? (
+          <section className="form-box" id="report" ref={report}>
+            <h2>목격 제보하기</h2>
+            {member ? <SightingForm key={alert.id} alert={alert} onSubmitted={(sighting) => { setAdded((current) => [sighting, ...current]); setNotice("제보를 등록했습니다."); }} />
+              : authStatus === "loading" ? null
+                : <div className="form-submit"><p>로그인하면 동네를 골라 바로 제보할 수 있어요.</p><Link className="button button-primary" to={`/login?next=/lost-found/${alert.id}/sightings/new`}>로그인하고 제보하기</Link></div>}
+          </section>
+        ) : null}
+
+        {otherAlerts.length ? <section><SectionHeading title="다른 찾습니다 글" href="/lost-found" more="목록" /><LostFoundRows alerts={otherAlerts} /></section> : null}
+      </div>
+      <BoardSidebar />
+    </main>
+  );
+}
