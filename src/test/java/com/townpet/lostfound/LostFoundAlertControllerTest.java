@@ -53,10 +53,10 @@ class LostFoundAlertControllerTest {
                         "{\"kind\":\"LOST\",\"title\":\"Mango missing\","
                             + "\"description\":\"Blue collar near the park\","
                             + "\"lastSeenAt\":\"2026-08-11T09:00:00Z\","
-                            + "\"latitude\":37.55,\"longitude\":126.91}"))
+                            + "\"latitude\":37.5513,\"longitude\":126.9121}"))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("ACTIVE"))
-            .andExpect(jsonPath("$.approximateLocation.latitude").value(37.55))
+            .andExpect(jsonPath("$.approximateLocation.latitude").value(37.5525))
             .andReturn();
     String id =
         new com.fasterxml.jackson.databind.ObjectMapper()
@@ -68,7 +68,7 @@ class LostFoundAlertControllerTest {
         .perform(get("/api/v1/lost-found/alerts/{id}", id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.kind").value("LOST"))
-        .andExpect(jsonPath("$.approximateLocation.longitude").value(126.91));
+        .andExpect(jsonPath("$.approximateLocation.longitude").value(126.9125));
 
     mockMvc
         .perform(get("/api/v1/lost-found/alerts").param("kind", "LOST").param("limit", "1"))

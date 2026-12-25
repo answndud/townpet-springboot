@@ -55,7 +55,8 @@ class LostFoundSightingControllerTest {
                             + "\"exactLatitude\":37.5512,\"exactLongitude\":126.9123}"))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.alertId").value(alertId))
-            .andExpect(jsonPath("$.approximateLocation.latitude").value(37.551))
+            .andExpect(jsonPath("$.approximateLocation.latitude").value(37.55))
+            .andExpect(jsonPath("$.approximateLocation.longitude").value(126.9125))
             .andReturn();
 
     String sightingId =
@@ -81,7 +82,7 @@ class LostFoundSightingControllerTest {
         .perform(get("/api/v1/lost-found/alerts/{alertId}/sightings", alertId).param("limit", "5"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].id").value(sightingId))
-        .andExpect(jsonPath("$[0].approximateLocation.latitude").value(37.551));
+        .andExpect(jsonPath("$[0].approximateLocation.latitude").value(37.55));
     mockMvc
         .perform(
             patch("/api/v1/lost-found/alerts/{alertId}/status", alertId)
