@@ -14,6 +14,7 @@ import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.SessionFactory;
@@ -65,6 +66,39 @@ class PublicMemberActivityControllerTest {
     jdbc.update("DELETE FROM publication");
     setVisibility(true);
     viewer = login();
+  }
+
+  @Test
+  void aBlockInEitherDirectionHidesTheMembersPages() throws Exception {
+    List<String> pages =
+        List.of(
+            "/api/v1/members/" + AUTHOR_ID + "/publications",
+            "/api/v1/members/" + AUTHOR_ID + "/comments",
+            "/api/v1/members/" + AUTHOR_ID + "/reactions",
+            "/api/users/" + AUTHOR_ID + "/profile-summary");
+    for (String page : pages) {
+      mockMvc.perform(get(page).cookie(viewer)).andExpect(status().isOk());
+    }
+
+    UUID block = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at)"
+            + " VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+        block,
+        AUTHOR_ID,
+        MEMBER_ID);
+    for (String page : pages) {
+      mockMvc.perform(get(page).cookie(viewer)).andExpect(status().isNotFound());
+    }
+    mockMvc.perform(get(pages.getLast())).andExpect(status().isOk());
+
+    jdbc.update(
+        "UPDATE relationship_block SET blocker_member_id = blocked_member_id,"
+            + " blocked_member_id = blocker_member_id WHERE id = ?",
+        block);
+    for (String page : pages) {
+      mockMvc.perform(get(page).cookie(viewer)).andExpect(status().isNotFound());
+    }
   }
 
   @Test

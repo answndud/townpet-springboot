@@ -1,7 +1,9 @@
 package com.townpet.engagement;
 
+import com.townpet.common.CurrentMember;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.PublicationAccess;
+import com.townpet.relationship.api.BlockDirectory;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -20,21 +22,25 @@ class PublicMemberActivityController {
   private final ReactionRepository reactions;
   private final MemberDirectory members;
   private final PublicationAccess publications;
+  private final BlockDirectory blocks;
 
   PublicMemberActivityController(
       CommentRepository comments,
       ReactionRepository reactions,
       MemberDirectory members,
-      PublicationAccess publications) {
+      PublicationAccess publications,
+      BlockDirectory blocks) {
     this.comments = comments;
     this.reactions = reactions;
     this.members = members;
     this.publications = publications;
+    this.blocks = blocks;
   }
 
   @GetMapping("/comments")
-  List<CommentResponse> comments(@PathVariable UUID memberId) {
-    requireMember(memberId);
+  List<CommentResponse> comments(
+      @CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
+    requireVisibleMember(currentMemberId, memberId);
     if (!members.isPublicComments(memberId)) return List.of();
     List<CommentEntity> recent =
         comments.findTop100ByAuthorMemberIdAndLifecycleOrderByCreatedAtDescIdDesc(
@@ -54,8 +60,9 @@ class PublicMemberActivityController {
   }
 
   @GetMapping("/reactions")
-  List<ReactionResponse> reactions(@PathVariable UUID memberId) {
-    requireMember(memberId);
+  List<ReactionResponse> reactions(
+      @CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
+    requireVisibleMember(currentMemberId, memberId);
     if (!members.isPublicReactions(memberId)) return List.of();
     List<ReactionEntity> recent =
         reactions.findTop100ByAuthorMemberIdOrderByCreatedAtDescIdDesc(memberId);
@@ -72,8 +79,8 @@ class PublicMemberActivityController {
         .toList();
   }
 
-  private void requireMember(UUID memberId) {
-    if (!members.exists(memberId)) {
+  private void requireVisibleMember(UUID viewerId, UUID memberId) {
+    if (!members.exists(memberId) || blocks.isBlockedEitherWay(viewerId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
   }

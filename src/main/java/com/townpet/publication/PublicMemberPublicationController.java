@@ -1,6 +1,8 @@
 package com.townpet.publication;
 
+import com.townpet.common.CurrentMember;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.relationship.api.BlockDirectory;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -20,15 +22,18 @@ class PublicMemberPublicationController {
 
   private final PublicationRepository publications;
   private final MemberDirectory members;
+  private final BlockDirectory blocks;
 
-  PublicMemberPublicationController(PublicationRepository publications, MemberDirectory members) {
+  PublicMemberPublicationController(
+      PublicationRepository publications, MemberDirectory members, BlockDirectory blocks) {
     this.publications = publications;
     this.members = members;
+    this.blocks = blocks;
   }
 
   @GetMapping
-  List<Response> list(@PathVariable UUID memberId) {
-    if (!members.exists(memberId)) {
+  List<Response> list(@CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
+    if (!members.exists(memberId) || blocks.isBlockedEitherWay(currentMemberId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     if (!members.isPublicPosts(memberId)) return List.of();
