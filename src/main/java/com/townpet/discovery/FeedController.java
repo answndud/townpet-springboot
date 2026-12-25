@@ -21,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Validated
 @RestController
-@RequestMapping({"/api/v1/discovery", "/api/lounges/breeds/{breedCode}/posts"})
+@RequestMapping("/api/v1/discovery")
 class FeedController {
   private final CommunityFeed feed;
 
@@ -51,8 +51,8 @@ class FeedController {
       @RequestParam(defaultValue = "ALL") @Size(max = 10) String searchField,
       @RequestParam(required = false) @Size(max = 512) @Nullable String animals,
       @RequestParam(required = false) @Size(max = 40) @Nullable String type,
-      @RequestParam(required = false) LocalDate from,
-      @RequestParam(required = false) LocalDate to) {
+      @RequestParam(required = false) @Nullable LocalDate from,
+      @RequestParam(required = false) @Nullable LocalDate to) {
     return listFeed(currentMemberId, cursor, limit, query, searchField, animals, type, from, to);
   }
 

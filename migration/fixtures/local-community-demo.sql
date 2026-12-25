@@ -16,25 +16,25 @@ DELETE FROM engagement_comment
 WHERE publication_id IN (
   SELECT id FROM publication
   WHERE id >= '00000000-0000-4000-8000-200000000001'::uuid
-    AND id <= '00000000-0000-4000-8000-200000000048'::uuid
+    AND id <= '00000000-0000-4000-8000-200000000057'::uuid
 );
 DELETE FROM engagement_reaction
 WHERE publication_id IN (
   SELECT id FROM publication
   WHERE id >= '00000000-0000-4000-8000-200000000001'::uuid
-    AND id <= '00000000-0000-4000-8000-200000000048'::uuid
+    AND id <= '00000000-0000-4000-8000-200000000057'::uuid
 );
 DELETE FROM engagement_bookmark
 WHERE publication_id IN (
   SELECT id FROM publication
   WHERE id >= '00000000-0000-4000-8000-200000000001'::uuid
-    AND id <= '00000000-0000-4000-8000-200000000048'::uuid
+    AND id <= '00000000-0000-4000-8000-200000000057'::uuid
 );
 DELETE FROM publication_metric
 WHERE publication_id IN (
   SELECT id FROM publication
   WHERE id >= '00000000-0000-4000-8000-200000000001'::uuid
-    AND id <= '00000000-0000-4000-8000-200000000048'::uuid
+    AND id <= '00000000-0000-4000-8000-200000000057'::uuid
 );
 -- Local-only voter accounts provide enough distinct authors to exercise the
 -- LIKE uniqueness constraint at the 10/20 recommendation thresholds.
@@ -43,10 +43,10 @@ WHERE email LIKE 'demo-voter-%@townpet.local';
 DELETE FROM content_animal_community
 WHERE content_kind = 'PUBLICATION'
   AND content_id >= '00000000-0000-4000-8000-200000000001'::uuid
-  AND content_id <= '00000000-0000-4000-8000-200000000048'::uuid;
+  AND content_id <= '00000000-0000-4000-8000-200000000057'::uuid;
 DELETE FROM publication
 WHERE id >= '00000000-0000-4000-8000-200000000001'::uuid
-  AND id <= '00000000-0000-4000-8000-200000000048'::uuid;
+  AND id <= '00000000-0000-4000-8000-200000000057'::uuid;
 
 INSERT INTO member_account (id, email, nickname)
 SELECT
@@ -146,6 +146,31 @@ BEGIN
   END LOOP;
 END
 $$;
+
+-- A breed lounge lists the posts whose title or body contains the catalog breed
+-- name exactly, so each breed needs a few posts that spell it out.
+WITH breed_post (id, author_member_id, type, animal_code, title, body, created_at) AS (
+  VALUES
+    ('00000000-0000-4000-8000-200000000049'::UUID, '00000000-0000-4000-8000-000000000201'::UUID, 'FREE_BOARD', 'DOG', '골든 리트리버와 아침 산책 시간을 바꿔 봤어요', '골든 리트리버와 매일 저녁에 걷다가 사람이 적은 아침으로 옮겼습니다. 다른 강아지를 만나는 횟수가 줄어서 훨씬 차분하게 걷네요. 산책 시간을 바꿔 보신 분들은 적응하는 데 얼마나 걸리셨나요?', TIMESTAMPTZ '2026-08-11 18:10:00+09:00'),
+    ('00000000-0000-4000-8000-200000000050'::UUID, '00000000-0000-4000-8000-000000000202'::UUID, 'QA_QUESTION', 'DOG', '골든 리트리버 털갈이 때 빗질은 얼마나 자주 하세요?', '요즘 골든 리트리버 털이 부쩍 많이 빠집니다. 이틀에 한 번 빗기고 있는데도 바닥에 털이 쌓이네요. 빗 종류와 빗질 간격을 어떻게 정하셨는지 궁금합니다.', TIMESTAMPTZ '2026-08-11 18:20:00+09:00'),
+    ('00000000-0000-4000-8000-200000000051'::UUID, '00000000-0000-4000-8000-000000000203'::UUID, 'PRODUCT_REVIEW', 'DOG', '대형견용 물그릇 두 달 사용 후기', '골든 리트리버가 물을 마실 때마다 바닥이 젖어서 턱이 높은 그릇으로 바꿨습니다. 물이 튀는 양은 줄었지만 무거워서 씻기는 조금 번거롭습니다.', TIMESTAMPTZ '2026-08-11 18:30:00+09:00'),
+    ('00000000-0000-4000-8000-200000000052'::UUID, '00000000-0000-4000-8000-000000000202'::UUID, 'FREE_BOARD', 'DOG', '말티즈 첫 미용 다녀온 이야기', '말티즈가 낯선 곳을 무서워해서 미용 전에 가게 앞까지만 두 번 다녀왔습니다. 덕분에 당일에는 크게 떨지 않았어요. 첫 미용을 앞두고 있다면 미리 들러 보는 것도 좋겠습니다.', TIMESTAMPTZ '2026-08-11 18:40:00+09:00'),
+    ('00000000-0000-4000-8000-200000000053'::UUID, '00000000-0000-4000-8000-000000000203'::UUID, 'QA_QUESTION', 'DOG', '말티즈와 실내에서 할 만한 놀이가 있을까요?', '비가 오는 날이 이어지니 말티즈가 심심해합니다. 간식 숨기기는 금방 끝나 버리네요. 좁은 집에서도 할 수 있는 놀이를 추천해 주세요.', TIMESTAMPTZ '2026-08-11 18:50:00+09:00'),
+    ('00000000-0000-4000-8000-200000000054'::UUID, '00000000-0000-4000-8000-000000000201'::UUID, 'PET_SHOWCASE', 'DOG', '창가 자리를 차지한 우리 집 말티즈', '햇볕이 드는 시간이 되면 말티즈가 먼저 방석을 끌고 창가로 갑니다. 오후마다 같은 자리에서 낮잠을 자는 모습이 귀여워 기록으로 남깁니다.', TIMESTAMPTZ '2026-08-11 19:00:00+09:00'),
+    ('00000000-0000-4000-8000-200000000055'::UUID, '00000000-0000-4000-8000-000000000203'::UUID, 'FREE_BOARD', 'CAT', '코리안 숏헤어 두 마리가 친해지기까지', '코리안 숏헤어 둘째가 온 뒤 한 달 동안 방을 나누어 지냈습니다. 서로의 담요를 바꿔 주면서 냄새에 익숙해지게 했더니 이제는 같은 방에서 잡니다.', TIMESTAMPTZ '2026-08-11 19:10:00+09:00'),
+    ('00000000-0000-4000-8000-200000000056'::UUID, '00000000-0000-4000-8000-000000000201'::UUID, 'QA_QUESTION', 'CAT', '코리안 숏헤어가 물을 잘 안 마셔요', '코리안 숏헤어와 함께 지내는데 물그릇에 관심이 없습니다. 그릇을 여러 곳에 두거나 습식 사료를 섞어 보신 분들의 경험을 듣고 싶습니다.', TIMESTAMPTZ '2026-08-11 19:20:00+09:00'),
+    ('00000000-0000-4000-8000-200000000057'::UUID, '00000000-0000-4000-8000-000000000202'::UUID, 'PET_SHOWCASE', 'CAT', '캣타워 꼭대기를 좋아하는 코리안 숏헤어', '새 캣타워를 조립하자마자 코리안 숏헤어가 맨 위 칸에 올라갔습니다. 집 전체가 보이는 자리라 그런지 하루 대부분을 그곳에서 보냅니다.', TIMESTAMPTZ '2026-08-11 19:30:00+09:00')
+), inserted AS (
+  INSERT INTO publication (
+    id, author_member_id, type, animal_interest_code,
+    title, body, lifecycle, created_at, updated_at, version
+  )
+  SELECT id, author_member_id, type, animal_code, title, body, 'ACTIVE', created_at, created_at, 0
+  FROM breed_post
+)
+INSERT INTO content_animal_community (content_kind, content_id, animal_code)
+SELECT 'PUBLICATION', id, animal_code FROM breed_post
+ON CONFLICT DO NOTHING;
 
 -- Seed visible popular/HOT examples for the local feed. All 48 animal posts
 -- receive 48 down to 1 LIKEs, so both thresholds have enough rows to exercise
