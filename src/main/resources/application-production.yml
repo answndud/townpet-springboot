@@ -1,5 +1,7 @@
 server:
-  forward-headers-strategy: framework
+  # Not "framework": Spring's filter takes the leftmost X-Forwarded-For value, which a client can
+  # supply. Tomcat walks the list from the right, past private-network proxies.
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:
