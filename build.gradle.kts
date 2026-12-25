@@ -149,9 +149,14 @@ tasks.named<Test>("integrationTest") {
         val sources = file("src/test/java")
         val marks = listOf("@Tag(\"integration\")", "@PostgresSpringTest")
         val classes = sources.walk()
-            .filter { it.extension == "java" && marks.any(it.readText()::contains) }
-            .map { it.relativeTo(sources).path.removeSuffix(".java").replace(File.separatorChar, '.') }
-            .sorted()
+            .filter { it.extension == "java" && !it.path.contains("/support/") }
+            .map { it to it.readText() }
+            .filter { (_, text) -> marks.any { it in text } }
+            // Classes that start their own server come first, so that they land in different shards.
+            .sortedWith(compareBy({ "@SpringBootTest" !in it.second }, { it.first.path }))
+            .map { (source) ->
+                source.relativeTo(sources).path.removeSuffix(".java").replace(File.separatorChar, '.')
+            }
             .toList()
         filter {
             classes.filterIndexed { position, _ -> position % count != index - 1 }
