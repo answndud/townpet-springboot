@@ -21,6 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RequestTraceFilter extends OncePerRequestFilter {
   static final String HEADER = "X-Trace-Id";
   private static final String MDC_KEY = "traceId";
+  private static final String HEALTH_PATH = "/actuator/health";
   private static final Logger log = LoggerFactory.getLogger(RequestTraceFilter.class);
   private final String buildVersion;
 
@@ -37,20 +38,32 @@ public class RequestTraceFilter extends OncePerRequestFilter {
     response.setHeader(HEADER, traceId);
     MDC.put(MDC_KEY, traceId);
     long startedAt = System.nanoTime();
+    boolean completed = false;
     try {
       filterChain.doFilter(request, response);
+      completed = true;
     } finally {
-      log.info(
-          "event=http_request method={} path={} query_present={} status={} duration_ms={} build_version={} trace_id={}",
-          request.getMethod(),
-          request.getRequestURI(),
-          request.getQueryString() != null,
-          response.getStatus(),
-          (System.nanoTime() - startedAt) / 1_000_000,
-          buildVersion,
-          traceId);
+      // An escaping exception can leave the status at 200, so only a normal return may be skipped.
+      if (!completed || !isHealthyProbe(request, response)) {
+        log.info(
+            "event=http_request method={} path={} query_present={} status={} duration_ms={} build_version={} trace_id={}",
+            request.getMethod(),
+            request.getRequestURI(),
+            request.getQueryString() != null,
+            response.getStatus(),
+            (System.nanoTime() - startedAt) / 1_000_000,
+            buildVersion,
+            traceId);
+      }
       MDC.remove(MDC_KEY);
     }
+  }
+
+  private static boolean isHealthyProbe(
+      HttpServletRequest request, HttpServletResponse response) {
+    String path = request.getRequestURI();
+    return response.getStatus() == HttpServletResponse.SC_OK
+        && (HEALTH_PATH.equals(path) || path.startsWith(HEALTH_PATH + "/"));
   }
 
   private static String traceId(String supplied) {
