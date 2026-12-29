@@ -115,7 +115,7 @@ flowchart TB
 
 Redis, Kafka, Elasticsearch, Kubernetes는 쓰지 않았습니다. 세션, 요청 제한, 이벤트 재시도까지 지금 규모에서는 PostgreSQL 하나로 충분하고, 서버를 하나 더 두면 혼자 운영할 때 고장 날 곳이 늘어납니다.
 
-기존 서비스의 화면 49개와 API 55개는 [기준표](src/test/resources/parity/matrix.yaml)로 만들어 하나씩 옮겼고, 옮기지 않은 것은 이유를 적었습니다. API 형식은 [OpenAPI 문서](api/openapi/townpet-v1.yaml)에 있으며, 문서의 경로가 실제 서버에 있는지 테스트가 확인합니다.
+기존 서비스의 화면 47개와 API 55개는 [기준표](src/test/resources/parity/matrix.yaml)로 만들어 하나씩 옮겼고, 옮기지 않은 것은 이유를 적었습니다. API 형식은 [OpenAPI 문서](api/openapi/townpet-v1.yaml)에 있으며, 문서의 경로가 실제 서버에 있는지 테스트가 확인합니다.
 
 ## 배포와 복구
 
