@@ -5,7 +5,7 @@ import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.0"
+    id("org.springframework.boot") version "4.1.4"
     id("io.spring.dependency-management") version "1.1.7"
     id("net.ltgt.errorprone") version "4.1.0"
 }
@@ -26,15 +26,13 @@ configurations {
   }
 }
 
-// Spring Boot 4.1.0's BOM selects a Tomcat patch with known CRITICAL fixes
-// available upstream. Force the fixed patch consistently across runtime and
-// test classpaths until the BOM is upgraded.
+// MinIO and Error Prone bring a Guava with a known HIGH vulnerability, also on the
+// annotation processor path, which the constraints below do not reach.
 configurations.configureEach {
     resolutionStrategy.eachDependency {
-        if (requested.group == "org.apache.tomcat.embed" &&
-            requested.name in setOf("tomcat-embed-core", "tomcat-embed-el", "tomcat-embed-websocket")) {
-            useVersion("11.0.25")
-            because("security fixes for the embedded servlet container")
+        if (requested.group == "com.google.guava" && requested.name == "guava") {
+            useVersion("33.8.0-jre")
+            because("security fixes")
         }
     }
 }
@@ -45,18 +43,15 @@ dependencyLocking {
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.modulith:spring-modulith-bom:2.1.0")
+        mavenBom("org.springframework.modulith:spring-modulith-bom:2.1.3")
     }
 }
 
 dependencies {
+    // MinIO 8.6.0 asks for older versions with known vulnerabilities.
     constraints {
-        implementation("org.bouncycastle:bcprov-jdk18on:1.81.1")
-        // Keep the embedded servlet container on the security-fixed patch line
-        // until the Spring Boot BOM carries the same Tomcat update.
-        implementation("org.apache.tomcat.embed:tomcat-embed-core:11.0.25")
-        implementation("org.apache.tomcat.embed:tomcat-embed-el:11.0.25")
-        implementation("org.apache.tomcat.embed:tomcat-embed-websocket:11.0.25")
+        implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+        implementation("org.xerial.snappy:snappy-java:1.1.10.13")
     }
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
