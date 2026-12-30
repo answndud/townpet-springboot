@@ -1,0 +1,10 @@
+[Unit]
+Description=TownPet nightly backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/townpet
+ExecStart=/opt/townpet/deploy/nightly-backup.sh
+TimeoutStartSec=3h
