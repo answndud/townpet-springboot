@@ -39,7 +39,7 @@ function HomeHighlights() {
       ) : null}
       {alerts.length ? (
         <section>
-          <SectionHeading title="찾습니다" href="/lost-found" more="모두 보기" />
+          <SectionHeading title="찾습니다" href="/lost-found" />
           <LostFoundRows alerts={alerts} />
         </section>
       ) : null}

@@ -36,7 +36,7 @@ export function LostFoundListPage() {
         <button className="button button-soft" type="submit">근처 검색</button>
       </form>
       <section aria-busy={loading}>
-        <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={setKind}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}건</span> : null}</ListTabs>
+        <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={setKind}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}개</span> : null}</ListTabs>
         <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : area ? "이 근처에는 등록된 글이 없습니다. 거리를 넓혀 보세요." : "등록된 글이 없습니다."}>
           <DataRows label="찾습니다 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "장소", width: "128px" }, { label: "마지막 확인", width: "76px", number: true }]}
             rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, cells: [approximateArea(item.approximateLocation), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />

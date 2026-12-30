@@ -8,7 +8,7 @@ import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
 type CaseItem = { id: string; caseType: string; targetType: string; targetId: string | null; subject: string; detail: string | null; status: string; createdAt: string; resolvedAt: string | null };
-const labels: Record<string, string> = { "care-feedbacks": "돌봄 피드백", "hospital-review-flags": "병원 후기 검토 요청" };
+const labels: Record<string, string> = { "care-feedbacks": "돌봄 피드백", "hospital-review-flags": "병원 후기 신고" };
 
 export default function AdminModeratorCasePage({ initialQueue }: { initialQueue?: string }) {
   const { queue: routeQueue } = useParams();

@@ -1,0 +1,44 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { applySeo } from "./routeSeo";
+
+const nginx = readFileSync("../deploy/nginx.conf.template", "utf8");
+const html = readFileSync("index.html", "utf8");
+
+/** What an nginx `map $request_uri $name` block answers for an address. */
+function mapped(name: string, uri: string): string {
+  const block = new RegExp(`map \\$request_uri \\$${name} \\{\\n([\\s\\S]*?)\\n\\}`).exec(nginx)?.[1] ?? "";
+  let value = "";
+  for (const line of block.split("\n")) {
+    const rule = /^\s+(default|~\*?\S+) "?(.*?)"?;$/.exec(line);
+    if (!rule) continue;
+    const [, pattern, answer] = rule;
+    if (pattern === "default") { value = answer; continue; }
+    const match = new RegExp(pattern.replace(/^~\*?/, ""), pattern.startsWith("~*") ? "i" : "").exec(uri);
+    if (match) { value = answer.replace("$1", match[1] ?? ""); break; }
+  }
+  return value.replace("$townpet_animal", () => mapped("townpet_animal", uri));
+}
+
+const meta = (key: string) => document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"],meta[property="${key}"]`)?.content;
+
+describe("page titles and descriptions for search engines", () => {
+  // The descriptions once stopped being replaced because only index.html was reworded.
+  it("lets nginx find every text it replaces in index.html", () => {
+    const texts = [...nginx.matchAll(/sub_filter '([^']+)' '[^']*\$townpet/g)].map(([, text]) => text);
+    expect(texts.length).toBeGreaterThan(4);
+    for (const text of texts) expect(html).toContain(text);
+  });
+
+  it.each([
+    "/", "/best", "/boards/all", "/boards/adoption", "/boards/lost-found", "/marketplace", "/lost-found", "/guides", "/gatherings",
+    "/care", "/volunteer", "/hospital-reviews", "/animals/all", "/animals/dog", "/animals/cat", "/animals/parrot", "/animals/bird",
+    "/animals/turtle", "/animals/lizard", "/animals/snake", "/animals/amphibian", "/animals/reptile", "/animals/small_animal",
+    "/animals/aquarium_fish", "/animals/arthropod_insect", "/animals/unknown", "/lounges/breeds/POODLE",
+  ])("says the same in nginx and in the app for %s", (path) => {
+    applySeo({ pathname: path, search: "" });
+    expect(document.title).toBe(mapped("townpet_page_title", path));
+    expect(meta("description")).toBe(mapped("townpet_page_description", path));
+    expect(meta("og:url")).toBe(`https://townpet.cloud${mapped("townpet_canonical_path", path)}`);
+  });
+});

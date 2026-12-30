@@ -11,6 +11,7 @@ import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PageState from "./components/PageState";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
+import { applySeo } from "./utils/routeSeo";
 
 const SignUpPage = lazy(() => import("./SignUpPage"));
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
@@ -242,97 +243,6 @@ function RoutePerformanceProbe({ path, startedAt }: { path: string; startedAt: n
     return () => window.cancelAnimationFrame(frame);
   }, [path, startedAt]);
   return null;
-}
-
-const SEO_BASE_URL = "https://townpet.cloud";
-const PRIVATE_ROUTE_PREFIXES = [
-  "/admin", "/profile", "/notifications", "/my-posts", "/saved", "/bookmarks",
-  "/login", "/signup", "/password", "/verify-email", "/onboarding", "/corrections/new",
-  "/adoptions/new", "/marketplace/new", "/gatherings/new", "/care/new",
-  "/lost-found/new", "/lost/new", "/posts/new", "/guest/posts/new",
-  "/campaigns/neighborhood-map",
-];
-const SEARCH_PATHS = new Set(["/search", "/search/guest"]);
-const UTILITY_NOINDEX_PATHS = new Set(["/terms", "/privacy"]);
-const CANONICAL_ALIASES: Record<string, string> = {
-  "/commercial": "/marketplace",
-  "/users": "/members",
-  "/lost/new": "/lost-found/new",
-};
-
-function upsertMeta(attribute: "name" | "property", key: string, content: string) {
-  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
-  if (!element) {
-    element = document.createElement("meta");
-    element.setAttribute(attribute, key);
-    document.head.appendChild(element);
-  }
-  element.content = content;
-}
-
-function applySeo(location: { pathname: string; search: string }) {
-  const rawPath = location.pathname || "/";
-  const canonicalPath = (Object.entries(CANONICAL_ALIASES).find(([alias]) => rawPath === alias || rawPath.startsWith(`${alias}/`))
-    ? rawPath.replace(/^\/commercial(?=\/|$)/, "/marketplace").replace(/^\/users(?=\/|$)/, "/members").replace(/^\/lost\/new$/, "/lost-found/new")
-    : rawPath).replace(/\/$/, "") || "/";
-  const isPrivate = PRIVATE_ROUTE_PREFIXES.some((prefix) => rawPath === prefix || rawPath.startsWith(`${prefix}/`));
-  const isSearch = SEARCH_PATHS.has(rawPath);
-  const isUtility = UTILITY_NOINDEX_PATHS.has(rawPath);
-  const hasQuery = new URLSearchParams(location.search).size > 0;
-  const noindex = isPrivate || isSearch || isUtility || hasQuery || rawPath === "/404";
-  const titleByPath: Array<[string, string, string]> = [
-    ["/", "우리 동네 반려생활 정보", "TownPet 공개 커뮤니티"],
-    ["/terms", "이용약관", "TownPet 이용약관"],
-    ["/privacy", "개인정보 처리방침", "TownPet 개인정보 처리방침"],
-    ["/best", "인기 게시글", "추천 게시글"],
-    ["/boards", "공개 커뮤니티 게시판", "반려생활 공개 게시판"],
-    ["/marketplace", "동네 거래", "반려동물 용품 거래·나눔"],
-    ["/lost-found", "분실·목격", "반려동물 분실·목격 정보"],
-    ["/guides", "지역 가이드", "지역 병원·산책·복지 정보"],
-    ["/gatherings", "동네 모임", "지역 반려생활 모임"],
-    ["/care", "이웃 돌봄", "반려동물 돌봄 정보"],
-    ["/volunteer", "봉사 기회", "반려동물·지역 봉사 기회"],
-    ["/hospital-reviews", "동물병원 후기", "동물병원 이용 후기"],
-  ];
-  const dynamicTitleByPath: Array<[RegExp, string, string]> = [
-    [/^\/boards(?:\/|$)/, "공개 커뮤니티 게시판", "반려생활 공개 게시판"],
-    [/^\/animals(?:\/|$)/, "반려동물 게시판", "동물별 커뮤니티 게시판"],
-    [/^\/towns(?:\/|$)/, "지역 반려생활", "지역별 입양·거래·가이드"],
-    [/^\/lounges\/breeds(?:\/|$)/, "품종 커뮤니티", "품종별 커뮤니티 게시글"],
-    [/^\/posts\/[^/]+$/, "공개 게시글", "반려생활 커뮤니티 게시글"],
-    [/^\/adoptions\/[^/]+$/, "입양 정보", "반려동물 입양 정보"],
-    [/^\/marketplace\/[^/]+$/, "동네 거래 정보", "반려동물 용품 거래·나눔"],
-    [/^\/lost-found\/[^/]+$/, "분실·목격 정보", "반려동물 분실·목격 정보"],
-    [/^\/gatherings\/[^/]+$/, "동네 모임 정보", "지역 반려생활 모임"],
-    [/^\/care\/[^/]+$/, "이웃 돌봄 정보", "반려동물 돌봄 요청"],
-    [/^\/guides\/[^/]+$/, "지역 가이드", "지역 병원·산책·복지 정보"],
-    [/^\/members\/[^/]+$/, "공개 회원 프로필", "TownPet 공개 회원 프로필"],
-    [/^\/users\/[^/]+$/, "공개 회원 프로필", "TownPet 공개 회원 프로필"],
-  ];
-  const match = titleByPath.find(([path]) => rawPath === path || (path !== "/" && rawPath.startsWith(`${path}/`)));
-  const dynamicMatch = dynamicTitleByPath.find(([path]) => path.test(rawPath));
-  const title = match?.[1] ?? (noindex ? "TownPet" : "반려생활 커뮤니티");
-  const resolvedTitle = dynamicMatch?.[1] ?? title;
-  const description = dynamicMatch?.[2] ?? match?.[2] ?? "TownPet 공개 커뮤니티";
-  document.title = `TownPet | ${resolvedTitle}`;
-  upsertMeta("name", "description", description);
-  upsertMeta("name", "robots", noindex ? "noindex,nofollow" : "index,follow");
-  upsertMeta("property", "og:title", document.title);
-  upsertMeta("property", "og:description", description);
-  upsertMeta("property", "og:url", `${SEO_BASE_URL}${canonicalPath}`);
-  upsertMeta("property", "og:locale", "ko_KR");
-  upsertMeta("property", "og:image:alt", "TownPet 공개 반려생활 커뮤니티");
-  upsertMeta("name", "twitter:card", "summary");
-  upsertMeta("name", "twitter:title", document.title);
-  upsertMeta("name", "twitter:description", description);
-  upsertMeta("name", "twitter:image", `${SEO_BASE_URL}/townpet-logo.svg`);
-  let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-  if (!canonical) {
-    canonical = document.createElement("link");
-    canonical.rel = "canonical";
-    document.head.appendChild(canonical);
-  }
-  canonical.href = `${SEO_BASE_URL}${canonicalPath}`;
 }
 
 function AppShell() {

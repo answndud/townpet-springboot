@@ -73,7 +73,8 @@ public class SecurityConfig {
     "/lost-found/*",
     "/gatherings/*",
     "/care/*",
-    "/guides/*"
+    "/guides/*",
+    "/sitemap-posts.xml"
   };
 
   /** Anonymous visitors may count views and shares and report web vitals. */

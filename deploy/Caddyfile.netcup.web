@@ -14,7 +14,7 @@ http://{$TOWNPET_DOMAIN} {
 			header_up Host {http.request.host}
 		}
 	}
-	@seo_pages path_regexp seo_pages ^/(posts|adoptions|marketplace|lost-found|gatherings|care|guides)/[0-9a-fA-F-]{36}/?$
+	@seo_pages path_regexp seo_pages ^/(sitemap-posts\.xml|(posts|adoptions|marketplace|lost-found|gatherings|care|guides)/[0-9a-fA-F-]{36}/?)$
 	handle @seo_pages {
 		reverse_proxy backend:8080 {
 			header_up Host {http.request.host}

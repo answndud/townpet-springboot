@@ -22,3 +22,4 @@ Disallow: /lost/new
 Disallow: /campaigns/neighborhood-map
 
 Sitemap: https://townpet.cloud/sitemap.xml
+Sitemap: https://townpet.cloud/sitemap-posts.xml

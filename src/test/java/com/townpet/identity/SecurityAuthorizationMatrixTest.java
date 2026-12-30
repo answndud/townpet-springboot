@@ -63,6 +63,7 @@ class SecurityAuthorizationMatrixTest {
         row(
             "GET", "/api/v1/publications/" + MISSING_ID + "/attachments", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/lost-found/alerts", ALLOWED, ALLOWED, ALLOWED),
+        row("GET", "/sitemap-posts.xml", ALLOWED, ALLOWED, ALLOWED),
         // Public writes: sign-in, telemetry and guest flows.
         row("POST", "/api/v1/auth/sessions", ALLOWED, ALLOWED, ALLOWED),
         row("POST", "/api/v1/auth/registrations", ALLOWED, ALLOWED, ALLOWED),

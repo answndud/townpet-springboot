@@ -4,12 +4,6 @@
   <url><loc>https://townpet.cloud/best</loc></url>
   <url><loc>https://townpet.cloud/boards/all</loc></url>
   <url><loc>https://townpet.cloud/boards/adoption</loc></url>
-  <url><loc>https://townpet.cloud/boards/lost-found</loc></url>
-  <url><loc>https://townpet.cloud/boards/hospital-reviews</loc></url>
-  <url><loc>https://townpet.cloud/boards/gatherings</loc></url>
-  <url><loc>https://townpet.cloud/boards/marketplace</loc></url>
-  <url><loc>https://townpet.cloud/boards/care</loc></url>
-  <url><loc>https://townpet.cloud/boards/volunteer</loc></url>
   <url><loc>https://townpet.cloud/guides</loc></url>
   <url><loc>https://townpet.cloud/marketplace</loc></url>
   <url><loc>https://townpet.cloud/lost-found</loc></url>
@@ -17,4 +11,16 @@
   <url><loc>https://townpet.cloud/care</loc></url>
   <url><loc>https://townpet.cloud/volunteer</loc></url>
   <url><loc>https://townpet.cloud/hospital-reviews</loc></url>
+  <url><loc>https://townpet.cloud/animals/dog</loc></url>
+  <url><loc>https://townpet.cloud/animals/cat</loc></url>
+  <url><loc>https://townpet.cloud/animals/parrot</loc></url>
+  <url><loc>https://townpet.cloud/animals/bird</loc></url>
+  <url><loc>https://townpet.cloud/animals/turtle</loc></url>
+  <url><loc>https://townpet.cloud/animals/lizard</loc></url>
+  <url><loc>https://townpet.cloud/animals/snake</loc></url>
+  <url><loc>https://townpet.cloud/animals/amphibian</loc></url>
+  <url><loc>https://townpet.cloud/animals/reptile</loc></url>
+  <url><loc>https://townpet.cloud/animals/small_animal</loc></url>
+  <url><loc>https://townpet.cloud/animals/aquarium_fish</loc></url>
+  <url><loc>https://townpet.cloud/animals/arthropod_insect</loc></url>
 </urlset>

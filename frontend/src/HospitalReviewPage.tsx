@@ -29,8 +29,8 @@ export default function HospitalReviewPage() {
   async function flag(id: string) {
     if (pendingAction) return;
     setPendingAction(`flag:${id}`); setActionError(null); setNotice(null);
-    try { await hospitalReviewApi.flag(id, { reason: "후기 검토 요청" }); setNotice("검토 요청을 접수했습니다."); }
-    catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/hospital-reviews"); else setActionError(requestError instanceof ApiError && requestError.status === 409 ? "이미 검토 요청된 후기입니다." : "검토 요청을 접수하지 못했습니다."); }
+    try { await hospitalReviewApi.flag(id, { reason: "후기 신고" }); setNotice("신고를 접수했습니다."); }
+    catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/hospital-reviews"); else setActionError(requestError instanceof ApiError && requestError.status === 409 ? "이미 신고한 후기입니다." : "신고를 접수하지 못했습니다."); }
     finally { setPendingAction(null); }
   }
   const reviews = items ?? [];
@@ -62,7 +62,7 @@ export default function HospitalReviewPage() {
           <ul className="entry-list" aria-label="병원 후기 목록">
             {reviews.map((item) => (
               <Entry key={item.id} title={item.hospitalName} state={<span className="rating" role="img" aria-label={`5점 중 ${item.rating}점`}>{"★".repeat(item.rating)}<span>{"★".repeat(5 - item.rating)}</span></span>}
-                meta={<><span>{item.address}</span><time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time><button className="comment-action" disabled={Boolean(pendingAction)} type="button" onClick={() => void flag(item.id)}>{pendingAction === `flag:${item.id}` ? "접수 중..." : "검토 요청"}</button></>}>
+                meta={<><span>{item.address}</span><time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time><button className="comment-action" disabled={Boolean(pendingAction)} type="button" onClick={() => void flag(item.id)}>{pendingAction === `flag:${item.id}` ? "접수 중..." : "신고"}</button></>}>
                 {item.body}
               </Entry>
             ))}

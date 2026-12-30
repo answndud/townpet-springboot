@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { gatheringApi, marketplaceApi, type Gathering, type MarketplaceListing } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
@@ -10,11 +10,14 @@ function price(listing: MarketplaceListing) {
   return listing.priceKrw === null ? "" : `${listing.priceKrw.toLocaleString("ko-KR")}원`;
 }
 
-/** Side content is extra: when one part cannot be loaded, it is left out and the page still works. */
+/** Side content is extra: a part that cannot be loaded, or that repeats the list on the page, is left out. */
 export default function BoardSidebar() {
   const { status } = useAuth();
-  const { data: gatherings } = useAbortableRequest<Gathering[]>((signal) => gatheringApi.list(signal), []);
-  const { data: listings } = useAbortableRequest<MarketplaceListing[]>((signal) => marketplaceApi.list(undefined, 4, signal), []);
+  const { pathname } = useLocation();
+  const onGatherings = pathname === "/gatherings";
+  const onMarketplace = pathname === "/marketplace" || pathname === "/commercial";
+  const { data: gatherings } = useAbortableRequest<Gathering[]>((signal) => onGatherings ? Promise.resolve([]) : gatheringApi.list(signal), [onGatherings]);
+  const { data: listings } = useAbortableRequest<MarketplaceListing[]>((signal) => onMarketplace ? Promise.resolve([]) : marketplaceApi.list(undefined, 4, signal), [onMarketplace]);
   const upcoming = (Array.isArray(gatherings) ? gatherings : [])
     .filter((item) => Date.parse(item.startsAt) > Date.now())
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
@@ -24,7 +27,7 @@ export default function BoardSidebar() {
     <aside className="board-sidebar" aria-label="모임과 거래">
       {status === "anonymous" ? (
         <section className="login-box">
-          <Link className="button button-primary" to="/login">로그인</Link>
+          <Link className="button button-soft" to="/login">로그인</Link>
           <p>로그인하지 않아도 글을 읽고 쓸 수 있어요. <Link to="/signup">회원가입</Link></p>
         </section>
       ) : null}
