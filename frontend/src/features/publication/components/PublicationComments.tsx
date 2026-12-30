@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ApiError, guestApi, publicationApi, type Comment } from "../../../api/client";
+import { ApiError, guestApi, postingRulesApi, publicationApi, type Comment } from "../../../api/client";
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
 import { PublicationCommentThread } from "./PublicationCommentThread";
 import { ReportForm } from "../../../components/ReportForm";
+import { postingError } from "../../../utils/postingError";
 
 export function PublicationComments({ publicationId, list }: { publicationId: string; list: PublicationCommentList }) {
   const navigate = useNavigate();
@@ -19,6 +20,15 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
   const memberViewer = member?.role === "MEMBER";
   const moderatorViewer = member?.role === "MODERATOR";
   const guestViewer = status === "anonymous";
+  const [guestWriting, setGuestWriting] = useState(true);
+  useEffect(() => {
+    if (!guestViewer) return;
+    const controller = new AbortController();
+    // The server refuses the comment anyway, so a failed lookup only leaves the form open.
+    postingRulesApi.guests(controller.signal).then((guests) => setGuestWriting(guests.comments !== false), () => undefined);
+    return () => controller.abort();
+  }, [guestViewer]);
+  const canComment = memberViewer || (guestViewer && guestWriting);
   const [commentBody, setCommentBody] = useState("");
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
@@ -57,11 +67,11 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
       } else if (requestError instanceof ApiError && requestError.status === 401 && guestViewer) {
         setCommentError("비회원 댓글 등록 실패 · 입력값 오류");
       } else if (requestError instanceof ApiError && requestError.status === 400) {
-        setCommentError("답글은 1단계까지");
+        setCommentError(postingError(requestError, "답글은 1단계까지"));
       } else if (requestError instanceof ApiError && requestError.status === 404) {
         setCommentError("댓글 작성 불가 게시글");
       } else {
-        setCommentError("댓글을 등록하지 못했습니다.");
+        setCommentError(postingError(requestError, "댓글을 등록하지 못했습니다."));
       }
     } finally {
       setCommentSubmitting(false);
@@ -121,7 +131,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
       if (requestError instanceof ApiError && requestError.status === 401) setCommentError("댓글 비밀번호가 일치하지 않습니다.");
       else if (requestError instanceof ApiError && requestError.status === 429) setCommentError("비밀번호 확인 횟수 초과 · 잠시 후 재시도");
       else if (requestError instanceof ApiError && requestError.status === 409) setCommentError("댓글 변경됨 · 새로고침 필요");
-      else setCommentError(guestManageMode === "delete" ? "댓글을 삭제하지 못했습니다." : "댓글을 수정하지 못했습니다.");
+      else setCommentError(guestManageMode === "delete" ? "댓글을 삭제하지 못했습니다." : postingError(requestError, "댓글을 수정하지 못했습니다."));
     }
   }
 
@@ -149,6 +159,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
             replyingTo={replyingTo}
             memberViewer={memberViewer}
             guestViewer={guestViewer}
+            canReply={canComment}
             viewerId={viewerId}
             guestPassword={guestPassword}
             commentBody={commentBody}
@@ -177,7 +188,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
           ) : null}
         </div>
       ) : null}
-      {!replyingTo && (memberViewer || guestViewer) ? (
+      {!replyingTo && canComment ? (
         <form className="publication-comment-form form-box" aria-label="댓글 작성" onSubmit={createComment} noValidate>
           {guestViewer ? <>
             <label>댓글 관리 비밀번호 입력<input type="password" minLength={8} value={guestPassword} onChange={(event) => setGuestPassword(event.target.value)} autoComplete="current-password" /></label>

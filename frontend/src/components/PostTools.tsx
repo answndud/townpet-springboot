@@ -4,15 +4,15 @@ import { useAuth } from "../auth/AuthContext";
 import ModeratorRemoveButton from "./ModeratorRemoveButton";
 import { ReportForm } from "./ReportForm";
 
-/** What a reader can do about someone else's post: a member reports it, a moderator removes it. */
+/** What a reader can do about someone else's post: a guest or member reports it, a moderator removes it. */
 export default function PostTools({ kind, id, path, authorMemberId, onRemoved }: { kind: ContentKind; id: string; path: string; authorMemberId: string; onRemoved: () => void }) {
-  const { member } = useAuth();
+  const { member, status } = useAuth();
   const [reporting, setReporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   return (
     <>
       <div className="post-tools">
-        {member?.role === "MEMBER" && member.id !== authorMemberId ? <button type="button" onClick={() => setReporting((current) => !current)}>신고</button> : null}
+        {status === "anonymous" || (member?.role === "MEMBER" && member.id !== authorMemberId) ? <button type="button" onClick={() => setReporting((current) => !current)}>신고</button> : null}
         <ModeratorRemoveButton kind={kind} id={id} path={path} className="danger" onRemoved={onRemoved} />
       </div>
       {message ? <p className="action-notice" role="status">{message}</p> : null}

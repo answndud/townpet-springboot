@@ -2,6 +2,7 @@ package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -13,9 +14,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/volunteer")
 class VolunteerController {
+  private final PostingGuard guard;
   private final VolunteerService service;
 
-  VolunteerController(VolunteerService s) {
+  VolunteerController(VolunteerService s, PostingGuard guard) {
+    this.guard = guard;
     service = s;
   }
 
@@ -36,6 +39,7 @@ class VolunteerController {
   @MemberOnly
   @ResponseStatus(HttpStatus.CREATED)
   Response create(@CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
+    guard.post(currentMemberId, r.title(), r.description(), r.organization(), r.location());
     return response(
         service.create(
             currentMemberId,
@@ -54,6 +58,7 @@ class VolunteerController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID id,
       @Valid @RequestBody ApplyRequest r) {
+    guard.respond(currentMemberId, r.message());
     service.apply(currentMemberId, id, r.message());
   }
 

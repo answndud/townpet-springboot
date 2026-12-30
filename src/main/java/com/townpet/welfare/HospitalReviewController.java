@@ -2,6 +2,7 @@ package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -15,9 +16,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/hospital-reviews")
 @Validated
 class HospitalReviewController {
+  private final PostingGuard guard;
   private final HospitalReviewService service;
 
-  HospitalReviewController(HospitalReviewService s) {
+  HospitalReviewController(HospitalReviewService s, PostingGuard guard) {
+    this.guard = guard;
     service = s;
   }
 
@@ -38,6 +41,7 @@ class HospitalReviewController {
   @MemberOnly
   @ResponseStatus(HttpStatus.CREATED)
   Response create(@CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
+    guard.post(currentMemberId, r.hospitalName(), r.address(), r.body());
     return response(
         service.create(currentMemberId, r.hospitalName(), r.address(), r.rating(), r.body()));
   }

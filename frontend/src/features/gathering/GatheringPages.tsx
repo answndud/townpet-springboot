@@ -9,6 +9,7 @@ import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
+import { postingError } from "../../utils/postingError";
 
 function gatheringState(item: Gathering) {
   if (item.status === "CANCELLED") return { label: "취소", open: false };
@@ -52,7 +53,7 @@ export function GatheringDetailPage() {
     if (item) setDynamicSeo({ title: item.title, description: item.description, canonicalPath: `/gatherings/${item.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "모임을 불러오지 못했습니다.", canonicalPath: `/gatherings/${gatheringId}`, indexable: false });
   }, [error, gatheringId, item, requestError]);
-  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.status === 409) setActionError("모임 정원이 가득 찼습니다."); else setActionError(requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다."); } finally { setSaving(false); } }
+  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.status === 409) setActionError("모임 정원이 가득 찼습니다."); else setActionError(postingError(requestError, requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다.")); } finally { setSaving(false); } }
   if (error && !item) return <PageState message={error}><Link className="button button-soft" to="/gatherings">모임 목록</Link></PageState>;
   if (!item || loading) return <PageState loading message="모임을 불러오는 중..." />;
   const upcoming = item.status === "ACTIVE" && new Date(item.startsAt).getTime() > Date.now();
@@ -83,7 +84,7 @@ export function GatheringCreatePage() {
   const [form, setForm] = useState({ title: "", description: "", location: "", startsAt: "", capacity: "8" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const created = await gatheringApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }); navigate(`/gatherings/${created.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/gatherings/new"); else setError("모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요."); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const created = await gatheringApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }); navigate(`/gatherings/${created.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/gatherings/new"); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
   return (
     <FormPage title="모임 만들기" note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref="/gatherings" submitLabel="모임 만들기" pendingLabel="만드는 중..." pending={saving}>

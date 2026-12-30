@@ -11,6 +11,7 @@ import PageState from "../../components/PageState";
 import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
 import { withoutPhotoMetadata } from "../../utils/image";
+import { postingError } from "../../utils/postingError";
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20_000;
@@ -82,8 +83,8 @@ export default function PublicationCreatePage() {
         createdPublicationId
           ? "글은 등록했지만 파일을 붙이지 못했습니다."
           : requestError instanceof ApiError && requestError.status === 400
-          ? "제목과 본문을 확인해 주세요."
-          : "글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+          ? postingError(requestError, "제목과 본문을 확인해 주세요.")
+          : postingError(requestError, "글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요."),
       );
       if (createdPublicationId) setPartialPublicationId(createdPublicationId);
     } finally {

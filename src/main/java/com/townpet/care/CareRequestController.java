@@ -2,6 +2,7 @@ package com.townpet.care;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -14,9 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/care/requests")
 class CareRequestController {
+  private final PostingGuard guard;
   private final CareRequestService requests;
 
-  CareRequestController(CareRequestService requests) {
+  CareRequestController(CareRequestService requests, PostingGuard guard) {
+    this.guard = guard;
     this.requests = requests;
   }
 
@@ -37,6 +40,7 @@ class CareRequestController {
   @MemberOnly
   ResponseEntity<Response> create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest request) {
+    guard.post(currentMemberId, request.title(), request.description(), request.location(), request.rewardHint());
     Response response =
         response(
             requests

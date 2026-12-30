@@ -42,6 +42,10 @@ public class MemberEntity {
     return nickname;
   }
 
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
   public boolean isDeleted() {
     return deletedAt != null;
   }

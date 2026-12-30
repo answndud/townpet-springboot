@@ -7,6 +7,7 @@ import { ReportForm } from "./components/ReportForm";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong, toDateTimeLocalValue } from "./utils/date";
 import { useAuth } from "./auth/AuthContext";
+import { postingError } from "./utils/postingError";
 
 export default function VolunteerPage() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export default function VolunteerPage() {
     if (pendingId || !applying?.message.trim()) return;
     setPendingId(applying.id); setActionError(null); setNotice(null);
     try { await volunteerApi.apply(applying.id, applying.message.trim()); setApplying(null); setNotice("봉사 신청이 접수되었습니다."); }
-    catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : "신청하지 못했습니다. 이미 신청했거나 모집이 끝난 봉사일 수 있습니다."); }
+    catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : postingError(requestError, "신청하지 못했습니다. 이미 신청했거나 모집이 끝난 봉사일 수 있습니다.")); }
     finally { setPendingId(null); }
   }
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -40,7 +41,7 @@ export default function VolunteerPage() {
       retry();
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/volunteer");
-      else setActionError("봉사 기회를 등록하지 못했습니다. 일시가 지금 이후인지 확인해 주세요.");
+      else setActionError(postingError(requestError, "봉사 기회를 등록하지 못했습니다. 일시가 지금 이후인지 확인해 주세요."));
     } finally { setPendingId(null); }
   }
   const opportunities = items ?? [];

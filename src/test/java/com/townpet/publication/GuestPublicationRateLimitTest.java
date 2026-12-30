@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.townpet.common.ClientAddress;
 import com.townpet.common.RequestRateLimiter;
+import com.townpet.member.api.PostingGuard;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -23,7 +24,7 @@ class GuestPublicationRateLimitTest {
         .thenReturn(mock(PublicationEntity.class));
     GuestPublicationController controller =
         new GuestPublicationController(
-            publications, new RequestRateLimiter(), new ClientAddress(""));
+            publications, new RequestRateLimiter(), new ClientAddress(""), mock(PostingGuard.class));
     UUID firstGuest = UUID.randomUUID();
     UUID secondGuest = UUID.randomUUID();
     MockHttpServletRequest request = request("198.51.100.10");

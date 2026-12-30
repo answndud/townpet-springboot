@@ -4,6 +4,7 @@ import com.townpet.common.ClientAddress;
 import com.townpet.common.MemberOrAnonymousOnly;
 import com.townpet.common.RequestRateLimiter;
 import com.townpet.identity.GuestStepUpController;
+import com.townpet.member.api.PostingGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/guest/posts")
 class GuestPublicationController {
+  private final PostingGuard guard;
   private final PublicationService publications;
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
@@ -35,7 +37,8 @@ class GuestPublicationController {
   GuestPublicationController(
       PublicationService publications,
       RequestRateLimiter rateLimiter,
-      ClientAddress clientAddress) {
+      ClientAddress clientAddress, PostingGuard guard) {
+    this.guard = guard;
     this.publications = publications;
     this.rateLimiter = rateLimiter;
     this.clientAddress = clientAddress;
@@ -48,6 +51,7 @@ class GuestPublicationController {
       @CookieValue(name = GuestStepUpController.GUEST_COOKIE) UUID guestId,
       @Valid @RequestBody CreateRequest request,
       HttpServletRequest httpRequest) {
+    guard.guestPost(request.title(), request.body());
     requireContentCapacity(guestId, httpRequest, "guest-post-create", 10);
     return response(
         publications.createGuest(guestId, request.password(), request.title(), request.body()));
@@ -60,6 +64,7 @@ class GuestPublicationController {
       @CookieValue(name = GuestStepUpController.GUEST_COOKIE) UUID guestId,
       @Valid @RequestBody EditRequest request,
       HttpServletRequest httpRequest) {
+    guard.guestPost(request.title(), request.body());
     requireContentCapacity(guestId, httpRequest, "guest-post-mutation", 120);
     return response(
         publications.editGuest(

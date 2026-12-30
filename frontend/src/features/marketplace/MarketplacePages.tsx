@@ -16,6 +16,7 @@ import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
+import { postingError } from "../../utils/postingError";
 
 const KIND_LABELS: Record<MarketplaceListingKind, string> = {
   SELL: "판매",
@@ -155,7 +156,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
       navigate(`/marketplace/${item.id}`);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=${edit ? `/marketplace/${listingId}/edit` : "/marketplace/new"}`); return; }
-      setError(requestError instanceof ApiError && requestError.status === 409 ? "예약된 글은 거래 조건을 바꿀 수 없습니다." : "글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      setError(requestError instanceof ApiError && requestError.status === 409 ? "예약된 글은 거래 조건을 바꿀 수 없습니다." : postingError(requestError, "글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally { setSubmitting(false); }
   }
 

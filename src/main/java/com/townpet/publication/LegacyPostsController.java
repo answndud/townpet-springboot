@@ -2,6 +2,7 @@ package com.townpet.publication;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import com.townpet.publication.api.PublicationFeed;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -29,10 +30,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/posts")
 @Validated
 class LegacyPostsController {
+  private final PostingGuard guard;
   private final PublicationFeed feed;
   private final PublicationService publications;
 
-  LegacyPostsController(PublicationFeed feed, PublicationService publications) {
+  LegacyPostsController(PublicationFeed feed, PublicationService publications, PostingGuard guard) {
+    this.guard = guard;
     this.feed = feed;
     this.publications = publications;
   }
@@ -60,6 +63,7 @@ class LegacyPostsController {
   @ResponseStatus(HttpStatus.CREATED)
   PublicationController.PublicationResponse create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest request) {
+    guard.post(currentMemberId, request.title(), request.body());
     PublicationEntity publication =
         publications.create(
             currentMemberId,
@@ -86,6 +90,7 @@ class LegacyPostsController {
       @PathVariable UUID id,
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody EditRequest request) {
+    guard.edit(currentMemberId, request.title(), request.body());
     return response(
         publications.edit(
             currentMemberId,

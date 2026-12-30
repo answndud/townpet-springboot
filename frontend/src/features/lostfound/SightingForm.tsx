@@ -4,6 +4,7 @@ import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundSighting } f
 import { toDateTimeLocalValue } from "../../utils/date";
 import PlaceSelect, { EMPTY_PLACE, placePoint } from "./PlaceSelect";
 import { nearbyNeighborhoods } from "./regions";
+import { postingError } from "../../utils/postingError";
 
 const OTHER = "other";
 
@@ -37,7 +38,7 @@ export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundA
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/lost-found/${alert.id}/sightings/new`); return; }
       setError(requestError instanceof ApiError && requestError.status === 409
         ? "이미 끝난 글이라 제보를 더 받지 않습니다."
-        : "제보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        : postingError(requestError, "제보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally {
       setSaving(false);
     }

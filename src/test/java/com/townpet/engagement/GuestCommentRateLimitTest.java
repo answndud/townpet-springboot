@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.townpet.common.ClientAddress;
 import com.townpet.common.RequestRateLimiter;
+import com.townpet.member.api.PostingGuard;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -22,7 +23,7 @@ class GuestCommentRateLimitTest {
             org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(mock(CommentEntity.class));
     GuestCommentController controller =
-        new GuestCommentController(comments, new RequestRateLimiter(), new ClientAddress(""), true);
+        new GuestCommentController(comments, new RequestRateLimiter(), new ClientAddress(""), mock(PostingGuard.class));
     UUID publication = UUID.randomUUID();
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.setRemoteAddr("198.51.100.11");
@@ -41,7 +42,7 @@ class GuestCommentRateLimitTest {
         () -> controller.create(publication, new GuestCommentController.CreateRequest(
             body.password(), "comment 5", null), request));
     GuestCommentController duplicateController =
-        new GuestCommentController(comments, new RequestRateLimiter(), new ClientAddress(""), true);
+        new GuestCommentController(comments, new RequestRateLimiter(), new ClientAddress(""), mock(PostingGuard.class));
     duplicateController.create(publication, body, request);
     assertThrows(
         ResponseStatusException.class,

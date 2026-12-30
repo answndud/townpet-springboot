@@ -1,7 +1,12 @@
 package com.townpet.trustsafety;
 
 import com.townpet.common.CurrentMember;
-import com.townpet.common.MemberOnly;
+import com.townpet.common.ClientAddress;
+import com.townpet.common.MemberOrAnonymousOnly;
+import com.townpet.common.RequestRateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
+import org.jspecify.annotations.Nullable;
 import com.townpet.common.ModeratedContent;
 import com.townpet.common.UuidV7;
 import com.townpet.engagement.api.CommentModeration;
@@ -23,9 +28,14 @@ class TrustReportController {
   private final Clock clock;
   private final CommentModeration comments;
   private final List<ModeratedContent> contents;
+  private final RequestRateLimiter limiter;
+  private final ClientAddress clientAddress;
 
   TrustReportController(TrustReportRepository reports, CommentModeration comments,
-      List<ModeratedContent> contents, Clock clock) {
+      List<ModeratedContent> contents, RequestRateLimiter limiter, ClientAddress clientAddress,
+      Clock clock) {
+    this.limiter = limiter;
+    this.clientAddress = clientAddress;
     this.reports = reports;
     this.comments = comments;
     this.contents = contents;
@@ -33,15 +43,21 @@ class TrustReportController {
   }
 
   @PostMapping
-  @MemberOnly
+  @MemberOrAnonymousOnly
   @ResponseStatus(HttpStatus.CREATED)
   ReportResponse create(
-      @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
-    UUID member = currentMemberId;
+      @CurrentMember(required = false) @Nullable UUID member,
+      @Valid @RequestBody CreateRequest r,
+      HttpServletRequest httpRequest) {
     if (!isReportable(r.targetType(), r.targetId())) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-    if (reports
+    if (member == null) {
+      requireGuestCapacity(clientAddress.resolve(httpRequest), r);
+    } else {
+      limiter.requireCapacity("member-report", member.toString(), 20, Duration.ofHours(1));
+    }
+    if (member != null && reports
         .findByReporterMemberIdAndTargetTypeAndTargetId(member, r.targetType(), r.targetId())
         .isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Already reported");
     return response(
@@ -53,6 +69,17 @@ class TrustReportController {
                 r.targetId(),
                 r.reason(),
                 r.detail(), Instant.now(clock))));
+  }
+
+  /** A guest leaves no name, so the limiter alone keeps one address from reporting twice. */
+  private void requireGuestCapacity(String address, CreateRequest r) {
+    limiter.requireCapacity("guest-report", address, 5, Duration.ofHours(1));
+    try {
+      limiter.requireCapacity(
+          "guest-report-target", address + ":" + r.targetId(), 1, Duration.ofDays(1));
+    } catch (ResponseStatusException repeated) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Already reported");
+    }
   }
 
   private boolean isReportable(String type, UUID id) {
@@ -114,7 +141,7 @@ class TrustReportController {
 
   record ReportResponse(
       UUID id,
-      UUID reporterMemberId,
+      @Nullable UUID reporterMemberId,
       String targetType,
       UUID targetId,
       String reason,

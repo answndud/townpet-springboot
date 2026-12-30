@@ -707,6 +707,16 @@ export type AdminComment = {
   updatedAt: string;
   version: number;
 };
+export type GuestWriting = { posts: boolean; comments: boolean };
+export type PostingRules = { guests: GuestWriting; words: string[] };
+export const postingRulesApi = {
+  guests(signal?: AbortSignal) { return apiFetch<GuestWriting>("/api/v1/posting-rules", { signal }); },
+  get(signal?: AbortSignal) { return apiFetch<PostingRules>("/api/admin/posting-rules", { signal }); },
+  setGuests(input: GuestWriting) { return mutate<PostingRules>("/api/admin/posting-rules/guests", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  addWord(word: string) { return mutate<PostingRules>("/api/admin/posting-rules/words", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ word }) }); },
+  removeWord(word: string) { return mutate<PostingRules>(`/api/admin/posting-rules/words?word=${encodeURIComponent(word)}`, { method: "DELETE" }); },
+};
+
 export const adminPolicyApi = {
   get(key: string, signal?: AbortSignal) { return apiFetch<PolicyDocument>(`/api/admin/policies?key=${encodeURIComponent(key)}`, { signal }); },
   update(input: { key: string; title: string; body: string }) { return mutate<PolicyDocument>("/api/admin/policies", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },

@@ -7,6 +7,7 @@ type PublicationCommentThreadProps = {
   replyingTo: Comment | null;
   memberViewer: boolean;
   guestViewer: boolean;
+  canReply: boolean;
   viewerId: string | null;
   guestPassword: string;
   commentBody: string;
@@ -41,6 +42,7 @@ function CommentItem({
   isReplying,
   memberViewer,
   guestViewer,
+  canReply,
   viewerId,
   guestPassword,
   commentBody,
@@ -80,8 +82,8 @@ function CommentItem({
           <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
           <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
         </> : null}
-        {memberViewer && viewerId !== comment.authorId ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
-        {memberViewer || guestViewer ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
+        {guestViewer || (memberViewer && viewerId !== comment.authorId) ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
+        {canReply ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
       </div>
       {comment.parentCommentId ? <span className="publication-comment-reply-label">답글</span> : null}
       <p>{comment.body}</p>

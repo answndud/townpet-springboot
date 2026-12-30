@@ -2,6 +2,7 @@ package com.townpet.gathering;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -13,9 +14,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/gatherings")
 class GatheringController {
+  private final PostingGuard guard;
   private final GatheringService service;
 
-  GatheringController(GatheringService service) {
+  GatheringController(GatheringService service, PostingGuard guard) {
+    this.guard = guard;
     this.service = service;
   }
 
@@ -34,6 +37,7 @@ class GatheringController {
   @ResponseStatus(HttpStatus.CREATED)
   Response create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
+    guard.post(currentMemberId, r.title(), r.description(), r.location());
     return response(
         service.create(
             currentMemberId,
@@ -47,6 +51,7 @@ class GatheringController {
   @PostMapping("/{id}/participants")
   @MemberOnly
   Response join(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
+    guard.respond(currentMemberId);
     return response(service.join(id, currentMemberId));
   }
 

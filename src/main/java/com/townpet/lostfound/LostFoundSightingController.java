@@ -2,6 +2,7 @@ package com.townpet.lostfound;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -24,11 +25,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/lost-found")
 class LostFoundSightingController {
+  private final PostingGuard guard;
   private final LostFoundSightingService sightings;
   private final LostFoundExactLocationService exactLocations;
 
   LostFoundSightingController(
-      LostFoundSightingService sightings, LostFoundExactLocationService exactLocations) {
+      LostFoundSightingService sightings, LostFoundExactLocationService exactLocations, PostingGuard guard) {
+    this.guard = guard;
     this.sightings = sightings;
     this.exactLocations = exactLocations;
   }
@@ -40,6 +43,7 @@ class LostFoundSightingController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID alertId,
       @Valid @RequestBody CreateSightingRequest request) {
+    guard.respond(currentMemberId, request.description());
     try {
       return toResponse(
           sightings.create(

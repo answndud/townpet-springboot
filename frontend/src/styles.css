@@ -319,6 +319,8 @@ li.post-row:hover { background:var(--surface-muted); }
 .pet-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto; align-items:end; gap:8px; margin:0; border:0; border-bottom:1px solid var(--row-border); padding:16px 0; }
 .pet-row .button { min-height:44px; }
 .add-pet { margin-top:16px; }
+.check-line { display:flex; min-height:44px; align-items:center; gap:8px; font-size:15px; }
+.check-line input { width:18px; height:18px; margin:0; accent-color:var(--brand); }
 .check-form { display:grid; justify-items:start; }
 .check-form p { padding:8px 0 4px; color:var(--muted-text); font-size:15px; }
 .check-form label { display:flex; min-height:40px; align-items:center; gap:8px; font-size:15px; }

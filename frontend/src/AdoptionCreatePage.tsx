@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { adoptionApi, ApiError } from "./api/client";
 import FormPage, { BoardForm } from "./components/FormPage";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
+import { postingError } from "./utils/postingError";
 
 export default function AdoptionCreatePage() {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ export default function AdoptionCreatePage() {
         navigate(`/login?next=${encodeURIComponent("/adoptions/new")}`);
         return;
       }
-      setError("글을 등록하지 못했습니다. 입력한 내용을 확인해 주세요.");
+      setError(postingError(requestError, "글을 등록하지 못했습니다. 입력한 내용을 확인해 주세요."));
     } finally {
       setSaving(false);
     }

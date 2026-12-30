@@ -3,6 +3,7 @@ package com.townpet.engagement;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -33,10 +34,12 @@ import org.springframework.web.bind.annotation.RestController;
   "/api/posts/{publicationId}/comments"
 })
 class CommentController {
+  private final PostingGuard guard;
   private final CommentService comments;
   private final MemberDirectory members;
 
-  CommentController(CommentService comments, MemberDirectory members) {
+  CommentController(CommentService comments, MemberDirectory members, PostingGuard guard) {
+    this.guard = guard;
     this.comments = comments;
     this.members = members;
   }
@@ -57,6 +60,7 @@ class CommentController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID publicationId,
       @Valid @RequestBody CreateCommentRequest request) {
+    guard.comment(currentMemberId, request.body());
     CommentEntity comment =
         comments.create(
             currentMemberId, publicationId, request.parentCommentId(), request.body());
@@ -81,6 +85,7 @@ class CommentController {
       @PathVariable UUID publicationId,
       @PathVariable UUID commentId,
       @Valid @RequestBody EditCommentRequest request) {
+    guard.edit(currentMemberId, request.body());
     CommentEntity comment =
         comments.edit(currentMemberId, publicationId, commentId, request.version(), request.body());
     return toResponses(List.of(comment)).getFirst();

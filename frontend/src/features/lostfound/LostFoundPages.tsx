@@ -10,6 +10,7 @@ import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
 import { AlertState } from "./LostFoundRows";
 import PlaceSelect, { EMPTY_PLACE, placePoint } from "./PlaceSelect";
 import { SEARCH_REGIONS, approximateArea } from "./regions";
+import { postingError } from "../../utils/postingError";
 
 const KIND_TABS = [["", "전체"], ["LOST", "찾는 중"], ["FOUND", "보호 중"]] as const;
 
@@ -67,7 +68,7 @@ export function LostFoundAlertFormPage() {
       navigate(`/lost-found/${item.id}`);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate("/login?next=/lost-found/new"); return; }
-      setError("글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요.");
+      setError(postingError(requestError, "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요."));
     } finally {
       setSaving(false);
     }

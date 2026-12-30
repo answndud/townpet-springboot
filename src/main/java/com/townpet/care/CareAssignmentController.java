@@ -2,6 +2,7 @@ package com.townpet.care;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -12,9 +13,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/care")
 class CareAssignmentController {
+  private final PostingGuard guard;
   private final CareAssignmentService service;
 
-  CareAssignmentController(CareAssignmentService s) {
+  CareAssignmentController(CareAssignmentService s, PostingGuard guard) {
+    this.guard = guard;
     service = s;
   }
 
@@ -49,6 +52,7 @@ class CareAssignmentController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID assignmentId,
       @Valid @RequestBody FeedbackRequest r) {
+    guard.respond(currentMemberId, r.body());
     CareFeedbackEntity f = service.feedback(currentMemberId, assignmentId, r.body());
     return new FeedbackResponse(
         f.getId(), f.getAssignmentId(), f.getAuthorMemberId(), f.getBody(), f.getCreatedAt());

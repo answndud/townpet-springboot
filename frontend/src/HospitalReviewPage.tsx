@@ -6,6 +6,7 @@ import BoardPage, { BoardHeading, Entry, ListState } from "./components/BoardPag
 import BoardSearch from "./components/BoardSearch";
 import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
 import { ReportForm } from "./components/ReportForm";
+import { postingError } from "./utils/postingError";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatListTime } from "./utils/date";
 
@@ -26,7 +27,7 @@ export default function HospitalReviewPage() {
     if (pendingAction) return;
     setPendingAction("create"); setActionError(null); setNotice(null);
     try { await hospitalReviewApi.create({ ...form, hospitalName: form.hospitalName.trim(), address: form.address.trim(), body: form.body.trim(), rating: Number(form.rating) }); setForm({ hospitalName: "", address: "", rating: "5", body: "" }); setWriting(false); setNotice("후기를 등록했습니다."); retry(); }
-    catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/hospital-reviews"); else setActionError(requestError instanceof ApiError && requestError.status === 409 ? "같은 병원에는 한 번만 후기를 작성할 수 있습니다." : "후기를 등록하지 못했습니다."); }
+    catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/hospital-reviews"); else setActionError(requestError instanceof ApiError && requestError.status === 409 ? "같은 병원에는 한 번만 후기를 작성할 수 있습니다." : postingError(requestError, "후기를 등록하지 못했습니다.")); }
     finally { setPendingAction(null); }
   }
   const reviews = items ?? [];
@@ -58,7 +59,7 @@ export default function HospitalReviewPage() {
           <ul className="entry-list" aria-label="병원 후기 목록">
             {reviews.map((item) => (
               <Entry key={item.id} title={item.hospitalName} state={<span className="rating" role="img" aria-label={`5점 중 ${item.rating}점`}>{"★".repeat(item.rating)}<span>{"★".repeat(5 - item.rating)}</span></span>}
-                meta={<><span>{item.address}</span><time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>{canWrite && member.id !== item.authorMemberId ? <button className="comment-action" type="button" onClick={() => setReportingId(item.id)}>신고</button> : null}<ModeratorRemoveButton kind="HOSPITAL_REVIEW" id={item.id} path="/hospital-reviews" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}
+                meta={<><span>{item.address}</span><time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>{status === "anonymous" || (canWrite && member.id !== item.authorMemberId) ? <button className="comment-action" type="button" onClick={() => setReportingId(item.id)}>신고</button> : null}<ModeratorRemoveButton kind="HOSPITAL_REVIEW" id={item.id} path="/hospital-reviews" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}
                 actions={reportingId === item.id ? <ReportForm heading={<h2>후기 신고</h2>} targetType="HOSPITAL_REVIEW" targetId={item.id} targetName="후기" onMessage={setNotice} onClose={() => setReportingId(null)} /> : null}>
                 {item.body}
               </Entry>

@@ -9,3 +9,11 @@ CREATE TABLE IF NOT EXISTS security_rate_limit_window (
 
 CREATE INDEX IF NOT EXISTS security_rate_limit_window_started_ix
     ON security_rate_limit_window (window_started_at);
+
+CREATE TABLE IF NOT EXISTS posting_setting (
+  id SMALLINT PRIMARY KEY,
+  guest_posts_enabled BOOLEAN NOT NULL,
+  guest_comments_enabled BOOLEAN NOT NULL
+);
+MERGE INTO posting_setting (id, guest_posts_enabled, guest_comments_enabled) VALUES (1, TRUE, TRUE);
+CREATE TABLE IF NOT EXISTS banned_word (word VARCHAR(40) PRIMARY KEY);

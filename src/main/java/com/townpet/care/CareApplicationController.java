@@ -2,6 +2,7 @@ package com.townpet.care;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -12,9 +13,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/care/requests/{requestId}/applications")
 class CareApplicationController {
+  private final PostingGuard guard;
   private final CareApplicationService applications;
 
-  CareApplicationController(CareApplicationService applications) {
+  CareApplicationController(CareApplicationService applications, PostingGuard guard) {
+    this.guard = guard;
     this.applications = applications;
   }
 
@@ -33,6 +36,7 @@ class CareApplicationController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID requestId,
       @Valid @RequestBody ApplyRequest request) {
+    guard.respond(currentMemberId, request.message());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(response(applications.apply(currentMemberId, requestId, request.message())));
   }

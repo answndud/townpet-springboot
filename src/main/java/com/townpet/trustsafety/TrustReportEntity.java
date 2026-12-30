@@ -10,8 +10,8 @@ import org.springframework.lang.Nullable;
 class TrustReportEntity {
   @Id private UUID id;
 
-  @Column(nullable = false)
-  private UUID reporterMemberId;
+  /** Null when a guest reported. */
+  @Nullable private UUID reporterMemberId;
 
   @Column(nullable = false, length = 30)
   private String targetType;
@@ -38,7 +38,7 @@ class TrustReportEntity {
   protected TrustReportEntity() {}
 
   TrustReportEntity(
-      UUID id, UUID reporter, String targetType, UUID targetId, String reason, String detail, Instant now) {
+      UUID id, @Nullable UUID reporter, String targetType, UUID targetId, String reason, String detail, Instant now) {
     this.id = id;
     this.reporterMemberId = reporter;
     this.targetType = targetType;
@@ -53,6 +53,7 @@ class TrustReportEntity {
     return id;
   }
 
+  @Nullable
   UUID getReporterMemberId() {
     return reporterMemberId;
   }

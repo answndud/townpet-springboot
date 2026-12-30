@@ -64,6 +64,7 @@ class SecurityAuthorizationMatrixTest {
             "GET", "/api/v1/publications/" + MISSING_ID + "/attachments", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/lost-found/alerts", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/sitemap-posts.xml", ALLOWED, ALLOWED, ALLOWED),
+        row("GET", "/api/v1/posting-rules", ALLOWED, ALLOWED, ALLOWED),
         // Public writes: sign-in, telemetry and guest flows.
         row("POST", "/api/v1/auth/sessions", ALLOWED, ALLOWED, ALLOWED),
         row("POST", "/api/v1/auth/registrations", ALLOWED, ALLOWED, ALLOWED),
@@ -101,12 +102,21 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        // Guests and members report posts; staff act on them instead.
+        row(
+            "POST",
+            "/api/v1/trust-reports",
+            "{\"targetType\":\"GATHERING\",\"targetId\":\"" + MISSING_ID + "\",\"reason\":\"SPAM\"}",
+            ALLOWED,
+            ALLOWED,
+            FORBIDDEN),
         // Any signed-in account, staff included.
         row("GET", "/api/v1/members/me", UNAUTHENTICATED, ALLOWED, ALLOWED),
         // Moderator-only areas.
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/posting-rules", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/content", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row(
             "PATCH",

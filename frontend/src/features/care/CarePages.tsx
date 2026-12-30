@@ -10,6 +10,7 @@ import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
+import { postingError } from "../../utils/postingError";
 
 const APPLICATION_LABELS: Record<CareApplication["status"], string> = { PENDING: "대기 중", ACCEPTED: "수락함", DECLINED: "거절함", WITHDRAWN: "지원 취소" };
 const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
@@ -90,7 +91,7 @@ export function CareDetailPage() {
     if (!message.trim() || pendingAction) return;
     setPendingAction("apply"); setActionError(null); setNotice(null);
     try { await careApi.apply(requestId, message.trim()); setMessage(""); setNotice("지원이 등록되었습니다."); }
-    catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : "지원하지 못했습니다. 이미 지원했거나 모집이 끝난 요청일 수 있습니다."); }
+    catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : postingError(requestError, "지원하지 못했습니다. 이미 지원했거나 모집이 끝난 요청일 수 있습니다.")); }
     finally { setPendingAction(null); }
   }
   async function accept(application: CareApplication) {
@@ -117,7 +118,7 @@ export function CareDetailPage() {
     if (!assignment || !feedback?.trim() || pendingAction) return;
     setPendingAction("feedback"); setActionError(null); setNotice(null);
     try { await careApi.feedback(assignment.id, feedback.trim()); setFeedback(null); setNotice("후기를 등록했습니다."); }
-    catch { setActionError("후기를 등록하지 못했습니다."); }
+    catch (requestError) { setActionError(postingError(requestError, "후기를 등록하지 못했습니다.")); }
     finally { setPendingAction(null); }
   }
 
@@ -192,7 +193,7 @@ export function CareCreatePage() {
   const [form, setForm] = useState({ title: "", description: "", location: "", startsAt: "", endsAt: "", rewardHint: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { await careApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }); navigate("/care"); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/care/new"); else setError("요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요."); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { await careApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }); navigate("/care"); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/care/new"); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
   return (
     <FormPage title="돌봄 요청 작성" note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref="/care" submitLabel="등록" pendingLabel="등록 중..." pending={saving}>

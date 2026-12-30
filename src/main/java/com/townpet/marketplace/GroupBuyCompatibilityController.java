@@ -2,6 +2,7 @@ package com.townpet.marketplace;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -21,9 +22,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/lounges/breeds/{breedCode}/groupbuys")
 class GroupBuyCompatibilityController {
+  private final PostingGuard guard;
   private final MarketplaceListingService listings;
 
-  GroupBuyCompatibilityController(MarketplaceListingService listings) {
+  GroupBuyCompatibilityController(MarketplaceListingService listings, PostingGuard guard) {
+    this.guard = guard;
     this.listings = listings;
   }
 
@@ -41,6 +44,7 @@ class GroupBuyCompatibilityController {
   @ResponseStatus(HttpStatus.CREATED)
   MarketplaceListingController.ListingResponse create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody Request request) {
+    guard.post(currentMemberId, request.title(), request.description());
     try {
       return response(
           listings.create(

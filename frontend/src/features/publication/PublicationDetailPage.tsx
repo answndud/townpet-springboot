@@ -24,6 +24,7 @@ import { PublicationAttachments } from "./components/PublicationAttachments";
 import { PublicationComments } from "./components/PublicationComments";
 import { ReportForm } from "../../components/ReportForm";
 import { usePublicationComments } from "./usePublicationComments";
+import { postingError } from "../../utils/postingError";
 
 const BOARD_PATHS: Record<Publication["type"], string> = {
   FREE_BOARD: "",
@@ -59,14 +60,14 @@ function guestMutationError(requestError: unknown, fallback: string) {
   if (status === 401) return "글 관리 비밀번호가 일치하지 않습니다.";
   if (status === 429) return "요청 횟수 초과 · 잠시 후 재시도";
   if (status === 409) return "다른 곳에서 게시글이 변경되었습니다.";
-  return fallback;
+  return postingError(requestError, fallback);
 }
 
 export default function PublicationDetailPage() {
   const { publicationId = "" } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { member: authMember } = useAuth();
+  const { member: authMember, status: authStatus } = useAuth();
   const guestView = location.pathname.endsWith("/guest");
   const viewerId = authMember?.id ?? null;
   const viewerRole = authMember?.role ?? null;
@@ -411,7 +412,7 @@ export default function PublicationDetailPage() {
               </button>
             </>
           ) : null}
-          {memberViewer && viewerId !== publication.authorId ? <button type="button" aria-expanded={reportOpen} onClick={() => setReportOpen((current) => !current)}>신고</button> : null}
+          {(memberViewer && viewerId !== publication.authorId) || (authStatus === "anonymous" && !guestView) ? <button type="button" aria-expanded={reportOpen} onClick={() => setReportOpen((current) => !current)}>신고</button> : null}
           {memberViewer && viewerId === publication.authorId ? (
             <>
               <Link to={`/posts/${publication.id}/edit`}>수정</Link>

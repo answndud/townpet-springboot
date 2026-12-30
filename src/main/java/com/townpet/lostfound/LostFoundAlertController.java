@@ -3,6 +3,7 @@ package com.townpet.lostfound;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -27,10 +28,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/lost-found/alerts")
 class LostFoundAlertController {
+  private final PostingGuard guard;
   private final LostFoundAlertService alerts;
   private final MemberDirectory members;
 
-  LostFoundAlertController(LostFoundAlertService alerts, MemberDirectory members) {
+  LostFoundAlertController(LostFoundAlertService alerts, MemberDirectory members, PostingGuard guard) {
+    this.guard = guard;
     this.alerts = alerts;
     this.members = members;
   }
@@ -41,6 +44,7 @@ class LostFoundAlertController {
   AlertResponse create(
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody CreateAlertRequest request) {
+    guard.post(currentMemberId, request.title(), request.description());
     return toResponse(
         alerts.create(
             currentMemberId,

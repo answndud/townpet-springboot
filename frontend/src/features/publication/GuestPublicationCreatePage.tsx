@@ -1,7 +1,10 @@
 import { FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ApiError, guestApi } from "../../api/client";
+import { Link, useNavigate } from "react-router-dom";
+import { ApiError, guestApi, postingRulesApi, type GuestWriting } from "../../api/client";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import PageState from "../../components/PageState";
+import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { postingError } from "../../utils/postingError";
 
 export default function GuestPublicationCreatePage() {
   const navigate = useNavigate();
@@ -10,6 +13,7 @@ export default function GuestPublicationCreatePage() {
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { data: writing } = useAbortableRequest<GuestWriting>((signal) => postingRulesApi.guests(signal), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,14 +26,16 @@ export default function GuestPublicationCreatePage() {
       navigate(`/posts/${publication.id}/guest`);
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : null;
-      if (status === 400) setError("비밀번호는 8자 이상이어야 하고, 제목과 본문을 모두 적어야 합니다.");
+      if (status === 400) setError(postingError(requestError, "비밀번호는 8자 이상이어야 하고, 제목과 본문을 모두 적어야 합니다."));
       else if (status === 401) setError("이 브라우저에서 전에 쓴 글 관리 비밀번호와 일치하지 않습니다.");
       else if (status === 429) setError("글을 너무 자주 썼습니다. 잠시 후 다시 시도해 주세요.");
-      else setError("글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      else setError(postingError(requestError, "글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally {
       setSubmitting(false);
     }
   }
+
+  if (writing?.posts === false) return <PageState message="지금은 비회원 글을 받지 않습니다. 로그인하면 글을 쓸 수 있습니다."><Link className="button button-primary" to="/login?next=/posts/new">로그인</Link></PageState>;
 
   return (
     <FormPage title="비회원 글쓰기" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">

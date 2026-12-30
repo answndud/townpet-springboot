@@ -4,6 +4,7 @@ import com.townpet.catalog.api.ValidAnimalCommunityCodes;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -33,10 +34,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/publications")
 class PublicationController {
+  private final PostingGuard guard;
   private final PublicationService publications;
   private final MemberDirectory members;
 
-  PublicationController(PublicationService publications, MemberDirectory members) {
+  PublicationController(PublicationService publications, MemberDirectory members, PostingGuard guard) {
+    this.guard = guard;
     this.publications = publications;
     this.members = members;
   }
@@ -46,6 +49,7 @@ class PublicationController {
   ResponseEntity<PublicationResponse> create(
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody CreatePublicationRequest request) {
+    guard.post(currentMemberId, request.title(), request.body());
     UUID memberId = currentMemberId;
     PublicationEntity publication =
         publications.create(
@@ -95,6 +99,7 @@ class PublicationController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID publicationId,
       @Valid @RequestBody EditPublicationRequest request) {
+    guard.edit(currentMemberId, request.title(), request.body());
     try {
       return toResponse(
           publications.edit(

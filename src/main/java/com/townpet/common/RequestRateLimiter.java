@@ -137,7 +137,7 @@ public final class RequestRateLimiter {
     database()
         .update(
             "DELETE FROM security_rate_limit_window WHERE window_started_at < ?",
-            Timestamp.from(windowStartedAt.minus(Duration.ofHours(1))));
+            Timestamp.from(windowStartedAt.minus(Duration.ofDays(1))));
     lastCleanupMillis = now;
   }
 

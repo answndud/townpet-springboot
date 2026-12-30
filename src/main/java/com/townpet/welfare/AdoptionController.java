@@ -2,6 +2,7 @@ package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -23,9 +24,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/adoptions")
 public class AdoptionController {
+  private final PostingGuard guard;
   private final AdoptionService adoptions;
 
-  AdoptionController(AdoptionService adoptions) {
+  AdoptionController(AdoptionService adoptions, PostingGuard guard) {
+    this.guard = guard;
     this.adoptions = adoptions;
   }
 
@@ -49,6 +52,7 @@ public class AdoptionController {
   @ResponseStatus(HttpStatus.CREATED)
   Response create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest request) {
+    guard.post(currentMemberId, request.title(), request.description(), request.breed());
     return response(
         adoptions.create(
             currentMemberId,

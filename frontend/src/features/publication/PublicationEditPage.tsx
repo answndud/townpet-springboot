@@ -10,6 +10,7 @@ import FormPage, { BoardForm } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
+import { postingError } from "../../utils/postingError";
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20_000;
@@ -104,9 +105,9 @@ export default function PublicationEditPage() {
       } else if (requestError instanceof ApiError && requestError.status === 401) {
         navigate(`/login?next=/posts/${publication.id}/edit`, { replace: true });
       } else if (requestError instanceof ApiError && requestError.status === 400) {
-        setError("제목과 본문을 확인해 주세요.");
+        setError(postingError(requestError, "제목과 본문을 확인해 주세요."));
       } else {
-        setError("게시글을 수정하지 못했습니다.");
+        setError(postingError(requestError, "게시글을 수정하지 못했습니다."));
       }
     } finally {
       setSubmitting(false);

@@ -46,6 +46,7 @@ public class SecurityConfig {
   /** Public read-only pages and APIs. */
   private static final String[] PUBLIC_GET = {
     "/api/users/*/profile-summary",
+    "/api/v1/posting-rules",
     "/api/v1/adoptions",
     "/api/v1/adoptions/*",
     "/api/v1/hospital-reviews",
@@ -77,10 +78,11 @@ public class SecurityConfig {
     "/sitemap-posts.xml"
   };
 
-  /** Anonymous visitors may count views and shares and report web vitals. */
+  /** Anonymous visitors may count views and shares, report posts and send web vitals. */
   private static final String[] PUBLIC_POST = {
     "/api/posts/*/view",
     "/api/posts/*/share",
+    "/api/v1/trust-reports",
     "/api/v1/operations/web-vitals",
     "/api/metrics/web-vitals"
   };
