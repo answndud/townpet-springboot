@@ -135,6 +135,13 @@ class SecurityAuthorizationMatrixTest {
         // Any signed-in account, staff included.
         row("GET", "/api/v1/members/me", UNAUTHENTICATED, ALLOWED, ALLOWED),
         // Moderator-only areas.
+        row(
+            "PUT",
+            "/api/v1/auth/password",
+            "{\"currentPassword\":\"wrong\",\"newPassword\":\"Quiet-river-58\"}",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

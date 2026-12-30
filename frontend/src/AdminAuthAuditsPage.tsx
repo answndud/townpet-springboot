@@ -6,7 +6,7 @@ import { formatDateTime } from "./utils/date";
 
 type AuthAudit = { memberId: string; action: string; createdAt: string };
 const ACTIONS: Record<string, string> = {
-  PASSWORD_RESET: "비밀번호 재설정", EMAIL_VERIFIED: "이메일 인증", MFA_ENROLLMENT_STARTED: "추가 인증 등록 시작", MFA_ENROLLED: "추가 인증 등록", MFA_VERIFIED: "추가 인증 확인", MFA_RECOVERY_USED: "복구 코드 사용",
+  PASSWORD_RESET: "비밀번호 재설정", PASSWORD_CHANGED: "비밀번호 변경", EMAIL_VERIFIED: "이메일 인증", MFA_ENROLLMENT_STARTED: "추가 인증 등록 시작", MFA_ENROLLED: "추가 인증 등록", MFA_VERIFIED: "추가 인증 확인", MFA_RECOVERY_USED: "복구 코드 사용",
 };
 
 export default function AdminAuthAuditsPage() {

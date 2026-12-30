@@ -20,4 +20,6 @@ public interface PasswordResetTokenRepository
       "delete from PasswordResetTokenEntity token where token.memberId = :memberId "
           + "and (token.usedAt is not null or token.expiresAt < :now)")
   void deleteConsumedOrExpired(@Param("memberId") UUID memberId, @Param("now") Instant now);
+
+  void deleteByMemberId(UUID memberId);
 }

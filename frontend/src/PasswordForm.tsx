@@ -1,0 +1,53 @@
+import { useState, type FormEvent } from "react";
+import { ApiError, authApi } from "./api/client";
+import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
+
+const EMPTY = { current: "", next: "", confirm: "" };
+
+function failureMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.problem.code === "PASSWORD_MISMATCH") return "현재 비밀번호가 맞지 않습니다.";
+    if (error.problem.code === "ACCOUNT_PROTECTED") return "예시용 계정은 비밀번호를 바꿀 수 없습니다.";
+    if (error.status === 400) return PASSWORD_ERROR;
+    if (error.status === 429) return "시도가 많습니다. 잠시 후 다시 시도해 주세요.";
+  }
+  return "비밀번호를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.";
+}
+
+export default function PasswordForm() {
+  const [form, setForm] = useState(EMPTY);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function change(changes: Partial<typeof EMPTY>) {
+    setForm((current) => ({ ...current, ...changes }));
+    setSaved(false);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaved(false);
+    if (!PASSWORD.test(form.next)) { setError(PASSWORD_ERROR); return; }
+    if (form.next !== form.confirm) { setError("새 비밀번호가 서로 다릅니다."); return; }
+    setSaving(true); setError(null);
+    try {
+      await authApi.changePassword(form.current, form.next);
+      setForm(EMPTY); setSaved(true);
+    } catch (requestError) {
+      setError(failureMessage(requestError));
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <form className="board-form" aria-label="비밀번호 변경" onSubmit={submit}>
+      <label>현재 비밀번호<input type="password" autoComplete="current-password" maxLength={72} value={form.current} onChange={(event) => change({ current: event.target.value })} /></label>
+      <label>새 비밀번호<input type="password" autoComplete="new-password" maxLength={72} aria-describedby="new-password-help" value={form.next} onChange={(event) => change({ next: event.target.value })} /></label>
+      <p className="field-help" id="new-password-help">{PASSWORD_RULE} 바꾸면 다른 기기에서는 로그아웃됩니다.</p>
+      <label>새 비밀번호 확인<input type="password" autoComplete="new-password" maxLength={72} value={form.confirm} onChange={(event) => change({ confirm: event.target.value })} /></label>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {saved ? <p className="action-notice start" role="status">비밀번호를 바꿨습니다.</p> : null}
+      <div className="post-actions post-actions-start"><button className="button button-primary" type="submit" disabled={saving || !form.current || !form.next || !form.confirm}>{saving ? "바꾸는 중..." : "비밀번호 변경"}</button></div>
+    </form>
+  );
+}

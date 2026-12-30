@@ -525,6 +525,9 @@ export const authApi = {
   accountDeletionBlockers() {
     return apiFetch<{ openActivities: OpenActivity[] }>("/api/v1/auth/account-deletion");
   },
+  changePassword(currentPassword: string, newPassword: string) {
+    return mutate<void>("/api/v1/auth/password", { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ currentPassword, newPassword }) });
+  },
   async deleteAccount(password: string) {
     await mutate<void>("/api/v1/auth/account-deletion", {
       method: "POST",

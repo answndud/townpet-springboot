@@ -5,6 +5,7 @@ import { authApi, memberApi } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import PageState from "./components/PageState";
 import NicknameForm from "./NicknameForm";
+import PasswordForm from "./PasswordForm";
 import PetList from "./components/PetList";
 import { SectionHeading } from "./components/PostRows";
 
@@ -108,6 +109,7 @@ export default function ProfilePage() {
         {isMember ? null : <Link className="button button-primary" to="/admin">운영 콘솔</Link>}
         <button className="button button-soft" type="button" onClick={logout} disabled={loggingOut}>{loggingOut ? "로그아웃 중..." : "로그아웃"}</button>
       </div>
+      {isMember ? <section><SectionHeading title="비밀번호" /><PasswordForm /></section> : null}
       {isMember ? <section><SectionHeading title="회원 탈퇴" /><AccountDeletion /></section> : null}
     </main>
   );

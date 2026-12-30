@@ -93,4 +93,23 @@ public class PasswordResetService {
     tokens.deleteConsumedOrExpired(credential.getMemberId(), now);
     sessionRevocation.revokeAllAfterCommit(credential.getMemberId());
   }
+
+  /** Changes the password of a signed-in member and signs out the member's other devices. */
+  @Transactional
+  void change(UUID memberId, String currentPassword, String newPassword, String sessionId) {
+    CredentialEntity credential =
+        credentials
+            .findLockedByMemberId(memberId)
+            .filter(found -> passwordEncoder.matches(currentPassword, found.getPasswordHash()))
+            .orElseThrow(PasswordMismatchException::new);
+    // Example accounts are shared by visitors.
+    if (credential.isLifecycleLocked()) throw new AccountProtectedException();
+    PasswordPolicy.validate(newPassword);
+
+    credential.changePassword(passwordEncoder.encode(newPassword));
+    // A reset link that is still in a mailbox must not undo this.
+    tokens.deleteByMemberId(memberId);
+    audit.save(new AuthAuditEntity(memberId, "PASSWORD_CHANGED", Instant.now(clock)));
+    sessionRevocation.revokeOthersAfterCommit(memberId, sessionId);
+  }
 }

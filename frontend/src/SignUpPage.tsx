@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 import { NICKNAME, NICKNAME_RULE, nicknameError } from "./utils/nickname";
+import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
 // The same rule as PasswordPolicy on the server.
-const PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])(?!.*(.)\1{3,}).{10,72}$/;
 
 function failureMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -31,7 +31,7 @@ export default function SignUpPage() {
     event.preventDefault();
     const name = nickname.trim().normalize("NFC");
     if (!NICKNAME.test(name)) return setError(NICKNAME_RULE);
-    if (!PASSWORD.test(password)) return setError("비밀번호 조건을 확인해 주세요. 같은 글자를 네 번 이상 이어서 쓸 수도 없습니다.");
+    if (!PASSWORD.test(password)) return setError(PASSWORD_ERROR);
     if (password !== passwordConfirm) return setError("비밀번호가 서로 다릅니다.");
     if (!agreed) return setError("이용약관과 개인정보 처리방침에 동의해 주세요.");
     setSubmitting(true);
@@ -78,7 +78,7 @@ export default function SignUpPage() {
           비밀번호
           <input required type="password" autoComplete="new-password" maxLength={72} aria-describedby="password-help" value={password} onChange={(event) => setPassword(event.target.value)} />
         </label>
-        <p className="field-help" id="password-help">10자 이상으로 영문 대문자와 소문자, 숫자, 특수문자를 모두 넣어 주세요.</p>
+        <p className="field-help" id="password-help">{PASSWORD_RULE}</p>
         <label>
           비밀번호 확인
           <input required type="password" autoComplete="new-password" maxLength={72} value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} />

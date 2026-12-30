@@ -1,6 +1,7 @@
 package com.townpet.identity;
 
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -15,7 +16,13 @@ class SessionRevocationService {
   }
 
   void revokeAll(UUID memberId) {
-    sessions.findByPrincipalName(memberId.toString()).keySet().forEach(sessions::deleteById);
+    revokeOthers(memberId, null);
+  }
+
+  private void revokeOthers(UUID memberId, @Nullable String keptSessionId) {
+    sessions.findByPrincipalName(memberId.toString()).keySet().stream()
+        .filter(id -> !id.equals(keptSessionId))
+        .forEach(sessions::deleteById);
   }
 
   /**
@@ -23,11 +30,16 @@ class SessionRevocationService {
    * credential state either has its session deleted here or sees the new state when it rechecks.
    */
   void revokeAllAfterCommit(UUID memberId) {
+    revokeOthersAfterCommit(memberId, null);
+  }
+
+  /** As {@link #revokeAllAfterCommit}, but the device with this session stays signed in. */
+  void revokeOthersAfterCommit(UUID memberId, @Nullable String keptSessionId) {
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
-            revokeAll(memberId);
+            revokeOthers(memberId, keptSessionId);
           }
         });
   }
