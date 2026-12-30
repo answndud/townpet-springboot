@@ -61,7 +61,7 @@ class PublicationAccessQueryTest {
 
   @Test
   void memberCommentLooksUpThePublicationOnceAndNotifiesItsAuthor() {
-    comments.create(READER, MEMBER_POST, null, "댓글");
+    comments.create(READER, CommentTarget.publication(MEMBER_POST), null, "댓글");
 
     assertOneNarrowPublicationSelect();
     assertThat(notifiedMembers()).containsExactly(AUTHOR);
@@ -69,7 +69,7 @@ class PublicationAccessQueryTest {
 
   @Test
   void guestCommentLooksUpThePublicationOnceAndNotifiesItsAuthor() {
-    comments.createGuest("guest-password", MEMBER_POST, null, "비회원 댓글");
+    comments.createGuest("guest-password", CommentTarget.publication(MEMBER_POST), null, "비회원 댓글");
 
     assertOneNarrowPublicationSelect();
     assertThat(notifiedMembers()).containsExactly(AUTHOR);
@@ -92,8 +92,8 @@ class PublicationAccessQueryTest {
 
   @Test
   void guestPostsAcceptInteractionsWithoutNotifyingAnyone() {
-    comments.create(READER, GUEST_POST, null, "댓글");
-    comments.createGuest("guest-password", GUEST_POST, null, "비회원 댓글");
+    comments.create(READER, CommentTarget.publication(GUEST_POST), null, "댓글");
+    comments.createGuest("guest-password", CommentTarget.publication(GUEST_POST), null, "비회원 댓글");
     assertThat(reactions.set(READER, GUEST_POST, true).count()).isEqualTo(1);
     assertThat(bookmarks.set(READER, GUEST_POST, true).active()).isTrue();
 
@@ -102,7 +102,7 @@ class PublicationAccessQueryTest {
 
   @Test
   void hiddenPostsKeepEachInteractionsOwnNotFoundProblem() {
-    assertThatThrownBy(() -> comments.create(READER, HIDDEN_POST, null, "댓글"))
+    assertThatThrownBy(() -> comments.create(READER, CommentTarget.publication(HIDDEN_POST), null, "댓글"))
         .isInstanceOf(CommentPublicationNotFoundException.class);
     assertThatThrownBy(() -> reactions.set(READER, HIDDEN_POST, true))
         .isInstanceOf(ReactionPublicationNotFoundException.class);
@@ -119,7 +119,7 @@ class PublicationAccessQueryTest {
         READER,
         AUTHOR);
 
-    assertThatThrownBy(() -> comments.create(READER, MEMBER_POST, null, "댓글"))
+    assertThatThrownBy(() -> comments.create(READER, CommentTarget.publication(MEMBER_POST), null, "댓글"))
         .isInstanceOf(CommentPublicationNotFoundException.class);
     assertThatThrownBy(() -> reactions.set(READER, MEMBER_POST, true))
         .isInstanceOf(ReactionPublicationNotFoundException.class);

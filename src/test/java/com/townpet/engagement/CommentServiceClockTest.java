@@ -33,14 +33,14 @@ class CommentServiceClockTest {
     when(comments.saveAndFlush(any(CommentEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    CommentEntity created = serviceAt(CREATED).create(MEMBER, PUBLICATION, null, "첫 댓글");
+    CommentEntity created = serviceAt(CREATED).create(MEMBER, CommentTarget.publication(PUBLICATION), null, "첫 댓글");
     assertEquals(CREATED, created.getCreatedAt());
     assertEquals(CREATED, created.getUpdatedAt());
 
     when(comments.findByIdAndLifecycle(created.getId(), CommentLifecycle.ACTIVE))
         .thenReturn(Optional.of(created));
     CommentEntity edited =
-        serviceAt(EDITED).edit(MEMBER, PUBLICATION, created.getId(), created.getVersion(), "수정");
+        serviceAt(EDITED).edit(MEMBER, CommentTarget.publication(PUBLICATION), created.getId(), created.getVersion(), "수정");
     assertEquals(CREATED, edited.getCreatedAt());
     assertEquals(EDITED, edited.getUpdatedAt());
   }
@@ -49,6 +49,7 @@ class CommentServiceClockTest {
     return new CommentService(
         comments,
         publications,
+        java.util.List.of(),
         mock(BlockDirectory.class),
         mock(GuestDirectory.class),
         mock(ApplicationEventPublisher.class),

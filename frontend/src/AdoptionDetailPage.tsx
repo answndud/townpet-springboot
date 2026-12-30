@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { adoptionApi, ApiError, type AdoptionListing } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import BoardPage, { FactList, PostHeader } from "./components/BoardPage";
+import ContentComments from "./components/ContentComments";
 import PostTools from "./components/PostTools";
 import PageState from "./components/PageState";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
@@ -57,6 +58,7 @@ export default function AdoptionDetailPage() {
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         <PostTools kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} authorMemberId={item.publisherMemberId} editable={editable} onRemoved={() => navigate("/boards/adoption", { replace: true })} />
       </article>
+      <ContentComments kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} />
     </BoardPage>
   );
 }

@@ -54,7 +54,28 @@ class FeedItemDetails {
             items.stream()
                 .filter(item -> item.itemKind().equals("PUBLICATION"))
                 .map(CommunityFeed.Item::sourceId)
+                .toList()),
+        contentComments(
+            items.stream()
+                .filter(item -> !item.itemKind().equals("PUBLICATION"))
+                .map(CommunityFeed.Item::sourceId)
                 .toList()));
+  }
+
+  /** Comments on listings, adoptions and the other posts that are not publications. */
+  private Map<UUID, Long> contentComments(Collection<UUID> contentIds) {
+    if (contentIds.isEmpty()) return Map.of();
+    Field<UUID> contentId = DSL.field(DSL.name("c", "content_id"), UUID.class);
+    Field<Long> count = DSL.count().cast(Long.class);
+    return query
+        .select(contentId, count)
+        .from(COMMENT)
+        .where(contentId.in(contentIds))
+        .and(DSL.field(DSL.name("c", "lifecycle"), String.class).eq(DSL.inline("ACTIVE")))
+        .groupBy(contentId)
+        .fetchMap(
+            record -> Objects.requireNonNull(record.value1()),
+            record -> Objects.requireNonNull(record.value2()));
   }
 
   @Transactional(readOnly = true)
@@ -75,8 +96,9 @@ class FeedItemDetails {
 
   record Counts(long comments, long views, long likes) {}
 
-  /** Counts are null for items that are not publications: those have no comments, views or likes. */
-  record Lookup(Map<UUID, String> nicknames, Map<UUID, Counts> counts) {
+  /** Views and likes are null for items that are not publications: those have neither. */
+  record Lookup(
+      Map<UUID, String> nicknames, Map<UUID, Counts> counts, Map<UUID, Long> contentComments) {
     @Nullable String nickname(CommunityFeed.Item item) {
       UUID authorId = item.authorId();
       return authorId == null ? null : nicknames.get(authorId);
@@ -84,7 +106,7 @@ class FeedItemDetails {
 
     @Nullable Long comments(CommunityFeed.Item item) {
       Counts found = counts.get(item.sourceId());
-      return found == null ? null : found.comments();
+      return found == null ? contentComments.get(item.sourceId()) : Long.valueOf(found.comments());
     }
 
     @Nullable Long views(CommunityFeed.Item item) {

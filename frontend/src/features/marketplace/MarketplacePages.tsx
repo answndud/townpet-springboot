@@ -11,6 +11,7 @@ import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -121,6 +122,7 @@ export function MarketplaceDetailPage() {
         ) : null}
         <PostTools kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} authorMemberId={listing.ownerMemberId} onRemoved={() => navigate("/marketplace", { replace: true })} />
       </article>
+      <ContentComments kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} />
     </BoardPage>
   );
 }

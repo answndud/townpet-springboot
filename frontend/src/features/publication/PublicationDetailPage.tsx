@@ -71,7 +71,7 @@ export default function PublicationDetailPage() {
   const guestView = location.pathname.endsWith("/guest");
   const viewerId = authMember?.id ?? null;
   const viewerRole = authMember?.role ?? null;
-  const commentList = usePublicationComments(publicationId);
+  const commentList = usePublicationComments({ id: publicationId, path: `/posts/${publicationId}` });
   const [publication, setPublication] = useState<Publication | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -439,7 +439,7 @@ export default function PublicationDetailPage() {
           />
         ) : null}
       </article>
-      <PublicationComments publicationId={publication.id} list={commentList} />
+      <PublicationComments target={{ id: publication.id, path: `/posts/${publication.id}` }} list={commentList} />
       <SameBoardPosts publication={publication} />
       </div>
       <BoardSidebar />

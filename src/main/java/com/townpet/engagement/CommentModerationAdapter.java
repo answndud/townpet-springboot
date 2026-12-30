@@ -30,7 +30,7 @@ class CommentModerationAdapter implements CommentModeration {
   @Override
   @Transactional(readOnly = true)
   public List<CommentView> search(
-      @Nullable UUID publicationId,
+      @Nullable UUID postId,
       @Nullable String authorType,
       @Nullable String lifecycle,
       @Nullable Instant createdAfter,
@@ -41,8 +41,11 @@ class CommentModerationAdapter implements CommentModeration {
     var query = builder.createQuery(CommentEntity.class);
     Root<CommentEntity> comment = query.from(CommentEntity.class);
     var predicates = new ArrayList<Predicate>();
-    if (publicationId != null) {
-      predicates.add(builder.equal(comment.get("publicationId"), publicationId));
+    if (postId != null) {
+      predicates.add(
+          builder.or(
+              builder.equal(comment.get("publicationId"), postId),
+              builder.equal(comment.get("contentId"), postId)));
     }
     if ("GUEST".equals(authorType)) {
       predicates.add(comment.get("guestAuthorId").isNotNull());
@@ -108,6 +111,7 @@ class CommentModerationAdapter implements CommentModeration {
     return new CommentView(
         comment.getId(),
         comment.getPublicationId(),
+        comment.getTarget().path(),
         comment.getParentCommentId(),
         comment.getGuestAuthorId() == null ? "MEMBER" : "GUEST",
         comment.getAuthorMemberId(),

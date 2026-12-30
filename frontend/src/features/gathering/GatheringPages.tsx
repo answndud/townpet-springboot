@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
 import { SectionHeading } from "../../components/PostRows";
+import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -77,6 +78,7 @@ export function GatheringDetailPage() {
         <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} editable={upcoming} onRemoved={() => navigate("/gatherings", { replace: true })} />
       </article>
       {host ? <Participants gatheringId={item.id} count={item.participantCount} /> : null}
+      <ContentComments kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} />
     </BoardPage>
   );
 }

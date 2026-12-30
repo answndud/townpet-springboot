@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
@@ -17,8 +18,13 @@ import org.springframework.lang.Nullable;
 class CommentEntity {
   @Id private UUID id;
 
-  @Column(nullable = false)
-  private UUID publicationId;
+  @Nullable private UUID publicationId;
+
+  @Nullable
+  @Column(length = 20)
+  private String contentKind;
+
+  @Nullable private UUID contentId;
 
   @Nullable @Column private UUID authorMemberId;
 
@@ -45,9 +51,9 @@ class CommentEntity {
   protected CommentEntity() {}
 
   CommentEntity(
-      UUID publicationId, UUID authorMemberId, @Nullable UUID parentCommentId, String body, Instant now) {
+      CommentTarget target, UUID authorMemberId, @Nullable UUID parentCommentId, String body, Instant now) {
     this.id = UuidV7.randomUuid();
-    this.publicationId = publicationId;
+    placeUnder(target);
     this.authorMemberId = authorMemberId;
     this.parentCommentId = parentCommentId;
     this.body = body;
@@ -57,10 +63,10 @@ class CommentEntity {
   }
 
   static CommentEntity forGuest(
-      UUID publicationId, UUID guestAuthorId, @Nullable UUID parentCommentId, String body, Instant now) {
+      CommentTarget target, UUID guestAuthorId, @Nullable UUID parentCommentId, String body, Instant now) {
     CommentEntity comment = new CommentEntity();
     comment.id = UuidV7.randomUuid();
-    comment.publicationId = publicationId;
+    comment.placeUnder(target);
     comment.guestAuthorId = guestAuthorId;
     comment.parentCommentId = parentCommentId;
     comment.body = body.trim();
@@ -68,6 +74,15 @@ class CommentEntity {
     comment.createdAt = now;
     comment.updatedAt = comment.createdAt;
     return comment;
+  }
+
+  private void placeUnder(CommentTarget target) {
+    if (target.kind() == null) {
+      this.publicationId = target.id();
+    } else {
+      this.contentKind = target.kind();
+      this.contentId = target.id();
+    }
   }
 
   void delete(Instant changedAt) {
@@ -94,8 +109,16 @@ class CommentEntity {
     return id;
   }
 
+  /** Null for a comment on something other than a publication. */
+  @Nullable
   UUID getPublicationId() {
     return publicationId;
+  }
+
+  CommentTarget getTarget() {
+    return publicationId == null
+        ? new CommentTarget(contentKind, Objects.requireNonNull(contentId))
+        : CommentTarget.publication(publicationId);
   }
 
   @Nullable

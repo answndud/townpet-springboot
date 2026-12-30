@@ -9,7 +9,7 @@ import org.springframework.lang.Nullable;
 /** Operator-only comment search and lifecycle changes implemented by the engagement module. */
 public interface CommentModeration {
   List<CommentView> search(
-      @Nullable UUID publicationId,
+      @Nullable UUID postId,
       @Nullable String authorType,
       @Nullable String lifecycle,
       @Nullable Instant createdAfter,
@@ -22,9 +22,11 @@ public interface CommentModeration {
 
   boolean isActive(UUID commentId);
 
+  /** {@code path} leads to the page the comment is on. */
   record CommentView(
       UUID id,
-      UUID publicationId,
+      @Nullable UUID publicationId,
+      String path,
       @Nullable UUID parentCommentId,
       String authorType,
       @Nullable UUID authorMemberId,

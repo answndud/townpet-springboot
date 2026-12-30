@@ -4,6 +4,7 @@ import { ApiError, careApi, type CareApplication, type CareAssignment, type Care
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
@@ -184,6 +185,7 @@ export function CareDetailPage() {
           ) : null}
         </section>
       ) : null}
+      <ContentComments kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} />
     </BoardPage>
   );
 }

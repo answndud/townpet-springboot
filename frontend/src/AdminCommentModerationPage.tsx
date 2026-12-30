@@ -61,7 +61,7 @@ export default function AdminCommentModerationPage() {
   return (
     <AdminPage title="댓글 운영 관리" error={actionError} notice={notice}>
       <form className="filter-form" aria-label="댓글 찾기" onSubmit={applyFilters}>
-        <label className="filter-wide">게시글 ID<input value={draft.publicationId} onChange={(event) => setDraft({ ...draft, publicationId: event.target.value })} inputMode="text" /></label>
+        <label className="filter-wide">글 ID<input value={draft.publicationId} onChange={(event) => setDraft({ ...draft, publicationId: event.target.value })} inputMode="text" /></label>
         <label>작성자 유형<select value={draft.authorType} onChange={(event) => setDraft({ ...draft, authorType: event.target.value })}><option value="">전체</option><option value="MEMBER">회원</option><option value="GUEST">비회원</option></select></label>
         <label>상태<select value={draft.lifecycle} onChange={(event) => setDraft({ ...draft, lifecycle: event.target.value })}><option value="">전체</option><option value="ACTIVE">공개</option><option value="DELETED">작성자 삭제</option><option value="MODERATOR_DELETED">운영자 삭제</option></select></label>
         <label>작성 시작<input type="datetime-local" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
@@ -82,7 +82,7 @@ export default function AdminCommentModerationPage() {
                   <strong className={comment.lifecycle === "ACTIVE" ? "state-label" : "state-label ended"}>{comment.lifecycle === "ACTIVE" ? "공개" : comment.lifecycle === "DELETED" ? "작성자 삭제" : "운영자 삭제"}</strong>
                   <span>{comment.authorType === "GUEST" ? "비회원" : "회원"} {comment.parentCommentId ? "답글" : "댓글"}</span>
                   <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>
-                  <Link to={`/posts/${comment.publicationId}`}>게시글 보기</Link>
+                  <Link to={`${comment.path}#comments`}>게시글 보기</Link>
                 </p>
                 <p className="entry-body">{comment.body}</p>
                 {comment.lifecycle === "ACTIVE" ? <div className="entry-actions"><button className="button button-danger" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "DELETE")}>{pendingId === comment.id ? "처리 중..." : "운영자 삭제"}</button></div> : null}

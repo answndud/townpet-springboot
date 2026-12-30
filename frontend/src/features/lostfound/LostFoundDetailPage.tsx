@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertStatus, type LostFoundSighting } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import BoardSidebar from "../../components/BoardSidebar";
+import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -128,6 +129,8 @@ export default function LostFoundDetailPage() {
                 : <div className="form-submit"><p>로그인하면 동네를 골라 바로 제보할 수 있어요.</p><Link className="button button-primary" to={`/login?next=/lost-found/${alert.id}/sightings/new`}>로그인하고 제보하기</Link></div>}
           </section>
         ) : null}
+
+        <ContentComments kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} />
 
         {otherAlerts.length ? <section><SectionHeading title="다른 찾습니다 글" href="/lost-found" more="목록" /><LostFoundRows alerts={otherAlerts} /></section> : null}
       </div>

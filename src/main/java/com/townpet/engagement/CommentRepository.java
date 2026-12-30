@@ -30,6 +30,28 @@ interface CommentRepository extends JpaRepository<CommentEntity, UUID> {
       @Param("id") UUID id,
       Pageable page);
 
+  @Query(
+      "select c from CommentEntity c where c.contentId = :contentId and c.contentKind = :kind"
+          + " and c.lifecycle = :lifecycle order by c.createdAt asc, c.id asc")
+  List<CommentEntity> findFirstContentPage(
+      @Param("kind") String kind,
+      @Param("contentId") UUID contentId,
+      @Param("lifecycle") CommentLifecycle lifecycle,
+      Pageable page);
+
+  @Query(
+      "select c from CommentEntity c where c.contentId = :contentId and c.contentKind = :kind"
+          + " and c.lifecycle = :lifecycle"
+          + " and (c.createdAt > :createdAt or (c.createdAt = :createdAt and c.id > :id))"
+          + " order by c.createdAt asc, c.id asc")
+  List<CommentEntity> findContentPageAfter(
+      @Param("kind") String kind,
+      @Param("contentId") UUID contentId,
+      @Param("lifecycle") CommentLifecycle lifecycle,
+      @Param("createdAt") Instant createdAt,
+      @Param("id") UUID id,
+      Pageable page);
+
   Optional<CommentEntity> findByIdAndLifecycle(UUID id, CommentLifecycle lifecycle);
 
   List<CommentEntity> findTop100ByAuthorMemberIdAndLifecycleOrderByCreatedAtDescIdDesc(

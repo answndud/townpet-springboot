@@ -45,7 +45,7 @@ export default function PublicMemberProfilePage() {
   const time = (value: string) => <time dateTime={value}>{formatListTime(value)}</time>;
   const rows: DataRow[] = !activity || !tabVisible ? []
     : tab === "posts" ? (activity as PublicMemberPublication[]).map((item) => ({ key: item.id, href: `/posts/${item.id}`, title: item.title, cells: [time(item.createdAt)] }))
-      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `/posts/${item.publicationId}`, title: item.body, cells: [time(item.createdAt)] }))
+      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `${item.path}#comments`, title: item.body, cells: [time(item.createdAt)] }))
         : (activity as PublicMemberReaction[]).map((item) => ({ key: `${item.publicationId}-${item.createdAt}`, href: `/posts/${item.publicationId}`, title: "추천한 글 보기", cells: [time(item.createdAt)] }));
   return (
     <BoardPage>

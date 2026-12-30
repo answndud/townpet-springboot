@@ -32,6 +32,7 @@ class GuestCommentRateLimitTest {
 
     for (int index = 0; index < 5; index++) {
       controller.create(
+          null,
           publication,
           new GuestCommentController.CreateRequest(
               body.password(), "comment " + index, null),
@@ -39,13 +40,13 @@ class GuestCommentRateLimitTest {
     }
     assertThrows(
         ResponseStatusException.class,
-        () -> controller.create(publication, new GuestCommentController.CreateRequest(
+        () -> controller.create(null, publication, new GuestCommentController.CreateRequest(
             body.password(), "comment 5", null), request));
     GuestCommentController duplicateController =
         new GuestCommentController(comments, new RequestRateLimiter(), new ClientAddress(""), mock(PostingGuard.class));
-    duplicateController.create(publication, body, request);
+    duplicateController.create(null, publication, body, request);
     assertThrows(
         ResponseStatusException.class,
-        () -> duplicateController.create(publication, body, request));
+        () -> duplicateController.create(null, publication, body, request));
   }
 }

@@ -31,7 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping({
   "/api/v1/publications/{publicationId}/comments",
-  "/api/posts/{publicationId}/comments"
+  "/api/posts/{publicationId}/comments",
+  "/api/v1/contents/{kind}/{publicationId}/comments"
 })
 class CommentController {
   private final PostingGuard guard;
@@ -46,11 +47,12 @@ class CommentController {
 
   @GetMapping
   CommentListResponse list(
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @CurrentMember(required = false) @Nullable UUID currentMemberId,
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "200") int limit) {
-    CommentService.CommentPage page = comments.list(publicationId, currentMemberId, cursor, limit);
+    CommentService.CommentPage page = comments.list(new CommentTarget(kind, publicationId), currentMemberId, cursor, limit);
     return new CommentListResponse(toResponses(page.items()), page.nextCursor());
   }
 
@@ -58,12 +60,13 @@ class CommentController {
   @MemberOnly
   ResponseEntity<CommentResponse> create(
       @CurrentMember UUID currentMemberId,
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @Valid @RequestBody CreateCommentRequest request) {
     guard.comment(currentMemberId, request.body());
     CommentEntity comment =
         comments.create(
-            currentMemberId, publicationId, request.parentCommentId(), request.body());
+            currentMemberId, new CommentTarget(kind, publicationId), request.parentCommentId(), request.body());
     return ResponseEntity.status(HttpStatus.CREATED).body(toResponses(List.of(comment)).getFirst());
   }
 
@@ -71,10 +74,11 @@ class CommentController {
   @MemberOnly
   ResponseEntity<Void> delete(
       @CurrentMember UUID currentMemberId,
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @PathVariable UUID commentId,
       @Valid @RequestBody DeleteCommentRequest request) {
-    comments.delete(currentMemberId, publicationId, commentId, request.version());
+    comments.delete(currentMemberId, new CommentTarget(kind, publicationId), commentId, request.version());
     return ResponseEntity.noContent().build();
   }
 
@@ -82,12 +86,13 @@ class CommentController {
   @MemberOnly
   CommentResponse edit(
       @CurrentMember UUID currentMemberId,
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @PathVariable UUID commentId,
       @Valid @RequestBody EditCommentRequest request) {
     guard.edit(currentMemberId, request.body());
     CommentEntity comment =
-        comments.edit(currentMemberId, publicationId, commentId, request.version(), request.body());
+        comments.edit(currentMemberId, new CommentTarget(kind, publicationId), commentId, request.version(), request.body());
     return toResponses(List.of(comment)).getFirst();
   }
 
@@ -128,7 +133,7 @@ class CommentController {
 
   record CommentResponse(
       UUID id,
-      UUID publicationId,
+      @Nullable UUID publicationId,
       @Nullable UUID authorId,
       @Nullable String authorNickname,
       CommentAuthorType authorType,

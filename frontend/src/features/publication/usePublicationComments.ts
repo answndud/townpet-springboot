@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ApiError, publicationApi, type Comment } from "../../api/client";
+import { ApiError, publicationApi, type Comment, type CommentTarget } from "../../api/client";
 
 export type PublicationCommentList = ReturnType<typeof usePublicationComments>;
 
 /** Kept apart from the comment section, so that the page can load comments and the post together. */
-export function usePublicationComments(publicationId: string) {
+export function usePublicationComments({ id, path, kind }: CommentTarget) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -18,7 +18,7 @@ export function usePublicationComments(publicationId: string) {
     setLoading(true);
     setError(null);
     publicationApi
-      .comments(publicationId, controller.signal)
+      .comments({ id, path, kind }, controller.signal)
       .then((result) => {
         setComments(result.items);
         setNextCursor(result.nextCursor);
@@ -33,14 +33,14 @@ export function usePublicationComments(publicationId: string) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [publicationId]);
+  }, [id, path, kind]);
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     setError(null);
     try {
-      const result = await publicationApi.comments(publicationId, undefined, nextCursor);
+      const result = await publicationApi.comments({ id, path, kind }, undefined, nextCursor);
       setComments((current) => {
         const known = new Set(current.map((item) => item.id));
         return [...current, ...result.items.filter((item) => !known.has(item.id))];

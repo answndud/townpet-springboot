@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ApiError, guestApi, postingRulesApi, publicationApi, type Comment } from "../../../api/client";
+import { ApiError, guestApi, postingRulesApi, publicationApi, type Comment, type CommentTarget } from "../../../api/client";
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
@@ -8,13 +8,14 @@ import { PublicationCommentThread } from "./PublicationCommentThread";
 import { ReportForm } from "../../../components/ReportForm";
 import { postingError } from "../../../utils/postingError";
 
-export function PublicationComments({ publicationId, list }: { publicationId: string; list: PublicationCommentList }) {
+export function PublicationComments({ target, list }: { target: CommentTarget; list: PublicationCommentList }) {
   const navigate = useNavigate();
   const { member, status } = useAuth();
   const { hash } = useLocation();
+  const loginPath = `/login?next=${target.path}#comments`;
   const section = useRef<HTMLElement>(null);
   // The comments exist only after the post is loaded, so the browser cannot follow the address by itself.
-  useEffect(() => { if (hash === "#comments") section.current?.scrollIntoView?.(); }, [hash, publicationId]);
+  useEffect(() => { if (hash === "#comments") section.current?.scrollIntoView?.(); }, [hash, target.id]);
   const { comments, setComments, nextCursor, loading, loadingMore, loadMore, error: commentError, setError: setCommentError } = list;
   const viewerId = member?.id ?? null;
   const memberViewer = member?.role === "MEMBER";
@@ -47,13 +48,13 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
     try {
       let created: Comment;
       if (guestViewer) {
-        created = await guestApi.createComment(publicationId, {
+        created = await guestApi.createComment(target, {
           password: guestPassword,
           body: commentBody.trim(),
           ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
         });
       } else {
-        created = await publicationApi.createComment(publicationId, {
+        created = await publicationApi.createComment(target, {
           body: commentBody.trim(),
           ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
         });
@@ -63,7 +64,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
       setReplyingTo(null);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401 && !guestViewer) {
-        navigate(`/login?next=/posts/${publicationId}#comments`, { replace: true });
+        navigate(loginPath, { replace: true });
       } else if (requestError instanceof ApiError && requestError.status === 401 && guestViewer) {
         setCommentError("비회원 댓글 등록 실패 · 입력값 오류");
       } else if (requestError instanceof ApiError && requestError.status === 400) {
@@ -89,7 +90,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
     if (!window.confirm("이 댓글을 삭제할까요?")) return;
     setCommentError(null);
     try {
-      await publicationApi.deleteComment(publicationId, comment.id, comment.version);
+      await publicationApi.deleteComment(target, comment.id, comment.version);
       setComments((current) => current.filter((item) => item.id !== comment.id));
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 409) {
@@ -119,10 +120,10 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
     if (!guestManageMode || guestCommentManagePassword.length < 8) return;
     try {
       if (guestManageMode === "delete") {
-        await guestApi.deleteComment(publicationId, comment.id, { password: guestCommentManagePassword, version: comment.version });
+        await guestApi.deleteComment(target, comment.id, { password: guestCommentManagePassword, version: comment.version });
         setComments((current) => current.filter((item) => item.id !== comment.id));
       } else {
-        const updated = await guestApi.editComment(publicationId, comment.id, { password: guestCommentManagePassword, version: comment.version, body: guestEditBody.trim() });
+        const updated = await guestApi.editComment(target, comment.id, { password: guestCommentManagePassword, version: comment.version, body: guestEditBody.trim() });
         setComments((current) => current.map((item) => item.id === comment.id ? updated : item));
       }
       cancelGuestCommentManage();
@@ -210,7 +211,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
           </div>
         </form>
       ) : !replyingTo && !moderatorViewer ? (
-        <Link className="publication-login-prompt" to={`/login?next=/posts/${publicationId}#comments`}>로그인</Link>
+        <Link className="publication-login-prompt" to={loginPath}>로그인</Link>
       ) : null}
     </section>
   );

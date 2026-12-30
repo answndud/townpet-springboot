@@ -48,7 +48,7 @@ export type Member = {
 
 export type PublicMember = Omit<Member, "role">;
 export type PublicMemberPublication = { id: string; title: string; body: string; createdAt: string; updatedAt: string };
-export type PublicMemberComment = { id: string; publicationId: string; body: string; createdAt: string };
+export type PublicMemberComment = { id: string; path: string; body: string; createdAt: string };
 export type PublicMemberReaction = { publicationId: string; type: string; createdAt: string };
 
 export type OnboardingInput = {
@@ -125,7 +125,7 @@ export type FeedItem = {
 
 export type Comment = {
   id: string;
-  publicationId: string;
+  publicationId: string | null;
   authorId: string | null;
   authorNickname?: string | null;
   authorType: "MEMBER" | "GUEST";
@@ -187,6 +187,12 @@ export type CreatePublicationInput = {
 export type EditPublicationInput = CreatePublicationInput & {
   version: number;
 };
+
+/** The post that comments belong to; no kind means a publication. */
+export type CommentTarget = { id: string; path: string; kind?: ContentKind };
+
+const commentsUrl = ({ id, kind }: CommentTarget) => `/api/v1/${kind ? `contents/${kind}` : "publications"}/${encodeURIComponent(id)}/comments`;
+const guestCommentsUrl = ({ id, kind }: CommentTarget) => `/api/guest/${kind ? `contents/${kind}` : "posts"}/${encodeURIComponent(id)}/comments`;
 
 export type CreateCommentInput = {
   body: string;
@@ -719,7 +725,7 @@ export type HiddenPost = { id: string; title: string; excerpt: string; guest: bo
 
 export type AdminComment = {
   id: string;
-  publicationId: string;
+  path: string;
   parentCommentId: string | null;
   authorType: "MEMBER" | "GUEST";
   lifecycle: "ACTIVE" | "DELETED" | "MODERATOR_DELETED";
@@ -804,16 +810,16 @@ export const publicationApi = {
   stats(publicationId: string, signal?: AbortSignal) {
     return apiFetch<PublicationStats>(`/api/posts/${encodeURIComponent(publicationId)}/stats`, { signal });
   },
-  comments(publicationId: string, signal?: AbortSignal, cursor?: string | null) {
+  comments(target: CommentTarget, signal?: AbortSignal, cursor?: string | null) {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
     return apiFetch<{ items?: Comment[]; nextCursor?: string | null }>(
-      `/api/v1/publications/${encodeURIComponent(publicationId)}/comments${query}`,
+      `${commentsUrl(target)}${query}`,
       { signal },
     ).then((response) => ({ items: Array.isArray(response?.items) ? response.items : [], nextCursor: response?.nextCursor ?? null }));
   },
-  createComment(publicationId: string, input: CreateCommentInput) {
+  createComment(target: CommentTarget, input: CreateCommentInput) {
     return mutate<Comment>(
-      `/api/v1/publications/${encodeURIComponent(publicationId)}/comments`,
+      commentsUrl(target),
       {
         method: "POST",
         headers: jsonHeaders,
@@ -821,9 +827,9 @@ export const publicationApi = {
       },
     );
   },
-  deleteComment(publicationId: string, commentId: string, version: number) {
+  deleteComment(target: CommentTarget, commentId: string, version: number) {
     return mutate<void>(
-      `/api/v1/publications/${encodeURIComponent(publicationId)}/comments/${encodeURIComponent(commentId)}`,
+      `${commentsUrl(target)}/${encodeURIComponent(commentId)}`,
       {
         method: "DELETE",
         headers: jsonHeaders,
@@ -1034,18 +1040,18 @@ export const guestApi = {
       body: JSON.stringify(input),
     });
   },
-  createComment(publicationId: string, input: { password: string; body: string; parentCommentId?: string }) {
-    return mutate<Comment>(`/api/guest/posts/${encodeURIComponent(publicationId)}/comments`, {
+  createComment(target: CommentTarget, input: { password: string; body: string; parentCommentId?: string }) {
+    return mutate<Comment>(guestCommentsUrl(target), {
       method: "POST", headers: jsonHeaders, body: JSON.stringify(input),
     });
   },
-  deleteComment(publicationId: string, commentId: string, input: { password: string; version: number }) {
-    return mutate<void>(`/api/guest/posts/${encodeURIComponent(publicationId)}/comments/${encodeURIComponent(commentId)}`, {
+  deleteComment(target: CommentTarget, commentId: string, input: { password: string; version: number }) {
+    return mutate<void>(`${guestCommentsUrl(target)}/${encodeURIComponent(commentId)}`, {
       method: "DELETE", headers: jsonHeaders, body: JSON.stringify(input),
     });
   },
-  editComment(publicationId: string, commentId: string, input: { password: string; version: number; body: string }) {
-    return mutate<Comment>(`/api/guest/posts/${encodeURIComponent(publicationId)}/comments/${encodeURIComponent(commentId)}`, {
+  editComment(target: CommentTarget, commentId: string, input: { password: string; version: number; body: string }) {
+    return mutate<Comment>(`${guestCommentsUrl(target)}/${encodeURIComponent(commentId)}`, {
       method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
     });
   },

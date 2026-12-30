@@ -1,10 +1,10 @@
 package com.townpet.engagement;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.ModeratedContent;
 import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.notification.api.NotificationEvent;
-import com.townpet.publication.api.ActivePublication;
 import com.townpet.publication.api.GuestDirectory;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 class CommentService {
   private final CommentRepository comments;
   private final PublicationAccess publications;
+  private final List<ModeratedContent> contents;
   private final BlockDirectory blocks;
   private final GuestDirectory guests;
   private final ApplicationEventPublisher events;
@@ -32,12 +33,14 @@ class CommentService {
   CommentService(
       CommentRepository comments,
       PublicationAccess publications,
+      List<ModeratedContent> contents,
       BlockDirectory blocks,
       GuestDirectory guests,
       ApplicationEventPublisher events,
       Clock clock) {
     this.comments = comments;
     this.publications = publications;
+    this.contents = contents;
     this.blocks = blocks;
     this.guests = guests;
     this.events = events;
@@ -47,26 +50,26 @@ class CommentService {
   @Transactional
   CommentEntity createGuest(
       String password,
-      UUID publicationId,
+      CommentTarget target,
       @Nullable UUID parentCommentId,
       String body) {
-    ActivePublication publication = requireAccessiblePublication(publicationId, null);
-    CommentEntity parent = findParent(publicationId, parentCommentId);
+    UUID postAuthor = requireAccessiblePost(target, null);
+    CommentEntity parent = findParent(target, parentCommentId);
     GuestDirectory.GuestIdentity guest = guests.createCommentAuthor(password);
     CommentEntity comment =
         comments.saveAndFlush(
             CommentEntity.forGuest(
-                publicationId, guest.internalId(), parentCommentId, body, Instant.now(clock)));
-    notifyOfComment(publication, parent, null);
+                target, guest.internalId(), parentCommentId, body, Instant.now(clock)));
+    notifyOfComment(target, postAuthor, parent, null);
     return comment;
   }
 
   @Transactional
   void deleteGuest(
-      String password, UUID publicationId, UUID commentId, long expectedVersion) {
-    requireAccessiblePublication(publicationId, null);
+      String password, CommentTarget target, UUID commentId, long expectedVersion) {
+    requireAccessiblePost(target, null);
     CommentEntity comment = activeComment(commentId);
-    if (!comment.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
+    if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
     if (comment.getGuestAuthorId() == null) throw new CommentOwnershipException();
     guests.authenticateByInternalId(comment.getGuestAuthorId(), password);
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
@@ -76,10 +79,10 @@ class CommentService {
 
   @Transactional
   CommentEntity editGuest(
-      String password, UUID publicationId, UUID commentId, long expectedVersion, String body) {
-    requireAccessiblePublication(publicationId, null);
+      String password, CommentTarget target, UUID commentId, long expectedVersion, String body) {
+    requireAccessiblePost(target, null);
     CommentEntity comment = activeComment(commentId);
-    if (!comment.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
+    if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
     if (comment.getGuestAuthorId() == null) throw new CommentOwnershipException();
     guests.authenticateByInternalId(comment.getGuestAuthorId(), password);
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
@@ -89,14 +92,11 @@ class CommentService {
 
   @Transactional(readOnly = true)
   CommentPage list(
-      UUID publicationId, @Nullable UUID viewerMemberId, @Nullable String cursor, int limit) {
-    requireAccessiblePublication(publicationId, viewerMemberId);
+      CommentTarget target, @Nullable UUID viewerMemberId, @Nullable String cursor, int limit) {
+    requireAccessiblePost(target, viewerMemberId);
     PageCursor.requireLimit(limit, PageCursor.MAX_LIMIT);
-    PageRequest window = PageRequest.of(0, limit + 1);
-    List<CommentEntity> rows =
-        cursor == null || cursor.isBlank()
-            ? comments.findFirstPage(publicationId, CommentLifecycle.ACTIVE, window)
-            : afterCursor(publicationId, PageCursor.decode(cursor), window);
+    PageCursor after = cursor == null || cursor.isBlank() ? null : PageCursor.decode(cursor);
+    List<CommentEntity> rows = page(target, after, PageRequest.of(0, limit + 1));
     boolean hasMore = rows.size() > limit;
     List<CommentEntity> page = hasMore ? rows.subList(0, limit) : rows;
     String next =
@@ -106,24 +106,34 @@ class CommentService {
     return new CommentPage(List.copyOf(page), next);
   }
 
-  private List<CommentEntity> afterCursor(UUID publicationId, PageCursor cursor, PageRequest page) {
-    return comments.findPageAfter(
-        publicationId, CommentLifecycle.ACTIVE, cursor.createdAt(), cursor.id(), page);
+  private List<CommentEntity> page(
+      CommentTarget target, @Nullable PageCursor after, PageRequest window) {
+    String kind = target.kind();
+    if (kind == null) {
+      return after == null
+          ? comments.findFirstPage(target.id(), CommentLifecycle.ACTIVE, window)
+          : comments.findPageAfter(
+              target.id(), CommentLifecycle.ACTIVE, after.createdAt(), after.id(), window);
+    }
+    return after == null
+        ? comments.findFirstContentPage(kind, target.id(), CommentLifecycle.ACTIVE, window)
+        : comments.findContentPageAfter(
+            kind, target.id(), CommentLifecycle.ACTIVE, after.createdAt(), after.id(), window);
   }
 
   record CommentPage(List<CommentEntity> items, @Nullable String nextCursor) {}
 
   @Transactional
   CommentEntity create(
-      UUID memberId, UUID publicationId, @Nullable UUID parentCommentId, String body) {
-    ActivePublication publication = requireAccessiblePublication(publicationId, memberId);
-    CommentEntity parent = findParent(publicationId, parentCommentId);
+      UUID memberId, CommentTarget target, @Nullable UUID parentCommentId, String body) {
+    UUID postAuthor = requireAccessiblePost(target, memberId);
+    CommentEntity parent = findParent(target, parentCommentId);
     try {
       CommentEntity comment =
           comments.saveAndFlush(
               new CommentEntity(
-                  publicationId, memberId, parentCommentId, body.trim(), Instant.now(clock)));
-      notifyOfComment(publication, parent, memberId);
+                  target, memberId, parentCommentId, body.trim(), Instant.now(clock)));
+      notifyOfComment(target, postAuthor, parent, memberId);
       return comment;
     } catch (DataIntegrityViolationException exception) {
       throw new CommentPublicationNotFoundException();
@@ -131,13 +141,13 @@ class CommentService {
   }
 
   @Transactional
-  void delete(UUID memberId, UUID publicationId, UUID commentId, long expectedVersion) {
-    requireAccessiblePublication(publicationId, memberId);
+  void delete(UUID memberId, CommentTarget target, UUID commentId, long expectedVersion) {
+    requireAccessiblePost(target, memberId);
     CommentEntity comment =
         comments
             .findByIdAndLifecycle(commentId, CommentLifecycle.ACTIVE)
             .orElseThrow(CommentNotFoundException::new);
-    if (!comment.getPublicationId().equals(publicationId)) {
+    if (!comment.getTarget().equals(target)) {
       throw new CommentNotFoundException();
     }
     if (!comment.isAuthoredByMember(memberId)) {
@@ -152,10 +162,10 @@ class CommentService {
 
   @Transactional
   CommentEntity edit(
-      UUID memberId, UUID publicationId, UUID commentId, long expectedVersion, String body) {
-    requireAccessiblePublication(publicationId, memberId);
+      UUID memberId, CommentTarget target, UUID commentId, long expectedVersion, String body) {
+    requireAccessiblePost(target, memberId);
     CommentEntity comment = activeComment(commentId);
-    if (!comment.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
+    if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
     comment.edit(body, Instant.now(clock));
     return comments.saveAndFlush(comment);
@@ -164,7 +174,7 @@ class CommentService {
   @Transactional
   CommentEntity editById(UUID memberId, UUID commentId, long expectedVersion, String body) {
     CommentEntity comment = activeComment(commentId);
-    requireAccessiblePublication(comment.getPublicationId(), memberId);
+    requireAccessiblePost(comment.getTarget(), memberId);
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
     comment.edit(body, Instant.now(clock));
     return comments.saveAndFlush(comment);
@@ -173,26 +183,28 @@ class CommentService {
   @Transactional
   void deleteById(UUID memberId, UUID commentId, long expectedVersion) {
     CommentEntity comment = activeComment(commentId);
-    requireAccessiblePublication(comment.getPublicationId(), memberId);
+    requireAccessiblePost(comment.getTarget(), memberId);
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
     comment.delete(Instant.now(clock));
     comments.saveAndFlush(comment);
   }
 
   @Nullable
-  private CommentEntity findParent(UUID publicationId, @Nullable UUID parentCommentId) {
+  private CommentEntity findParent(CommentTarget target, @Nullable UUID parentCommentId) {
     if (parentCommentId == null) return null;
     CommentEntity parent = activeComment(parentCommentId);
-    if (!parent.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
+    if (!parent.getTarget().equals(target)) throw new CommentNotFoundException();
     if (parent.getParentCommentId() != null) throw new CommentReplyDepthExceededException();
     return parent;
   }
 
-  /** Tells the author of the publication, and for a reply also the author of the comment. */
+  /** Tells the author of the post, and for a reply also the author of the comment. */
   private void notifyOfComment(
-      ActivePublication publication, @Nullable CommentEntity parent, @Nullable UUID actor) {
-    String path = "/posts/" + publication.id() + "#comments";
-    UUID author = publication.authorMemberId();
+      CommentTarget target,
+      @Nullable UUID author,
+      @Nullable CommentEntity parent,
+      @Nullable UUID actor) {
+    String path = target.path() + "#comments";
     if (author != null) {
       events.publishEvent(
           new NotificationEvent(
@@ -233,19 +245,32 @@ class CommentService {
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
   }
 
-  private ActivePublication requireAccessiblePublication(
-      UUID publicationId, @Nullable UUID viewerMemberId) {
-    ActivePublication publication =
-        publications
-            .findActive(publicationId)
-            .orElseThrow(CommentPublicationNotFoundException::new);
-    UUID authorId = publication.authorMemberId();
+  /** Returns the member who wrote the post, or null for a guest's post. */
+  @Nullable
+  private UUID requireAccessiblePost(CommentTarget target, @Nullable UUID viewerMemberId) {
+    UUID authorId = findPostAuthor(target, viewerMemberId);
     if (viewerMemberId != null
         && authorId != null
         && blocks.isBlocked(viewerMemberId, authorId)) {
       throw new CommentPublicationNotFoundException();
     }
-    return publication;
+    return authorId;
+  }
+
+  @Nullable
+  private UUID findPostAuthor(CommentTarget target, @Nullable UUID viewerMemberId) {
+    if (target.kind() == null) {
+      return publications
+          .findActive(target.id())
+          .orElseThrow(CommentPublicationNotFoundException::new)
+          .authorMemberId();
+    }
+    return contents.stream()
+        .filter(content -> content.kind().equals(target.kind()))
+        .findFirst()
+        .flatMap(content -> content.findReadable(target.id(), viewerMemberId))
+        .orElseThrow(CommentPublicationNotFoundException::new)
+        .authorMemberId();
   }
 }
 

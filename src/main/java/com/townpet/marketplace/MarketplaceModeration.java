@@ -9,4 +9,9 @@ class MarketplaceModeration extends ModeratedTable {
   MarketplaceModeration(JdbcTemplate jdbc) {
     super(jdbc, "MARKETPLACE", "market_listing", "owner_member_id", "title", "description");
   }
+
+  @Override
+  protected String publicCondition() {
+    return "status IN ('AVAILABLE', 'RESERVED')";
+  }
 }

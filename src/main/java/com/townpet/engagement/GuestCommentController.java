@@ -25,7 +25,10 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 @RestController
-@RequestMapping("/api/guest/posts/{publicationId}/comments")
+@RequestMapping({
+  "/api/guest/posts/{publicationId}/comments",
+  "/api/guest/contents/{kind}/{publicationId}/comments"
+})
 class GuestCommentController {
   private final CommentService comments;
   private final RequestRateLimiter rateLimiter;
@@ -45,6 +48,7 @@ class GuestCommentController {
   @MemberOrAnonymousOnly
   @ResponseStatus(HttpStatus.CREATED)
   Response create(
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @Valid @RequestBody CreateRequest request,
       HttpServletRequest httpRequest) {
@@ -66,7 +70,7 @@ class GuestCommentController {
     return response(
         comments.createGuest(
             request.password(),
-            publicationId,
+            new CommentTarget(kind, publicationId),
             request.parentCommentId(),
             request.body()));
   }
@@ -75,6 +79,7 @@ class GuestCommentController {
   @MemberOrAnonymousOnly
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void delete(
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @PathVariable UUID commentId,
       @Valid @RequestBody DeleteRequest request,
@@ -82,12 +87,13 @@ class GuestCommentController {
     rateLimiter.requireCapacity(
         "guest-content-ip", clientAddress.resolve(httpRequest), 120, Duration.ofHours(1));
     rateLimiter.requireCapacity("guest-comment-password-check", clientAddress.resolve(httpRequest), 20, Duration.ofHours(1));
-    comments.deleteGuest(request.password(), publicationId, commentId, request.version());
+    comments.deleteGuest(request.password(), new CommentTarget(kind, publicationId), commentId, request.version());
   }
 
   @PatchMapping("/{commentId}")
   @MemberOrAnonymousOnly
   Response edit(
+      @PathVariable(required = false) @Nullable String kind,
       @PathVariable UUID publicationId,
       @PathVariable UUID commentId,
       @Valid @RequestBody EditRequest request,
@@ -95,7 +101,7 @@ class GuestCommentController {
     guard.guestComment(request.body());
     rateLimiter.requireCapacity("guest-content-ip", clientAddress.resolve(httpRequest), 120, Duration.ofHours(1));
     rateLimiter.requireCapacity("guest-comment-password-check", clientAddress.resolve(httpRequest), 20, Duration.ofHours(1));
-    return response(comments.editGuest(request.password(), publicationId, commentId, request.version(), request.body()));
+    return response(comments.editGuest(request.password(), new CommentTarget(kind, publicationId), commentId, request.version(), request.body()));
   }
 
   private static Response response(CommentEntity comment) {
@@ -130,7 +136,7 @@ class GuestCommentController {
 
   record Response(
       UUID id,
-      UUID publicationId,
+      @Nullable UUID publicationId,
       @Nullable UUID authorId,
       CommentAuthorType authorType,
       @Nullable UUID parentCommentId,

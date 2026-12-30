@@ -55,13 +55,14 @@ export function DataRows({ label, lead, title = "제목", columns = [], rows }: 
 }
 
 /** For lists whose items are read in place because they have no page of their own. */
-export function Entry({ select, title, state, meta, children, actions }: { select?: ReactNode; title: ReactNode; state?: ReactNode; meta?: ReactNode; children?: ReactNode; actions?: ReactNode }) {
+export function Entry({ select, title, state, meta, children, actions, below }: { select?: ReactNode; title: ReactNode; state?: ReactNode; meta?: ReactNode; children?: ReactNode; actions?: ReactNode; below?: ReactNode }) {
   return (
     <li>
       <div className="entry-head">{select}<h2>{title}</h2>{state}</div>
       {meta ? <p className="entry-meta">{meta}</p> : null}
       {children ? <p className="entry-body">{children}</p> : null}
       {actions ? <div className="entry-actions">{actions}</div> : null}
+      {below}
     </li>
   );
 }

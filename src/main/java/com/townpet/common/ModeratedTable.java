@@ -5,8 +5,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -40,6 +42,44 @@ public abstract class ModeratedTable implements ModeratedContent {
   public Optional<Item> find(UUID id) {
     return jdbc.query(select + " WHERE id = ?", (row, index) -> item(row), id).stream()
         .findFirst();
+  }
+
+  /** Narrows which posts others than the author may open, as a constant SQL condition. */
+  protected String publicCondition() {
+    return "TRUE";
+  }
+
+  @Override
+  public Optional<Item> findReadable(UUID id, @Nullable UUID viewer) {
+    return jdbc
+        .query(
+            select
+                + " WHERE id = ? AND hidden_at IS NULL AND ("
+                + publicCondition()
+                + " OR "
+                + author
+                + " = CAST(? AS uuid))",
+            (row, index) -> item(row),
+            id,
+            viewer)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public Set<UUID> publicIds(Collection<UUID> ids) {
+    if (ids.isEmpty()) return Set.of();
+    return Set.copyOf(
+        jdbc.queryForList(
+            "SELECT id FROM "
+                + table
+                + " WHERE hidden_at IS NULL AND ("
+                + publicCondition()
+                + ") AND id IN ("
+                + String.join(", ", Collections.nCopies(ids.size(), "?"))
+                + ")",
+            UUID.class,
+            ids.toArray()));
   }
 
   @Override

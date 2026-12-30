@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
@@ -14,6 +15,12 @@ public interface ModeratedContent {
 
   /** Finds a post whether it is hidden or not. */
   Optional<Item> find(UUID id);
+
+  /** Finds a post that this member, or a visitor for null, may open. */
+  Optional<Item> findReadable(UUID id, @Nullable UUID viewer);
+
+  /** Which of these posts anyone may open, using at most one query. */
+  Set<UUID> publicIds(Collection<UUID> ids);
 
   /** The posts hidden last come first. */
   List<Item> hidden(int limit);
