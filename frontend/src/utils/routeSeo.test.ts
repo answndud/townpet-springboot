@@ -20,6 +20,12 @@ function mapped(name: string, uri: string): string {
   return value.replace("$townpet_animal", () => mapped("townpet_animal", uri));
 }
 
+/** Whether nginx answers an address with a page instead of a 404. */
+function served(path: string) {
+  return [...nginx.matchAll(/location (=|~) (?:"([^"]+)"|(\S+)) \{/g)]
+    .some(([, kind, quoted, plain]) => kind === "=" ? plain === path : new RegExp(quoted ?? plain).test(path));
+}
+
 const meta = (key: string) => document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"],meta[property="${key}"]`)?.content;
 
 describe("page titles and descriptions for search engines", () => {
@@ -40,5 +46,14 @@ describe("page titles and descriptions for search engines", () => {
     expect(document.title).toBe(mapped("townpet_page_title", path));
     expect(meta("description")).toBe(mapped("townpet_page_description", path));
     expect(meta("og:url")).toBe(`https://townpet.cloud${mapped("townpet_canonical_path", path)}`);
+  });
+
+  it("answers every route of the app with a page and other addresses with 404", () => {
+    const app = readFileSync("src/App.tsx", "utf8");
+    const routes = [...app.matchAll(/<Route path="(\/[^"]*)"/g)].map(([, path]) => path
+      .replace(/:(\w+)/g, (_, name: string) => /Id$/.test(name) ? "0198f342-13d7-7000-8000-000000000005" : "some-code"));
+    expect(routes.length).toBeGreaterThan(70);
+    expect(routes.filter((path) => !served(path))).toEqual([]);
+    expect(["/nope", "/posts/nope", "/wp-login.php", "/boards/all/x/y"].filter(served)).toEqual([]);
   });
 });

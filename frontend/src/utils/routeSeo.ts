@@ -90,7 +90,7 @@ export function applySeo(location: { pathname: string; search: string }) {
   upsertMeta("name", "twitter:card", "summary");
   upsertMeta("name", "twitter:title", document.title);
   upsertMeta("name", "twitter:description", description);
-  upsertMeta("name", "twitter:image", `${SEO_BASE_URL}/townpet-logo.svg`);
+  upsertMeta("name", "twitter:image", `${SEO_BASE_URL}/share.png`);
   let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (!canonical) {
     canonical = document.createElement("link");

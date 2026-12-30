@@ -3,6 +3,8 @@ package com.townpet.media;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -75,6 +77,23 @@ class MediaControllerTest {
         .andExpect(jsonPath("$[0].ownerMemberId").doesNotExist())
         .andExpect(jsonPath("$[0].objectKey").doesNotExist());
     mockMvc.perform(get(path).cookie(viewer)).andExpect(status().isOk());
+    String shareImage = "/api/v1/publications/" + publicationId + "/share-image";
+    mockMvc
+        .perform(get("/posts/" + publicationId))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "og:image\" content=\"https://townpet.cloud" + shareImage)));
+    mockMvc
+        .perform(get(shareImage))
+        .andExpect(status().isFound())
+        .andExpect(
+            header()
+                .string(
+                    "Location",
+                    org.hamcrest.Matchers.startsWith("http://local-object-storage.test/")));
 
     jdbc.update(
         "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at)"
@@ -90,6 +109,7 @@ class MediaControllerTest {
     jdbc.update(
         "UPDATE publication SET lifecycle = 'DELETED' WHERE id = ?",
         UUID.fromString(publicationId));
+    mockMvc.perform(get(shareImage)).andExpect(status().isNotFound());
     mockMvc.perform(get(path)).andExpect(status().isNotFound());
     mockMvc.perform(get(path).cookie(author)).andExpect(status().isNotFound());
   }

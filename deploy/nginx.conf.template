@@ -137,12 +137,17 @@ server {
         proxy_pass http://$townpet_backend_upstream;
     }
 
-    location ~ ^/(?:|login|signup|password/reset|verify-email|admin|onboarding|boards|animals|profile|notifications|privacy|terms|my-posts|my-activity|following|saved|bookmarks|search|corrections/new|contact|best|notices|adoptions|volunteer|hospital-reviews|towns|lounges/breeds|guides|campaigns/neighborhood-map|commercial|marketplace|gatherings|care|members|users|posts|guest/posts/new|lost-found|lost/new)(?:/.*)?$ {
+    # Every page of the app (frontend/src/App.tsx); routeSeo.test.ts compares the two.
+    location ~ "^/(?:|login|signup|password/reset|verify-email|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile|notifications|privacy|terms|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact|best|notices(?:/[0-9a-fA-F-]{36})?|volunteer|hospital-reviews|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
         try_files $uri /index.html;
     }
 
+    location = /manifest.webmanifest { default_type application/manifest+json; try_files $uri =404; }
+
+    # Any other address is a file or does not exist: the app then shows its "not found" page.
     location / {
-        try_files $uri /index.html;
+        error_page 404 /index.html;
+        try_files $uri =404;
     }
 }
 

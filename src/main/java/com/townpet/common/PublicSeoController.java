@@ -12,8 +12,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicSeoController {
   private final List<PublicSeoProvider> providers;
   private final PublicSeoRenderer renderer;
+  private final List<PublicSeoImages> images;
 
-  public PublicSeoController(List<PublicSeoProvider> providers, PublicSeoRenderer renderer) {
+  public PublicSeoController(
+      List<PublicSeoProvider> providers,
+      PublicSeoRenderer renderer,
+      List<PublicSeoImages> images) {
+    this.images = images;
     this.providers = providers;
     this.renderer = renderer;
   }
@@ -48,7 +53,16 @@ public class PublicSeoController {
         .filter(provider -> provider.route().equals(route))
         .findFirst()
         .flatMap(provider -> provider.find(parsed))
-        .map(page -> renderer.page(request.getRequestURI(), page))
+        .map(
+            page ->
+                renderer.page(
+                    request.getRequestURI(),
+                    page,
+                    images.stream()
+                        .filter(source -> source.route().equals(route))
+                        .flatMap(source -> source.findPath(parsed).stream())
+                        .findFirst()
+                        .orElse(null)))
         .orElseGet(() -> renderer.notFound(request.getRequestURI()));
   }
 }

@@ -22,7 +22,15 @@ public class PublicSeoRenderer {
       Pattern.compile("[-+]?\\d{1,3}\\.\\d{3,}\\s*[,/]\\s*[-+]?\\d{1,3}\\.\\d{3,}");
 
   public ResponseEntity<String> page(String path, PublicSeoProvider.SeoPage page) {
-    return response(HttpStatus.OK, path, page, true);
+    return page(path, page, null);
+  }
+
+  /**
+   * @param imagePath an address of this site that leads to the page's own picture, or null
+   */
+  ResponseEntity<String> page(
+      String path, PublicSeoProvider.SeoPage page, @Nullable String imagePath) {
+    return response(HttpStatus.OK, path, page, true, imagePath);
   }
 
   public ResponseEntity<String> notFound(String path) {
@@ -35,11 +43,19 @@ public class PublicSeoRenderer {
             "요청한 공개 콘텐츠가 없거나 더 이상 공개되지 않습니다.",
             null,
             null),
-        false);
+        false,
+        null);
   }
 
   private ResponseEntity<String> response(
-      HttpStatus status, String path, PublicSeoProvider.SeoPage page, boolean indexable) {
+      HttpStatus status, String path, PublicSeoProvider.SeoPage page, boolean indexable,
+      @Nullable String imagePath) {
+    String image = escape(ORIGIN + (imagePath == null ? "/share.png" : imagePath));
+    // Only the site's own picture has a known size.
+    String imageSize =
+        imagePath == null
+            ? "<meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\">"
+            : "";
     String canonical = ORIGIN + normalizePath(path);
     String title = "TownPet | " + page.title();
     String description = safeDescription(page.description());
@@ -62,21 +78,24 @@ public class PublicSeoRenderer {
             + "</title>"
             + "<meta property=\"og:type\" content=\"article\"><meta property=\"og:site_name\" content=\"TownPet\">"
             + "<meta property=\"og:locale\" content=\"ko_KR\"><meta property=\"og:image\" content=\""
-            + ORIGIN
-            + "/townpet-logo.svg\"><meta property=\"og:image:alt\" content=\"TownPet 공개 반려생활 커뮤니티\">"
+            + image
+            + "\">"
+            + imageSize
+            + "<meta property=\"og:image:alt\" content=\"TownPet 공개 반려생활 커뮤니티\">"
             + "<meta property=\"og:title\" content=\""
             + escape(title)
             + "\"><meta property=\"og:description\" content=\""
             + escape(description)
             + "\"><meta property=\"og:url\" content=\""
             + escape(canonical)
-            + "\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"twitter:title\" content=\""
+            + "\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\""
             + escape(title)
             + "\"><meta name=\"twitter:description\" content=\""
             + escape(description)
             + "\"><meta name=\"twitter:image\" content=\""
-            + ORIGIN
-            + "/townpet-logo.svg\">"
+            + image
+            + "\">"
+            + "<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"32x32\"><link rel=\"apple-touch-icon\" href=\"/apple-touch-icon.png\"><link rel=\"manifest\" href=\"/manifest.webmanifest\">"
             + (schema.isEmpty()
                 ? ""
                 : "<script type=\"application/ld+json\">" + schema + "</script>")

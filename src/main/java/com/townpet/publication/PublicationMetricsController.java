@@ -1,7 +1,13 @@
 package com.townpet.publication;
 
+import com.townpet.common.ClientAddress;
+import com.townpet.common.CurrentMember;
+import com.townpet.common.RequestRateLimiter;
 import com.townpet.publication.api.PublicationAccess;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,16 +19,32 @@ import org.springframework.web.server.ResponseStatusException;
 class PublicationMetricsController {
   private final PublicationAccess publications;
   private final JdbcTemplate jdbc;
+  private final RequestRateLimiter limiter;
+  private final ClientAddress clientAddress;
 
-  PublicationMetricsController(PublicationAccess publications, JdbcTemplate jdbc) {
+  PublicationMetricsController(
+      PublicationAccess publications,
+      JdbcTemplate jdbc,
+      RequestRateLimiter limiter,
+      ClientAddress clientAddress) {
+    this.limiter = limiter;
+    this.clientAddress = clientAddress;
     this.publications = publications;
     this.jdbc = jdbc;
   }
 
+  /** A reader counts once a day for each post, however often the page is reloaded. */
   @PostMapping("/view")
   @Transactional
-  ViewResponse view(@PathVariable UUID publicationId) {
+  ViewResponse view(
+      @PathVariable UUID publicationId,
+      @CurrentMember(required = false) @Nullable UUID memberId,
+      HttpServletRequest request) {
     requireVisible(publicationId);
+    String reader = memberId == null ? clientAddress.resolve(request) : memberId.toString();
+    if (!limiter.acquire("post-view", reader + ":" + publicationId, 1, Duration.ofDays(1))) {
+      return stats(publicationId);
+    }
     Long viewCount =
         jdbc.queryForObject(
             "INSERT INTO publication_metric (publication_id, view_count) VALUES (?, 1) "

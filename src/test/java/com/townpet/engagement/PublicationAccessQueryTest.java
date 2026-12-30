@@ -3,8 +3,10 @@ package com.townpet.engagement;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.notification.api.NotificationEvent;
@@ -132,7 +134,18 @@ class PublicationAccessQueryTest {
 
     mockMvc
         .perform(post("/api/posts/{id}/view", GUEST_POST).with(csrf()))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.viewCount").value(1));
+    // The same reader counts once a day, another reader counts too.
+    mockMvc
+        .perform(post("/api/posts/{id}/view", GUEST_POST).with(csrf()))
+        .andExpect(jsonPath("$.viewCount").value(1));
+    mockMvc
+        .perform(
+            post("/api/posts/{id}/view", GUEST_POST)
+                .with(user(READER.toString()).roles("MEMBER"))
+                .with(csrf()))
+        .andExpect(jsonPath("$.viewCount").value(2));
     mockMvc
         .perform(post("/api/posts/{id}/share", GUEST_POST).with(csrf()))
         .andExpect(status().isOk());

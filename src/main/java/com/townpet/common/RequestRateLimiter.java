@@ -69,12 +69,15 @@ public final class RequestRateLimiter {
   }
 
   public void requireCapacity(String bucket, String key, int maxRequests, Duration windowDuration) {
+    if (!acquire(bucket, key, maxRequests, windowDuration)) reject(bucket);
+  }
+
+  /** Counts the request and tells whether it fits; going over is normal here and not reported. */
+  public boolean acquire(String bucket, String key, int maxRequests, Duration windowDuration) {
     String protectedKey = protectKey(key);
-    if (sharedDatabaseEnabled) {
-      requireDatabaseCapacity(bucket, protectedKey, maxRequests, windowDuration);
-      return;
-    }
-    requireInMemoryCapacity(bucket, protectedKey, maxRequests, windowDuration);
+    return sharedDatabaseEnabled
+        ? acquireInDatabase(bucket, protectedKey, maxRequests, windowDuration)
+        : acquireInMemory(bucket, protectedKey, maxRequests, windowDuration);
   }
 
   private String protectKey(String key) {
@@ -88,7 +91,7 @@ public final class RequestRateLimiter {
     }
   }
 
-  private void requireDatabaseCapacity(
+  private boolean acquireInDatabase(
       String bucket, String key, int maxRequests, Duration windowDuration) {
     if (maxRequests < 1 || windowDuration.isNegative() || windowDuration.isZero()) {
       throw new IllegalArgumentException("Invalid rate limit policy");
@@ -126,8 +129,9 @@ public final class RequestRateLimiter {
           Timestamp.from(windowStartedAt),
           Timestamp.from(windowStartedAt),
           maxRequests);
+      return true;
     } catch (EmptyResultDataAccessException exception) {
-      reject(bucket);
+      return false;
     }
   }
 
@@ -155,7 +159,7 @@ public final class RequestRateLimiter {
     }
   }
 
-  private synchronized void requireInMemoryCapacity(
+  private synchronized boolean acquireInMemory(
       String bucket, String key, int maxRequests, Duration windowDuration) {
     Instant now = Instant.now(clock);
     String mapKey = bucket + "\u0000" + key;
@@ -165,10 +169,9 @@ public final class RequestRateLimiter {
       current = new Window(now, 0);
       windows.put(mapKey, current);
     }
-    if (current.count() >= maxRequests) {
-      reject(bucket);
-    }
+    if (current.count() >= maxRequests) return false;
     windows.put(mapKey, new Window(current.startedAt(), current.count() + 1));
+    return true;
   }
 
   private void reject(String bucket) {

@@ -62,6 +62,8 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/api/v1/publications/" + MISSING_ID + "/comments", ALLOWED, ALLOWED, ALLOWED),
         row(
             "GET", "/api/v1/publications/" + MISSING_ID + "/attachments", ALLOWED, ALLOWED, ALLOWED),
+        row(
+            "GET", "/api/v1/publications/" + MISSING_ID + "/share-image", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/lost-found/alerts", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/sitemap-posts.xml", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/posting-rules", ALLOWED, ALLOWED, ALLOWED),
