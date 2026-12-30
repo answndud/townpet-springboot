@@ -18,7 +18,7 @@ class LostFoundDeparture implements MemberDeparture {
   @Override
   public List<OpenActivity> openActivities(UUID memberId) {
     return jdbc.query(
-        "SELECT id, title FROM lost_found_alert WHERE reporter_member_id = ?"
+        "SELECT id, title FROM lost_found_alert WHERE hidden_at IS NULL AND reporter_member_id = ?"
             + " AND status = 'ACTIVE' ORDER BY created_at, id",
         (row, number) ->
             new OpenActivity(Kind.LOST_FOUND_ALERT, row.getObject("id", UUID.class), row.getString("title")),

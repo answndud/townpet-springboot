@@ -32,7 +32,7 @@ class CareAssignmentService {
     CareAssignmentEntity assignment =
         assignments.findByRequestId(requestId).orElseThrow(CareNotFoundException::new);
     CareRequestEntity request =
-        requests.findById(requestId).orElseThrow(CareNotFoundException::new);
+        requests.findByIdAndHiddenAtIsNull(requestId).orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(actor)
         && !assignment.getCaregiverMemberId().equals(actor)) throw new CareAccessDeniedException();
     return assignment;
@@ -42,7 +42,7 @@ class CareAssignmentService {
   CareAssignmentEntity accept(UUID requester, UUID requestId, UUID applicationId, long appVersion) {
     CareRequestEntity request =
         requests
-            .findForUpdateByIdAndStatus(requestId, CareRequestStatus.OPEN)
+            .findForUpdateByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(requester)) throw new CareAccessDeniedException();
     if (assignments.findByRequestId(requestId).isPresent())
@@ -68,7 +68,7 @@ class CareAssignmentService {
     CareAssignmentEntity assignment =
         assignments.findById(id).orElseThrow(CareNotFoundException::new);
     CareRequestEntity request =
-        requests.findById(assignment.getRequestId()).orElseThrow(CareNotFoundException::new);
+        requests.findByIdAndHiddenAtIsNull(assignment.getRequestId()).orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(actor)
         && !assignment.getCaregiverMemberId().equals(actor)) throw new CareAccessDeniedException();
     if (assignment.getVersion() != version) throw new CareVersionConflictException();
@@ -94,7 +94,7 @@ class CareAssignmentService {
     if (a.getStatus() != CareAssignmentStatus.COMPLETED)
       throw new CareStateConflictException("Feedback requires completed assignment");
     CareRequestEntity r =
-        requests.findById(a.getRequestId()).orElseThrow(CareNotFoundException::new);
+        requests.findByIdAndHiddenAtIsNull(a.getRequestId()).orElseThrow(CareNotFoundException::new);
     if (!r.getRequesterMemberId().equals(author) && !a.getCaregiverMemberId().equals(author))
       throw new CareAccessDeniedException();
     if (feedbacks.existsByAssignmentIdAndAuthorMemberId(assignmentId, author))

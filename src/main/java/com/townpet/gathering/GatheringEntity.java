@@ -3,6 +3,7 @@ package com.townpet.gathering;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 
 @Entity
 @Table(name = "gathering")
@@ -33,6 +34,11 @@ class GatheringEntity {
 
   @Column(nullable = false)
   private Instant createdAt;
+
+  // Written only by a moderator's direct update, so saving this entity cannot bring the post back.
+  @Nullable
+  @Column(insertable = false, updatable = false)
+  private Instant hiddenAt;
 
   @Version private long version;
 

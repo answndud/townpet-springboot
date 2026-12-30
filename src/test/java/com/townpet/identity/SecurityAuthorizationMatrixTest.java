@@ -106,6 +106,13 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/moderation/content", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row(
+            "PATCH",
+            "/api/admin/moderation/content/GATHERING/" + MISSING_ID + "/visibility",
+            UNAUTHENTICATED,
+            FORBIDDEN,
+            ALLOWED),
         row("PATCH", "/api/reports/bulk", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/v1/operations/web-vitals/summary", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/v1/trust-reports", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

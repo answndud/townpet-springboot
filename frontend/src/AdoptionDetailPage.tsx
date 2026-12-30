@@ -1,8 +1,9 @@
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
 import { useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, apiFetch } from "./api/client";
 import BoardPage, { FactList, PostHeader } from "./components/BoardPage";
+import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
 import PageState from "./components/PageState";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong } from "./utils/date";
@@ -14,6 +15,7 @@ const STATUS_LABELS: Record<string, string> = { OPEN: "가족을 찾는 중", RE
 
 export default function AdoptionDetailPage() {
   const { adoptionId = "" } = useParams();
+  const navigate = useNavigate();
   const { data: item, error: requestError, loading, retry } = useAbortableRequest<Adoption>((signal) => apiFetch<Adoption>(`/api/v1/adoptions/${encodeURIComponent(adoptionId)}`, { signal }), [adoptionId]);
   const error = requestError instanceof ApiError && requestError.status === 404 ? "입양 정보를 찾을 수 없습니다." : requestError ? "입양 정보를 불러오지 못했습니다." : null;
   useEffect(() => {
@@ -32,6 +34,7 @@ export default function AdoptionDetailPage() {
           ["품종", item.breed ?? "정보 없음"],
         ]} />
         <div className="post-body">{item.description}</div>
+        <div className="post-tools"><ModeratorRemoveButton kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} className="danger" onRemoved={() => navigate("/boards/adoption", { replace: true })} /></div>
       </article>
     </BoardPage>
   );

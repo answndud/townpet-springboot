@@ -6,11 +6,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
 interface CareRequestRepository extends JpaRepository<CareRequestEntity, UUID> {
-  List<CareRequestEntity> findTop100ByStatusAndStartsAtAfterOrderByStartsAtAscIdAsc(
+  List<CareRequestEntity> findTop100ByStatusAndHiddenAtIsNullAndStartsAtAfterOrderByStartsAtAscIdAsc(
       CareRequestStatus status, java.time.Instant startsAt);
 
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
-  Optional<CareRequestEntity> findForUpdateByIdAndStatus(UUID id, CareRequestStatus status);
+  Optional<CareRequestEntity> findByIdAndHiddenAtIsNull(UUID id);
 
-  Optional<CareRequestEntity> findByIdAndStatus(UUID id, CareRequestStatus status);
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<CareRequestEntity> findForUpdateByIdAndStatusAndHiddenAtIsNull(UUID id, CareRequestStatus status);
+
+  Optional<CareRequestEntity> findByIdAndStatusAndHiddenAtIsNull(UUID id, CareRequestStatus status);
 }

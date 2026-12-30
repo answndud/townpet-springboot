@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, volunteerApi, type VolunteerOpportunity } from "./api/client";
 import BoardPage, { BoardHeading, Entry, ListState } from "./components/BoardPage";
+import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong, toDateTimeLocalValue } from "./utils/date";
 import { useAuth } from "./auth/AuthContext";
@@ -73,7 +74,7 @@ export default function VolunteerPage() {
               const open = state === "모집 중";
               return (
                 <Entry key={item.id} title={item.title} state={<strong className={open ? "state-label" : "state-label ended"}>{state}</strong>}
-                  meta={<><span>{item.organization}</span><span>{item.location}</span><time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time><span>정원 {item.capacity}명</span></>}
+                  meta={<><span>{item.organization}</span><span>{item.location}</span><time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time><span>정원 {item.capacity}명</span><ModeratorRemoveButton kind="VOLUNTEER" id={item.id} path="/volunteer" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}
                   actions={applying?.id === item.id ? (
                     <form className="form-box inline-form" aria-label="봉사 신청" onSubmit={apply}>
                       <label>신청 메시지<textarea required rows={3} autoFocus value={applying.message} onChange={(event) => setApplying({ id: item.id, message: event.target.value })} /></label>

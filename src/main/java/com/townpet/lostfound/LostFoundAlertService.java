@@ -59,7 +59,7 @@ class LostFoundAlertService {
                 + "ST_Y(approx_location::geometry) AS latitude, "
                 + "ST_X(approx_location::geometry) AS longitude, created_at, updated_at, version, "
                 + "resolution_outcome, close_reason "
-                + "FROM lost_found_alert WHERE id = ?",
+                + "FROM lost_found_alert WHERE id = ? AND hidden_at IS NULL",
             (rs, rowNum) ->
                 new AlertView(
                     rs.getObject("id", UUID.class),
@@ -98,7 +98,7 @@ class LostFoundAlertService {
             + "ST_Y(approx_location::geometry) AS latitude, "
             + "ST_X(approx_location::geometry) AS longitude, created_at, updated_at, version, "
             + "resolution_outcome, close_reason "
-            + "FROM lost_found_alert WHERE status = 'ACTIVE'"
+            + "FROM lost_found_alert WHERE hidden_at IS NULL AND status = 'ACTIVE'"
             + kindClause
             + radiusClause
             + " ORDER BY last_seen_at DESC, id DESC LIMIT ?";

@@ -43,7 +43,7 @@ public class AdoptionService {
   @Transactional(readOnly = true)
   public List<Listing> list(int limit) {
     return jdbc.query(
-        "SELECT id, publisher_member_id, neighborhood_id, title, description, species, breed, status, created_at, updated_at, version FROM adoption_listing WHERE status IN ('OPEN', 'RESERVED') ORDER BY created_at DESC, id DESC LIMIT ?",
+        "SELECT id, publisher_member_id, neighborhood_id, title, description, species, breed, status, created_at, updated_at, version FROM adoption_listing WHERE hidden_at IS NULL AND status IN ('OPEN', 'RESERVED') ORDER BY created_at DESC, id DESC LIMIT ?",
         (rs, row) -> map(rs),
         limit);
   }
@@ -52,7 +52,7 @@ public class AdoptionService {
   public java.util.Optional<Listing> find(UUID id) {
     return jdbc
         .query(
-            "SELECT id, publisher_member_id, neighborhood_id, title, description, species, breed, status, created_at, updated_at, version FROM adoption_listing WHERE id = ?",
+            "SELECT id, publisher_member_id, neighborhood_id, title, description, species, breed, status, created_at, updated_at, version FROM adoption_listing WHERE id = ? AND hidden_at IS NULL",
             (rs, row) -> map(rs),
             id)
         .stream()

@@ -229,7 +229,7 @@ final class CommunityFeedQuery {
                 "market_listing",
                 "s.owner_member_id",
                 "'/marketplace/' || s.id::text",
-                "s.status IN ('AVAILABLE', 'RESERVED')"),
+                "s.hidden_at IS NULL AND s.status IN ('AVAILABLE', 'RESERVED')"),
             new Source(
                 "ADOPTION",
                 "ADOPTION",
@@ -245,13 +245,13 @@ final class CommunityFeedQuery {
                 "s.updated_at",
                 "'/adoptions/' || s.id::text",
                 "adoption_listing",
-                "s.status IN ('OPEN', 'RESERVED')"),
+                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'RESERVED')"),
             listing(
                 "LOST_FOUND",
                 "lost_found_alert",
                 "s.reporter_member_id",
                 "'/lost-found/' || s.id::text",
-                "s.status = 'ACTIVE'"),
+                "s.hidden_at IS NULL AND s.status = 'ACTIVE'"),
             new Source(
                 "HOSPITAL_REVIEW",
                 "HOSPITAL_REVIEW",
@@ -266,7 +266,7 @@ final class CommunityFeedQuery {
                 "s.updated_at",
                 "'/hospital-reviews'",
                 "hospital_review",
-                "TRUE"),
+                "s.hidden_at IS NULL"),
             new Source(
                 "GATHERING",
                 "GATHERING",
@@ -281,19 +281,19 @@ final class CommunityFeedQuery {
                 "s.created_at",
                 "'/gatherings/' || s.id::text",
                 "gathering",
-                "s.status = 'ACTIVE'"),
+                "s.hidden_at IS NULL AND s.status = 'ACTIVE'"),
             listing(
                 "CARE_REQUEST",
                 "care_request",
                 "s.requester_member_id",
                 "'/care/' || s.id::text",
-                "s.status = 'OPEN'"),
+                "s.hidden_at IS NULL AND s.status = 'OPEN'"),
             listing(
                 "VOLUNTEER",
                 "volunteer_opportunity",
                 "s.publisher_member_id",
                 "'/volunteer'",
-                "s.status IN ('OPEN', 'FULL')"),
+                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'FULL')"),
             new Source(
                 "RESOURCE",
                 null,

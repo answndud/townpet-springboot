@@ -11,6 +11,7 @@ import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import ModeratorRemoveButton from "../../components/ModeratorRemoveButton";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
@@ -117,6 +118,7 @@ export function MarketplaceDetailPage() {
             <button className="button button-danger" type="button" disabled={changing} onClick={() => changeStatus("CANCELLED")}>게시글 취소</button>
           </div>
         ) : null}
+        <div className="post-tools"><ModeratorRemoveButton kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} className="danger" onRemoved={() => navigate("/marketplace", { replace: true })} /></div>
       </article>
     </BoardPage>
   );

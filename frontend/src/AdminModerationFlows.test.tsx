@@ -40,6 +40,7 @@ describe("Admin moderation", () => {
         hidden = false;
         return { id: "post-1", lifecycle: "ACTIVE" };
       }
+      if (path.endsWith("/api/admin/moderation/content")) return [];
       if (path.endsWith("/api/admin/moderation/posts")) return hidden ? [{ id: "post-1", title: "잘못 숨긴 글", excerpt: "본문", guest: true, reason: "운영자 판단", hiddenAt: "2026-12-30T09:00:00Z" }] : [];
     });
 
@@ -47,6 +48,20 @@ describe("Admin moderation", () => {
 
     expect(await screen.findByText("숨긴 글 없음")).toBeInTheDocument();
     expect(sent("/visibility")).toEqual({ visible: true, reason: "운영자 판단" });
+  });
+
+  it("removes a listing from its own page", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const sent = open("/marketplace/listing-1", (path, init) => {
+      if (path.endsWith("/api/admin/moderation/content/MARKETPLACE/listing-1/visibility") && init?.method === "PATCH") return { kind: "MARKETPLACE", id: "listing-1", visible: false };
+      if (path.endsWith("/listings/listing-1")) return { id: "listing-1", ownerMemberId: "member-1", kind: "SELL", status: "AVAILABLE", title: "광고 글", description: "본문", priceKrw: 1000, createdAt: "2026-12-30T09:00:00Z", updatedAt: "2026-12-30T09:00:00Z", version: 0 };
+      return [];
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "운영자 삭제" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: /거래/ })).toBeInTheDocument();
+    expect(sent("/visibility")).toEqual({ visible: false, reason: "운영자 판단" });
   });
 
   it("closes only the chosen reports in one request", async () => {

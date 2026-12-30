@@ -360,6 +360,19 @@ class CommunityFeedQueryEquivalenceIntegrationTest {
               + "'source', at FROM ("
               + common.formatted("resource")
               + ") s");
+      for (String table :
+          List.of(
+              "market_listing",
+              "adoption_listing",
+              "lost_found_alert",
+              "hospital_review",
+              "gathering",
+              "care_request",
+              "volunteer_opportunity")) {
+        statement.execute(
+            "UPDATE " + table + " SET hidden_at = now()"
+                + " WHERE ('x' || substr(id::text, 1, 2))::bit(8)::int % 5 = 0");
+      }
       // Production tags only publications, but the community view accepts every kind.
       statement.execute(
           "INSERT INTO content_animal_community (content_kind, content_id, animal_code) "

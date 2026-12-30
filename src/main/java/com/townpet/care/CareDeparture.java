@@ -25,9 +25,10 @@ class CareDeparture implements MemberDeparture {
     return jdbc.query(
         "SELECT r.id, r.title FROM care_request r"
             + " LEFT JOIN care_assignment a ON a.request_id = r.id"
-            + " WHERE (r.requester_member_id = ? AND r.status = 'OPEN' AND r.starts_at > ?)"
+            + " WHERE r.hidden_at IS NULL"
+            + " AND ((r.requester_member_id = ? AND r.status = 'OPEN' AND r.starts_at > ?)"
             + " OR (a.status IN ('MATCHED', 'IN_PROGRESS')"
-            + " AND (r.requester_member_id = ? OR a.caregiver_member_id = ?))"
+            + " AND (r.requester_member_id = ? OR a.caregiver_member_id = ?)))"
             + " ORDER BY r.starts_at, r.id",
         (row, number) ->
             new OpenActivity(Kind.CARE_REQUEST, row.getObject("id", UUID.class), row.getString("title")),

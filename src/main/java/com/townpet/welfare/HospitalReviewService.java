@@ -20,10 +20,10 @@ class HospitalReviewService implements HospitalReviewDirectory {
 
   @Transactional(readOnly = true)
   List<Review> list(String hospital) {
-    String clause = hospital == null ? "" : " WHERE hospital_name ILIKE ?";
+    String clause = hospital == null ? "" : " AND hospital_name ILIKE ?";
     Object[] args = hospital == null ? new Object[] {} : new Object[] {"%" + hospital + "%"};
     return jdbc.query(
-        "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review"
+        "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review WHERE hidden_at IS NULL"
             + clause
             + " ORDER BY created_at DESC,id DESC LIMIT ?",
         (rs, n) -> map(rs),
@@ -41,14 +41,14 @@ class HospitalReviewService implements HospitalReviewDirectory {
   public boolean exists(UUID reviewId) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM hospital_review WHERE id = ?)", Boolean.class, reviewId));
+            "SELECT EXISTS (SELECT 1 FROM hospital_review WHERE id = ? AND hidden_at IS NULL)", Boolean.class, reviewId));
   }
 
   @Transactional(readOnly = true)
   Optional<Review> find(UUID id) {
     return jdbc
         .query(
-            "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review WHERE id=?",
+            "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review WHERE id=? AND hidden_at IS NULL",
             (rs, n) -> map(rs),
             id)
         .stream()

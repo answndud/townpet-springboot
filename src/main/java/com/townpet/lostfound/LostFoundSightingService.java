@@ -66,7 +66,8 @@ class LostFoundSightingService {
             "SELECT id, alert_id, reporter_member_id, seen_at, description, "
                 + "ST_Y(approx_location::geometry) AS latitude, "
                 + "ST_X(approx_location::geometry) AS longitude, created_at "
-                + "FROM lost_found_sighting_report WHERE id = ?",
+                + "FROM lost_found_sighting_report s WHERE id = ? AND EXISTS (SELECT 1"
+                + " FROM lost_found_alert a WHERE a.id = s.alert_id AND a.hidden_at IS NULL)",
             (rs, rowNum) ->
                 new SightingView(
                     rs.getObject("id", UUID.class),

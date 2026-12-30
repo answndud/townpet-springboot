@@ -4,6 +4,7 @@ import { useAuth } from "./auth/AuthContext";
 import { ApiError, hospitalReviewApi, type HospitalReview } from "./api/client";
 import BoardPage, { BoardHeading, Entry, ListState } from "./components/BoardPage";
 import BoardSearch from "./components/BoardSearch";
+import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatListTime } from "./utils/date";
 
@@ -62,7 +63,7 @@ export default function HospitalReviewPage() {
           <ul className="entry-list" aria-label="병원 후기 목록">
             {reviews.map((item) => (
               <Entry key={item.id} title={item.hospitalName} state={<span className="rating" role="img" aria-label={`5점 중 ${item.rating}점`}>{"★".repeat(item.rating)}<span>{"★".repeat(5 - item.rating)}</span></span>}
-                meta={<><span>{item.address}</span><time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time><button className="comment-action" disabled={Boolean(pendingAction)} type="button" onClick={() => void flag(item.id)}>{pendingAction === `flag:${item.id}` ? "접수 중..." : "신고"}</button></>}>
+                meta={<><span>{item.address}</span><time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time><button className="comment-action" disabled={Boolean(pendingAction)} type="button" onClick={() => void flag(item.id)}>{pendingAction === `flag:${item.id}` ? "접수 중..." : "신고"}</button><ModeratorRemoveButton kind="HOSPITAL_REVIEW" id={item.id} path="/hospital-reviews" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}>
                 {item.body}
               </Entry>
             ))}

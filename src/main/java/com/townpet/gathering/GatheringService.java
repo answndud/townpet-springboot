@@ -32,7 +32,7 @@ class GatheringService {
 
   @Transactional(readOnly = true)
   List<GatheringView> list() {
-    List<GatheringEntity> result = gatherings.findTop100ByStatusAndStartsAtAfterOrderByStartsAtAscIdAsc(
+    List<GatheringEntity> result = gatherings.findTop100ByStatusAndHiddenAtIsNullAndStartsAtAfterOrderByStartsAtAscIdAsc(
         GatheringStatus.ACTIVE, Instant.now(clock));
     Map<UUID, Integer> counts = new HashMap<>();
     if (!result.isEmpty()) {
@@ -48,7 +48,7 @@ class GatheringService {
   GatheringView get(UUID id, @Nullable UUID viewer) {
     return view(
         gatherings
-            .findById(id)
+            .findByIdAndHiddenAtIsNull(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)),
         viewer);
   }

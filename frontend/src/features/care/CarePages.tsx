@@ -4,6 +4,7 @@ import { ApiError, careApi, type CareApplication, type CareAssignment, type Care
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import ModeratorRemoveButton from "../../components/ModeratorRemoveButton";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -54,6 +55,7 @@ export function CareListPage() {
 
 export function CareDetailPage() {
   const { requestId = "" } = useParams();
+  const navigate = useNavigate();
   const { status: authStatus, member } = useAuth();
   const { data: request, error: requestError, loading, retry } = useAbortableRequest<CareRequest>((signal) => careApi.detail(requestId, signal), [requestId]);
   // Both follow the loaded request object, so a retry of the detail also reloads them.
@@ -137,6 +139,7 @@ export function CareDetailPage() {
         {open && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+        <div className="post-tools"><ModeratorRemoveButton kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} className="danger" onRemoved={() => navigate("/care", { replace: true })} /></div>
       </article>
       {member?.role === "MEMBER" && assignment ? (
         <section>

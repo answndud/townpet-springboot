@@ -24,7 +24,7 @@ class VolunteerService {
   @Transactional(readOnly = true)
   List<Opportunity> list() {
     return jdbc.query(
-        "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version FROM volunteer_opportunity WHERE status IN ('OPEN','FULL') AND starts_at > CURRENT_TIMESTAMP ORDER BY starts_at,id LIMIT ?",
+        "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version FROM volunteer_opportunity WHERE hidden_at IS NULL AND status IN ('OPEN','FULL') AND starts_at > CURRENT_TIMESTAMP ORDER BY starts_at,id LIMIT ?",
         (rs, n) -> map(rs),
         PUBLIC_LIMIT);
   }
@@ -33,7 +33,7 @@ class VolunteerService {
   Optional<Opportunity> find(UUID id) {
     return jdbc
         .query(
-            "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version FROM volunteer_opportunity WHERE id=?",
+            "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version FROM volunteer_opportunity WHERE id=? AND hidden_at IS NULL",
             (rs, n) -> map(rs),
             id)
         .stream()
@@ -69,7 +69,7 @@ class VolunteerService {
         jdbc
             .query(
                 "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version "
-                    + "FROM volunteer_opportunity WHERE id = ? FOR UPDATE",
+                    + "FROM volunteer_opportunity WHERE id = ? AND hidden_at IS NULL FOR UPDATE",
                 (rs, row) -> map(rs),
                 id)
             .stream()

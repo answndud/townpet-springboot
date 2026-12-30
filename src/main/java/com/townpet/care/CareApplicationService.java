@@ -24,7 +24,7 @@ class CareApplicationService {
   CareApplicationEntity apply(UUID applicant, UUID requestId, String message) {
     CareRequestEntity request =
         requests
-            .findByIdAndStatus(requestId, CareRequestStatus.OPEN)
+            .findByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
     if (!request.getStartsAt().isAfter(Instant.now(clock)))
       throw new CareStateConflictException("Request has expired");
@@ -42,7 +42,7 @@ class CareApplicationService {
   @Transactional(readOnly = true)
   List<CareApplicationEntity> listForRequester(UUID requester, UUID requestId) {
     CareRequestEntity request =
-        requests.findById(requestId).orElseThrow(CareNotFoundException::new);
+        requests.findByIdAndHiddenAtIsNull(requestId).orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(requester)) throw new CareAccessDeniedException();
     return applications.findTop100ByRequestIdOrderByCreatedAtAscIdAsc(requestId);
   }
@@ -55,7 +55,7 @@ class CareApplicationService {
       CareApplicationStatus status,
       long version) {
     CareRequestEntity request =
-        requests.findById(requestId).orElseThrow(CareNotFoundException::new);
+        requests.findByIdAndHiddenAtIsNull(requestId).orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(requester)) throw new CareAccessDeniedException();
     if (request.getStatus() != CareRequestStatus.OPEN) {
       throw new CareStateConflictException("Request is no longer open");

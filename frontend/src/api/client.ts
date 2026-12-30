@@ -677,6 +677,9 @@ export const adminModerationApi = {
     invalidateCachedGet(`publication:${id}`);
     return result;
   },
+  setContentVisibility(kind: ContentKind, id: string, visible: boolean, reason: string) {
+    return mutate<{ kind: ContentKind; id: string; visible: boolean }>(`/api/admin/moderation/content/${kind}/${encodeURIComponent(id)}/visibility`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ visible, reason }) });
+  },
   /** The server takes at most 100 reports at once, which is also as many as the queue shows. */
   reviewReports(ids: string[], status: "REVIEWED" | "REJECTED") { return mutate<{ updated: number; status: string }>("/api/reports/bulk", { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ ids, status }) }); },
   moderateComment(id: string, action: "DELETE" | "RESTORE", reason: string) { return mutate<AdminComment>(`/api/admin/comments/${encodeURIComponent(id)}/moderation`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ action, reason }) }); },
@@ -688,6 +691,9 @@ export const adminModerationApi = {
   mediaCleanup(dryRun: boolean) { return mutate<{ candidateCount: number; candidateBytes: number; deletedCount: number; observedAt: string }>(`/api/v1/operations/media/uploads/cleanup?dryRun=${dryRun}`, { method: "POST" }); },
 };
 
+/** Every kind of member post other than publications. */
+export type ContentKind = "MARKETPLACE" | "ADOPTION" | "LOST_FOUND" | "HOSPITAL_REVIEW" | "GATHERING" | "CARE_REQUEST" | "VOLUNTEER";
+export type HiddenContent = { kind: ContentKind; id: string; title: string; excerpt: string; reason: string | null; hiddenAt: string };
 export type HiddenPost = { id: string; title: string; excerpt: string; guest: boolean; reason: string | null; hiddenAt: string };
 
 export type AdminComment = {

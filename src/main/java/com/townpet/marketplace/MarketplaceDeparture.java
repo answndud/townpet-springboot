@@ -18,7 +18,7 @@ class MarketplaceDeparture implements MemberDeparture {
   @Override
   public List<OpenActivity> openActivities(UUID memberId) {
     return jdbc.query(
-        "SELECT id, title FROM market_listing WHERE owner_member_id = ?"
+        "SELECT id, title FROM market_listing WHERE hidden_at IS NULL AND owner_member_id = ?"
             + " AND status IN ('AVAILABLE', 'RESERVED') ORDER BY created_at, id",
         (row, number) ->
             new OpenActivity(Kind.MARKETPLACE_LISTING, row.getObject("id", UUID.class), row.getString("title")),

@@ -49,7 +49,7 @@ class MarketplaceListingService {
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
                 + "created_at, updated_at, version FROM market_listing "
-                + "WHERE id = ? AND (status IN ('AVAILABLE', 'RESERVED') OR owner_member_id = ?)",
+                + "WHERE hidden_at IS NULL AND id = ? AND (status IN ('AVAILABLE', 'RESERVED') OR owner_member_id = ?)",
             (rs, rowNum) -> map(rs),
             id,
             viewerMemberId)
@@ -62,7 +62,7 @@ class MarketplaceListingService {
     return jdbc
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-                + "created_at, updated_at, version FROM market_listing WHERE id = ?",
+                + "created_at, updated_at, version FROM market_listing WHERE id = ? AND hidden_at IS NULL",
             (rs, rowNum) -> map(rs),
             id)
         .stream()
@@ -87,7 +87,7 @@ class MarketplaceListingService {
     String sql =
         "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
             + "created_at, updated_at, version FROM market_listing "
-            + "WHERE status = 'AVAILABLE'"
+            + "WHERE hidden_at IS NULL AND status = 'AVAILABLE'"
             + kindClause
             + queryClause
             + " ORDER BY created_at DESC, id DESC LIMIT ?";

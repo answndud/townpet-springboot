@@ -16,7 +16,7 @@ class GatheringServiceTest {
     List<GatheringEntity> entities = java.util.stream.IntStream.range(0, 100)
         .mapToObj(i -> new GatheringEntity(UUID.randomUUID(), UUID.randomUUID(), "g" + i, "d", "l", Instant.now(), 10))
         .toList();
-    when(gatherings.findTop100ByStatusAndStartsAtAfterOrderByStartsAtAscIdAsc(
+    when(gatherings.findTop100ByStatusAndHiddenAtIsNullAndStartsAtAfterOrderByStartsAtAscIdAsc(
         eq(GatheringStatus.ACTIVE), any(Instant.class))).thenReturn(entities);
     when(participants.countByGatheringIdIn(anyCollection())).thenReturn(List.of());
 

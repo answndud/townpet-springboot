@@ -19,13 +19,13 @@ class CareRequestService {
 
   @Transactional(readOnly = true)
   List<CareRequestEntity> open() {
-    return requests.findTop100ByStatusAndStartsAtAfterOrderByStartsAtAscIdAsc(
+    return requests.findTop100ByStatusAndHiddenAtIsNullAndStartsAtAfterOrderByStartsAtAscIdAsc(
         CareRequestStatus.OPEN, Instant.now(clock));
   }
 
   @Transactional(readOnly = true)
   Optional<CareRequestEntity> get(UUID id) {
-    return requests.findById(id);
+    return requests.findByIdAndHiddenAtIsNull(id);
   }
 
   @Transactional
@@ -57,7 +57,7 @@ class CareRequestService {
   void cancel(UUID memberId, UUID id, long version) {
     CareRequestEntity request =
         requests
-            .findByIdAndStatus(id, CareRequestStatus.OPEN)
+            .findByIdAndStatusAndHiddenAtIsNull(id, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(memberId)) throw new CareAccessDeniedException();
     if (request.getVersion() != version) throw new CareVersionConflictException();

@@ -23,7 +23,7 @@ class GatheringDeparture implements MemberDeparture {
   @Override
   public List<OpenActivity> openActivities(UUID memberId) {
     return jdbc.query(
-        "SELECT g.id, g.title FROM gathering g WHERE g.status = 'ACTIVE' AND g.starts_at > ?"
+        "SELECT g.id, g.title FROM gathering g WHERE g.hidden_at IS NULL AND g.status = 'ACTIVE' AND g.starts_at > ?"
             + " AND (g.host_member_id = ? OR EXISTS (SELECT 1 FROM gathering_participant p"
             + " WHERE p.gathering_id = g.id AND p.member_id = ?)) ORDER BY g.starts_at, g.id",
         (row, number) ->

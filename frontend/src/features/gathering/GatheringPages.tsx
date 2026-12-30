@@ -4,6 +4,7 @@ import { ApiError, gatheringApi, type Gathering } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import ModeratorRemoveButton from "../../components/ModeratorRemoveButton";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
@@ -71,6 +72,7 @@ export function GatheringDetailPage() {
             {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => void change("cancel")}>모임 취소</button> : null}
           </div>
         ) : null}
+        <div className="post-tools"><ModeratorRemoveButton kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} className="danger" onRemoved={() => navigate("/gatherings", { replace: true })} /></div>
       </article>
     </BoardPage>
   );

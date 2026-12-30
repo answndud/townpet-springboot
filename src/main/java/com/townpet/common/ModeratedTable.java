@@ -1,0 +1,74 @@
+package com.townpet.common;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
+
+/** Moderates the posts of one table through its {@code hidden_at} column. */
+public abstract class ModeratedTable implements ModeratedContent {
+  private final JdbcTemplate jdbc;
+  private final String kind;
+  private final String table;
+  private final String select;
+
+  /** The names go into SQL as they are, so they must be constants. */
+  protected ModeratedTable(
+      JdbcTemplate jdbc, String kind, String table, String author, String title, String body) {
+    this.jdbc = jdbc;
+    this.kind = kind;
+    this.table = table;
+    this.select =
+        "SELECT id, %s AS title, LEFT(%s, 200) AS excerpt, %s AS author_id, hidden_at FROM %s"
+            .formatted(title, body, author, table);
+  }
+
+  @Override
+  public String kind() {
+    return kind;
+  }
+
+  @Override
+  public Optional<Item> find(UUID id) {
+    return jdbc.query(select + " WHERE id = ?", (row, index) -> item(row), id).stream()
+        .findFirst();
+  }
+
+  @Override
+  public List<Item> hidden(int limit) {
+    return jdbc.query(
+        select + " WHERE hidden_at IS NOT NULL ORDER BY hidden_at DESC, id DESC LIMIT ?",
+        (row, index) -> item(row),
+        limit);
+  }
+
+  @Override
+  public boolean setHidden(UUID id, @Nullable Instant hiddenAt) {
+    return hiddenAt == null
+        ? jdbc.update(
+                "UPDATE " + table + " SET hidden_at = NULL WHERE id = ? AND hidden_at IS NOT NULL",
+                id)
+            == 1
+        : jdbc.update(
+                "UPDATE " + table + " SET hidden_at = ? WHERE id = ? AND hidden_at IS NULL",
+                Timestamp.from(hiddenAt),
+                id)
+            == 1;
+  }
+
+  private Item item(ResultSet row) throws SQLException {
+    Timestamp hiddenAt = row.getTimestamp("hidden_at");
+    return new Item(
+        kind,
+        row.getObject("id", UUID.class),
+        row.getString("title"),
+        row.getString("excerpt"),
+        row.getObject("author_id", UUID.class),
+        hiddenAt == null ? null : hiddenAt.toInstant());
+  }
+}
