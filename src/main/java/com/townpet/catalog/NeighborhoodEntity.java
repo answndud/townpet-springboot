@@ -25,6 +25,10 @@ public class NeighborhoodEntity {
     this.name = name;
   }
 
+  void rename(String name) {
+    this.name = name;
+  }
+
   public UUID getId() {
     return id;
   }

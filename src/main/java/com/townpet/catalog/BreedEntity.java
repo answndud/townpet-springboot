@@ -23,6 +23,17 @@ public class BreedEntity {
 
   protected BreedEntity() {}
 
+  BreedEntity(String code, String species, String name, String description) {
+    this.code = code;
+    update(species, name, description);
+  }
+
+  final void update(String species, String name, String description) {
+    this.species = species;
+    this.name = name;
+    this.description = description;
+  }
+
   public String getCode() {
     return code;
   }

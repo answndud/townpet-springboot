@@ -1,5 +1,6 @@
 package com.townpet.member;
 
+import com.townpet.catalog.api.AnimalInterestCatalog;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import jakarta.validation.Valid;
@@ -55,8 +56,8 @@ public class MemberController {
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody OnboardingRequest request) {
     MemberEntity member = findMember(currentMemberId);
-    if (request.neighborhoodId() == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "neighborhoodId is required");
+    if (!request.pets().stream().allMatch(pet -> isKnownSpecies(pet.species()))) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown species");
     }
     MemberProfileEntity profile =
         profiles
@@ -123,6 +124,11 @@ public class MemberController {
         Instant.now(clock));
   }
 
+  /** The animal boards, and OTHER, which pets saved before the boards' list was used may have. */
+  private static boolean isKnownSpecies(String species) {
+    return species.equals("OTHER") || AnimalInterestCatalog.codes().contains(species);
+  }
+
   private static boolean orCurrent(@Nullable Boolean requested, boolean current) {
     return requested == null ? current : requested;
   }
@@ -164,7 +170,7 @@ public class MemberController {
 
   record OnboardingRequest(
       @Size(max = 500) String bio,
-      UUID neighborhoodId,
+      @Nullable UUID neighborhoodId,
       @Size(max = 10) List<@Valid PetRequest> pets) {
     OnboardingRequest {
       pets = pets == null ? List.of() : List.copyOf(pets);

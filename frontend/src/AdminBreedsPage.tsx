@@ -1,24 +1,17 @@
 import { Link } from "react-router-dom";
-import { apiFetch, type Breed } from "./api/client";
-import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
-import { Entry, ListState } from "./components/BoardPage";
-import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { catalogAdminApi, type Breed } from "./api/client";
+import AdminCatalog, { type CatalogField } from "./components/AdminCatalog";
 
-const SPECIES: Record<string, string> = { DOG: "강아지", CAT: "고양이" };
+const SPECIES = [["DOG", "강아지"], ["CAT", "고양이"], ["OTHER", "기타"]] as const;
+const FIELDS: CatalogField[] = [
+  { name: "code", label: "주소 이름", fixed: true, maxLength: 40, help: "품종 화면 주소에 쓰입니다. 영어 소문자, 숫자, - 만 쓸 수 있고 나중에 못 바꿉니다. 예: toy-poodle" },
+  { name: "species", label: "종류", options: SPECIES },
+  { name: "name", label: "이름", maxLength: 80 },
+  { name: "description", label: "설명", rows: 3, maxLength: 500 },
+];
 
 export default function AdminBreedsPage() {
-  const { data, error, loading, retry } = useAbortableRequest<Breed[]>((signal) => apiFetch<Breed[]>("/api/admin/breeds", { signal }), []);
-  useModeratorRedirect(error);
-  const items = data ?? [];
-  return (
-    <AdminPage title="품종 카탈로그">
-      <section className="ruled-list" aria-busy={loading}>
-        <ListState loading={loading} loadingText="품종을 불러오는 중..." error={error ? "품종 카탈로그를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "품종 없음"}>
-          <ul className="entry-list" aria-label="품종 목록">
-            {items.map((item) => <Entry key={item.code} title={<Link to={`/lounges/breeds/${item.code}`}>{item.name}</Link>} state={<span className="state-label ended">{SPECIES[item.species] ?? item.species}</span>}>{item.description}</Entry>)}
-          </ul>
-        </ListState>
-      </section>
-    </AdminPage>
-  );
+  return <AdminCatalog<Breed> title="품종 카탈로그" noun="품종" path="breeds" fields={FIELDS} load={(signal) => catalogAdminApi.breeds(signal)} idOf={(item) => item.code}
+    valuesOf={(item) => ({ code: item.code, species: item.species, name: item.name, description: item.description })}
+    entry={(item) => ({ title: <Link to={`/lounges/breeds/${item.code}`}>{item.name}</Link>, state: <span className="state-label ended">{SPECIES.find(([code]) => code === item.species)?.[1] ?? item.species}</span>, body: item.description })} />;
 }

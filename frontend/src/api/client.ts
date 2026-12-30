@@ -51,7 +51,7 @@ export type PublicMemberReaction = { publicationId: string; type: string; create
 
 export type OnboardingInput = {
   bio: string;
-  neighborhoodId: string;
+  neighborhoodId: string | null;
   pets: Array<{ name: string; species: string }>;
 };
 
@@ -1175,4 +1175,12 @@ export const dashboardApi = { get(signal?: AbortSignal) { return apiFetch<Dashbo
 export const usageApi = {
   search(query: string) { mutate("/api/search/log", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, route: "/" }) }).catch(() => undefined); },
   visit(referrerHost: string | null) { mutate("/api/acquisition/events", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ eventName: "VISIT", route: window.location.pathname.slice(0, 200), referrerHost }) }).catch(() => undefined); },
+};
+
+export type GuideInput = Pick<LocalResource, "kind" | "title" | "summary" | "content" | "sourceName"> & { sourceUrl: string | null };
+export const catalogAdminApi = {
+  breeds(signal?: AbortSignal) { return apiFetch<Breed[]>("/api/admin/breeds", { signal }); },
+  neighborhoods(signal?: AbortSignal) { return apiFetch<Neighborhood[]>("/api/v1/catalog/neighborhoods", { signal }); },
+  /** A path that names an existing item changes it; the list's own path adds one. */
+  save(path: string, existing: boolean, input: object) { return mutate<unknown>(`/api/admin/${path}`, { method: existing ? "PUT" : "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };

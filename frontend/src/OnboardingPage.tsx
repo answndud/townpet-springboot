@@ -5,6 +5,7 @@ import type { Member, Neighborhood } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import FormPage, { BoardForm } from "./components/FormPage";
 import PageState from "./components/PageState";
+import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
 type PetDraft = {
@@ -38,7 +39,7 @@ export default function OnboardingPage() {
     // Our own save must not overwrite what was typed while it was in flight.
     if (!member || !neighborhoods || member === savedMember.current) return;
     setBio(member.bio ?? "");
-    setNeighborhoodId(member.neighborhoodId ?? neighborhoods[0]?.id ?? "");
+    setNeighborhoodId(member.neighborhoodId ?? "");
     setPets(member.pets.map((pet) => createPetDraft(pet.name, pet.species)));
   }, [member, authStatus, navigate, neighborhoods]);
   useEffect(() => { if (authStatus === "error" || neighborhoodError) setError("설정을 불러오지 못했습니다."); }, [authStatus, neighborhoodError]);
@@ -63,7 +64,7 @@ export default function OnboardingPage() {
     try {
       const updated = await memberApi.updateOnboarding({
         bio: bio.trim(),
-        neighborhoodId,
+        neighborhoodId: neighborhoodId || null,
         pets: pets.map((pet) => ({ name: pet.name.trim(), species: pet.species })),
       });
       savedMember.current = updated;
@@ -72,7 +73,7 @@ export default function OnboardingPage() {
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 400
-          ? "동네와 반려동물 이름을 확인해 주세요."
+          ? "반려동물 이름을 확인해 주세요."
           : "설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
@@ -85,11 +86,11 @@ export default function OnboardingPage() {
 
   return (
     <FormPage title="내 동네와 반려동물 설정">
-      <BoardForm onSubmit={save} error={error} submitLabel="설정 저장" pendingLabel="저장 중..." pending={saving} disabled={!neighborhoodId || pets.some((pet) => !pet.name.trim())}>
+      <BoardForm onSubmit={save} error={error} submitLabel="설정 저장" pendingLabel="저장 중..." pending={saving} disabled={pets.some((pet) => !pet.name.trim())}>
         <label>
-          대표 동네
-          <select data-testid="onboarding-neighborhood" required value={neighborhoodId} onChange={(event) => { setNeighborhoodId(event.target.value); setSaved(false); }}>
-            <option value="" disabled>동네 선택</option>
+          대표 동네 (선택)
+          <select data-testid="onboarding-neighborhood" value={neighborhoodId} onChange={(event) => { setNeighborhoodId(event.target.value); setSaved(false); }}>
+            <option value="">고르지 않음</option>
             {options.map((neighborhood) => <option key={neighborhood.id} value={neighborhood.id}>{neighborhood.name}</option>)}
           </select>
         </label>
@@ -104,7 +105,7 @@ export default function OnboardingPage() {
             <fieldset key={pet.key} className="pet-row">
               <legend className="visually-hidden">반려동물 {index + 1}</legend>
               <label>이름<input required maxLength={40} value={pet.name} onChange={(event) => updatePet(pet.key, "name", event.target.value)} /></label>
-              <label>종류<select value={pet.species} onChange={(event) => updatePet(pet.key, "species", event.target.value)}><option value="DOG">강아지</option><option value="CAT">고양이</option><option value="OTHER">기타</option></select></label>
+              <label>종류<select value={pet.species} onChange={(event) => updatePet(pet.key, "species", event.target.value)}>{ANIMAL_BOARD_OPTIONS.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}{pet.species === "OTHER" ? <option value="OTHER">기타</option> : null}</select></label>
               <button type="button" className="button button-soft" onClick={() => removePet(pet.key)} aria-label={`반려동물 ${index + 1} 삭제`}>삭제</button>
             </fieldset>
           ))}

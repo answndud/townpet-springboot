@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @Table(name = "local_resource")
@@ -30,6 +31,7 @@ class LocalResourceEntity {
   @Column(nullable = false, length = 120)
   private String sourceName;
 
+  @Nullable
   @Column(length = 500)
   private String sourceUrl;
 
@@ -37,6 +39,36 @@ class LocalResourceEntity {
   private Instant updatedAt;
 
   protected LocalResourceEntity() {}
+
+  LocalResourceEntity(
+      UUID id,
+      LocalResourceKind kind,
+      String title,
+      String summary,
+      String content,
+      String sourceName,
+      @Nullable String sourceUrl,
+      Instant now) {
+    this.id = id;
+    update(kind, title, summary, content, sourceName, sourceUrl, now);
+  }
+
+  final void update(
+      LocalResourceKind kind,
+      String title,
+      String summary,
+      String content,
+      String sourceName,
+      @Nullable String sourceUrl,
+      Instant now) {
+    this.kind = kind;
+    this.title = title;
+    this.summary = summary;
+    this.content = content;
+    this.sourceName = sourceName;
+    this.sourceUrl = sourceUrl;
+    this.updatedAt = now;
+  }
 
   UUID getId() {
     return id;
@@ -62,7 +94,7 @@ class LocalResourceEntity {
     return sourceName;
   }
 
-  String getSourceUrl() {
+  @Nullable String getSourceUrl() {
     return sourceUrl;
   }
 

@@ -3,6 +3,7 @@ package com.townpet.localguide;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,7 +42,7 @@ class LocalResourceController {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
-  private static ResourceResponse toResponse(LocalResourceEntity resource) {
+  static ResourceResponse toResponse(LocalResourceEntity resource) {
     return new ResourceResponse(
         resource.getId(),
         resource.getKind(),
@@ -60,6 +61,6 @@ class LocalResourceController {
       String summary,
       String content,
       String sourceName,
-      String sourceUrl,
+      @Nullable String sourceUrl,
       Instant updatedAt) {}
 }

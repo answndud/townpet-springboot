@@ -53,6 +53,8 @@ const GatheringEditPage = lazy(() => import("./features/gathering/GatheringPages
 const GatheringFormPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringFormPage }) => ({ default: GatheringFormPage })));
 const GatheringDetailPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringDetailPage }) => ({ default: GatheringDetailPage })));
 const GatheringListPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringListPage }) => ({ default: GatheringListPage })));
+const AdminGuidesPage = lazy(() => import("./AdminGuidesPage"));
+const AdminNeighborhoodsPage = lazy(() => import("./AdminNeighborhoodsPage"));
 const AdminNoticesPage = lazy(() => import("./AdminNoticesPage"));
 const NoticeListPage = lazy(() => import("./NoticePages").then(({ NoticeListPage }) => ({ default: NoticeListPage })));
 const NoticeDetailPage = lazy(() => import("./NoticePages").then(({ NoticeDetailPage }) => ({ default: NoticeDetailPage })));
@@ -326,6 +328,8 @@ function AppShell() {
         <Route path="/my-posts" element={<MemberRoute><PersonalPostsPage /></MemberRoute>} />
         <Route path="/notices" element={<NoticeListPage />} />
         <Route path="/notices/:noticeId" element={<NoticeDetailPage />} />
+        <Route path="/admin/guides" element={<ModeratorRoute><AdminGuidesPage /></ModeratorRoute>} />
+        <Route path="/admin/neighborhoods" element={<ModeratorRoute><AdminNeighborhoodsPage /></ModeratorRoute>} />
         <Route path="/admin/notices" element={<ModeratorRoute><AdminNoticesPage /></ModeratorRoute>} />
         <Route path="/my-activity" element={<MemberRoute><MyActivityPage /></MemberRoute>} />
         <Route path="/saved" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />
