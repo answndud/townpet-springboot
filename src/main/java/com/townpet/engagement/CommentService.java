@@ -11,7 +11,6 @@ import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -52,28 +51,13 @@ class CommentService {
       @Nullable UUID parentCommentId,
       String body) {
     ActivePublication publication = requireAccessiblePublication(publicationId, null);
-    if (parentCommentId != null) {
-      CommentEntity parent =
-          comments
-              .findByIdAndLifecycle(parentCommentId, CommentLifecycle.ACTIVE)
-              .orElseThrow(CommentNotFoundException::new);
-      if (!parent.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
-      if (parent.getParentCommentId() != null) throw new CommentReplyDepthExceededException();
-    }
+    CommentEntity parent = findParent(publicationId, parentCommentId);
     GuestDirectory.GuestIdentity guest = guests.createCommentAuthor(password);
     CommentEntity comment =
         comments.saveAndFlush(
             CommentEntity.forGuest(
                 publicationId, guest.internalId(), parentCommentId, body, Instant.now(clock)));
-    Optional.ofNullable(publication.authorMemberId())
-        .ifPresent(
-            recipient ->
-                events.publishEvent(
-                    new NotificationEvent(
-                        recipient,
-                        UuidV7.randomUuid(),
-                        null,
-                        "COMMENT", "새 댓글이 달렸습니다", "게시글에 새로운 댓글이 등록되었습니다.")));
+    notifyOfComment(publication, parent, null);
     return comment;
   }
 
@@ -133,28 +117,13 @@ class CommentService {
   CommentEntity create(
       UUID memberId, UUID publicationId, @Nullable UUID parentCommentId, String body) {
     ActivePublication publication = requireAccessiblePublication(publicationId, memberId);
-    if (parentCommentId != null) {
-      CommentEntity parent =
-          comments
-              .findByIdAndLifecycle(parentCommentId, CommentLifecycle.ACTIVE)
-              .orElseThrow(CommentNotFoundException::new);
-      if (!parent.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
-      if (parent.getParentCommentId() != null) throw new CommentReplyDepthExceededException();
-    }
+    CommentEntity parent = findParent(publicationId, parentCommentId);
     try {
       CommentEntity comment =
           comments.saveAndFlush(
               new CommentEntity(
                   publicationId, memberId, parentCommentId, body.trim(), Instant.now(clock)));
-      Optional.ofNullable(publication.authorMemberId())
-          .ifPresent(
-              recipient ->
-                  events.publishEvent(
-                      new NotificationEvent(
-                          recipient,
-                          UuidV7.randomUuid(),
-                          memberId,
-                          "COMMENT", "새 댓글이 달렸습니다", "게시글에 새로운 댓글이 등록되었습니다.")));
+      notifyOfComment(publication, parent, memberId);
       return comment;
     } catch (DataIntegrityViolationException exception) {
       throw new CommentPublicationNotFoundException();
@@ -208,6 +177,48 @@ class CommentService {
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
     comment.delete(Instant.now(clock));
     comments.saveAndFlush(comment);
+  }
+
+  @Nullable
+  private CommentEntity findParent(UUID publicationId, @Nullable UUID parentCommentId) {
+    if (parentCommentId == null) return null;
+    CommentEntity parent = activeComment(parentCommentId);
+    if (!parent.getPublicationId().equals(publicationId)) throw new CommentNotFoundException();
+    if (parent.getParentCommentId() != null) throw new CommentReplyDepthExceededException();
+    return parent;
+  }
+
+  /** Tells the author of the publication, and for a reply also the author of the comment. */
+  private void notifyOfComment(
+      ActivePublication publication, @Nullable CommentEntity parent, @Nullable UUID actor) {
+    String path = "/posts/" + publication.id() + "#comments";
+    UUID author = publication.authorMemberId();
+    if (author != null) {
+      events.publishEvent(
+          new NotificationEvent(
+              author,
+              UuidV7.randomUuid(),
+              actor,
+              "COMMENT",
+              "새 댓글이 달렸습니다",
+              "게시글에 새로운 댓글이 등록되었습니다.",
+              path));
+    }
+    UUID commenter = parent == null ? null : parent.getAuthorMemberId();
+    if (commenter == null
+        || commenter.equals(author)
+        || (actor != null && blocks.isBlocked(actor, commenter))) {
+      return;
+    }
+    events.publishEvent(
+        new NotificationEvent(
+            commenter,
+            UuidV7.randomUuid(),
+            actor,
+            "REPLY",
+            "새 답글이 달렸습니다",
+            "내 댓글에 새로운 답글이 등록되었습니다.",
+            path));
   }
 
   private CommentEntity activeComment(UUID commentId) {

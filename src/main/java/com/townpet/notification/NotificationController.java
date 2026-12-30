@@ -57,12 +57,20 @@ class NotificationController {
     return response(notification);
   }
 
+  @PatchMapping("/read-all")
+  @MemberOnly
+  @Transactional
+  CountResponse markAllRead(@CurrentMember UUID currentMemberId) {
+    return new CountResponse(notifications.markAllRead(currentMemberId, Instant.now(clock)));
+  }
+
   private static Response response(NotificationEntity item) {
     return new Response(
         item.getId(),
         item.getType(),
         item.getTitle(),
         item.getBody(),
+        item.getTargetPath(),
         item.getReadAt(),
         item.getCreatedAt());
   }
@@ -72,6 +80,7 @@ class NotificationController {
       String type,
       String title,
       String body,
+      @Nullable String targetPath,
       @Nullable Instant readAt,
       Instant createdAt) {}
 

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 class GatheringServiceTest {
   @Test
@@ -20,7 +21,7 @@ class GatheringServiceTest {
         eq(GatheringStatus.ACTIVE), any(Instant.class))).thenReturn(entities);
     when(participants.countByGatheringIdIn(anyCollection())).thenReturn(List.of());
 
-    List<GatheringService.GatheringView> result = new GatheringService(gatherings, participants).list();
+    List<GatheringService.GatheringView> result = new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), java.time.Clock.systemUTC()).list();
 
     assertThat(result).hasSize(100);
     verify(participants).countByGatheringIdIn(argThat(ids -> ids.size() == 100));

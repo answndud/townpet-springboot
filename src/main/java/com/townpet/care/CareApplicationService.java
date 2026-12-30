@@ -1,8 +1,11 @@
 package com.townpet.care;
 
+import com.townpet.common.UuidV7;
+import com.townpet.notification.api.NotificationEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,11 +15,13 @@ class CareApplicationService {
   private final CareRequestRepository requests;
   private final Clock clock;
   private final CareApplicationRepository applications;
+  private final ApplicationEventPublisher events;
 
   CareApplicationService(CareRequestRepository requests, CareApplicationRepository applications,
-      Clock clock) {
+      ApplicationEventPublisher events, Clock clock) {
     this.requests = requests;
     this.applications = applications;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -33,7 +38,19 @@ class CareApplicationService {
     if (applications.findByRequestIdAndApplicantMemberId(requestId, applicant).isPresent())
       throw new CareStateConflictException("Already applied");
     try {
-      return applications.saveAndFlush(new CareApplicationEntity(requestId, applicant, message, Instant.now(clock)));
+      CareApplicationEntity application =
+          applications.saveAndFlush(
+              new CareApplicationEntity(requestId, applicant, message, Instant.now(clock)));
+      events.publishEvent(
+          new NotificationEvent(
+              request.getRequesterMemberId(),
+              UuidV7.randomUuid(),
+              applicant,
+              "CARE",
+              "돌봄 지원이 도착했습니다",
+              "돌봄 요청에 새로운 지원자가 있습니다.",
+              "/care/" + requestId));
+      return application;
     } catch (DataIntegrityViolationException e) {
       throw new CareStateConflictException("Already applied", e);
     }

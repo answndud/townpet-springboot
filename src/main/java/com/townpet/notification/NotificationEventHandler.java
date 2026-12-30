@@ -31,7 +31,8 @@ class NotificationEventHandler {
             event.eventId(),
             event.type(),
             event.title(),
-            event.body());
+            event.body(),
+            event.targetPath());
     if (inserted == 1) {
       log.info(
           "event=notification_consumer outcome=success event_id={} type={}",

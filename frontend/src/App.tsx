@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
-import { authApi } from "./api/client";
+import { authApi, NOTIFICATIONS_READ, notificationApi } from "./api/client";
 import LoginPage from "./LoginPage";
 import PasswordResetPage from "./PasswordResetPage";
 import VerifyEmailPage from "./VerifyEmailPage";
@@ -77,6 +77,29 @@ function SearchIcon() {
   return <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M13.5 13.5 18 18" stroke="currentColor" strokeWidth="1.8" /></svg>;
 }
 
+/** Asked for when the member is known and after notifications are read, not on every page. */
+function useUnreadCount(memberId: string | null) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(0);
+    if (!memberId) return;
+    let controller = new AbortController();
+    function load() {
+      controller.abort();
+      const current = controller = new AbortController();
+      notificationApi.unreadCount(current.signal).then((result) => { if (!current.signal.aborted) setCount(result.count); }).catch(() => undefined);
+    }
+    load();
+    window.addEventListener(NOTIFICATIONS_READ, load);
+    return () => { controller.abort(); window.removeEventListener(NOTIFICATIONS_READ, load); };
+  }, [memberId]);
+  return count;
+}
+
+function UnreadCount({ count }: { count: number }) {
+  return count ? <span className="unread-count"><span className="visually-hidden">읽지 않은 알림 </span>{count > 99 ? "99+" : count}</span> : null;
+}
+
 function Header() {
   const { status, member } = useAuth();
   const navigate = useNavigate();
@@ -89,6 +112,7 @@ function Header() {
   const accountButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const authenticated = status === "authenticated" && member;
+  const unread = useUnreadCount(member?.role === "MEMBER" ? member.id : null);
   const query = location.pathname === "/" ? new URLSearchParams(location.search).get("q") ?? "" : "";
   // Close on navigation while rendering: an effect runs after the new page is on screen and would shut a menu opened in between.
   const locationKey = `${location.pathname}${location.search}`;
@@ -126,7 +150,7 @@ function Header() {
       </form>
       <div className="header-account">
         <button className="search-toggle" type="button" aria-label={searchOpen ? "검색창 닫기" : "검색창 열기"} aria-expanded={searchOpen} aria-controls="site-search" onClick={() => setSearchOpen((current) => !current)}><SearchIcon /></button>
-        {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={accountOpen} aria-controls="account-navigation" onClick={() => setAccountOpen((current) => !current)}>내 계정</button> : <Link className="account-login" to="/login" data-testid="header-login-link-home">로그인</Link>}
+        {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={accountOpen} aria-controls="account-navigation" onClick={() => setAccountOpen((current) => !current)}>내 계정<UnreadCount count={unread} /></button> : <Link className="account-login" to="/login" data-testid="header-login-link-home">로그인</Link>}
         {/* Until the role is known only the button's space is held, so the header does not shift. */}
         {status === "loading"
           ? <span className="button button-primary" aria-hidden="true" style={{ visibility: "hidden" }}>글쓰기</span>
@@ -134,7 +158,7 @@ function Header() {
       </div>
     </div>
     {accountOpen && authenticated ? <nav id="account-navigation" className="account-navigation" aria-label="내 계정">
-      {MEMBER_ACCOUNT_LINKS.filter(([,href]) => member.role === "MEMBER" || href === "/profile").map(([label,href]) => <Link key={href} to={href}>{label}</Link>)}
+      {MEMBER_ACCOUNT_LINKS.filter(([,href]) => member.role === "MEMBER" || href === "/profile").map(([label,href]) => <Link key={href} to={href}>{label}{href === "/notifications" ? <UnreadCount count={unread} /> : null}</Link>)}
       {member.role === "MEMBER" ? <><Link to="/my-posts">내 글</Link><Link to="/saved">저장한 글</Link></> : null}
       {member.role === "MODERATOR" ? <Link to="/admin">운영 콘솔</Link> : null}
       <button className="account-logout" type="button" disabled={loggingOut} onClick={async () => {

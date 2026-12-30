@@ -1,11 +1,13 @@
 package com.townpet.welfare;
 
 import com.townpet.common.UuidV7;
+import com.townpet.notification.api.NotificationEvent;
 import java.sql.*;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +17,11 @@ class VolunteerService {
   private static final int PUBLIC_LIMIT = 100;
   private final Clock clock;
   private final JdbcTemplate jdbc;
+  private final ApplicationEventPublisher events;
 
-  VolunteerService(JdbcTemplate jdbc, Clock clock) {
+  VolunteerService(JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock) {
     this.jdbc = jdbc;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -108,6 +112,15 @@ class VolunteerService {
     } catch (org.springframework.dao.DataIntegrityViolationException e) {
       throw new VolunteerStateException("Already applied");
     }
+    events.publishEvent(
+        new NotificationEvent(
+            opportunity.publisherMemberId(),
+            UuidV7.randomUuid(),
+            applicant,
+            "VOLUNTEER",
+            "새 봉사 신청이 있습니다",
+            "등록한 봉사 기회에 새로운 신청이 있습니다.",
+            "/volunteer"));
   }
 
   private static Opportunity map(ResultSet r) throws SQLException {

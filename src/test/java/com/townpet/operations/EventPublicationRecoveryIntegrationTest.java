@@ -51,7 +51,8 @@ class EventPublicationRecoveryIntegrationTest {
                         ACTOR,
                         "RECOVERY_TEST",
                         "재처리 테스트",
-                        "의존성 복구 후 재처리됩니다.")));
+                        "의존성 복구 후 재처리됩니다.",
+                        null)));
 
     UUID publicationId = awaitPublicationForEvent(eventId);
     assertTrue(awaitPublicationStatus(publicationId, "FAILED"));
@@ -86,7 +87,8 @@ class EventPublicationRecoveryIntegrationTest {
                         ACTOR,
                         "EXHAUSTED_TEST",
                         "재시도 소진 테스트",
-                        "재시도 상한에 도달한 이벤트입니다.")));
+                        "재시도 상한에 도달한 이벤트입니다.",
+                        null)));
 
     UUID publicationId = awaitPublicationForEvent(eventId);
     assertTrue(awaitPublicationStatus(publicationId, "FAILED"));

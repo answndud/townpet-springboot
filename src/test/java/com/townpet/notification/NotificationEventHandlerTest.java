@@ -25,12 +25,12 @@ class NotificationEventHandlerTest {
   void unexpectedRepositoryFailureIsNotClassifiedAsDuplicate() {
     RuntimeException failure = new RuntimeException("database unavailable");
     when(notifications.insertIfAbsent(
-            any(), eq(RECIPIENT), eq(EVENT_ID), eq("REACTION"), eq("title"), eq("body")))
+            any(), eq(RECIPIENT), eq(EVENT_ID), eq("REACTION"), eq("title"), eq("body"), eq("/posts/1")))
         .thenThrow(failure);
     NotificationEventHandler handler = new NotificationEventHandler(notifications);
 
     assertThrows(
         RuntimeException.class,
-        () -> handler.handle(new NotificationEvent(RECIPIENT, EVENT_ID, ACTOR, "REACTION", "title", "body")));
+        () -> handler.handle(new NotificationEvent(RECIPIENT, EVENT_ID, ACTOR, "REACTION", "title", "body", "/posts/1")));
   }
 }

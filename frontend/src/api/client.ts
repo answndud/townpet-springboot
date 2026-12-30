@@ -171,7 +171,7 @@ export type LocalResource = {
 export type Gathering = { id: string; hostMemberId: string; title: string; description: string; location: string; startsAt: string; capacity: number; participantCount: number; status: "ACTIVE" | "CANCELLED"; joined: boolean; version: number };
 export type AdoptionListing = { id: string; publisherMemberId: string; neighborhoodId: string | null; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string; updatedAt: string; version: number };
 export type TrustReportReason = "SPAM" | "ABUSE" | "PRIVACY" | "ILLEGAL" | "OTHER";
-export type Notification = { id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string };
+export type Notification = { id: string; type: string; title: string; body: string; targetPath: string | null; readAt: string | null; createdAt: string };
 export type PolicyDocument = { key: string; title: string; body: string; updatedAt: string };
 
 export type CreatePublicationInput = {
@@ -712,10 +712,21 @@ export const adminPolicyApi = {
   update(input: { key: string; title: string; body: string }) { return mutate<PolicyDocument>("/api/admin/policies", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };
 
+/** Tells the header that its unread count is out of date. */
+export const NOTIFICATIONS_READ = "townpet:notifications-read";
+
 export const notificationApi = {
   list(unread = false, signal?: AbortSignal) { return apiFetch<Notification[]>(`/api/v1/notifications${unread ? "?unread=true" : ""}`, { signal }); },
   unreadCount(signal?: AbortSignal) { return apiFetch<{ count: number }>("/api/v1/notifications/unread-count", { signal }); },
-  markRead(id: string) { return mutate<Notification>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH", headers: jsonHeaders }); },
+  async markRead(id: string) {
+    const updated = await mutate<Notification>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH", headers: jsonHeaders });
+    window.dispatchEvent(new Event(NOTIFICATIONS_READ));
+    return updated;
+  },
+  async markAllRead() {
+    await mutate<{ count: number }>("/api/v1/notifications/read-all", { method: "PATCH", headers: jsonHeaders });
+    window.dispatchEvent(new Event(NOTIFICATIONS_READ));
+  },
 };
 
 export const publicationApi = {

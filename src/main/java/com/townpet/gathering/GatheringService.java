@@ -1,10 +1,11 @@
 package com.townpet.gathering;
 
 import com.townpet.common.UuidV7;
+import com.townpet.notification.api.NotificationEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -15,19 +16,18 @@ import org.springframework.web.server.ResponseStatusException;
 class GatheringService {
   private final GatheringRepository gatherings;
   private final GatheringParticipantRepository participants;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
-  @Autowired
   GatheringService(
-      GatheringRepository gatherings, GatheringParticipantRepository participants, Clock clock) {
+      GatheringRepository gatherings,
+      GatheringParticipantRepository participants,
+      ApplicationEventPublisher events,
+      Clock clock) {
     this.gatherings = gatherings;
     this.participants = participants;
+    this.events = events;
     this.clock = clock;
-  }
-
-  /** Uses the system clock; kept for callers that do not need to control time. */
-  GatheringService(GatheringRepository gatherings, GatheringParticipantRepository participants) {
-    this(gatherings, participants, Clock.systemUTC());
   }
 
   @Transactional(readOnly = true)
@@ -91,6 +91,15 @@ class GatheringService {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is full");
     participants.save(
         new GatheringParticipantEntity(UuidV7.randomUuid(), id, member, Instant.now(clock)));
+    events.publishEvent(
+        new NotificationEvent(
+            gathering.getHostMemberId(),
+            UuidV7.randomUuid(),
+            member,
+            "GATHERING",
+            "새 참여자가 있습니다",
+            "내가 연 모임에 새로운 참여자가 있습니다.",
+            "/gatherings/" + id));
     return view(gathering, member);
   }
 

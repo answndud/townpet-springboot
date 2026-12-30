@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
@@ -133,6 +134,9 @@ class LostFoundSightingControllerTest {
                 String.class,
                 java.util.UUID.fromString(sightingId)))
         .isEqualTo("PUBLIC_APPROXIMATE");
+    org.assertj.core.api.Assertions.assertThat(
+            SentNotifications.of(jdbc, "/lost-found/" + alertId))
+        .containsExactly("demo-member-1@townpet.local SIGHTING");
   }
 
   private String createAlert(Cookie session) throws Exception {

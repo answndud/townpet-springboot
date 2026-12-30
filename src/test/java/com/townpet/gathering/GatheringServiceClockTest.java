@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.server.ResponseStatusException;
 
 class GatheringServiceClockTest {
@@ -26,7 +27,7 @@ class GatheringServiceClockTest {
   private final GatheringParticipantRepository participants =
       mock(GatheringParticipantRepository.class);
   private final GatheringService service =
-      new GatheringService(gatherings, participants, Clock.fixed(NOW, ZoneOffset.UTC));
+      new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void rejectsJoiningAtTheStartInstantAndAllowsOneSecondBefore() {

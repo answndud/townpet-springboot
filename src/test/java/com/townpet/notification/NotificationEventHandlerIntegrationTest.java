@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.modulith.events.core.EventSerializer;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @PostgresSpringTest
@@ -24,6 +25,7 @@ class NotificationEventHandlerIntegrationTest {
   @Autowired ApplicationEventPublisher events;
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
+  @Autowired EventSerializer serializer;
 
   @BeforeEach
   void seedMembers() {
@@ -45,6 +47,24 @@ class NotificationEventHandlerIntegrationTest {
 
     assertEquals(1, awaitNotificationCount(eventId));
     assertEquals(2, awaitCompletedPublicationCount(eventId, 2));
+  }
+
+  @Test
+  void anEventStoredBeforeTargetPathsStillBecomesANotification() {
+    UUID eventId = UUID.randomUUID();
+    String stored =
+        "{\"recipientMemberId\":\"%s\",\"eventId\":\"%s\",\"actorMemberId\":\"%s\",\"type\":\"COMMENT\",\"title\":\"제목\",\"body\":\"본문\"}"
+            .formatted(RECIPIENT, eventId, ACTOR);
+
+    publish(serializer.deserialize(stored, NotificationEvent.class));
+
+    assertEquals(1, awaitNotificationCount(eventId));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "select count(*) from notification where event_id = ? and target_path is null",
+            Integer.class,
+            eventId));
   }
 
   @Test
@@ -77,7 +97,7 @@ class NotificationEventHandlerIntegrationTest {
 
   private NotificationEvent event(UUID eventId) {
     return new NotificationEvent(
-        RECIPIENT, eventId, ACTOR, "REACTION", "새 반응", "게시글에 새 반응이 있습니다.");
+        RECIPIENT, eventId, ACTOR, "REACTION", "새 반응", "게시글에 새 반응이 있습니다.", "/posts/1");
   }
 
   private int notificationCount(UUID eventId) {

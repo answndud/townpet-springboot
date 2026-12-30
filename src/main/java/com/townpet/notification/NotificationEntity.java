@@ -25,6 +25,10 @@ class NotificationEntity {
   @Column(nullable = false, length = 1000)
   private String body;
 
+  @Nullable
+  @Column(length = 200)
+  private String targetPath;
+
   @Nullable private Instant readAt;
 
   @Column(nullable = false)
@@ -60,6 +64,11 @@ class NotificationEntity {
 
   String getBody() {
     return body;
+  }
+
+  @Nullable
+  String getTargetPath() {
+    return targetPath;
   }
 
   @Nullable

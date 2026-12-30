@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 class CareApplicationServiceClockTest {
   private static final Instant NOW = Instant.parse("2026-06-01T09:00:00Z");
@@ -22,7 +23,7 @@ class CareApplicationServiceClockTest {
   private final CareRequestRepository requests = mock(CareRequestRepository.class);
   private final CareApplicationRepository applications = mock(CareApplicationRepository.class);
   private final CareApplicationService service =
-      new CareApplicationService(requests, applications, Clock.fixed(NOW, ZoneOffset.UTC));
+      new CareApplicationService(requests, applications, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void rejectsApplicationsOnceTheRequestHasStarted() {

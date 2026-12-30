@@ -1,8 +1,11 @@
 package com.townpet.care;
 
+import com.townpet.common.UuidV7;
+import com.townpet.notification.api.NotificationEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,17 +16,20 @@ class CareAssignmentService {
   private final CareAssignmentRepository assignments;
   private final Clock clock;
   private final CareFeedbackRepository feedbacks;
+  private final ApplicationEventPublisher events;
 
   CareAssignmentService(
       CareRequestRepository r,
       CareApplicationRepository a,
       CareAssignmentRepository s,
       CareFeedbackRepository f,
+      ApplicationEventPublisher events,
       Clock clock) {
     requests = r;
     applications = a;
     assignments = s;
     feedbacks = f;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -60,6 +66,15 @@ class CareAssignmentService {
                 requestId, application.getApplicantMemberId(), Instant.now(clock)));
     request.markMatched(Instant.now(clock));
     requests.save(request);
+    events.publishEvent(
+        new NotificationEvent(
+            application.getApplicantMemberId(),
+            UuidV7.randomUuid(),
+            requester,
+            "CARE",
+            "돌봄 지원이 수락되었습니다",
+            "지원한 돌봄 요청의 돌보미로 정해졌습니다.",
+            "/care/" + requestId));
     return assignments.saveAndFlush(assignment);
   }
 

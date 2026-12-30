@@ -1,5 +1,6 @@
 package com.townpet.engagement;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import com.townpet.identity.MfaTestSupport;
 import java.util.Objects;
@@ -497,6 +499,37 @@ class CommentControllerTest {
         .perform(get("/api/v1/publications/{publicationId}/comments", publicationId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(2));
+  }
+
+  @Test
+  void aReplyNotifiesTheCommenterUnlessTheyAlreadyHearAboutItAsTheAuthor() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    String publicationId = createPublication(author);
+    String byOther = createComment(publicationId, login("demo-member-2@townpet.local"), "첫 댓글");
+    String byAuthor = createComment(publicationId, author, "글쓴이 댓글");
+    Cookie replier = login("demo-member-3@townpet.local");
+
+    reply(publicationId, replier, byOther);
+    reply(publicationId, replier, byAuthor);
+
+    // The author hears of the first comment and of both replies, each time once.
+    assertThat(SentNotifications.of(jdbc, "/posts/" + publicationId + "#comments"))
+        .containsExactly(
+            "demo-member-1@townpet.local COMMENT",
+            "demo-member-1@townpet.local COMMENT",
+            "demo-member-1@townpet.local COMMENT",
+            "demo-member-2@townpet.local REPLY");
+  }
+
+  private void reply(String publicationId, Cookie session, String parentId) throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/publications/{publicationId}/comments", publicationId)
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"답글\",\"parentCommentId\":\"" + parentId + "\"}"))
+        .andExpect(status().isCreated());
   }
 
   private String createGuestPublication() throws Exception {

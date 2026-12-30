@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, guestApi, publicationApi, type Comment } from "../../../api/client";
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
@@ -10,6 +10,10 @@ import { ReportForm } from "../../../components/ReportForm";
 export function PublicationComments({ publicationId, list }: { publicationId: string; list: PublicationCommentList }) {
   const navigate = useNavigate();
   const { member, status } = useAuth();
+  const { hash } = useLocation();
+  const section = useRef<HTMLElement>(null);
+  // The comments exist only after the post is loaded, so the browser cannot follow the address by itself.
+  useEffect(() => { if (hash === "#comments") section.current?.scrollIntoView?.(); }, [hash, publicationId]);
   const { comments, setComments, nextCursor, loading, loadingMore, loadMore, error: commentError, setError: setCommentError } = list;
   const viewerId = member?.id ?? null;
   const memberViewer = member?.role === "MEMBER";
@@ -122,7 +126,7 @@ export function PublicationComments({ publicationId, list }: { publicationId: st
   }
 
   return (
-    <section className="publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={loading}>
+    <section ref={section} className="publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={loading}>
       <SectionHeading id="comments-heading" title={<>댓글 <span className="comment-count">{comments.length}{nextCursor ? "+" : ""}</span></>} />
       {commentError ? <p className="form-error" role="alert">{commentError}</p> : null}
       {reportingComment ? (

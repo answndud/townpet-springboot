@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
@@ -23,7 +24,7 @@ class VolunteerServiceClockTest {
 
   private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
   private final VolunteerService service =
-      new VolunteerService(jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
+      new VolunteerService(jdbc, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void rejectsApplicationsAtTheStartInstant() {

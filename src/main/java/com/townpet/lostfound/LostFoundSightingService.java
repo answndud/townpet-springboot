@@ -1,11 +1,13 @@
 package com.townpet.lostfound;
 
 import com.townpet.common.UuidV7;
+import com.townpet.notification.api.NotificationEvent;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 class LostFoundSightingService {
   private final JdbcTemplate jdbc;
   private final LostFoundAlertService alerts;
+  private final ApplicationEventPublisher events;
 
-  LostFoundSightingService(JdbcTemplate jdbc, LostFoundAlertService alerts) {
+  LostFoundSightingService(
+      JdbcTemplate jdbc, LostFoundAlertService alerts, ApplicationEventPublisher events) {
     this.jdbc = jdbc;
     this.alerts = alerts;
+    this.events = events;
   }
 
   @Transactional
@@ -56,6 +61,15 @@ class LostFoundSightingService {
         exactLongitude,
         exactLatitude,
         exactLatitude == null ? "PUBLIC_APPROXIMATE" : "OWNER_ONLY_EXACT");
+    events.publishEvent(
+        new NotificationEvent(
+            alert.reporterMemberId(),
+            UuidV7.randomUuid(),
+            reporterMemberId,
+            "SIGHTING",
+            "새 목격 제보가 도착했습니다",
+            "찾습니다 글에 새로운 목격 제보가 등록되었습니다.",
+            "/lost-found/" + alertId));
     return find(id).orElseThrow();
   }
 

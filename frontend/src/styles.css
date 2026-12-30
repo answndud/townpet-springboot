@@ -88,6 +88,7 @@ nav a { display:inline-flex; min-height:36px; align-items:center; padding:0 8px;
 .app-shell-bg:has(.board-heading .button-primary) .header-account .button-primary:hover { background:var(--surface-muted); }
 /* The session is not loaded on the login pages, so no space is held for the write button there. */
 .app-shell-bg:has(.auth-page) .header-account .button { display:none; }
+.unread-count { margin-left:6px; color:var(--brand-strong); font-weight:700; }
 .account-login:hover,.account-toggle:hover { background:var(--surface-muted); }
 .account-navigation { position:absolute; z-index:1; top:56px; right:max(24px,calc((100% - var(--layout-max-width)) / 2 + 24px)); display:grid; width:200px; align-items:stretch; gap:0; border:1px solid var(--surface-border-strong); border-radius:var(--radius); background:#fff; padding:8px; }
 .account-navigation a,.account-logout { min-height:40px; padding:0 8px; color:var(--text); font-size:15px; font-weight:400; }
