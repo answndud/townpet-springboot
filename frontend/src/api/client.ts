@@ -761,7 +761,12 @@ export const adminPolicyApi = {
 /** Tells the header that its unread count is out of date. */
 export const NOTIFICATIONS_READ = "townpet:notifications-read";
 
+export type NotificationEmails = { sightings: boolean; comments: boolean; applications: boolean };
+
 export const notificationApi = {
+  emails(signal?: AbortSignal) { return apiFetch<NotificationEmails>("/api/v1/members/me/notification-emails", { signal }); },
+  saveEmails(choice: NotificationEmails) { return mutate<NotificationEmails>("/api/v1/members/me/notification-emails", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(choice) }); },
+  turnOffEmails(token: string) { return mutate<void>(`/api/v1/notification-emails/unsubscribe?token=${encodeURIComponent(token)}`, { method: "POST" }); },
   list(unread = false, signal?: AbortSignal) { return apiFetch<Notification[]>(`/api/v1/notifications${unread ? "?unread=true" : ""}`, { signal }); },
   unreadCount(signal?: AbortSignal) { return apiFetch<{ count: number }>("/api/v1/notifications/unread-count", { signal }); },
   async markRead(id: string) {

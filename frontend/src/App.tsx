@@ -16,6 +16,7 @@ import { applySeo } from "./utils/routeSeo";
 
 const SignUpPage = lazy(() => import("./SignUpPage"));
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
+const UnsubscribePage = lazy(() => import("./UnsubscribePage"));
 const ProfilePage = lazy(() => import("./ProfilePage"));
 const NotificationPage = lazy(() => import("./NotificationPage"));
 const AdminPoliciesPage = lazy(() => import("./AdminPoliciesPage"));
@@ -316,6 +317,7 @@ function AppShell() {
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/password/reset" element={<PasswordResetPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/unsubscribe" element={<UnsubscribePage />} />
         <Route path="/admin/mfa" element={<ModeratorRoute><MfaPage /></ModeratorRoute>} />
         <Route path="/onboarding" element={<MemberRoute><OnboardingPage /></MemberRoute>} />
         <Route path="/boards" element={<Navigate to="/boards/all" replace />} />

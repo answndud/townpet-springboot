@@ -57,6 +57,8 @@ class AccountDeletionService {
     members.delete(memberId, Instant.now(clock));
     jdbc.update("DELETE FROM password_reset_token WHERE member_id = ?", memberId);
     jdbc.update("DELETE FROM email_verification_token WHERE member_id = ?", memberId);
+    jdbc.update("DELETE FROM notification_email_setting WHERE member_id = ?", memberId);
+    jdbc.update("DELETE FROM notification_email_sent WHERE member_id = ?", memberId);
     credentials.delete(credential);
     sessions.revokeAllAfterCommit(memberId);
   }

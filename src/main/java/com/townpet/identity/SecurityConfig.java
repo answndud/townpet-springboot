@@ -87,6 +87,7 @@ public class SecurityConfig {
     "/api/posts/*/view",
     "/api/posts/*/share",
     "/api/v1/trust-reports",
+    NotificationEmailController.UNSUBSCRIBE_PATH,
     "/api/corrections",
     "/api/v1/operations/web-vitals",
     "/api/metrics/web-vitals"
@@ -135,7 +136,12 @@ public class SecurityConfig {
     CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
     csrfHandler.setCsrfRequestAttributeName(null);
 
-    http.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
+    http.csrf(
+            csrf ->
+                csrf.csrfTokenRepository(csrfTokens)
+                    .csrfTokenRequestHandler(csrfHandler)
+                    // Mail programs post here; the secret in the address stands for the member.
+                    .ignoringRequestMatchers(NotificationEmailController.UNSUBSCRIBE_PATH))
         .authorizeHttpRequests(
             requests -> {
               if (e2eSupportEnabled) {

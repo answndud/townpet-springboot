@@ -136,6 +136,27 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/api/v1/members/me", UNAUTHENTICATED, ALLOWED, ALLOWED),
         // Moderator-only areas.
         row(
+            "GET",
+            "/api/v1/members/me/notification-emails",
+            "",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "PUT",
+            "/api/v1/members/me/notification-emails",
+            "{\"sightings\":true,\"comments\":false,\"applications\":false}",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "POST",
+            "/api/v1/notification-emails/unsubscribe?token=unknown",
+            "",
+            ALLOWED,
+            ALLOWED,
+            ALLOWED),
+        row(
             "PUT",
             "/api/v1/auth/password",
             "{\"currentPassword\":\"wrong\",\"newPassword\":\"Quiet-river-58\"}",
