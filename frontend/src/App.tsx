@@ -52,6 +52,7 @@ const GatheringEditPage = lazy(() => import("./features/gathering/GatheringPages
 const GatheringFormPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringFormPage }) => ({ default: GatheringFormPage })));
 const GatheringDetailPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringDetailPage }) => ({ default: GatheringDetailPage })));
 const GatheringListPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringListPage }) => ({ default: GatheringListPage })));
+const MyActivityPage = lazy(() => import("./MyActivityPage"));
 const PersonalPostsPage = lazy(() => import("./features/publication/PersonalPostsPage"));
 const SearchPage = lazy(() => import("./features/publication/SearchPage"));
 const CorrectionCreatePage = lazy(() => import("./CorrectionCreatePage"));
@@ -315,6 +316,7 @@ function AppShell() {
         <Route path="/privacy" element={<LegalPage />} />
         <Route path="/terms" element={<LegalPage />} />
         <Route path="/my-posts" element={<MemberRoute><PersonalPostsPage /></MemberRoute>} />
+        <Route path="/my-activity" element={<MemberRoute><MyActivityPage /></MemberRoute>} />
         <Route path="/saved" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />
         <Route path="/bookmarks" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />
         <Route path="/search" element={<SearchPage />} />

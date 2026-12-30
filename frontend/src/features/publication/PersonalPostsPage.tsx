@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, memberApi, type Publication } from "../../api/client";
 import BoardPage, { BoardHeading, DataRows, ListState } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
+import MyPostsNav from "../../components/MyPostsNav";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatListTime } from "../../utils/date";
 import { boardLabel, publicationAnimal } from "../community/boards";
@@ -56,12 +57,7 @@ export default function PersonalPostsPage({ saved = false }: { saved?: boolean }
     <BoardPage>
       <BoardHeading title={saved ? "저장한 글" : "내가 쓴 글"}><Link className="button button-primary" to="/posts/new">글쓰기</Link></BoardHeading>
       <section aria-label={saved ? "저장한 게시글 목록" : "내 게시글 목록"} aria-busy={loading}>
-        <div className="list-toolbar">
-          <nav aria-label="내 글 메뉴">
-            <Link to="/my-posts" aria-current={saved ? undefined : "page"}>내가 쓴 글</Link>
-            <Link to="/saved" aria-current={saved ? "page" : undefined}>저장한 글</Link>
-          </nav>
-        </div>
+        <MyPostsNav current={saved ? "/saved" : "/my-posts"} />
         <ListState loading={loading} loadingText="게시글을 불러오는 중..." error={error}
           empty={filteredItems.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : saved ? "저장한 글이 없습니다. 글 아래의 저장 버튼을 누르면 여기에 모입니다." : "아직 쓴 글이 없습니다."}>
           <DataRows label={saved ? "저장한 글" : "내가 쓴 글"} lead={{ label: "게시판", width: "84px" }}

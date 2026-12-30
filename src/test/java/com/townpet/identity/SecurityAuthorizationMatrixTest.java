@@ -94,6 +94,7 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row("GET", "/api/v1/members/me/activity", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row("GET", "/api/v1/auth/account-deletion", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row(
             "POST",

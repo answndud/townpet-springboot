@@ -4,6 +4,7 @@ import { ApiError, gatheringApi, type Gathering } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import { SectionHeading } from "../../components/PostRows";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -75,7 +76,20 @@ export function GatheringDetailPage() {
         ) : null}
         <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} editable={upcoming} onRemoved={() => navigate("/gatherings", { replace: true })} />
       </article>
+      {host ? <Participants gatheringId={item.id} count={item.participantCount} /> : null}
     </BoardPage>
+  );
+}
+
+function Participants({ gatheringId, count }: { gatheringId: string; count: number }) {
+  const { data, error, loading, retry } = useAbortableRequest((signal) => gatheringApi.participants(gatheringId, signal), [gatheringId, count]);
+  return (
+    <section aria-busy={loading}>
+      <SectionHeading title={`참여자 ${count}명`} />
+      <ListState loading={loading} loadingText="참여자를 불러오는 중..." error={error ? "참여자를 불러오지 못했습니다." : null} onRetry={retry} empty={data?.length ? null : "아직 참여한 사람이 없습니다."}>
+        <ul className="entry-list" aria-label="참여자 목록">{data?.map((person) => <li key={person.memberId}><Link to={`/members/${person.memberId}`}>{person.nickname}</Link></li>)}</ul>
+      </ListState>
+    </section>
   );
 }
 

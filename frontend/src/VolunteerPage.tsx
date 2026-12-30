@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, volunteerApi, type VolunteerOpportunity } from "./api/client";
 import BoardPage, { BoardHeading, Entry, ListState } from "./components/BoardPage";
+import VolunteerApplications from "./VolunteerApplications";
 import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
 import { ReportForm } from "./components/ReportForm";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
@@ -21,6 +22,7 @@ export default function VolunteerPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [applying, setApplying] = useState<{ id: string; message: string } | null>(null);
   const [writing, setWriting] = useState(false);
   const minStartsAt = toDateTimeLocalValue(new Date());
@@ -95,8 +97,9 @@ export default function VolunteerPage() {
               const open = state === "모집 중";
               return (
                 <Entry key={item.id} title={item.title} state={<strong className={open ? "state-label" : "state-label ended"}>{state}</strong>}
-                  meta={<><span>{item.organization}</span><span>{item.location}</span><time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time><span>정원 {item.capacity}명</span>{canWrite && member.id === item.publisherMemberId ? <><button className="comment-action" type="button" onClick={() => edit(item)}>수정</button><button className="comment-action comment-action-danger" type="button" onClick={() => void close(item)}>모집 취소</button></> : canWrite || status === "anonymous" ? <button className="comment-action" type="button" onClick={() => setReportingId(item.id)}>신고</button> : null}<ModeratorRemoveButton kind="VOLUNTEER" id={item.id} path="/volunteer" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}
+                  meta={<><span>{item.organization}</span><span>{item.location}</span><time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time><span>정원 {item.capacity}명</span>{canWrite && member.id === item.publisherMemberId ? <><button className="comment-action" type="button" aria-expanded={viewingId === item.id} onClick={() => setViewingId((current) => current === item.id ? null : item.id)}>신청자 보기</button><button className="comment-action" type="button" onClick={() => edit(item)}>수정</button><button className="comment-action comment-action-danger" type="button" onClick={() => void close(item)}>모집 취소</button></> : canWrite || status === "anonymous" ? <button className="comment-action" type="button" onClick={() => setReportingId(item.id)}>신고</button> : null}<ModeratorRemoveButton kind="VOLUNTEER" id={item.id} path="/volunteer" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}
                   actions={reportingId === item.id ? <ReportForm heading={<h2>봉사 기회 신고</h2>} targetType="VOLUNTEER" targetId={item.id} targetName="글" onMessage={setNotice} onClose={() => setReportingId(null)} />
+                    : viewingId === item.id ? <VolunteerApplications opportunityId={item.id} onDecided={retry} />
                     : applying?.id === item.id ? (
                     <form className="form-box inline-form" aria-label="봉사 신청" onSubmit={apply}>
                       <label>신청 메시지<textarea required rows={3} autoFocus value={applying.message} onChange={(event) => setApplying({ id: item.id, message: event.target.value })} /></label>

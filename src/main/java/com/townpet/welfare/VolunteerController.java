@@ -2,6 +2,7 @@ package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -15,9 +16,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/volunteer")
 class VolunteerController {
   private final PostingGuard guard;
+  private final MemberDirectory members;
   private final VolunteerService service;
 
-  VolunteerController(VolunteerService s, PostingGuard guard) {
+  VolunteerController(VolunteerService s, MemberDirectory members, PostingGuard guard) {
+    this.members = members;
     this.guard = guard;
     service = s;
   }
@@ -91,6 +94,43 @@ class VolunteerController {
     service.apply(currentMemberId, id, r.message());
   }
 
+  @GetMapping("/{id}/applications")
+  @MemberOnly
+  List<ApplicationResponse> applications(
+      @CurrentMember UUID currentMemberId, @PathVariable UUID id) {
+    List<VolunteerService.Application> applications = service.applications(currentMemberId, id);
+    Map<UUID, String> nicknames =
+        members.nicknames(
+            applications.stream()
+                .map(VolunteerService.Application::applicantMemberId)
+                .toList());
+    return applications.stream().map(application -> response(application, nicknames)).toList();
+  }
+
+  @PatchMapping("/{id}/applications/{applicationId}")
+  @MemberOnly
+  ApplicationResponse decide(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @PathVariable UUID applicationId,
+      @Valid @RequestBody DecisionRequest r) {
+    VolunteerService.Application application =
+        service.decide(currentMemberId, id, applicationId, r.status());
+    return response(
+        application, members.nicknames(List.of(application.applicantMemberId())));
+  }
+
+  private static ApplicationResponse response(
+      VolunteerService.Application a, Map<UUID, String> nicknames) {
+    return new ApplicationResponse(
+        a.id(),
+        a.applicantMemberId(),
+        nicknames.getOrDefault(a.applicantMemberId(), "회원"),
+        a.message(),
+        a.status(),
+        a.createdAt());
+  }
+
   private static Response response(VolunteerService.Opportunity o) {
     return new Response(
         o.id(),
@@ -125,6 +165,16 @@ class VolunteerController {
       @NotNull @Min(0) Long version) {}
 
   record VersionRequest(@NotNull @Min(0) Long version) {}
+
+  record DecisionRequest(@NotNull @Pattern(regexp = "ACCEPTED|DECLINED") String status) {}
+
+  record ApplicationResponse(
+      UUID id,
+      UUID applicantMemberId,
+      String applicantNickname,
+      String message,
+      String status,
+      Instant createdAt) {}
 
   record ApplyRequest(@NotBlank @Size(max = 1000) String message) {}
 

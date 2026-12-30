@@ -2,11 +2,13 @@ package com.townpet.gathering;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.Map;
 import org.springframework.http.*;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.*;
@@ -16,9 +18,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 @RequestMapping("/api/v1/gatherings")
 class GatheringController {
   private final PostingGuard guard;
+  private final MemberDirectory members;
   private final GatheringService service;
 
-  GatheringController(GatheringService service, PostingGuard guard) {
+  GatheringController(GatheringService service, MemberDirectory members, PostingGuard guard) {
+    this.members = members;
     this.guard = guard;
     this.service = service;
   }
@@ -68,6 +72,16 @@ class GatheringController {
             r.capacity()));
   }
 
+  @GetMapping("/{id}/participants")
+  @MemberOnly
+  List<Participant> participants(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
+    List<UUID> joined = service.participants(id, currentMemberId);
+    Map<UUID, String> nicknames = members.nicknames(joined);
+    return joined.stream()
+        .map(member -> new Participant(member, nicknames.getOrDefault(member, "회원")))
+        .toList();
+  }
+
   @PostMapping("/{id}/participants")
   @MemberOnly
   Response join(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
@@ -108,6 +122,8 @@ class GatheringController {
       @NotBlank @Size(max = 200) String location,
       @NotNull Instant startsAt,
       @Min(2) @Max(100) int capacity) {}
+
+  record Participant(UUID memberId, String nickname) {}
 
   record UpdateRequest(
       @NotBlank @Size(max = 160) String title,

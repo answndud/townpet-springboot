@@ -139,7 +139,7 @@ class VolunteerService {
 
   private List<UUID> applicants(UUID id) {
     return jdbc.queryForList(
-        "SELECT applicant_member_id FROM volunteer_application WHERE opportunity_id = ?",
+        "SELECT applicant_member_id FROM volunteer_application WHERE opportunity_id = ? AND status <> 'DECLINED'",
         UUID.class,
         id);
   }
@@ -163,7 +163,7 @@ class VolunteerService {
     }
     Integer applicationCountValue =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM volunteer_application WHERE opportunity_id = ?",
+            "SELECT COUNT(*) FROM volunteer_application WHERE opportunity_id = ? AND status <> 'DECLINED'",
             Integer.class,
             id);
     int applicationCount = Objects.requireNonNullElse(applicationCountValue, 0);
@@ -199,6 +199,57 @@ class VolunteerService {
             "/volunteer"));
   }
 
+  /** Only the publisher sees who applied and what they wrote. */
+  @Transactional(readOnly = true)
+  List<Application> applications(UUID member, UUID id) {
+    Opportunity opportunity = find(id).orElseThrow(VolunteerNotFoundException::new);
+    if (!opportunity.publisherMemberId().equals(member)) throw new WelfareOwnershipException();
+    return jdbc.query(
+        "SELECT id,applicant_member_id,message,status,created_at FROM volunteer_application WHERE opportunity_id=? ORDER BY created_at,id",
+        (rs, row) -> application(rs),
+        id);
+  }
+
+  @Transactional
+  Application decide(UUID member, UUID id, UUID applicationId, String status) {
+    Opportunity opportunity = lock(id);
+    if (!opportunity.publisherMemberId().equals(member)) throw new WelfareOwnershipException();
+    int updated =
+        jdbc.update(
+            "UPDATE volunteer_application SET status=? WHERE id=? AND opportunity_id=? AND status='PENDING'",
+            status,
+            applicationId,
+            id);
+    if (updated != 1) throw new WelfareEditConflictException();
+    boolean accepted = status.equals("ACCEPTED");
+    if (!accepted) {
+      jdbc.update(
+          "UPDATE volunteer_opportunity SET status='OPEN',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='FULL'",
+          id);
+    }
+    Application application =
+        jdbc.query(
+                "SELECT id,applicant_member_id,message,status,created_at FROM volunteer_application WHERE id=?",
+                (rs, row) -> application(rs),
+                applicationId)
+            .getFirst();
+    notifyAll(
+        List.of(application.applicantMemberId()),
+        member,
+        accepted ? "봉사 신청이 수락되었습니다" : "봉사 신청이 거절되었습니다",
+        "신청한 봉사 \"" + opportunity.title() + "\"의 결과입니다.");
+    return application;
+  }
+
+  private static Application application(ResultSet r) throws SQLException {
+    return new Application(
+        r.getObject("id", UUID.class),
+        r.getObject("applicant_member_id", UUID.class),
+        r.getString("message"),
+        r.getString("status"),
+        r.getTimestamp("created_at").toInstant());
+  }
+
   private static Opportunity map(ResultSet r) throws SQLException {
     return new Opportunity(
         r.getObject("id", UUID.class),
@@ -214,6 +265,9 @@ class VolunteerService {
         r.getTimestamp("updated_at").toInstant(),
         r.getLong("version"));
   }
+
+  record Application(
+      UUID id, UUID applicantMemberId, String message, String status, Instant createdAt) {}
 
   record Opportunity(
       UUID id,

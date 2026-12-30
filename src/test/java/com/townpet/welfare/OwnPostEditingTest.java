@@ -89,6 +89,56 @@ class OwnPostEditingTest {
   }
 
   @Test
+  void onlyThePublisherReadsAndAnswersApplications() throws Exception {
+    String id = create("/api/v1/volunteer", volunteer("보호소", "").replace("\"capacity\":4", "\"capacity\":1"));
+    String path = "/api/v1/volunteer/" + id;
+    send(guest, post(path + "/applications"), "{\"message\":\"갈게요\"}").andExpect(status().isCreated());
+    send(author, get(path), "").andExpect(jsonPath("$.status").value("FULL"));
+    send(guest, get(path + "/applications"), "").andExpect(status().isForbidden());
+    String application =
+        JsonPath.read(
+            send(author, get(path + "/applications"), "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].message").value("갈게요"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$[0].id");
+    String decision = path + "/applications/" + application;
+    send(guest, patch(decision), "{\"status\":\"ACCEPTED\"}").andExpect(status().isForbidden());
+    send(author, patch(decision), "{\"status\":\"DECLINED\"}").andExpect(status().isOk());
+    send(author, patch(decision), "{\"status\":\"ACCEPTED\"}").andExpect(status().isConflict());
+    send(author, get(path), "").andExpect(jsonPath("$.status").value("OPEN"));
+    send(member(), post(path + "/applications"), "{\"message\":\"저요\"}").andExpect(status().isCreated());
+  }
+
+  @Test
+  void aMemberFindsWhatTheyWroteAndJoined() throws Exception {
+    String gathering = create("/api/v1/gatherings", gathering(LATER, "공원", ""));
+    create("/api/v1/adoptions", adoption("입양", ""));
+    create("/api/v1/hospital-reviews", review(4, ""));
+    send(guest, post("/api/v1/gatherings/" + gathering + "/participants"), "{}").andExpect(status().isOk());
+
+    String first =
+        send(author, get("/api/v1/members/me/activity?limit=2"), "")
+            .andExpect(jsonPath("$.items[0].kind").value("HOSPITAL_REVIEW"))
+            .andExpect(jsonPath("$.items[1].kind").value("ADOPTION"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    send(author, get("/api/v1/members/me/activity?limit=2&cursor=" + JsonPath.read(first, "$.nextCursor")), "")
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].targetPath").value("/gatherings/" + gathering));
+    send(guest, get("/api/v1/members/me/activity"), "").andExpect(jsonPath("$.items").isEmpty());
+    send(guest, get("/api/v1/members/me/activity?joined=true"), "")
+        .andExpect(jsonPath("$.items[0].status").value("JOINED"));
+
+    send(guest, get("/api/v1/gatherings/" + gathering + "/participants"), "").andExpect(status().isForbidden());
+    send(author, get("/api/v1/gatherings/" + gathering + "/participants"), "")
+        .andExpect(jsonPath("$[0].memberId").value(guest.toString()));
+  }
+
+  @Test
   void anAdoptionPostIsEditedAndFinished() throws Exception {
     String id = create("/api/v1/adoptions", adoption("제목", ""));
     String path = "/api/v1/adoptions/" + id;

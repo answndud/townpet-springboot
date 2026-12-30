@@ -110,7 +110,7 @@ class GatheringService {
 
   private void notifyParticipants(GatheringEntity gathering, String title, String body) {
     for (GatheringParticipantEntity participant :
-        participants.findAllByGatheringId(gathering.getId())) {
+        participants.findAllByGatheringIdOrderByJoinedAtAsc(gathering.getId())) {
       if (participant.getMemberId().equals(gathering.getHostMemberId())) continue;
       events.publishEvent(
           new NotificationEvent(
@@ -150,6 +150,20 @@ class GatheringService {
             "내가 연 모임에 새로운 참여자가 있습니다.",
             "/gatherings/" + id));
     return view(gathering, member);
+  }
+
+  /** Only the host sees who is coming. */
+  @Transactional(readOnly = true)
+  List<UUID> participants(UUID id, UUID member) {
+    GatheringEntity gathering =
+        gatherings
+            .findByIdAndHiddenAtIsNull(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!gathering.getHostMemberId().equals(member))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    return participants.findAllByGatheringIdOrderByJoinedAtAsc(id).stream()
+        .map(GatheringParticipantEntity::getMemberId)
+        .toList();
   }
 
   @Transactional
