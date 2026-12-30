@@ -6,8 +6,6 @@ import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../co
 import FormPage, { BoardForm } from "../../components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
-import ExampleMark from "../../components/ExampleMark";
-import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
 import { AlertState } from "./LostFoundRows";
@@ -23,7 +21,6 @@ export function LostFoundListPage() {
   const [radius, setRadius] = useState("5000");
   const [submitted, setSubmitted] = useState({ region: "", radius: "5000" });
   const { member } = useAuth();
-  const examples = useExampleMembers();
   const area = SEARCH_REGIONS.find((item) => item.label === submitted.region);
   const { data: items, error: requestError, loading, retry } = useAbortableRequest<LostFoundAlert[]>((signal) =>
     lostFoundApi.list({ kind: kind || undefined, latitude: area?.latitude, longitude: area?.longitude, radiusMeters: area ? Number(submitted.radius) : undefined, limit: 30, signal }),
@@ -44,7 +41,7 @@ export function LostFoundListPage() {
         <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={setKind}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}개</span> : null}</ListTabs>
         <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : area ? "이 근처에는 등록된 글이 없습니다. 거리를 넓혀 보세요." : "등록된 글이 없습니다."}>
           <DataRows label="찾습니다 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "장소", width: "128px" }, { label: "마지막 확인", width: "76px", number: true }]}
-            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: <><ExampleMark shown={examples.has(item.reporterMemberId)} />{item.title}</>, photo: item.imageUrl, cells: [approximateArea(item.approximateLocation), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
+            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, photo: item.imageUrl, cells: [approximateArea(item.approximateLocation), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
         </ListState>
       </section>
     </BoardPage>

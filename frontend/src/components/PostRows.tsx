@@ -2,9 +2,7 @@ import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { FeedItem, PopularFeedItem } from "../api/client";
 import { boardLabel } from "../features/community/boards";
-import { useExampleMembers } from "../hooks/useExampleMembers";
 import { formatListTime } from "../utils/date";
-import ExampleMark from "./ExampleMark";
 
 export function SectionHeading({ id, title, href, more }: { id?: string; title: ReactNode; href?: string; more?: string }) {
   return (
@@ -30,11 +28,8 @@ function authorLabel(item: FeedItem) {
 }
 
 const WELL_LIKED = 20;
-/** Reading an example of these is no different from reading a real one. */
-const READ_ONLY_KINDS = ["PUBLICATION", "HOSPITAL_REVIEW"];
 
 export function PostRows({ items, currentId, label, lead }: { items: FeedItem[]; currentId?: string; label: string; lead?: { label: string; text: (item: FeedItem) => string } }) {
-  const examples = useExampleMembers();
   return (
     <div className="post-rows">
       <div className="post-row post-row-head" aria-hidden="true">
@@ -47,7 +42,7 @@ export function PostRows({ items, currentId, label, lead }: { items: FeedItem[];
             <li className={current ? "post-row current" : "post-row"} key={`${item.kind}:${item.id}`}>
               <span className="post-row-board">{lead ? lead.text(item) : boardLabel(item)}</span>
               <span className="post-row-title">
-                <Link to={item.href || `/posts/${item.id}`} aria-current={current ? "page" : undefined}><ExampleMark shown={!READ_ONLY_KINDS.includes(item.kind) && examples.has(item.authorId)} />{item.title}</Link>
+                <Link to={item.href || `/posts/${item.id}`} aria-current={current ? "page" : undefined}>{item.title}</Link>
                 <CommentCount count={item.commentCount} />
                 <RowPhoto src={item.imageUrl} />
               </span>

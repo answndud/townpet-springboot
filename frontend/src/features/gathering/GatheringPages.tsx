@@ -8,12 +8,11 @@ import { SectionHeading } from "../../components/PostRows";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
-import ExampleMark, { EXAMPLE_NOTICE } from "../../components/ExampleMark";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import { editingError, isExamplePost, postingError } from "../../utils/postingError";
+import { EXAMPLE_NOTICE, editingError, isExamplePost, postingError } from "../../utils/postingError";
 
 function gatheringState(item: Gathering) {
   if (item.status === "CANCELLED") return { label: "취소", open: false };
@@ -28,7 +27,6 @@ function GatheringState({ item }: { item: Gathering }) {
 
 export function GatheringListPage() {
   const { member } = useAuth();
-  const examples = useExampleMembers();
   const { data: items, error: requestError, loading, retry } = useAbortableRequest<Gathering[]>((signal) => gatheringApi.list(signal), []);
   const gatherings = items ?? [];
   return (
@@ -39,7 +37,7 @@ export function GatheringListPage() {
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : "예정된 모임이 없습니다."}>
           <DataRows label="모임 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "인원", width: "52px", number: true }]}
-            rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: <><ExampleMark shown={examples.has(item.hostMemberId)} />{item.title}</>, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
+            rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
         </ListState>
       </section>
     </BoardPage>
@@ -68,7 +66,7 @@ export function GatheringDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={<><ExampleMark shown={example} />{item.title}</>} meta={<span>{item.participantCount}/{item.capacity}명 참여</span>} />
+        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={item.title} meta={<span>{item.participantCount}/{item.capacity}명 참여</span>} />
         <FactList facts={[["상태", <GatheringState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location]]} />
         <div className="post-body">{item.description}</div>
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}

@@ -69,9 +69,8 @@ describe("Animal community journeys", () => {
 
     if (joinable) {
       expect(await screen.findByRole("button", { name: "참여하기" })).toBeInTheDocument();
-      expect(screen.queryByText("예시")).not.toBeInTheDocument();
     } else {
-      expect(await screen.findByRole("heading", { level: 1, name: "예시 저녁 산책" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { level: 1, name: "저녁 산책" })).toBeInTheDocument();
       expect(screen.getByRole("note")).toHaveTextContent("예시로 올린 글이라 신청을 받지 않습니다.");
       expect(screen.queryByRole("button", { name: "참여하기" })).not.toBeInTheDocument();
     }

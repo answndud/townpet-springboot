@@ -1,5 +1,6 @@
 import { ApiError } from "../api/client";
-import { EXAMPLE_NOTICE } from "../components/ExampleMark";
+
+export const EXAMPLE_NOTICE = "예시로 올린 글이라 신청을 받지 않습니다.";
 
 const MESSAGES: Record<string, string> = {
   EXAMPLE_POST: EXAMPLE_NOTICE,

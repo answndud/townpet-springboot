@@ -3,8 +3,6 @@ import { gatheringApi, marketplaceApi, type Gathering, type MarketplaceListing }
 import { useAuth } from "../auth/AuthContext";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { formatMonthDay } from "../utils/date";
-import { useExampleMembers } from "../hooks/useExampleMembers";
-import ExampleMark from "./ExampleMark";
 import { SectionHeading } from "./PostRows";
 
 function price(listing: MarketplaceListing) {
@@ -16,7 +14,6 @@ function price(listing: MarketplaceListing) {
 export default function BoardSidebar() {
   const { status } = useAuth();
   const { pathname } = useLocation();
-  const examples = useExampleMembers();
   const onGatherings = pathname === "/gatherings";
   const onMarketplace = pathname === "/marketplace" || pathname === "/commercial";
   const { data: gatherings } = useAbortableRequest<Gathering[]>((signal) => onGatherings ? Promise.resolve([]) : gatheringApi.list(signal), [onGatherings]);
@@ -37,13 +34,13 @@ export default function BoardSidebar() {
       {upcoming.length ? (
         <section>
           <SectionHeading title="다가오는 모임" href="/gatherings" />
-          <ul>{upcoming.map((item) => <li key={item.id}><Link to={`/gatherings/${item.id}`}><span><ExampleMark shown={examples.has(item.hostMemberId)} />{item.title}</span><small>{formatMonthDay(item.startsAt)}</small></Link></li>)}</ul>
+          <ul>{upcoming.map((item) => <li key={item.id}><Link to={`/gatherings/${item.id}`}><span>{item.title}</span><small>{formatMonthDay(item.startsAt)}</small></Link></li>)}</ul>
         </section>
       ) : null}
       {market.length ? (
         <section>
           <SectionHeading title="거래" href="/marketplace" />
-          <ul>{market.map((item) => <li key={item.id}><Link to={`/marketplace/${item.id}`}><span><ExampleMark shown={examples.has(item.ownerMemberId)} />{item.title}</span><small>{price(item)}</small></Link></li>)}</ul>
+          <ul>{market.map((item) => <li key={item.id}><Link to={`/marketplace/${item.id}`}><span>{item.title}</span><small>{price(item)}</small></Link></li>)}</ul>
         </section>
       ) : null}
     </aside>

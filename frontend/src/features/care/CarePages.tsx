@@ -8,12 +8,11 @@ import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
-import ExampleMark, { EXAMPLE_NOTICE } from "../../components/ExampleMark";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import { editingError, postingError } from "../../utils/postingError";
+import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
 
 const APPLICATION_LABELS: Record<CareApplication["status"], string> = { PENDING: "대기 중", ACCEPTED: "수락함", DECLINED: "거절함", WITHDRAWN: "지원 취소" };
 const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
@@ -40,7 +39,6 @@ function CareState({ item }: { item: CareRequest }) {
 
 export function CareListPage() {
   const { member } = useAuth();
-  const examples = useExampleMembers();
   const { data: items, error: requestError, loading, retry } = useAbortableRequest<CareRequest[]>((signal) => careApi.list(signal), []);
   const requests = items ?? [];
   return (
@@ -51,7 +49,7 @@ export function CareListPage() {
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : "열린 돌봄 요청이 없습니다."}>
           <DataRows label="돌봄 요청 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "시작", width: "148px" }, { label: "장소", width: "112px" }, { label: "사례", width: "104px" }]}
-            rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: <><ExampleMark shown={examples.has(item.requesterMemberId)} />{item.title}</>, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
+            rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
         </ListState>
       </section>
     </BoardPage>
@@ -148,7 +146,7 @@ export function CareDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "돌봄", href: "/care" }} title={<><ExampleMark shown={example} />{request.title}</>} meta={<><strong>회원</strong><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
+        <PostHeader board={{ label: "돌봄", href: "/care" }} title={request.title} meta={<><strong>회원</strong><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
         <FactList facts={[
           ["상태", <CareState item={request} />],
           ["시작", <time dateTime={request.startsAt}>{formatDateTimeLong(request.startsAt)}</time>],

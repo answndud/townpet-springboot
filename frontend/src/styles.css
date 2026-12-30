@@ -122,7 +122,6 @@ nav a { display:inline-flex; min-height:36px; align-items:center; padding:0 8px;
 .section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; border-bottom:1px solid var(--brand); padding-bottom:8px; }
 .board-layout .section-heading h2,.board-layout .list-toolbar h2 { font-size:var(--type-section-title); font-weight:700; }
 .section-heading a { flex:none; color:var(--muted-text); font-size:14px; }
-.example-mark { border:1px solid var(--control-border); border-radius:var(--radius); padding:0 4px; color:var(--muted-text); font-size:12px; font-weight:400; }
 .comment-count { flex:none; margin-left:4px; color:var(--brand); font-size:14px; font-weight:700; }
 .list-state { padding:24px 8px; color:var(--muted-text); font-size:15px; }
 .list-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; border-bottom:1px solid var(--brand); }

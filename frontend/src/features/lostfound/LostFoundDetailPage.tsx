@@ -7,7 +7,7 @@ import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
 import { PublicationAttachments } from "../publication/components/PublicationAttachments";
-import ExampleMark, { EXAMPLE_NOTICE } from "../../components/ExampleMark";
+import { EXAMPLE_NOTICE } from "../../utils/postingError";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
@@ -92,7 +92,7 @@ export default function LostFoundDetailPage() {
         <article className="post">
           <header className="post-header">
             <Link className="post-board" to="/lost-found">찾습니다</Link>
-            <h1><ExampleMark shown={example} />{alert.title}</h1>
+            <h1>{alert.title}</h1>
             <p className="post-meta"><strong>{alert.reporterNickname ?? "회원"}</strong><time dateTime={alert.createdAt}>{formatDateTimeLong(alert.createdAt)}</time><span>제보 {sightings.length}</span></p>
           </header>
           <dl className="fact-list">

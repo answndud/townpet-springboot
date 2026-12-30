@@ -6,12 +6,11 @@ import VolunteerApplications from "./VolunteerApplications";
 import ContentComments from "./components/ContentComments";
 import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
 import { ReportForm } from "./components/ReportForm";
-import ExampleMark, { EXAMPLE_NOTICE } from "./components/ExampleMark";
 import { useExampleMembers } from "./hooks/useExampleMembers";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong, toDateTimeLocalValue } from "./utils/date";
 import { useAuth } from "./auth/AuthContext";
-import { editingError, postingError } from "./utils/postingError";
+import { EXAMPLE_NOTICE, editingError, postingError } from "./utils/postingError";
 
 const EMPTY_FORM = { title: "", description: "", organization: "", location: "", startsAt: "", capacity: "5" };
 
@@ -103,7 +102,7 @@ export default function VolunteerPage() {
               const open = state === "모집 중";
               const example = examples.has(item.publisherMemberId);
               return (
-                <Entry key={item.id} title={<><ExampleMark shown={example} />{item.title}</>} state={<strong className={open ? "state-label" : "state-label ended"}>{state}</strong>}
+                <Entry key={item.id} title={item.title} state={<strong className={open ? "state-label" : "state-label ended"}>{state}</strong>}
                   meta={<><span>{item.organization}</span><span>{item.location}</span><time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time><span>정원 {item.capacity}명</span><button className="comment-action" type="button" aria-expanded={commentsId === item.id} onClick={() => setSearch(commentsId === item.id ? {} : { comments: item.id }, { replace: true })}>댓글</button>{canWrite && member.id === item.publisherMemberId ? <><button className="comment-action" type="button" aria-expanded={viewingId === item.id} onClick={() => setViewingId((current) => current === item.id ? null : item.id)}>신청자 보기</button><button className="comment-action" type="button" onClick={() => edit(item)}>수정</button><button className="comment-action comment-action-danger" type="button" onClick={() => void close(item)}>모집 취소</button></> : canWrite || status === "anonymous" ? <button className="comment-action" type="button" onClick={() => setReportingId(item.id)}>신고</button> : null}<ModeratorRemoveButton kind="VOLUNTEER" id={item.id} path="/volunteer" className="comment-action comment-action-danger" onRemoved={() => { setNotice("글을 삭제했습니다."); retry(); }} /></>}
                   actions={reportingId === item.id ? <ReportForm heading={<h2>봉사 기회 신고</h2>} targetType="VOLUNTEER" targetId={item.id} targetName="글" onMessage={setNotice} onClose={() => setReportingId(null)} />
                     : viewingId === item.id ? <VolunteerApplications opportunityId={item.id} onDecided={retry} />

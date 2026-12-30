@@ -8,7 +8,6 @@ import ContentComments from "./components/ContentComments";
 import PostTools from "./components/PostTools";
 import PageState from "./components/PageState";
 import { PublicationAttachments } from "./features/publication/components/PublicationAttachments";
-import ExampleMark from "./components/ExampleMark";
 import { useExampleMembers } from "./hooks/useExampleMembers";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong } from "./utils/date";
@@ -46,7 +45,7 @@ export default function AdoptionDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "입양", href: "/boards/adoption" }} title={<><ExampleMark shown={example} />{item.title}</>} meta={<><strong>회원</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
+        <PostHeader board={{ label: "입양", href: "/boards/adoption" }} title={item.title} meta={<><strong>회원</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
         <FactList facts={[
           ["상태", <strong className={item.status === "OPEN" ? "state-label" : "state-label ended"}>{STATUS_LABELS[item.status] ?? item.status}</strong>],
           ["동물", speciesLabels[item.species.toUpperCase()] ?? item.species],
