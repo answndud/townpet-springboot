@@ -608,6 +608,7 @@ export const memberApi = {
   savedPosts(signal?: AbortSignal) {
     return apiFetch<Publication[]>("/api/v1/members/me/bookmarks/publications", { signal });
   },
+  changeNickname(nickname: string) { return mutate<{ nickname: string }>("/api/v1/members/me/nickname", { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ nickname }) }); },
   updateOnboarding(input: OnboardingInput) {
     return mutate<Member>("/api/v1/members/me/onboarding", {
       method: "PUT",
@@ -898,6 +899,9 @@ export const publicationApi = {
     if (animalInterestCodes) search.set("animals", animalInterestCodes.join(","));
     if (type) search.set("type", type);
     return feedPage<FeedPageResponse>(`/api/v1/discovery?${search}`, signal).then(normalizeFeedPage);
+  },
+  following(cursor?: string, signal?: AbortSignal) {
+    return apiFetch<FeedPageResponse>(`/api/v1/discovery/following?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }).then(normalizeFeedPage);
   },
   popular({ limit = 20, cursor, signal, query, searchField = "ALL" }: {
     limit?: number;

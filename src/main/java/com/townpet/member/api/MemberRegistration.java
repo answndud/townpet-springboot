@@ -57,6 +57,19 @@ public class MemberRegistration {
         Timestamp.from(now));
   }
 
+  /** False when the member already changed the nickname after {@code notAfter}. */
+  public boolean changeNickname(UUID memberId, String nickname, Instant now, Instant notAfter) {
+    return jdbc.update(
+            "UPDATE member_account SET nickname = ?, nickname_changed_at = ? WHERE id = ?"
+                + " AND (nickname_changed_at IS NULL OR nickname_changed_at <= ?)",
+            nickname,
+            Timestamp.from(now),
+            memberId,
+            Timestamp.from(notAfter))
+        == 1;
+  }
+
+  /** For a sign-up that has not been verified yet, so it does not count as a change. */
   public void rename(UUID memberId, String nickname) {
     jdbc.update("UPDATE member_account SET nickname = ? WHERE id = ?", nickname, memberId);
   }

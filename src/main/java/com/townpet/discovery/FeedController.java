@@ -1,6 +1,7 @@
 package com.townpet.discovery;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.MemberOnly;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -58,6 +59,28 @@ class FeedController {
     return listFeed(currentMemberId, cursor, limit, query, searchField, animals, type, from, to);
   }
 
+  @GetMapping("/following")
+  @MemberOnly
+  FeedResponse following(
+      @CurrentMember UUID currentMemberId,
+      @RequestParam(required = false) @Size(max = 512) @Nullable String cursor,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit) {
+    try {
+      return response(feed.listFollowing(currentMemberId, cursor, limit));
+    } catch (IllegalArgumentException exception) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
+    }
+  }
+
+  private FeedResponse response(CommunityFeed.Page page) {
+    FeedItemDetails.Lookup lookup = details.load(page.items());
+    return new FeedResponse(
+        page.items().stream()
+            .map(item -> toResponse(item, item.animalInterestCode(), lookup))
+            .toList(),
+        new PageInfo(page.nextCursor(), page.hasNext()));
+  }
+
   private FeedResponse listFeed(
       @CurrentMember(required = false) @Nullable UUID currentMemberId,
       @Nullable String cursor,
@@ -84,10 +107,7 @@ class FeedController {
               to == null ? null : FeedDates.endOf(to),
               parseAnimals(animals),
               parseTypes(type));
-      FeedItemDetails.Lookup lookup = details.load(page.items());
-      return new FeedResponse(
-          page.items().stream().map(item -> toResponse(item, item.animalInterestCode(), lookup)).toList(),
-          new PageInfo(page.nextCursor(), page.hasNext()));
+      return response(page);
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
     }

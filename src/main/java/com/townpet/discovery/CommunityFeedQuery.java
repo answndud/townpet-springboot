@@ -134,6 +134,14 @@ final class CommunityFeedQuery {
                   .isNull()
                   .or(AUTHOR_ID.notIn(DSL.select(BLOCKED_ID).from(BLOCKED))));
     }
+    if (params.followerId() != null) {
+      condition =
+          condition.and(
+              "f.author_member_id IN (SELECT r.followed_member_id FROM relationship_follow r"
+                  + " LEFT JOIN member_profile p ON p.member_id = r.followed_member_id"
+                  + " WHERE r.follower_member_id = {0} AND coalesce(p.show_public_posts, true))",
+              DSL.val(params.followerId()));
+    }
     if (params.cursor() != null) {
       OffsetDateTime cursorTime = utc(params.cursor().createdAt());
       // The first comparison is implied by the second; it is the part an index can seek to.
@@ -170,6 +178,8 @@ final class CommunityFeedQuery {
   /**
    * @param communityAnimalCode restricts the feed to items tagged with this animal community, and
    *     reports that code instead of the item's own animal interest
+   * @param followerId restricts the feed to authors this member follows, except those who hide
+   *     their posts from their profile
    */
   record Params(
       @Nullable String communityAnimalCode,
@@ -181,7 +191,33 @@ final class CommunityFeedQuery {
       @Nullable Set<String> itemTypes,
       @Nullable Set<UUID> blockedAuthorIds,
       @Nullable Cursor cursor,
-      int limit) {}
+      int limit,
+      @Nullable UUID followerId) {
+    Params(
+        @Nullable String communityAnimalCode,
+        @Nullable Instant from,
+        @Nullable Instant to,
+        @Nullable String searchQuery,
+        String searchField,
+        @Nullable Set<String> animalInterestCodes,
+        @Nullable Set<String> itemTypes,
+        @Nullable Set<UUID> blockedAuthorIds,
+        @Nullable Cursor cursor,
+        int limit) {
+      this(
+          communityAnimalCode,
+          from,
+          to,
+          searchQuery,
+          searchField,
+          animalInterestCodes,
+          itemTypes,
+          blockedAuthorIds,
+          cursor,
+          limit,
+          null);
+    }
+  }
 
   record Cursor(Instant createdAt, String itemKind, UUID sourceId) {}
 

@@ -4,6 +4,7 @@ import AccountDeletion from "./AccountDeletion";
 import { authApi, memberApi } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import PageState from "./components/PageState";
+import NicknameForm from "./NicknameForm";
 import PetList from "./components/PetList";
 import { SectionHeading } from "./components/PostRows";
 
@@ -77,9 +78,14 @@ export default function ProfilePage() {
           <nav className="link-rows" aria-label="내 활동">
             <Link to="/my-posts">내 작성글</Link>
             <Link to="/saved">저장한 글</Link>
+            <Link to="/following">팔로우한 회원 글</Link>
             <Link to="/notifications">알림</Link>
             <Link to="/onboarding">내 동네 설정</Link>
           </nav>
+          <section>
+            <SectionHeading title="닉네임" />
+            <NicknameForm member={member} />
+          </section>
           <section>
             <SectionHeading title="반려동물" />
             <PetList pets={member.pets} />

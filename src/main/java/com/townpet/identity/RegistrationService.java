@@ -5,6 +5,7 @@ import com.townpet.common.UuidV7;
 import com.townpet.member.api.MemberRegistration;
 import java.text.Normalizer;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class RegistrationService {
   private static final Pattern NICKNAME = Pattern.compile("[가-힣A-Za-z0-9_]{2,20}");
+
+  private static final Duration NICKNAME_CHANGE_INTERVAL = Duration.ofDays(30);
 
   /** Names a visitor could take for the operator or for a guest author. */
   private static final List<String> RESERVED_NICKNAME_PARTS =
@@ -76,6 +79,20 @@ class RegistrationService {
     verifications.issueForRegistration(memberId, existing.getEmail(), now);
   }
 
+  /** The same rules as at sign-up, once in 30 days. */
+  @Transactional
+  String changeNickname(UUID memberId, String rawNickname) {
+    String nickname = Normalizer.normalize(rawNickname.trim(), Normalizer.Form.NFC);
+    requireAllowedNickname(nickname);
+    members.lock();
+    if (members.isNicknameTakenByOther(nickname, memberId)) throw new NicknameTakenException();
+    Instant now = Instant.now(clock);
+    if (!members.changeNickname(memberId, nickname, now, now.minus(NICKNAME_CHANGE_INTERVAL))) {
+      throw new NicknameChangedRecentlyException();
+    }
+    return nickname;
+  }
+
   private static void requireAllowedNickname(String nickname) {
     String lowerCase = nickname.toLowerCase(Locale.ROOT);
     if (!NICKNAME.matcher(nickname).matches()
@@ -88,6 +105,12 @@ class RegistrationService {
 final class NicknameTakenException extends DomainProblemException {
   NicknameTakenException() {
     super(HttpStatus.CONFLICT, "NICKNAME_TAKEN");
+  }
+}
+
+final class NicknameChangedRecentlyException extends DomainProblemException {
+  NicknameChangedRecentlyException() {
+    super(HttpStatus.CONFLICT, "NICKNAME_CHANGED_RECENTLY");
   }
 }
 

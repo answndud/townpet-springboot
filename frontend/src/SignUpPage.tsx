@@ -2,15 +2,15 @@ import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
+import { NICKNAME, NICKNAME_RULE, nicknameError } from "./utils/nickname";
 
-const NICKNAME = /^[가-힣A-Za-z0-9_]{2,20}$/;
 // The same rule as PasswordPolicy on the server.
 const PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])(?!.*(.)\1{3,}).{10,72}$/;
 
 function failureMessage(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.problem.code === "NICKNAME_TAKEN") return "이미 쓰고 있는 닉네임입니다. 다른 닉네임을 입력해 주세요.";
-    if (error.problem.code === "NICKNAME_NOT_ALLOWED") return "쓸 수 없는 닉네임입니다. 다른 닉네임을 입력해 주세요.";
+    const nicknameMessage = nicknameError(error);
+    if (nicknameMessage) return nicknameMessage;
     if (error.status === 429) return "가입 시도가 많습니다. 잠시 후 다시 시도해 주세요.";
     if (error.status === 400) return "입력한 내용을 확인해 주세요. 이메일 주소와 비밀번호 조건이 맞아야 합니다.";
   }
@@ -30,7 +30,7 @@ export default function SignUpPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = nickname.trim().normalize("NFC");
-    if (!NICKNAME.test(name)) return setError("닉네임은 한글, 영문, 숫자, 밑줄(_)로 2자에서 20자까지 쓸 수 있습니다.");
+    if (!NICKNAME.test(name)) return setError(NICKNAME_RULE);
     if (!PASSWORD.test(password)) return setError("비밀번호 조건을 확인해 주세요. 같은 글자를 네 번 이상 이어서 쓸 수도 없습니다.");
     if (password !== passwordConfirm) return setError("비밀번호가 서로 다릅니다.");
     if (!agreed) return setError("이용약관과 개인정보 처리방침에 동의해 주세요.");
