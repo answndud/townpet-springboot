@@ -9,11 +9,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.identity.MfaTestSupport;
+import com.townpet.support.Notifications;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -24,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class ContentModerationControllerTest {
   private static final UUID AUTHOR = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID MODERATOR = UUID.fromString("00000000-0000-4000-8000-000000000204");
+
+  private static @Nullable Cookie moderatorSession;
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -80,6 +84,31 @@ class ContentModerationControllerTest {
         .andExpect(status().isNotFound());
   }
 
+  @Test
+  void aTakenDownGatheringWarnsItsParticipantsWithoutTheReason() throws Exception {
+    Kind gathering =
+        posts().stream().filter(kind -> kind.name().equals("GATHERING")).findFirst().orElseThrow();
+    mockMvc
+        .perform(
+            post(gathering.list() + "/" + gathering.id() + "/participants")
+                .cookie(login("demo-member-3@townpet.local"))
+                .with(csrf()))
+        .andExpect(status().isOk());
+
+    setVisible(moderator(), gathering, false);
+
+    Notifications.await(
+        jdbc, "demo-member-3@townpet.local", null, "참여한 글이 운영자에 의해 내려갔습니다");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT n.body FROM notification n JOIN member_account m"
+                    + " ON m.id = n.recipient_member_id"
+                    + " WHERE m.email = 'demo-member-3@townpet.local' AND n.target_path IS NULL",
+                String.class))
+        .contains("진행하지 마세요")
+        .doesNotContain("광고");
+  }
+
   private void setVisible(Cookie moderator, Kind kind, boolean visible) throws Exception {
     mockMvc
         .perform(
@@ -91,13 +120,17 @@ class ContentModerationControllerTest {
         .andExpect(status().isOk());
   }
 
+  /** A moderator can set up the second factor only once, so the tests share the session. */
   private Cookie moderator() throws Exception {
+    if (moderatorSession != null) return moderatorSession;
     jdbc.update(
         "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
             + " identity_credential WHERE email = ?) WHERE email = ?",
         "demo-member-1@townpet.local",
         "demo-moderator@townpet.local");
-    return MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
+    moderatorSession =
+        MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
+    return moderatorSession;
   }
 
   private void assertShown(Kind kind, boolean shown) throws Exception {

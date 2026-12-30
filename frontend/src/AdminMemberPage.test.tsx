@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import AdminMemberPage from "./AdminMemberPage";
@@ -30,6 +30,11 @@ it("sends each member action and explains why one was refused", async () => {
   fireEvent.click(screen.getByRole("button", { name: "이용 정지" }));
   expect(await screen.findByText("회원 운영 조치를 완료했습니다.")).toBeInTheDocument();
   expect(sent).toEqual([[expect.stringContaining("/api/admin/moderation/users/sanction"), { memberId: "member-1", reason: "광고", days: 30 }]]);
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "정지할 때 올린 글도 모두 숨기기" }));
+  fireEvent.click(screen.getByRole("button", { name: "이용 정지" }));
+  await waitFor(() => expect(sent.slice(1).map(([path]) => path.split("/").pop())).toEqual(["sanction", "hide-content"]));
+  expect(await screen.findByText("회원 운영 조치를 완료했습니다.")).toBeInTheDocument();
 
   status = 409;
   fireEvent.click(screen.getByRole("button", { name: "정지 해제" }));

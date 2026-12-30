@@ -105,9 +105,14 @@ public abstract class ModeratedTable implements ModeratedContent {
   }
 
   @Override
-  public int hideAllBy(UUID member, Instant hiddenAt) {
-    return jdbc.update(
-        "UPDATE " + table + " SET hidden_at = ? WHERE " + author + " = ? AND hidden_at IS NULL",
+  public List<UUID> hideAllBy(UUID member, Instant hiddenAt) {
+    return jdbc.queryForList(
+        "UPDATE "
+            + table
+            + " SET hidden_at = ? WHERE "
+            + author
+            + " = ? AND hidden_at IS NULL RETURNING id",
+        UUID.class,
         Timestamp.from(hiddenAt),
         member);
   }

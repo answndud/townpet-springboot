@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.townpet.support.Notifications;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
@@ -179,6 +180,28 @@ class AccountDeletionTest {
         "UPDATE care_assignment SET status = 'CANCELLED_BY_CAREGIVER' WHERE request_id = ?",
         careRequest);
     delete(session, PASSWORD).andExpect(status().isNoContent());
+  }
+
+  @Test
+  void leavingTellsTheApplicantsOfAVolunteerPost() throws Exception {
+    UUID publisher = member("shelter", false);
+    UUID opportunity = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO volunteer_opportunity (id, publisher_member_id, title, description,"
+            + " organization, location, starts_at, capacity)"
+            + " VALUES (?, ?, '봉사', '설명', '단체', '장소', now() + interval '3 days', 5)",
+        opportunity,
+        publisher);
+    jdbc.update(
+        "INSERT INTO volunteer_application (id, opportunity_id, applicant_member_id, message)"
+            + " VALUES (?, ?, ?, '신청합니다')",
+        UUID.randomUUID(),
+        opportunity,
+        member("applicant", false));
+
+    delete(login("shelter"), PASSWORD).andExpect(status().isNoContent());
+
+    Notifications.await(jdbc, "applicant@example.com", "/volunteer", "봉사 모집이 취소되었습니다");
   }
 
   @Test

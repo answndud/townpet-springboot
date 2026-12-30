@@ -24,6 +24,7 @@ export default function MemberActionForm({ member, onDone, onError, onNotice }: 
   const [typedId, setTypedId] = useState("");
   const [reason, setReason] = useState("");
   const [days, setDays] = useState("7");
+  const [hidePosts, setHidePosts] = useState(false);
   const [pending, setPending] = useState<MemberAction | null>(null);
   const memberId = member ?? typedId.trim();
 
@@ -34,6 +35,10 @@ export default function MemberActionForm({ member, onDone, onError, onNotice }: 
     onNotice(null);
     try {
       await adminModerationApi.memberAction(action, memberId, reason.trim(), action === "sanction" && days ? Number(days) : undefined);
+      if (action === "sanction" && hidePosts) {
+        try { await adminModerationApi.memberAction("hide-content", memberId, reason.trim()); }
+        catch { onError("이용은 정지했지만 글을 숨기지 못했습니다. \"쓴 글 모두 숨김\"을 눌러 주세요."); onDone?.(); return; }
+      }
       onNotice("회원 운영 조치를 완료했습니다.");
       onDone?.();
     } catch (error) {
@@ -52,6 +57,7 @@ export default function MemberActionForm({ member, onDone, onError, onNotice }: 
           <label>사유<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} /></label>
           <label>정지 기간<select value={days} onChange={(e) => setDays(e.target.value)}>{PERIODS.map(([value, label]) => <option key={label} value={value}>{label}</option>)}</select></label>
         </div>
+        <label className="check-line"><input type="checkbox" checked={hidePosts} onChange={(e) => setHidePosts(e.target.checked)} />정지할 때 올린 글도 모두 숨기기</label>
         <p className="field-help">사유는 알림과 로그인 화면으로 그 회원에게 그대로 보입니다.</p>
         <div className="post-actions post-actions-start">
           {BUTTONS.map(({ action, label, danger }) => (

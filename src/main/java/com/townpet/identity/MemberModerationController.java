@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -82,7 +83,9 @@ class MemberModerationController {
       }
     } else {
       for (ModeratedContent content : contents) {
-        affected += content.hideAllBy(request.memberId(), now);
+        List<UUID> hidden = content.hideAllBy(request.memberId(), now);
+        affected += hidden.size();
+        for (UUID id : hidden) tellInvolved(content, id);
       }
     }
     recordAction(currentMemberId, request.memberId(), action, request.reason(), now);
@@ -162,6 +165,15 @@ class MemberModerationController {
         "운영자가 경고했습니다",
         "사유: " + request.reason() + " 계속되면 이용이 정지될 수 있습니다.");
     return new Response(credential.getMemberId(), "WARN", 0);
+  }
+
+  private void tellInvolved(ModeratedContent content, UUID id) {
+    Set<UUID> involved = content.involvedMembers(id);
+    if (involved.isEmpty()) return;
+    String title = content.find(id).orElseThrow().title();
+    for (UUID member : involved) {
+      events.publishEvent(NotificationEvent.planTakenDown(member, title));
+    }
   }
 
   private void tell(UUID member, String title, String body) {

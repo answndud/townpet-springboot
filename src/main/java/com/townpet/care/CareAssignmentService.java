@@ -102,6 +102,16 @@ class CareAssignmentService {
         || status == CareAssignmentStatus.ABORTED) {
       request.cancelMatched(now);
       requests.save(request);
+      boolean byRequester = request.getRequesterMemberId().equals(actor);
+      events.publishEvent(
+          new NotificationEvent(
+              byRequester ? assignment.getCaregiverMemberId() : request.getRequesterMemberId(),
+              UuidV7.randomUuid(),
+              actor,
+              "CARE",
+              "확정된 돌봄이 취소되었습니다",
+              byRequester ? "요청한 사람이 돌봄을 취소했습니다." : "돌보미가 돌봄을 취소했습니다.",
+              "/care/" + request.getId()));
     }
     return assignments.saveAndFlush(assignment);
   }

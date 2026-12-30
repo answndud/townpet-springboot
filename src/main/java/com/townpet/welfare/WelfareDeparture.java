@@ -4,7 +4,9 @@ import com.townpet.member.api.MemberDeparture;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -13,8 +15,10 @@ import org.springframework.stereotype.Component;
 class WelfareDeparture implements MemberDeparture {
   private final JdbcTemplate jdbc;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
-  WelfareDeparture(JdbcTemplate jdbc, Clock clock) {
+  WelfareDeparture(JdbcTemplate jdbc, Clock clock, ApplicationEventPublisher events) {
+    this.events = events;
     this.jdbc = jdbc;
     this.clock = clock;
   }
@@ -27,6 +31,18 @@ class WelfareDeparture implements MemberDeparture {
             + " WHERE publisher_member_id = ? AND status IN ('OPEN', 'RESERVED')",
         now,
         memberId);
+    List<UUID> applicants =
+        jdbc.queryForList(
+            "SELECT a.applicant_member_id FROM volunteer_application a"
+                + " JOIN volunteer_opportunity o ON o.id = a.opportunity_id"
+                + " WHERE o.publisher_member_id = ? AND o.status IN ('OPEN', 'FULL')"
+                + " AND o.starts_at > ? AND o.hidden_at IS NULL AND a.status <> 'DECLINED'",
+            UUID.class,
+            memberId,
+            now);
+    for (UUID applicant : applicants) {
+      events.publishEvent(VolunteerService.closed(applicant, memberId));
+    }
     jdbc.update(
         "UPDATE volunteer_opportunity SET status = 'CLOSED', updated_at = ?, version = version + 1"
             + " WHERE publisher_member_id = ? AND status IN ('OPEN', 'FULL')",

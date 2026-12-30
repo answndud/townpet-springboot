@@ -97,6 +97,9 @@ class ContentModerationController {
         events.publishEvent(
             NotificationEvent.takenDown(
                 item.authorMemberId(), "쓴 글이", item.title(), request.reason()));
+        for (UUID member : content.involvedMembers(id)) {
+          events.publishEvent(NotificationEvent.planTakenDown(member, item.title()));
+        }
       }
     }
     return new Response(kind, id, request.visible());

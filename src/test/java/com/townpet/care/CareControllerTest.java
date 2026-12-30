@@ -322,7 +322,7 @@ class CareControllerTest {
     "CANCELLED_BY_CAREGIVER, demo-member-2@townpet.local",
     "ABORTED, demo-member-2@townpet.local"
   })
-  void endingAnAssignmentEarlyCancelsItsRequest(String next, String actor) throws Exception {
+  void endingAnAssignmentEarlyCancelsItsRequestAndTellsTheOther(String next, String actor) throws Exception {
     Cookie owner = login("demo-member-1@townpet.local");
     String requestId = createRequest(owner);
     JsonNode application = applyTo(requestId, login("demo-member-2@townpet.local"));
@@ -340,6 +340,17 @@ class CareControllerTest {
         .andExpect(jsonPath("$.status").value(next));
 
     expectRequestStatus(requestId, "CANCELLED");
+    if (actor.equals("demo-member-1@townpet.local")) {
+      Notifications.await(
+          jdbc,
+          "demo-member-2@townpet.local",
+          "/care/" + requestId,
+          "돌봄 지원이 수락되었습니다",
+          "확정된 돌봄이 취소되었습니다");
+    } else {
+      Notifications.await(
+          jdbc, actor.replace("2", "1"), "/care/" + requestId, "돌봄 지원이 도착했습니다", "확정된 돌봄이 취소되었습니다");
+    }
   }
 
   @Test

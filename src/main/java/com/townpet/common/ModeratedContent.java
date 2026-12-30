@@ -28,8 +28,13 @@ public interface ModeratedContent {
   /** Hides the post at that time, or shows it again for null. False when nothing changed. */
   boolean setHidden(UUID id, @Nullable Instant hiddenAt);
 
-  /** Hides everything this member shows now. */
-  int hideAllBy(UUID author, Instant hiddenAt);
+  /** Hides everything this member shows now, and says which posts those were. */
+  List<UUID> hideAllBy(UUID author, Instant hiddenAt);
+
+  /** Members with a plan that still depends on this post, without its author. */
+  default Set<UUID> involvedMembers(UUID id) {
+    return Set.of();
+  }
 
   /** Shows what was hidden at exactly these times, so posts hidden one by one stay hidden. */
   int showAllBy(UUID author, Collection<Instant> hiddenAt);

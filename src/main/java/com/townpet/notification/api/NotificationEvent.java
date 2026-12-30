@@ -22,6 +22,15 @@ public record NotificationEvent(
         recipient, UuidV7.randomUuid(), null, "MODERATION", title, body, targetPath);
   }
 
+  /** For someone who had a plan with the author. The reason is between the author and the operators. */
+  public static NotificationEvent planTakenDown(UUID member, String title) {
+    return fromOperators(
+        member,
+        "참여한 글이 운영자에 의해 내려갔습니다",
+        "\"" + title + "\" · 약속이 있었다면 진행하지 마세요.",
+        null);
+  }
+
   /** For the author of a post or comment that the operators took down. */
   public static NotificationEvent takenDown(UUID author, String what, String title, String reason) {
     return fromOperators(

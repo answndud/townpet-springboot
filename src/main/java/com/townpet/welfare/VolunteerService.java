@@ -114,8 +114,18 @@ class VolunteerService {
     jdbc.update(
         "UPDATE volunteer_opportunity SET status='CLOSED',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?",
         id);
-    notifyAll(applicants(id), member, "봉사 모집이 취소되었습니다", "신청한 봉사의 모집이 취소되었습니다.");
+    for (UUID applicant : applicants(id)) events.publishEvent(closed(applicant, member));
     return find(id).orElseThrow();
+  }
+
+  static NotificationEvent closed(UUID applicant, UUID publisher) {
+    return notification(applicant, publisher, "봉사 모집이 취소되었습니다", "신청한 봉사의 모집이 취소되었습니다.");
+  }
+
+  private static NotificationEvent notification(
+      UUID recipient, UUID actor, String title, String body) {
+    return new NotificationEvent(
+        recipient, UuidV7.randomUuid(), actor, "VOLUNTEER", title, body, "/volunteer");
   }
 
   private Opportunity lock(UUID id) {
@@ -150,9 +160,7 @@ class VolunteerService {
 
   private void notifyAll(List<UUID> recipients, UUID actor, String title, String body) {
     for (UUID recipient : recipients) {
-      events.publishEvent(
-          new NotificationEvent(
-              recipient, UuidV7.randomUuid(), actor, "VOLUNTEER", title, body, "/volunteer"));
+      events.publishEvent(notification(recipient, actor, title, body));
     }
   }
 
