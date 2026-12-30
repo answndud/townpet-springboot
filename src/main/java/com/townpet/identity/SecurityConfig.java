@@ -47,6 +47,8 @@ public class SecurityConfig {
   private static final String[] PUBLIC_GET = {
     "/api/users/*/profile-summary",
     "/api/v1/posting-rules",
+    "/api/v1/notices",
+    "/api/v1/notices/*",
     "/api/v1/adoptions",
     "/api/v1/adoptions/*",
     "/api/v1/hospital-reviews",

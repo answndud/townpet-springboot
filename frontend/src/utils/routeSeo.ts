@@ -2,7 +2,7 @@ import { animalLabel } from "../features/community/boards";
 
 const SEO_BASE_URL = "https://townpet.cloud";
 const PRIVATE_ROUTE_PREFIXES = [
-  "/admin", "/profile", "/notifications", "/my-posts", "/saved", "/bookmarks",
+  "/admin", "/profile", "/notifications", "/my-posts", "/my-activity", "/saved", "/bookmarks",
   "/login", "/signup", "/password", "/verify-email", "/onboarding", "/corrections/new",
   "/adoptions/new", "/marketplace/new", "/gatherings/new", "/care/new",
   "/lost-found/new", "/lost/new", "/posts/new", "/guest/posts/new",
@@ -51,6 +51,7 @@ export function applySeo(location: { pathname: string; search: string }) {
     ["/boards", "공개 커뮤니티 게시판", "입양, 분실·목격, 모임, 거래, 돌봄, 봉사 글을 한곳에서 볼 수 있습니다."],
     ["/marketplace", "동네 거래", "이웃끼리 반려용품을 사고팔거나 나누는 게시판입니다."],
     ["/lost-found", "찾습니다 (분실·목격)", "잃어버린 동물과 보호 중인 동물을 알리는 게시판입니다."],
+    ["/notices", "공지", "TownPet 운영자가 알리는 소식입니다."],
     ["/guides", "지역 가이드", "병원, 산책, 복지처럼 동네에서 필요한 정보를 모았습니다."],
     ["/gatherings", "동네 모임", "산책이나 정보 나눔처럼 직접 만나는 동네 모임을 찾는 게시판입니다."],
     ["/care", "이웃 돌봄", "이웃에게 반려동물 돌봄을 부탁하고 도와주는 게시판입니다."],

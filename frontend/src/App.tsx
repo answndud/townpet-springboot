@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PageState from "./components/PageState";
+import PinnedNotices from "./components/PinnedNotices";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
 import { applySeo } from "./utils/routeSeo";
 
@@ -52,6 +53,9 @@ const GatheringEditPage = lazy(() => import("./features/gathering/GatheringPages
 const GatheringFormPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringFormPage }) => ({ default: GatheringFormPage })));
 const GatheringDetailPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringDetailPage }) => ({ default: GatheringDetailPage })));
 const GatheringListPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringListPage }) => ({ default: GatheringListPage })));
+const AdminNoticesPage = lazy(() => import("./AdminNoticesPage"));
+const NoticeListPage = lazy(() => import("./NoticePages").then(({ NoticeListPage }) => ({ default: NoticeListPage })));
+const NoticeDetailPage = lazy(() => import("./NoticePages").then(({ NoticeDetailPage }) => ({ default: NoticeDetailPage })));
 const MyActivityPage = lazy(() => import("./MyActivityPage"));
 const PersonalPostsPage = lazy(() => import("./features/publication/PersonalPostsPage"));
 const SearchPage = lazy(() => import("./features/publication/SearchPage"));
@@ -185,6 +189,7 @@ function Footer() {
       <div className="header-inner">
         <p>처음 오신 분을 위한 예시 글이 섞여 있습니다</p>
         <nav aria-label="서비스 안내">
+          <Link to="/notices">공지</Link>
           <Link to="/terms">이용약관</Link>
           <Link to="/privacy">개인정보처리방침</Link>
         </nav>
@@ -295,6 +300,7 @@ function AppShell() {
       <a className="skip-link" href="#main-content">본문으로 바로가기</a>
       <Header />
       <div id="main-content" tabIndex={-1}>
+      <PinnedNotices />
       <Suspense fallback={<PageState loading message="화면을 준비하는 중..." />}>
         <ErrorBoundary>
           <RoutePerformanceProbe path={routeKey} startedAt={routeStartRef.current.startedAt} />
@@ -316,6 +322,9 @@ function AppShell() {
         <Route path="/privacy" element={<LegalPage />} />
         <Route path="/terms" element={<LegalPage />} />
         <Route path="/my-posts" element={<MemberRoute><PersonalPostsPage /></MemberRoute>} />
+        <Route path="/notices" element={<NoticeListPage />} />
+        <Route path="/notices/:noticeId" element={<NoticeDetailPage />} />
+        <Route path="/admin/notices" element={<ModeratorRoute><AdminNoticesPage /></ModeratorRoute>} />
         <Route path="/my-activity" element={<MemberRoute><MyActivityPage /></MemberRoute>} />
         <Route path="/saved" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />
         <Route path="/bookmarks" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />

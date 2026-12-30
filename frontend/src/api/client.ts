@@ -1151,3 +1151,13 @@ export const lostFoundApi = {
     return apiFetch<{ sightingId: string; latitude: number; longitude: number }>(`/api/v1/lost-found/sightings/${encodeURIComponent(sightingId)}/exact-location`, { signal });
   },
 };
+
+export type Notice = { id: string; title: string; body: string; pinned: boolean; published: boolean; createdAt: string; updatedAt: string };
+export type NoticeInput = Pick<Notice, "title" | "body" | "pinned" | "published">;
+export const noticeApi = {
+  list(signal?: AbortSignal, pinned = false) { return apiFetch<Notice[]>(`/api/v1/notices${pinned ? "?pinned=true" : ""}`, { signal }); },
+  detail(id: string, signal?: AbortSignal) { return apiFetch<Notice>(`/api/v1/notices/${encodeURIComponent(id)}`, { signal }); },
+  all(signal?: AbortSignal) { return apiFetch<Notice[]>("/api/admin/notices", { signal }); },
+  create(input: NoticeInput) { return mutate<Notice[]>("/api/admin/notices", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  update(id: string, input: NoticeInput) { return mutate<Notice[]>(`/api/admin/notices/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
+};
