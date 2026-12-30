@@ -35,10 +35,10 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
   const [reportingComment, setReportingComment] = useState<Comment | null>(null);
   const [guestPassword, setGuestPassword] = useState("");
-  const [guestManageComment, setGuestManageComment] = useState<Comment | null>(null);
-  const [guestManageMode, setGuestManageMode] = useState<"edit" | "delete" | null>(null);
-  const [guestCommentManagePassword, setGuestCommentManagePassword] = useState("");
-  const [guestEditBody, setGuestEditBody] = useState("");
+  const [managedComment, setManagedComment] = useState<Comment | null>(null);
+  const [manageMode, setManageMode] = useState<"edit" | "delete" | null>(null);
+  const [managePassword, setManagePassword] = useState("");
+  const [editBody, setEditBody] = useState("");
 
   async function createComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,9 +81,9 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
 
   async function deleteComment(comment: Comment) {
     if (guestViewer && comment.authorType === "GUEST") {
-      setGuestManageComment(comment);
-      setGuestManageMode("delete");
-      setGuestCommentManagePassword("");
+      setManagedComment(comment);
+      setManageMode("delete");
+      setManagePassword("");
       setCommentError(null);
       return;
     }
@@ -101,38 +101,42 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
     }
   }
 
-  function editGuestComment(comment: Comment) {
-    setGuestManageComment(comment);
-    setGuestManageMode("edit");
-    setGuestCommentManagePassword("");
-    setGuestEditBody(comment.body);
+  function startEdit(comment: Comment) {
+    setManagedComment(comment);
+    setManageMode("edit");
+    setManagePassword("");
+    setEditBody(comment.body);
     setCommentError(null);
   }
 
-  function cancelGuestCommentManage() {
-    setGuestManageComment(null);
-    setGuestManageMode(null);
-    setGuestCommentManagePassword("");
+  function cancelManage() {
+    setManagedComment(null);
+    setManageMode(null);
+    setManagePassword("");
   }
 
-  async function submitGuestCommentManage(event: FormEvent<HTMLFormElement>, comment: Comment) {
+  async function submitManage(event: FormEvent<HTMLFormElement>, comment: Comment) {
     event.preventDefault();
-    if (!guestManageMode || guestCommentManagePassword.length < 8) return;
+    if (!manageMode || (guestViewer && managePassword.length < 8) || (manageMode === "edit" && !editBody.trim())) return;
     try {
-      if (guestManageMode === "delete") {
-        await guestApi.deleteComment(target, comment.id, { password: guestCommentManagePassword, version: comment.version });
+      if (manageMode === "delete") {
+        await guestApi.deleteComment(target, comment.id, { password: managePassword, version: comment.version });
         setComments((current) => current.filter((item) => item.id !== comment.id));
       } else {
-        const updated = await guestApi.editComment(target, comment.id, { password: guestCommentManagePassword, version: comment.version, body: guestEditBody.trim() });
+        const input = { version: comment.version, body: editBody.trim() };
+        const updated = guestViewer
+          ? await guestApi.editComment(target, comment.id, { password: managePassword, ...input })
+          : await publicationApi.editComment(target, comment.id, input);
         setComments((current) => current.map((item) => item.id === comment.id ? updated : item));
       }
-      cancelGuestCommentManage();
+      cancelManage();
       setCommentError(null);
     } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 401) setCommentError("댓글 비밀번호가 일치하지 않습니다.");
+      if (requestError instanceof ApiError && requestError.status === 401 && !guestViewer) navigate(loginPath, { replace: true });
+      else if (requestError instanceof ApiError && requestError.status === 401) setCommentError("댓글 비밀번호가 일치하지 않습니다.");
       else if (requestError instanceof ApiError && requestError.status === 429) setCommentError("비밀번호 확인 횟수 초과 · 잠시 후 재시도");
       else if (requestError instanceof ApiError && requestError.status === 409) setCommentError("댓글 변경됨 · 새로고침 필요");
-      else setCommentError(guestManageMode === "delete" ? "댓글을 삭제하지 못했습니다." : postingError(requestError, "댓글을 수정하지 못했습니다."));
+      else setCommentError(manageMode === "delete" ? "댓글을 삭제하지 못했습니다." : postingError(requestError, "댓글을 수정하지 못했습니다."));
     }
   }
 
@@ -166,15 +170,15 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
             commentBody={commentBody}
             commentSubmitting={commentSubmitting}
             onDelete={deleteComment}
-            onEdit={editGuestComment}
-            guestManageComment={guestManageComment}
-            guestManageMode={guestManageMode}
-            guestManagePassword={guestCommentManagePassword}
-            guestEditBody={guestEditBody}
-            onChangeGuestManagePassword={setGuestCommentManagePassword}
-            onChangeGuestEditBody={setGuestEditBody}
-            onCancelGuestManage={cancelGuestCommentManage}
-            onSubmitGuestManage={submitGuestCommentManage}
+            onEdit={startEdit}
+            managedComment={managedComment}
+            manageMode={manageMode}
+            managePassword={managePassword}
+            editBody={editBody}
+            onChangeManagePassword={setManagePassword}
+            onChangeEditBody={setEditBody}
+            onCancelManage={cancelManage}
+            onSubmitManage={submitManage}
             onReport={setReportingComment}
             onChangeGuestPassword={setGuestPassword}
             onReply={setReplyingTo}

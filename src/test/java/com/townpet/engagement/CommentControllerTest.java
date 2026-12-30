@@ -308,6 +308,13 @@ class CommentControllerTest {
         .perform(get("/api/v1/publications/{publicationId}/comments", publicationId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(1));
+    // Readers see an edited mark when these differ, and only the author can edit.
+    org.assertj.core.api.Assertions.assertThat(
+            jdbc.queryForObject(
+                "SELECT updated_at = created_at FROM engagement_comment WHERE id = ?",
+                Boolean.class,
+                UUID.fromString(commentId)))
+        .isTrue();
     org.assertj.core.api.Assertions.assertThat(
             jdbc.queryForList(
                 "SELECT action FROM moderation_action WHERE target_type = 'COMMENT' AND target_id = ? ORDER BY created_at",

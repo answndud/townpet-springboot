@@ -845,6 +845,11 @@ export const publicationApi = {
       },
     );
   },
+  editComment(target: CommentTarget, commentId: string, input: { body: string; version: number }) {
+    return mutate<Comment>(`${commentsUrl(target)}/${encodeURIComponent(commentId)}`, {
+      method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
+    });
+  },
   deleteComment(target: CommentTarget, commentId: string, version: number) {
     return mutate<void>(
       `${commentsUrl(target)}/${encodeURIComponent(commentId)}`,

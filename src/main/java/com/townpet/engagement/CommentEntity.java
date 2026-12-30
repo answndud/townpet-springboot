@@ -90,14 +90,13 @@ class CommentEntity {
     this.updatedAt = changedAt;
   }
 
-  void deleteByModerator(Instant changedAt) {
+  /** Moderation keeps {@code updatedAt}: it tells readers that the author changed the text. */
+  void deleteByModerator() {
     this.lifecycle = CommentLifecycle.MODERATOR_DELETED;
-    this.updatedAt = changedAt;
   }
 
-  void restoreByModerator(Instant changedAt) {
+  void restoreByModerator() {
     this.lifecycle = CommentLifecycle.ACTIVE;
-    this.updatedAt = changedAt;
   }
 
   void edit(String nextBody, Instant changedAt) {

@@ -305,6 +305,56 @@ describe("Publication journeys", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/relationship"))).toBe(false);
   });
 
+  describe("comments of a signed-in member", () => {
+    const ME = "00000000-0000-4000-8000-000000000202";
+    const comment = (id: string, body: string, more: object = {}) => ({ id, publicationId: PUBLICATION_ID, authorId: ME, authorNickname: "나", authorType: "MEMBER", parentCommentId: null, body, lifecycle: "ACTIVE", createdAt: "2026-08-10T09:00:00Z", updatedAt: "2026-08-10T09:00:00Z", version: 0, ...more });
+
+    function open(items: unknown[]) {
+      const sent: unknown[] = [];
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: ME, nickname: "나", role: "MEMBER", pets: [] }));
+        if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+        if (init?.method === "PATCH") {
+          sent.push([path, JSON.parse(String(init.body))]);
+          return Promise.resolve(response(comment("c1", "고친 댓글", { updatedAt: "2026-08-10T10:00:00Z", version: 1 })));
+        }
+        if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}/comments`)) return Promise.resolve(response({ items, nextCursor: null }));
+        if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}`)) return Promise.resolve(response(publication()));
+        return Promise.resolve(response({}, 404));
+      }));
+      document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+      render(<MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}><App /></MemoryRouter>);
+      return sent;
+    }
+
+    it("saves an edit without a password and marks the comment", async () => {
+      const sent = open([comment("c1", "처음 댓글"), comment("c2", "남의 댓글", { authorId: "someone" })]);
+
+      const mine = (await screen.findByText("처음 댓글")).closest("article")!;
+      expect(within(screen.getByText("남의 댓글").closest("article")!).queryByRole("button", { name: "수정" })).not.toBeInTheDocument();
+      expect(mine).not.toHaveTextContent("수정됨");
+      fireEvent.click(within(mine).getByRole("button", { name: "수정" }));
+      expect(screen.queryByLabelText("댓글 비밀번호")).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("댓글 내용"), { target: { value: " 고친 댓글 " } });
+      fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
+
+      // The text box holds the same words until the edit is saved.
+      await waitFor(() => expect(screen.queryByLabelText("댓글 내용")).not.toBeInTheDocument());
+      expect(screen.getByText("고친 댓글").closest("article")).toHaveTextContent("수정됨");
+      expect(sent).toEqual([[expect.stringMatching(/\/comments\/c1$/), { version: 0, body: "고친 댓글" }]]);
+    });
+
+    it("keeps the replies of a removed comment", async () => {
+      open([comment("r1", "첫 답글", { parentCommentId: "gone" }), comment("c2", "다른 댓글"), comment("r2", "둘째 답글", { parentCommentId: "gone" })]);
+
+      const placeholder = (await screen.findByText("볼 수 없는 댓글입니다")).closest("article")!;
+      expect(within(placeholder).getByText("첫 답글")).toBeInTheDocument();
+      expect(within(placeholder).getByText("둘째 답글")).toBeInTheDocument();
+      expect(within(placeholder).queryByText("다른 댓글")).not.toBeInTheDocument();
+    });
+  });
+
   it("loads further comment pages with the cursor and does not repeat comments", async () => {
     const comment = (id: string, text: string) => ({
       id,
