@@ -1,6 +1,7 @@
 package com.townpet.welfare;
 
 import com.townpet.common.UuidV7;
+import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
 import java.sql.*;
 import java.sql.Timestamp;
@@ -20,11 +21,14 @@ class VolunteerService {
   private final Clock clock;
   private final JdbcTemplate jdbc;
   private final ApplicationEventPublisher events;
+  private final ExampleMembers examples;
 
-  VolunteerService(JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock) {
+  VolunteerService(
+      JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock, ExampleMembers examples) {
     this.jdbc = jdbc;
     this.events = events;
     this.clock = clock;
+    this.examples = examples;
   }
 
   @Transactional(readOnly = true)
@@ -155,6 +159,7 @@ class VolunteerService {
   @Transactional
   void apply(UUID applicant, UUID id, String message) {
     Opportunity opportunity = lock(id);
+    examples.requireReal(opportunity.publisherMemberId());
     if (!Set.of("OPEN", "FULL").contains(opportunity.status())) {
       throw new VolunteerStateException("Opportunity is closed");
     }

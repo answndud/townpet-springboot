@@ -745,6 +745,10 @@ export type AdminComment = {
 };
 export type GuestWriting = { posts: boolean; comments: boolean };
 export type PostingRules = { guests: GuestWriting; words: string[] };
+export const exampleMemberApi = {
+  ids(signal?: AbortSignal) { return cachedGet<{ ids: string[] }>("example-members", "/api/v1/example-members", signal, 3_600_000); },
+};
+
 export const postingRulesApi = {
   guests(signal?: AbortSignal) { return apiFetch<GuestWriting>("/api/v1/posting-rules", { signal }); },
   get(signal?: AbortSignal) { return apiFetch<PostingRules>("/api/admin/posting-rules", { signal }); },

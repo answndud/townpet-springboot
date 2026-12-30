@@ -8,6 +8,8 @@ import ContentComments from "./components/ContentComments";
 import PostTools from "./components/PostTools";
 import PageState from "./components/PageState";
 import { PublicationAttachments } from "./features/publication/components/PublicationAttachments";
+import ExampleMark from "./components/ExampleMark";
+import { useExampleMembers } from "./hooks/useExampleMembers";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong } from "./utils/date";
 import { editingError } from "./utils/postingError";
@@ -21,6 +23,7 @@ export default function AdoptionDetailPage() {
   const navigate = useNavigate();
   const { data: item, error: requestError, loading, retry } = useAbortableRequest<AdoptionListing>((signal) => adoptionApi.detail(adoptionId, signal), [adoptionId]);
   const { member } = useAuth();
+  const examples = useExampleMembers();
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const error = requestError instanceof ApiError && requestError.status === 404 ? "입양 정보를 찾을 수 없습니다." : requestError ? "입양 정보를 불러오지 못했습니다." : null;
@@ -37,12 +40,13 @@ export default function AdoptionDetailPage() {
   }
   if (error) return <PageState title="입양 글을 열 수 없습니다" message={error}><button className="button button-soft" type="button" onClick={retry}>다시 시도</button><Link className="button button-soft" to="/boards/adoption">입양 목록</Link></PageState>;
   if (!item || loading) return <PageState loading message="입양 정보를 불러오는 중..." />;
+  const example = examples.has(item.publisherMemberId);
   const editable = item.status !== "CLOSED";
   const owner = member?.role === "MEMBER" && member.id === item.publisherMemberId;
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "입양", href: "/boards/adoption" }} title={item.title} meta={<><strong>회원</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
+        <PostHeader board={{ label: "입양", href: "/boards/adoption" }} title={<><ExampleMark shown={example} />{item.title}</>} meta={<><strong>회원</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
         <FactList facts={[
           ["상태", <strong className={item.status === "OPEN" ? "state-label" : "state-label ended"}>{STATUS_LABELS[item.status] ?? item.status}</strong>],
           ["동물", speciesLabels[item.species.toUpperCase()] ?? item.species],
@@ -50,6 +54,7 @@ export default function AdoptionDetailPage() {
         ]} />
         <div className="post-body">{item.description}</div>
         <PublicationAttachments kind="ADOPTION" id={item.id} />
+        {example ? <p className="post-note" role="note">예시로 올린 글이라 실제 입양 상담을 할 수 없습니다.</p> : null}
         {owner && editable ? (
           <div className="post-actions post-actions-start">
             {item.status !== "OPEN" ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void changeStatus("OPEN")}>다시 가족 찾기</button> : null}

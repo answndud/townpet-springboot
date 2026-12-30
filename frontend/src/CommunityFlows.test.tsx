@@ -54,4 +54,26 @@ describe("Animal community journeys", () => {
     expect(within(list).getByText("12,000원")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/marketplace/listings?limit=30&q=%EC%9A%A9%ED%92%88&searchField=TITLE",expect.objectContaining({credentials:"include"}));
   });
+
+  it.each([["example-host", false], ["real-host", true]])("takes sign-ups for the gathering of %s: %s", async (hostMemberId, joinable) => {
+    const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return json({ id: "me", email: "me@example.test", nickname: "나", role: "MEMBER" });
+      if (path.endsWith("/api/v1/example-members")) return json({ ids: ["example-host"] });
+      if (path.endsWith("/api/v1/gatherings/walk")) return json({ id: "walk", hostMemberId, title: "저녁 산책", description: "같이 걸어요", location: "공원", startsAt: "2099-01-01T10:00:00Z", capacity: 8, participantCount: 1, joined: false, status: "ACTIVE", version: 0 });
+      return json([]);
+    }));
+
+    render(<MemoryRouter initialEntries={["/gatherings/walk"]}><App /></MemoryRouter>);
+
+    if (joinable) {
+      expect(await screen.findByRole("button", { name: "참여하기" })).toBeInTheDocument();
+      expect(screen.queryByText("예시")).not.toBeInTheDocument();
+    } else {
+      expect(await screen.findByRole("heading", { level: 1, name: "예시 저녁 산책" })).toBeInTheDocument();
+      expect(screen.getByRole("note")).toHaveTextContent("예시로 올린 글이라 신청을 받지 않습니다.");
+      expect(screen.queryByRole("button", { name: "참여하기" })).not.toBeInTheDocument();
+    }
+  });
 });

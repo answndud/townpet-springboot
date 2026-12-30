@@ -1,6 +1,7 @@
 package com.townpet.gathering;
 
 import com.townpet.common.UuidV7;
+import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,16 +19,19 @@ class GatheringService {
   private final GatheringParticipantRepository participants;
   private final ApplicationEventPublisher events;
   private final Clock clock;
+  private final ExampleMembers examples;
 
   GatheringService(
       GatheringRepository gatherings,
       GatheringParticipantRepository participants,
       ApplicationEventPublisher events,
-      Clock clock) {
+      Clock clock,
+      ExampleMembers examples) {
     this.gatherings = gatherings;
     this.participants = participants;
     this.events = events;
     this.clock = clock;
+    this.examples = examples;
   }
 
   @Transactional(readOnly = true)
@@ -130,6 +134,7 @@ class GatheringService {
         gatherings
             .findForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    examples.requireReal(gathering.getHostMemberId());
     if (gathering.getStatus() != GatheringStatus.ACTIVE)
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is cancelled");
     if (!gathering.getStartsAt().isAfter(Instant.now(clock)))

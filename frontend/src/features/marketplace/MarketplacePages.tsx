@@ -16,6 +16,8 @@ import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { PublicationAttachments } from "../publication/components/PublicationAttachments";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
+import ExampleMark from "../../components/ExampleMark";
+import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
@@ -51,6 +53,7 @@ export function MarketplaceListPage() {
   const query = params.get("q") ?? "";
   const searchField = searchFieldOf(params.get("searchField"));
   const { member } = useAuth();
+  const examples = useExampleMembers();
   const { data: items, error: requestError, loading, retry } = useAbortableRequest<MarketplaceListing[]>((signal) => marketplaceApi.list(kind || undefined, 30, signal, { query, searchField }), [kind, query, searchField]);
   const listings = items ?? [];
 
@@ -71,7 +74,7 @@ export function MarketplaceListPage() {
         <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개</span> : null}</ListTabs>
         <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : "등록된 물품이 없습니다."}>
           <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
-            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
+            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: <><ExampleMark shown={examples.has(item.ownerMemberId)} />{item.title}</>, photo: item.imageUrl, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
         <BoardSearch label="거래 물품 검색" inputLabel="거래 검색" query={query} field={searchField} onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
       </section>
@@ -83,6 +86,7 @@ export function MarketplaceDetailPage() {
   const { listingId = "" } = useParams();
   const navigate = useNavigate();
   const { member } = useAuth();
+  const examples = useExampleMembers();
   const { data: listing, error: requestError, loading, retry } = useAbortableRequest<MarketplaceListing>((signal) => marketplaceApi.detail(listingId, signal), [listingId]);
   const [changing, setChanging] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -105,15 +109,16 @@ export function MarketplaceDetailPage() {
   if (loading) return <PageState loading message="거래 정보를 불러오는 중..." />;
   if (!listing) return <PageState title={error ?? "거래 정보를 찾을 수 없습니다."}><Link className="button button-soft" to="/marketplace">거래 목록</Link></PageState>;
   const owner = member?.role === "MEMBER" && member.id === listing.ownerMemberId;
+  const example = examples.has(listing.ownerMemberId);
   const open = listing.status === "AVAILABLE" || listing.status === "RESERVED";
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "거래", href: "/marketplace" }} title={listing.title} meta={<><strong>회원</strong><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
+        <PostHeader board={{ label: "거래", href: "/marketplace" }} title={<><ExampleMark shown={example} />{listing.title}</>} meta={<><strong>회원</strong><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
         <FactList facts={[["가격", <strong className="price">{formatPrice(listing.priceKrw)}</strong>], ["유형", KIND_LABELS[listing.kind]], ["상태", <ListingState status={listing.status} />]]} />
         <div className="post-body">{listing.description}</div>
         <PublicationAttachments kind="MARKETPLACE" id={listing.id} />
-        {!owner ? <p className="post-note" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
+        {example ? <p className="post-note" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         {owner && open ? (
           <div className="post-actions post-actions-start">

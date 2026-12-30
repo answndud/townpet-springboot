@@ -8,10 +8,12 @@ import { SectionHeading } from "../../components/PostRows";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
+import ExampleMark, { EXAMPLE_NOTICE } from "../../components/ExampleMark";
+import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import { editingError, postingError } from "../../utils/postingError";
+import { editingError, isExamplePost, postingError } from "../../utils/postingError";
 
 function gatheringState(item: Gathering) {
   if (item.status === "CANCELLED") return { label: "취소", open: false };
@@ -26,6 +28,7 @@ function GatheringState({ item }: { item: Gathering }) {
 
 export function GatheringListPage() {
   const { member } = useAuth();
+  const examples = useExampleMembers();
   const { data: items, error: requestError, loading, retry } = useAbortableRequest<Gathering[]>((signal) => gatheringApi.list(signal), []);
   const gatherings = items ?? [];
   return (
@@ -36,7 +39,7 @@ export function GatheringListPage() {
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : "예정된 모임이 없습니다."}>
           <DataRows label="모임 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "인원", width: "52px", number: true }]}
-            rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
+            rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: <><ExampleMark shown={examples.has(item.hostMemberId)} />{item.title}</>, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
         </ListState>
       </section>
     </BoardPage>
@@ -47,6 +50,7 @@ export function GatheringDetailPage() {
   const { gatheringId = "" } = useParams();
   const navigate = useNavigate();
   const { member } = useAuth();
+  const examples = useExampleMembers();
   const { data: item, error: requestError, loading, retry } = useAbortableRequest<Gathering>((signal) => gatheringApi.detail(gatheringId, signal), [gatheringId]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -55,22 +59,24 @@ export function GatheringDetailPage() {
     if (item) setDynamicSeo({ title: item.title, description: item.description, canonicalPath: `/gatherings/${item.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "모임을 불러오지 못했습니다.", canonicalPath: `/gatherings/${gatheringId}`, indexable: false });
   }, [error, gatheringId, item, requestError]);
-  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.status === 409) setActionError("모임 정원이 가득 찼습니다."); else setActionError(postingError(requestError, requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다.")); } finally { setSaving(false); } }
+  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.status === 409 && !isExamplePost(requestError)) setActionError("모임 정원이 가득 찼습니다."); else setActionError(postingError(requestError, requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다.")); } finally { setSaving(false); } }
   if (error && !item) return <PageState message={error}><Link className="button button-soft" to="/gatherings">모임 목록</Link></PageState>;
   if (!item || loading) return <PageState loading message="모임을 불러오는 중..." />;
   const upcoming = item.status === "ACTIVE" && new Date(item.startsAt).getTime() > Date.now();
+  const example = examples.has(item.hostMemberId);
   const host = member?.role === "MEMBER" && member.id === item.hostMemberId;
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={item.title} meta={<span>{item.participantCount}/{item.capacity}명 참여</span>} />
+        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={<><ExampleMark shown={example} />{item.title}</>} meta={<span>{item.participantCount}/{item.capacity}명 참여</span>} />
         <FactList facts={[["상태", <GatheringState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location]]} />
         <div className="post-body">{item.description}</div>
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+        {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
         {upcoming ? (
           <div className="post-actions post-actions-start">
-            {!member ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인하고 참여하기</Link> : null}
-            {member?.role === "MEMBER" && !host && !item.joined ? <button className="button button-primary" type="button" disabled={saving} onClick={() => void change("join")}>참여하기</button> : null}
+            {!member && !example ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인하고 참여하기</Link> : null}
+            {member?.role === "MEMBER" && !host && !example && !item.joined ? <button className="button button-primary" type="button" disabled={saving} onClick={() => void change("join")}>참여하기</button> : null}
             {member?.role === "MEMBER" && item.joined ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void change("leave")}>참여 취소</button> : null}
             {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => void change("cancel")}>모임 취소</button> : null}
           </div>

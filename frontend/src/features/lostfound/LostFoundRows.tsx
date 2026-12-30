@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import type { LostFoundAlert } from "../../api/client";
 import { RowPhoto } from "../../components/PostRows";
+import ExampleMark from "../../components/ExampleMark";
+import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { formatListTime } from "../../utils/date";
 
 export function alertState(alert: Pick<LostFoundAlert, "kind" | "status">) {
@@ -15,12 +17,13 @@ export function AlertState({ alert }: { alert: Pick<LostFoundAlert, "kind" | "st
 }
 
 export default function LostFoundRows({ alerts }: { alerts: LostFoundAlert[] }) {
+  const examples = useExampleMembers();
   return (
     <ul className="lost-rows" aria-label="찾습니다 목록">
       {alerts.map((alert) => (
         <li key={alert.id}>
           <AlertState alert={alert} />
-          <Link to={`/lost-found/${alert.id}`}>{alert.title}</Link>
+          <Link to={`/lost-found/${alert.id}`}><ExampleMark shown={examples.has(alert.reporterMemberId)} />{alert.title}</Link>
           <RowPhoto src={alert.imageUrl} />
           <time dateTime={alert.lastSeenAt}>{formatListTime(alert.lastSeenAt)}</time>
         </li>

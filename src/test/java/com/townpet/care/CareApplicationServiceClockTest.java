@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.townpet.member.api.ExampleMembers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -23,7 +24,7 @@ class CareApplicationServiceClockTest {
   private final CareRequestRepository requests = mock(CareRequestRepository.class);
   private final CareApplicationRepository applications = mock(CareApplicationRepository.class);
   private final CareApplicationService service =
-      new CareApplicationService(requests, applications, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+      new CareApplicationService(requests, applications, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), mock(ExampleMembers.class));
 
   @Test
   void rejectsApplicationsOnceTheRequestHasStarted() {

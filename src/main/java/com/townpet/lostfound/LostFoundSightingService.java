@@ -1,6 +1,7 @@
 package com.townpet.lostfound;
 
 import com.townpet.common.UuidV7;
+import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -17,12 +18,17 @@ class LostFoundSightingService {
   private final JdbcTemplate jdbc;
   private final LostFoundAlertService alerts;
   private final ApplicationEventPublisher events;
+  private final ExampleMembers examples;
 
   LostFoundSightingService(
-      JdbcTemplate jdbc, LostFoundAlertService alerts, ApplicationEventPublisher events) {
+      JdbcTemplate jdbc,
+      LostFoundAlertService alerts,
+      ApplicationEventPublisher events,
+      ExampleMembers examples) {
     this.jdbc = jdbc;
     this.alerts = alerts;
     this.events = events;
+    this.examples = examples;
   }
 
   @Transactional
@@ -40,6 +46,7 @@ class LostFoundSightingService {
     }
     LostFoundAlertService.AlertView alert =
         alerts.find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
+    examples.requireReal(alert.reporterMemberId());
     if (alert.status() != LostFoundAlertStatus.ACTIVE) {
       throw new LostFoundAlertStateException();
     }

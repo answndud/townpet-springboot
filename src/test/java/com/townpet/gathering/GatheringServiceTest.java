@@ -3,6 +3,7 @@ package com.townpet.gathering;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+import com.townpet.member.api.ExampleMembers;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +22,7 @@ class GatheringServiceTest {
         eq(GatheringStatus.ACTIVE), any(Instant.class))).thenReturn(entities);
     when(participants.countByGatheringIdIn(anyCollection())).thenReturn(List.of());
 
-    List<GatheringService.GatheringView> result = new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), java.time.Clock.systemUTC()).list();
+    List<GatheringService.GatheringView> result = new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), java.time.Clock.systemUTC(), mock(ExampleMembers.class)).list();
 
     assertThat(result).hasSize(100);
     verify(participants).countByGatheringIdIn(argThat(ids -> ids.size() == 100));

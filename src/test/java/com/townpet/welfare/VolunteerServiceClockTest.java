@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.townpet.member.api.ExampleMembers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -24,7 +25,7 @@ class VolunteerServiceClockTest {
 
   private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
   private final VolunteerService service =
-      new VolunteerService(jdbc, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+      new VolunteerService(jdbc, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), mock(ExampleMembers.class));
 
   @Test
   void rejectsApplicationsAtTheStartInstant() {

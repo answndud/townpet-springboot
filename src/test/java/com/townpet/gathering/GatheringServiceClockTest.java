@@ -3,11 +3,13 @@ package com.townpet.gathering;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.townpet.member.api.ExampleMembers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -26,8 +28,9 @@ class GatheringServiceClockTest {
   private final GatheringRepository gatherings = mock(GatheringRepository.class);
   private final GatheringParticipantRepository participants =
       mock(GatheringParticipantRepository.class);
+  private final ExampleMembers examples = mock(ExampleMembers.class);
   private final GatheringService service =
-      new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+      new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), examples);
 
   @Test
   void rejectsJoiningAtTheStartInstantAndAllowsOneSecondBefore() {
@@ -44,6 +47,16 @@ class GatheringServiceClockTest {
     when(participants.save(any(GatheringParticipantEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
     assertThatCode(() -> service.join(ID, MEMBER)).doesNotThrowAnyException();
+  }
+
+  @Test
+  void refusesJoiningAnExampleGathering() {
+    when(gatherings.findForUpdate(ID))
+        .thenReturn(Optional.of(gatheringStartingAt(NOW.plusSeconds(3600))));
+    doThrow(new IllegalStateException("example")).when(examples).requireReal(HOST);
+
+    assertThatThrownBy(() -> service.join(ID, MEMBER)).hasMessage("example");
+    verify(participants, never()).save(any());
   }
 
   private static GatheringEntity gatheringStartingAt(Instant startsAt) {

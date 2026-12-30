@@ -8,6 +8,8 @@ import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
+import ExampleMark, { EXAMPLE_NOTICE } from "../../components/ExampleMark";
+import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
@@ -38,6 +40,7 @@ function CareState({ item }: { item: CareRequest }) {
 
 export function CareListPage() {
   const { member } = useAuth();
+  const examples = useExampleMembers();
   const { data: items, error: requestError, loading, retry } = useAbortableRequest<CareRequest[]>((signal) => careApi.list(signal), []);
   const requests = items ?? [];
   return (
@@ -48,7 +51,7 @@ export function CareListPage() {
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : "열린 돌봄 요청이 없습니다."}>
           <DataRows label="돌봄 요청 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "시작", width: "148px" }, { label: "장소", width: "112px" }, { label: "사례", width: "104px" }]}
-            rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
+            rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: <><ExampleMark shown={examples.has(item.requesterMemberId)} />{item.title}</>, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
         </ListState>
       </section>
     </BoardPage>
@@ -59,6 +62,7 @@ export function CareDetailPage() {
   const { requestId = "" } = useParams();
   const navigate = useNavigate();
   const { status: authStatus, member } = useAuth();
+  const examples = useExampleMembers();
   const { data: request, error: requestError, loading, retry } = useAbortableRequest<CareRequest>((signal) => careApi.detail(requestId, signal), [requestId]);
   // Both follow the loaded request object, so a retry of the detail also reloads them.
   const { data: applications } = useAbortableRequest<CareApplication[] | null>(
@@ -126,10 +130,11 @@ export function CareDetailPage() {
   if (error && !request) return <PageState message={error}><Link className="button button-soft" to="/care">돌봄 목록</Link></PageState>;
   if (!request || loading) return <PageState loading message="돌봄 요청을 불러오는 중..." />;
   const { open } = careState(request);
+  const example = examples.has(request.requesterMemberId);
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "돌봄", href: "/care" }} title={request.title} meta={<><strong>회원</strong><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
+        <PostHeader board={{ label: "돌봄", href: "/care" }} title={<><ExampleMark shown={example} />{request.title}</>} meta={<><strong>회원</strong><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
         <FactList facts={[
           ["상태", <CareState item={request} />],
           ["시작", <time dateTime={request.startsAt}>{formatDateTimeLong(request.startsAt)}</time>],
@@ -138,7 +143,8 @@ export function CareDetailPage() {
           ...(request.rewardHint ? [["사례", request.rewardHint] as const] : []),
         ]} />
         <div className="post-body">{request.description}</div>
-        {open && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
+        {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
+        {open && !example && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         <PostTools kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} authorMemberId={request.requesterMemberId} editable={open} onRemoved={() => navigate("/care", { replace: true })} />
@@ -161,7 +167,7 @@ export function CareDetailPage() {
           ) : null}
         </section>
       ) : null}
-      {open && member?.role === "MEMBER" && !owner ? (
+      {open && !example && member?.role === "MEMBER" && !owner ? (
         <form className="form-box inline-form" aria-label="돌봄 지원" onSubmit={apply}>
           <h2>지원하기</h2>
           <label>지원 메시지<textarea required rows={3} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>

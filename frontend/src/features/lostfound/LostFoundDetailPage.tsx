@@ -7,6 +7,8 @@ import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
 import { PublicationAttachments } from "../publication/components/PublicationAttachments";
+import ExampleMark, { EXAMPLE_NOTICE } from "../../components/ExampleMark";
+import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
@@ -27,6 +29,7 @@ export default function LostFoundDetailPage() {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const { status: authStatus, member } = useAuth();
+  const examples = useExampleMembers();
   const { data, error: requestError, loading, retry } = useAbortableRequest<Detail>((signal) =>
     Promise.all([lostFoundApi.detail(alertId, signal), lostFoundApi.sightings(alertId, 50, signal)])
       .then(([alert, sightings]) => ({ alert, sightings })), [alertId]);
@@ -77,6 +80,8 @@ export default function LostFoundDetailPage() {
 
   const owner = member?.role === "MEMBER" && member.id === alert.reporterMemberId;
   const active = alert.status === "ACTIVE";
+  const example = examples.has(alert.reporterMemberId);
+  const reportable = active && !example && member?.role !== "MODERATOR";
   const known = new Set(data?.sightings.map((item) => item.id));
   const sightings = [...added.filter((item) => !known.has(item.id)), ...(data?.sightings ?? [])];
   const otherAlerts = (Array.isArray(others) ? others : []).filter((item) => item.id !== alert.id).slice(0, 5);
@@ -87,7 +92,7 @@ export default function LostFoundDetailPage() {
         <article className="post">
           <header className="post-header">
             <Link className="post-board" to="/lost-found">찾습니다</Link>
-            <h1>{alert.title}</h1>
+            <h1><ExampleMark shown={example} />{alert.title}</h1>
             <p className="post-meta"><strong>{alert.reporterNickname ?? "회원"}</strong><time dateTime={alert.createdAt}>{formatDateTimeLong(alert.createdAt)}</time><span>제보 {sightings.length}</span></p>
           </header>
           <dl className="fact-list">
@@ -98,12 +103,13 @@ export default function LostFoundDetailPage() {
           <div className="post-body">{alert.description}</div>
           <PublicationAttachments kind="LOST_FOUND" id={alert.id} />
           <div className="post-actions post-actions-start">
-            {active && member?.role !== "MODERATOR" ? <a className="button button-primary" href="#report" onClick={(event) => { event.preventDefault(); report.current?.scrollIntoView?.(); }}>목격 제보하기</a> : null}
+            {reportable ? <a className="button button-primary" href="#report" onClick={(event) => { event.preventDefault(); report.current?.scrollIntoView?.(); }}>목격 제보하기</a> : null}
             <button className="button button-soft" type="button" onClick={() => void copyLink()}>링크 복사</button>
             {owner && active ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("RESOLVED")}>찾았어요</button> : null}
             {owner && alert.status === "RESOLVED" ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("ACTIVE")}>다시 찾기</button> : null}
             {owner && alert.status !== "CLOSED" ? <button className="button button-danger" type="button" disabled={changing} onClick={() => void changeStatus("CLOSED")}>글 종료</button> : null}
           </div>
+          {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
           {notice ? <p className="action-notice" role="status">{notice}</p> : null}
           {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
           <PostTools kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} authorMemberId={alert.reporterMemberId} editable={active} onRemoved={() => navigate("/lost-found", { replace: true })} />
@@ -123,7 +129,7 @@ export default function LostFoundDetailPage() {
           ) : <p className="list-state">아직 제보가 없습니다.</p>}
         </section>
 
-        {active && member?.role !== "MODERATOR" ? (
+        {reportable ? (
           <section className="form-box" id="report" ref={report}>
             <h2>목격 제보하기</h2>
             {member ? <SightingForm key={alert.id} alert={alert} onSubmitted={(sighting) => { setAdded((current) => [sighting, ...current]); setNotice("제보를 등록했습니다."); }} />
