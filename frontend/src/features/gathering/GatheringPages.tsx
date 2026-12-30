@@ -7,9 +7,9 @@ import FormPage, { BoardForm } from "../../components/FormPage";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
+import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import { postingError } from "../../utils/postingError";
+import { editingError, postingError } from "../../utils/postingError";
 
 function gatheringState(item: Gathering) {
   if (item.status === "CANCELLED") return { label: "취소", open: false };
@@ -73,21 +73,28 @@ export function GatheringDetailPage() {
             {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => void change("cancel")}>모임 취소</button> : null}
           </div>
         ) : null}
-        <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} onRemoved={() => navigate("/gatherings", { replace: true })} />
+        <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} editable={upcoming} onRemoved={() => navigate("/gatherings", { replace: true })} />
       </article>
     </BoardPage>
   );
 }
 
-export function GatheringCreatePage() {
+export function GatheringEditPage() {
+  const { gatheringId = "" } = useParams();
+  const { data: item, error } = useAbortableRequest<Gathering>((signal) => gatheringApi.detail(gatheringId, signal), [gatheringId]);
+  if (error) return <PageState message="수정할 모임을 불러오지 못했습니다."><Link className="button button-soft" to={`/gatherings/${gatheringId}`}>모임으로</Link></PageState>;
+  return item ? <GatheringFormPage item={item} /> : <PageState loading message="수정할 모임을 불러오는 중..." />;
+}
+
+export function GatheringFormPage({ item }: { item?: Gathering }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ title: "", description: "", location: "", startsAt: "", capacity: "8" });
+  const [form, setForm] = useState(item ? { title: item.title, description: item.description, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), capacity: String(item.capacity) } : { title: "", description: "", location: "", startsAt: "", capacity: "8" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const created = await gatheringApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }); navigate(`/gatherings/${created.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/gatherings/new"); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }; const saved = item ? await gatheringApi.update(item.id, { ...input, version: item.version }) : await gatheringApi.create(input); navigate(`/gatherings/${saved.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/gatherings/${item.id}/edit` : "/gatherings/new"}`); else if (item) setError(editingError(requestError, "모임을 고치지 못했습니다. 일시가 지금 이후인지 확인해 주세요.")); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
   return (
-    <FormPage title="모임 만들기" note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
-      <BoardForm onSubmit={submit} error={error} cancelHref="/gatherings" submitLabel="모임 만들기" pendingLabel="만드는 중..." pending={saving}>
+    <FormPage title={item ? "모임 수정" : "모임 만들기"} note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/gatherings/${item.id}` : "/gatherings"} submitLabel={item ? "수정 저장" : "모임 만들기"} pendingLabel={item ? "저장 중..." : "만드는 중..."} pending={saving}>
         <label>제목<input required maxLength={160} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>일시<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>

@@ -76,6 +76,55 @@ class GatheringService {
   }
 
   @Transactional
+  GatheringView update(
+      UUID id,
+      UUID member,
+      long version,
+      String title,
+      String description,
+      String location,
+      Instant startsAt,
+      int capacity) {
+    GatheringEntity gathering =
+        gatherings
+            .findForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!gathering.getHostMemberId().equals(member))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    Instant now = Instant.now(clock);
+    if (gathering.getVersion() != version
+        || gathering.getStatus() != GatheringStatus.ACTIVE
+        || !gathering.getStartsAt().isAfter(now))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering cannot be edited");
+    if (!startsAt.isAfter(now))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startsAt must be in the future");
+    if (participants.countByGatheringId(id) > capacity)
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "More members have already joined");
+    boolean moved =
+        !gathering.getStartsAt().equals(startsAt) || !gathering.getLocation().equals(location);
+    gathering.edit(title, description, location, startsAt, capacity);
+    gatherings.saveAndFlush(gathering);
+    if (moved) notifyParticipants(gathering, "모임 일시나 장소가 바뀌었습니다", "참여한 모임의 바뀐 내용을 확인해 주세요.");
+    return view(gathering, member);
+  }
+
+  private void notifyParticipants(GatheringEntity gathering, String title, String body) {
+    for (GatheringParticipantEntity participant :
+        participants.findAllByGatheringId(gathering.getId())) {
+      if (participant.getMemberId().equals(gathering.getHostMemberId())) continue;
+      events.publishEvent(
+          new NotificationEvent(
+              participant.getMemberId(),
+              UuidV7.randomUuid(),
+              gathering.getHostMemberId(),
+              "GATHERING",
+              title,
+              body,
+              "/gatherings/" + gathering.getId()));
+    }
+  }
+
+  @Transactional
   GatheringView join(UUID id, UUID member) {
     GatheringEntity gathering =
         gatherings
@@ -121,7 +170,9 @@ class GatheringService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     if (!gathering.getHostMemberId().equals(member))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    boolean announced = gathering.getStatus() == GatheringStatus.ACTIVE;
     gathering.cancel();
+    if (announced) notifyParticipants(gathering, "모임이 취소되었습니다", "참여한 모임을 연 사람이 모임을 취소했습니다.");
     return view(gathering, member);
   }
 

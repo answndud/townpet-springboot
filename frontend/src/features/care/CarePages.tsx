@@ -8,9 +8,9 @@ import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { formatDateCompactTime, formatDateTimeLong } from "../../utils/date";
+import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import { postingError } from "../../utils/postingError";
+import { editingError, postingError } from "../../utils/postingError";
 
 const APPLICATION_LABELS: Record<CareApplication["status"], string> = { PENDING: "대기 중", ACCEPTED: "수락함", DECLINED: "거절함", WITHDRAWN: "지원 취소" };
 const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
@@ -140,7 +140,7 @@ export function CareDetailPage() {
         {open && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
-        <PostTools kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} authorMemberId={request.requesterMemberId} onRemoved={() => navigate("/care", { replace: true })} />
+        <PostTools kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} authorMemberId={request.requesterMemberId} editable={open} onRemoved={() => navigate("/care", { replace: true })} />
       </article>
       {member?.role === "MEMBER" && assignment ? (
         <section>
@@ -188,15 +188,22 @@ export function CareDetailPage() {
   );
 }
 
-export function CareCreatePage() {
+export function CareEditPage() {
+  const { requestId = "" } = useParams();
+  const { data: item, error } = useAbortableRequest<CareRequest>((signal) => careApi.detail(requestId, signal), [requestId]);
+  if (error) return <PageState message="수정할 요청을 불러오지 못했습니다."><Link className="button button-soft" to={`/care/${requestId}`}>요청으로</Link></PageState>;
+  return item ? <CareFormPage item={item} /> : <PageState loading message="수정할 요청을 불러오는 중..." />;
+}
+
+export function CareFormPage({ item }: { item?: CareRequest }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ title: "", description: "", location: "", startsAt: "", endsAt: "", rewardHint: "" });
+  const [form, setForm] = useState(item ? { title: item.title, description: item.description, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), endsAt: toDateTimeLocalValue(new Date(item.endsAt)), rewardHint: item.rewardHint ?? "" } : { title: "", description: "", location: "", startsAt: "", endsAt: "", rewardHint: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { await careApi.create({ ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }); navigate("/care"); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate("/login?next=/care/new"); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); navigate(`/care/${item.id}`); } else { await careApi.create(input); navigate("/care"); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
   return (
-    <FormPage title="돌봄 요청 작성" note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
-      <BoardForm onSubmit={submit} error={error} cancelHref="/care" submitLabel="등록" pendingLabel="등록 중..." pending={saving}>
+    <FormPage title={item ? "돌봄 요청 수정" : "돌봄 요청 작성"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>시작 시각<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>

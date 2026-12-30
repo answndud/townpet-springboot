@@ -112,6 +112,15 @@ class GatheringEntity {
     return version;
   }
 
+  void edit(
+      String title, String description, String location, Instant startsAt, int capacity) {
+    this.title = title;
+    this.description = description;
+    this.location = location;
+    this.startsAt = startsAt;
+    this.capacity = capacity;
+  }
+
   void cancel() {
     status = GatheringStatus.CANCELLED;
   }

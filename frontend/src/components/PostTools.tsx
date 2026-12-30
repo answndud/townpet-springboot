@@ -1,17 +1,19 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import type { ContentKind } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import ModeratorRemoveButton from "./ModeratorRemoveButton";
 import { ReportForm } from "./ReportForm";
 
-/** What a reader can do about someone else's post: a guest or member reports it, a moderator removes it. */
-export default function PostTools({ kind, id, path, authorMemberId, onRemoved }: { kind: ContentKind; id: string; path: string; authorMemberId: string; onRemoved: () => void }) {
+/** The author edits the post, a guest or another member reports it, a moderator removes it. */
+export default function PostTools({ kind, id, path, authorMemberId, editable = false, onRemoved }: { kind: ContentKind; id: string; path: string; authorMemberId: string; editable?: boolean; onRemoved: () => void }) {
   const { member, status } = useAuth();
   const [reporting, setReporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   return (
     <>
       <div className="post-tools">
+        {editable && member?.role === "MEMBER" && member.id === authorMemberId ? <Link to={`${path}/edit`}>수정</Link> : null}
         {status === "anonymous" || (member?.role === "MEMBER" && member.id !== authorMemberId) ? <button type="button" onClick={() => setReporting((current) => !current)}>신고</button> : null}
         <ModeratorRemoveButton kind={kind} id={id} path={path} className="danger" onRemoved={onRemoved} />
       </div>

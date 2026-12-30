@@ -12,3 +12,9 @@ export function postingError(error: unknown, fallback: string): string {
   if (error.status === 429) return "짧은 시간에 너무 많이 올렸습니다. 잠시 후 다시 시도해 주세요.";
   return MESSAGES[error.problem.code ?? ""] ?? fallback;
 }
+
+/** The same for a saved edit, where a conflict means the post changed or can no longer be edited. */
+export function editingError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 409) return "그사이 글이 바뀌었거나 더는 고칠 수 없는 글입니다. 새로고침해서 확인해 주세요.";
+  return postingError(error, fallback);
+}

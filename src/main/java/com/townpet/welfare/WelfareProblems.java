@@ -22,3 +22,22 @@ final class HospitalReviewAlreadyExistsException extends DomainProblemException 
     super(HttpStatus.CONFLICT, "HOSPITAL_REVIEW_ALREADY_EXISTS");
   }
 }
+
+final class WelfarePostNotFoundException extends DomainProblemException {
+  WelfarePostNotFoundException() {
+    super(HttpStatus.NOT_FOUND, "WELFARE_POST_NOT_FOUND");
+  }
+}
+
+final class WelfareOwnershipException extends DomainProblemException {
+  WelfareOwnershipException() {
+    super(HttpStatus.FORBIDDEN, "WELFARE_OWNERSHIP");
+  }
+}
+
+/** The post changed since the author loaded it, or it is closed. */
+final class WelfareEditConflictException extends DomainProblemException {
+  WelfareEditConflictException() {
+    super(HttpStatus.CONFLICT, "WELFARE_EDIT_CONFLICT");
+  }
+}

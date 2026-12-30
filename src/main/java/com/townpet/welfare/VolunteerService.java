@@ -8,9 +8,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class VolunteerService {
@@ -68,17 +70,91 @@ class VolunteerService {
   }
 
   @Transactional
+  Opportunity update(
+      UUID member,
+      UUID id,
+      long version,
+      String title,
+      String description,
+      String organization,
+      String location,
+      Instant startsAt,
+      int capacity) {
+    Opportunity current = lockOwned(member, id, version);
+    if (!startsAt.isAfter(Instant.now(clock))) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startsAt must be in the future");
+    }
+    List<UUID> applicants = applicants(id);
+    if (applicants.size() > capacity) {
+      throw new VolunteerStateException("More members have already applied");
+    }
+    jdbc.update(
+        "UPDATE volunteer_opportunity SET title=?,description=?,organization=?,location=?,starts_at=?,capacity=?,status=?,updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?",
+        title.trim(),
+        description.trim(),
+        organization.trim(),
+        location.trim(),
+        Timestamp.from(startsAt),
+        capacity,
+        applicants.size() >= capacity ? "FULL" : "OPEN",
+        id);
+    if (!current.startsAt().equals(startsAt) || !current.location().equals(location.trim())) {
+      notifyAll(applicants, member, "봉사 일시나 장소가 바뀌었습니다", "신청한 봉사의 바뀐 내용을 확인해 주세요.");
+    }
+    return find(id).orElseThrow();
+  }
+
+  @Transactional
+  Opportunity close(UUID member, UUID id, long version) {
+    lockOwned(member, id, version);
+    jdbc.update(
+        "UPDATE volunteer_opportunity SET status='CLOSED',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?",
+        id);
+    notifyAll(applicants(id), member, "봉사 모집이 취소되었습니다", "신청한 봉사의 모집이 취소되었습니다.");
+    return find(id).orElseThrow();
+  }
+
+  private Opportunity lock(UUID id) {
+    return jdbc
+        .query(
+            "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version "
+                + "FROM volunteer_opportunity WHERE id = ? AND hidden_at IS NULL FOR UPDATE",
+            (rs, row) -> map(rs),
+            id)
+        .stream()
+        .findFirst()
+        .orElseThrow(VolunteerNotFoundException::new);
+  }
+
+  private Opportunity lockOwned(UUID member, UUID id, long version) {
+    Opportunity opportunity = lock(id);
+    if (!opportunity.publisherMemberId().equals(member)) throw new WelfareOwnershipException();
+    if (opportunity.version() != version
+        || opportunity.status().equals("CLOSED")
+        || !opportunity.startsAt().isAfter(Instant.now(clock))) {
+      throw new WelfareEditConflictException();
+    }
+    return opportunity;
+  }
+
+  private List<UUID> applicants(UUID id) {
+    return jdbc.queryForList(
+        "SELECT applicant_member_id FROM volunteer_application WHERE opportunity_id = ?",
+        UUID.class,
+        id);
+  }
+
+  private void notifyAll(List<UUID> recipients, UUID actor, String title, String body) {
+    for (UUID recipient : recipients) {
+      events.publishEvent(
+          new NotificationEvent(
+              recipient, UuidV7.randomUuid(), actor, "VOLUNTEER", title, body, "/volunteer"));
+    }
+  }
+
+  @Transactional
   void apply(UUID applicant, UUID id, String message) {
-    Opportunity opportunity =
-        jdbc
-            .query(
-                "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version "
-                    + "FROM volunteer_opportunity WHERE id = ? AND hidden_at IS NULL FOR UPDATE",
-                (rs, row) -> map(rs),
-                id)
-            .stream()
-            .findFirst()
-            .orElseThrow(VolunteerNotFoundException::new);
+    Opportunity opportunity = lock(id);
     if (!Set.of("OPEN", "FULL").contains(opportunity.status())) {
       throw new VolunteerStateException("Opportunity is closed");
     }

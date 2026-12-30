@@ -103,7 +103,7 @@ export default function LostFoundDetailPage() {
           </div>
           {notice ? <p className="action-notice" role="status">{notice}</p> : null}
           {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
-          <PostTools kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} authorMemberId={alert.reporterMemberId} onRemoved={() => navigate("/lost-found", { replace: true })} />
+          <PostTools kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} authorMemberId={alert.reporterMemberId} editable={active} onRemoved={() => navigate("/lost-found", { replace: true })} />
         </article>
 
         <section>

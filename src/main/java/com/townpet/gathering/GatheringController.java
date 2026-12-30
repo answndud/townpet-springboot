@@ -10,6 +10,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PutMapping;
 
 @RestController
 @RequestMapping("/api/v1/gatherings")
@@ -41,6 +42,25 @@ class GatheringController {
     return response(
         service.create(
             currentMemberId,
+            r.title(),
+            r.description(),
+            r.location(),
+            r.startsAt(),
+            r.capacity()));
+  }
+
+  @PutMapping("/{id}")
+  @MemberOnly
+  Response update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody UpdateRequest r) {
+    guard.edit(currentMemberId, r.title(), r.description(), r.location());
+    return response(
+        service.update(
+            id,
+            currentMemberId,
+            r.version(),
             r.title(),
             r.description(),
             r.location(),
@@ -88,6 +108,14 @@ class GatheringController {
       @NotBlank @Size(max = 200) String location,
       @NotNull Instant startsAt,
       @Min(2) @Max(100) int capacity) {}
+
+  record UpdateRequest(
+      @NotBlank @Size(max = 160) String title,
+      @NotBlank @Size(max = 5000) String description,
+      @NotBlank @Size(max = 200) String location,
+      @NotNull Instant startsAt,
+      @Min(2) @Max(100) int capacity,
+      @NotNull @Min(0) Long version) {}
 
   record Response(
       UUID id,

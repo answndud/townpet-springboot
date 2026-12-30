@@ -10,7 +10,7 @@ import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
 import { AlertState } from "./LostFoundRows";
 import PlaceSelect, { EMPTY_PLACE, placePoint } from "./PlaceSelect";
 import { SEARCH_REGIONS, approximateArea } from "./regions";
-import { postingError } from "../../utils/postingError";
+import { editingError, postingError } from "../../utils/postingError";
 
 const KIND_TABS = [["", "전체"], ["LOST", "찾는 중"], ["FOUND", "보호 중"]] as const;
 
@@ -47,28 +47,38 @@ export function LostFoundListPage() {
   );
 }
 
-export function LostFoundAlertFormPage() {
+export function LostFoundAlertEditPage() {
+  const { alertId = "" } = useParams();
+  const { data: item, error } = useAbortableRequest<LostFoundAlert>((signal) => lostFoundApi.detail(alertId, signal), [alertId]);
+  if (error) return <PageState message="수정할 글을 불러오지 못했습니다."><Link className="button button-soft" to={`/lost-found/${alertId}`}>글로</Link></PageState>;
+  return item ? <LostFoundAlertFormPage item={item} /> : <PageState loading message="수정할 글을 불러오는 중..." />;
+}
+
+export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
   const navigate = useNavigate();
-  const [kind, setKind] = useState<LostFoundAlertKind>("LOST");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [kind, setKind] = useState<LostFoundAlertKind>(item?.kind ?? "LOST");
+  const [title, setTitle] = useState(item?.title ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
   const [place, setPlace] = useState(EMPTY_PLACE);
-  const [lastSeenAt, setLastSeenAt] = useState(() => toDateTimeLocalValue(new Date()));
+  const [lastSeenAt, setLastSeenAt] = useState(() => toDateTimeLocalValue(item ? new Date(item.lastSeenAt) : new Date()));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const point = placePoint(place);
-    if (!point) { setError(place.name ? "위도와 경도를 숫자로 입력해 주세요." : "동네를 골라 주세요."); return; }
+    // An edit keeps the old place unless a new one is chosen.
+    if (!point && !(item && !place.name)) { setError(place.name ? "위도와 경도를 숫자로 입력해 주세요." : "동네를 골라 주세요."); return; }
     setSaving(true);
     setError(null);
     try {
-      const item = await lostFoundApi.create({ kind, title: title.trim(), description: description.trim(), ...point, lastSeenAt: new Date(lastSeenAt).toISOString() });
-      navigate(`/lost-found/${item.id}`);
+      const input = { title: title.trim(), description: description.trim(), lastSeenAt: new Date(lastSeenAt).toISOString() };
+      const saved = item ? await lostFoundApi.update(item.id, { ...input, ...point, version: item.version })
+        : point ? await lostFoundApi.create({ ...input, ...point, kind }) : null;
+      if (saved) navigate(`/lost-found/${saved.id}`);
     } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 401) { navigate("/login?next=/lost-found/new"); return; }
-      setError(postingError(requestError, "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요."));
+      if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=${item ? `/lost-found/${item.id}/edit` : "/lost-found/new"}`); return; }
+      setError(item ? editingError(requestError, "글을 고치지 못했습니다. 제목, 설명, 시각을 확인해 주세요.") : postingError(requestError, "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요."));
     } finally {
       setSaving(false);
     }
@@ -76,11 +86,12 @@ export function LostFoundAlertFormPage() {
 
   const lost = kind === "LOST";
   return (
-    <FormPage title="찾습니다 글 올리기" note="공개되는 위치는 약 250m 범위로 흐려집니다.">
-      <BoardForm onSubmit={submit} error={error} cancelHref="/lost-found" submitLabel="글 올리기" pendingLabel="올리는 중..." pending={saving}>
-        <label>종류<select value={kind} onChange={(event) => setKind(event.target.value as LostFoundAlertKind)}><option value="LOST">잃어버렸어요</option><option value="FOUND">보호하고 있어요</option></select></label>
+    <FormPage title={item ? "찾습니다 글 수정" : "찾습니다 글 올리기"} note="공개되는 위치는 약 250m 범위로 흐려집니다.">
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/lost-found/${item.id}` : "/lost-found"} submitLabel={item ? "수정 저장" : "글 올리기"} pendingLabel={item ? "저장 중..." : "올리는 중..."} pending={saving}>
+        <label>종류<select value={kind} disabled={Boolean(item)} onChange={(event) => setKind(event.target.value as LostFoundAlertKind)}><option value="LOST">잃어버렸어요</option><option value="FOUND">보호하고 있어요</option></select></label>
         <label>제목<input required maxLength={120} placeholder={lost ? "예: 합정동에서 갈색 푸들을 찾습니다" : "예: 망원동에서 흰 고양이를 보호 중입니다"} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <PlaceSelect label={lost ? "마지막으로 본 동네" : "발견한 동네"} value={place} onChange={setPlace} />
+        {item ? <p className="field-help">지금 위치는 {approximateArea(item.approximateLocation)}입니다. 고르지 않으면 그대로 둡니다.</p> : null}
         <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<input required type="datetime-local" value={lastSeenAt} onChange={(event) => setLastSeenAt(event.target.value)} /></label>
         <label>설명<textarea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       </BoardForm>

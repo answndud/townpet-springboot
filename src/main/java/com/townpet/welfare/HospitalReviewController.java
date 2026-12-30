@@ -46,6 +46,31 @@ class HospitalReviewController {
         service.create(currentMemberId, r.hospitalName(), r.address(), r.rating(), r.body()));
   }
 
+  @PutMapping("/{id}")
+  @MemberOnly
+  Response update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody UpdateRequest r) {
+    guard.edit(currentMemberId, r.hospitalName(), r.address(), r.body());
+    return response(
+        service.update(
+            currentMemberId,
+            id,
+            r.version(),
+            r.hospitalName(),
+            r.address(),
+            r.rating(),
+            r.body()));
+  }
+
+  @DeleteMapping("/{id}")
+  @MemberOnly
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void delete(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
+    service.delete(currentMemberId, id);
+  }
+
   private static Response response(HospitalReviewService.Review r) {
     return new Response(
         r.id(),
@@ -64,6 +89,13 @@ class HospitalReviewController {
       @NotBlank @Size(max = 240) String address,
       @Min(1) @Max(5) int rating,
       @NotBlank @Size(max = 5000) String body) {}
+
+  record UpdateRequest(
+      @NotBlank @Size(max = 160) String hospitalName,
+      @NotBlank @Size(max = 240) String address,
+      @Min(1) @Max(5) int rating,
+      @NotBlank @Size(max = 5000) String body,
+      @NotNull @Min(0) Long version) {}
 
   record Response(
       UUID id,

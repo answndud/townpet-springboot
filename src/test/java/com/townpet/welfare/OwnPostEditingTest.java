@@ -1,0 +1,192 @@
+package com.townpet.welfare;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Authors change their own posts; people who joined hear about a new time or place. */
+@PostgresSpringTest
+class OwnPostEditingTest {
+  private static final String LATER = "2099-05-01T05:00:00Z";
+  private static final String EVEN_LATER = "2099-05-02T05:00:00Z";
+
+  @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
+
+  private UUID author;
+  private UUID guest;
+
+  @BeforeEach
+  void members() {
+    author = member();
+    guest = member();
+  }
+
+  @Test
+  void aMovedGatheringTellsOnlyItsParticipants() throws Exception {
+    String id = create("/api/v1/gatherings", gathering(LATER, "공원", ""));
+    String path = "/api/v1/gatherings/" + id;
+    send(guest, post(path + "/participants"), "{}").andExpect(status().isOk());
+
+    send(guest, put(path), gathering(LATER, "공원", ",\"version\":0")).andExpect(status().isForbidden());
+    send(author, put(path), gathering(LATER, "공원", ",\"version\":0").replace("제목", "새 제목"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("새 제목"));
+    assertThat(SentNotifications.of(jdbc, "/gatherings/" + id)).doesNotContain(email(guest) + " GATHERING");
+
+    send(author, put(path), gathering(EVEN_LATER, "공원", ",\"version\":0")).andExpect(status().isConflict());
+    send(author, put(path), gathering(EVEN_LATER, "공원", ",\"version\":1")).andExpect(status().isOk());
+    assertThat(SentNotifications.of(jdbc, "/gatherings/" + id)).contains(email(guest) + " GATHERING");
+  }
+
+  @Test
+  void aMovedCareRequestTellsItsApplicants() throws Exception {
+    String id = create("/api/v1/care/requests", care("공원", ""));
+    send(guest, post("/api/v1/care/requests/" + id + "/applications"), "{\"message\":\"할게요\"}")
+        .andExpect(status().isCreated());
+    send(guest, put("/api/v1/care/requests/" + id), care("역 앞", ",\"version\":0")).andExpect(status().isForbidden());
+    send(author, put("/api/v1/care/requests/" + id), care("역 앞", ",\"version\":0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.location").value("역 앞"));
+    assertThat(SentNotifications.of(jdbc, "/care/" + id)).contains(email(guest) + " CARE");
+  }
+
+  @Test
+  void aVolunteerPostIsMovedAndThenClosed() throws Exception {
+    String id = create("/api/v1/volunteer", volunteer("보호소", ""));
+    String path = "/api/v1/volunteer/" + id;
+    send(guest, post(path + "/applications"), "{\"message\":\"갈게요\"}").andExpect(status().isCreated());
+    send(guest, patch(path + "/close"), "{\"version\":0}").andExpect(status().isForbidden());
+    send(author, put(path), volunteer("새 보호소", ",\"version\":0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.location").value("새 보호소"));
+    send(author, patch(path + "/close"), "{\"version\":1}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CLOSED"));
+    assertThat(SentNotifications.of(jdbc, "/volunteer"))
+        .filteredOn((email(guest) + " VOLUNTEER")::equals)
+        .hasSize(2);
+  }
+
+  @Test
+  void anAdoptionPostIsEditedAndFinished() throws Exception {
+    String id = create("/api/v1/adoptions", adoption("제목", ""));
+    String path = "/api/v1/adoptions/" + id;
+    send(guest, put(path), adoption("바꿈", ",\"version\":0")).andExpect(status().isForbidden());
+    send(author, put(path), adoption("바꿈", ",\"version\":0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("바꿈"));
+    send(guest, patch(path + "/status"), "{\"status\":\"ADOPTED\",\"version\":1}").andExpect(status().isForbidden());
+    send(author, patch(path + "/status"), "{\"status\":\"ADOPTED\",\"version\":1}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ADOPTED"));
+  }
+
+  @Test
+  void aHospitalReviewIsEditedAndDeleted() throws Exception {
+    String id = create("/api/v1/hospital-reviews", review(3, ""));
+    String path = "/api/v1/hospital-reviews/" + id;
+    send(guest, put(path), review(5, ",\"version\":0")).andExpect(status().isForbidden());
+    send(author, put(path), review(5, ",\"version\":0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.rating").value(5));
+    send(guest, delete(path), "{}").andExpect(status().isForbidden());
+    send(author, delete(path), "{}").andExpect(status().isNoContent());
+    mockMvc.perform(get(path)).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aLostAnimalPostKeepsItsPlaceUnlessANewOneIsGiven() throws Exception {
+    String id =
+        create(
+            "/api/v1/lost-found/alerts",
+            "{\"kind\":\"LOST\",\"title\":\"제목\",\"description\":\"설명\",\"lastSeenAt\":\"2026-01-01T00:00:00Z\",\"latitude\":37.55,\"longitude\":126.91}");
+    String path = "/api/v1/lost-found/alerts/" + id;
+    String edit = "{\"title\":\"바꿈\",\"description\":\"설명\",\"lastSeenAt\":\"2026-01-02T00:00:00Z\",\"version\":0%s}";
+    send(guest, put(path), edit.formatted("")).andExpect(status().isForbidden());
+    send(author, put(path), edit.formatted(""))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("바꿈"))
+        .andExpect(jsonPath("$.approximateLocation.latitude").value(37.55));
+    send(author, put(path), edit.formatted(",\"latitude\":37.5,\"longitude\":127.0")).andExpect(status().isConflict());
+  }
+
+  private static String gathering(String startsAt, String location, String more) {
+    return "{\"title\":\"제목\",\"description\":\"설명\",\"location\":\"" + location + "\",\"startsAt\":\"" + startsAt + "\",\"capacity\":4" + more + "}";
+  }
+
+  private static String care(String location, String more) {
+    return "{\"title\":\"제목\",\"description\":\"설명\",\"location\":\"" + location + "\",\"startsAt\":\"" + LATER + "\",\"endsAt\":\"" + EVEN_LATER + "\"" + more + "}";
+  }
+
+  private static String volunteer(String location, String more) {
+    return "{\"title\":\"제목\",\"description\":\"설명\",\"organization\":\"단체\",\"location\":\"" + location + "\",\"startsAt\":\"" + LATER + "\",\"capacity\":4" + more + "}";
+  }
+
+  private static String adoption(String title, String more) {
+    return "{\"title\":\"" + title + "\",\"description\":\"설명\",\"species\":\"DOG\"" + more + "}";
+  }
+
+  private static String review(int rating, String more) {
+    return "{\"hospitalName\":\"병원\",\"address\":\"주소\",\"rating\":" + rating + ",\"body\":\"본문\"" + more + "}";
+  }
+
+  private String create(String path, String body) throws Exception {
+    return JsonPath.read(
+        send(author, post(path), body)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString(),
+        "$.id");
+  }
+
+  private ResultActions send(UUID member, MockHttpServletRequestBuilder request, String body)
+      throws Exception {
+    return mockMvc.perform(
+        request
+            .with(user(member.toString()).roles("MEMBER"))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private UUID member() {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO member_account (id, email, nickname) VALUES (?, ?, ?)",
+        id,
+        email(id),
+        "edit-" + id.toString().substring(0, 8));
+    jdbc.update(
+        "INSERT INTO identity_credential (id, member_id, email, password_hash) VALUES (?, ?, ?, 'x')",
+        UUID.randomUUID(),
+        id,
+        email(id));
+    return id;
+  }
+
+  private static String email(UUID member) {
+    return member + "@example.com";
+  }
+}

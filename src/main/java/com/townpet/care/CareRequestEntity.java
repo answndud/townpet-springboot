@@ -73,6 +73,23 @@ class CareRequestEntity {
     this.updatedAt = createdAt;
   }
 
+  void edit(
+      String title,
+      String description,
+      String location,
+      Instant startsAt,
+      Instant endsAt,
+      @Nullable String rewardHint,
+      Instant now) {
+    this.title = title.trim();
+    this.description = description.trim();
+    this.location = location.trim();
+    this.startsAt = startsAt;
+    this.endsAt = endsAt;
+    this.rewardHint = rewardHint == null || rewardHint.isBlank() ? null : rewardHint.trim();
+    updatedAt = now;
+  }
+
   void cancel(Instant now) {
     if (status != CareRequestStatus.OPEN)
       throw new CareStateConflictException("Care request is not open");

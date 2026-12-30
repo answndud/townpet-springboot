@@ -40,6 +40,47 @@ public class AdoptionService {
     return find(id).orElseThrow();
   }
 
+  @Transactional
+  Listing update(
+      UUID member,
+      UUID id,
+      long version,
+      String title,
+      String description,
+      String species,
+      @Nullable String breed) {
+    requireOwned(member, id);
+    int updated =
+        jdbc.update(
+            "UPDATE adoption_listing SET title = ?, description = ?, species = ?, breed = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ? AND status <> 'CLOSED'",
+            title.trim(),
+            description.trim(),
+            species.trim(),
+            breed == null || breed.isBlank() ? null : breed.trim(),
+            id,
+            version);
+    if (updated != 1) throw new WelfareEditConflictException();
+    return find(id).orElseThrow();
+  }
+
+  @Transactional
+  Listing changeStatus(UUID member, UUID id, long version, String status) {
+    requireOwned(member, id);
+    int updated =
+        jdbc.update(
+            "UPDATE adoption_listing SET status = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ? AND status <> 'CLOSED'",
+            status,
+            id,
+            version);
+    if (updated != 1) throw new WelfareEditConflictException();
+    return find(id).orElseThrow();
+  }
+
+  private void requireOwned(UUID member, UUID id) {
+    Listing listing = find(id).orElseThrow(WelfarePostNotFoundException::new);
+    if (!listing.publisherMemberId().equals(member)) throw new WelfareOwnershipException();
+  }
+
   @Transactional(readOnly = true)
   public List<Listing> list(int limit) {
     return jdbc.query(

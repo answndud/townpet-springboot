@@ -56,6 +56,31 @@ class CareRequestController {
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 
+  @PutMapping("/{id}")
+  @MemberOnly
+  Response update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody UpdateRequest request) {
+    guard.edit(
+        currentMemberId,
+        request.title(),
+        request.description(),
+        request.location(),
+        request.rewardHint());
+    requests.update(
+        currentMemberId,
+        id,
+        request.version(),
+        request.title(),
+        request.description(),
+        request.location(),
+        request.startsAt(),
+        request.endsAt(),
+        request.rewardHint());
+    return get(id);
+  }
+
   @PatchMapping("/{id}/cancel")
   @MemberOnly
   Response cancel(
@@ -89,6 +114,15 @@ class CareRequestController {
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
       @Size(max = 200) String rewardHint) {}
+
+  record UpdateRequest(
+      @NotBlank @Size(max = 120) String title,
+      @NotBlank @Size(max = 5000) String description,
+      @NotBlank @Size(max = 200) String location,
+      @NotNull Instant startsAt,
+      @NotNull Instant endsAt,
+      @Size(max = 200) String rewardHint,
+      @NotNull @Min(0) Long version) {}
 
   record VersionRequest(@NotNull @Min(0) Long version) {}
 

@@ -51,6 +51,35 @@ class VolunteerController {
             r.capacity()));
   }
 
+  @PutMapping("/{id}")
+  @MemberOnly
+  Response update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody UpdateRequest r) {
+    guard.edit(currentMemberId, r.title(), r.description(), r.organization(), r.location());
+    return response(
+        service.update(
+            currentMemberId,
+            id,
+            r.version(),
+            r.title(),
+            r.description(),
+            r.organization(),
+            r.location(),
+            r.startsAt(),
+            r.capacity()));
+  }
+
+  @PatchMapping("/{id}/close")
+  @MemberOnly
+  Response close(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody VersionRequest r) {
+    return response(service.close(currentMemberId, id, r.version()));
+  }
+
   @PostMapping("/{id}/applications")
   @MemberOnly
   @ResponseStatus(HttpStatus.CREATED)
@@ -85,6 +114,17 @@ class VolunteerController {
       @NotBlank @Size(max = 200) String location,
       @NotNull Instant startsAt,
       @Min(1) @Max(100) int capacity) {}
+
+  record UpdateRequest(
+      @NotBlank @Size(max = 120) String title,
+      @NotBlank @Size(max = 5000) String description,
+      @NotBlank @Size(max = 160) String organization,
+      @NotBlank @Size(max = 200) String location,
+      @NotNull Instant startsAt,
+      @Min(1) @Max(100) int capacity,
+      @NotNull @Min(0) Long version) {}
+
+  record VersionRequest(@NotNull @Min(0) Long version) {}
 
   record ApplyRequest(@NotBlank @Size(max = 1000) String message) {}
 

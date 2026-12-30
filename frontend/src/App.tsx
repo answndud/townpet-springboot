@@ -41,18 +41,21 @@ const GuestPublicationCreatePage = lazy(() => import("./features/publication/Gue
 const MarketplaceDetailPage = lazy(() => import("./features/marketplace/MarketplacePages").then(({ MarketplaceDetailPage }) => ({ default: MarketplaceDetailPage })));
 const MarketplaceFormPage = lazy(() => import("./features/marketplace/MarketplacePages").then(({ MarketplaceFormPage }) => ({ default: MarketplaceFormPage })));
 const MarketplaceListPage = lazy(() => import("./features/marketplace/MarketplacePages").then(({ MarketplaceListPage }) => ({ default: MarketplaceListPage })));
+const LostFoundAlertEditPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundAlertEditPage }) => ({ default: LostFoundAlertEditPage })));
 const LostFoundAlertFormPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundAlertFormPage }) => ({ default: LostFoundAlertFormPage })));
 const LostFoundDetailPage = lazy(() => import("./features/lostfound/LostFoundDetailPage"));
 const LostFoundExactLocationPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundExactLocationPage }) => ({ default: LostFoundExactLocationPage })));
 const LostFoundListPage = lazy(() => import("./features/lostfound/LostFoundPages").then(({ LostFoundListPage }) => ({ default: LostFoundListPage })));
 const LocalCareDetailPage = lazy(() => import("./features/localcare/LocalCarePages").then(({ LocalCareDetailPage }) => ({ default: LocalCareDetailPage })));
 const LocalCareListPage = lazy(() => import("./features/localcare/LocalCarePages").then(({ LocalCareListPage }) => ({ default: LocalCareListPage })));
-const GatheringCreatePage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringCreatePage }) => ({ default: GatheringCreatePage })));
+const GatheringEditPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringEditPage }) => ({ default: GatheringEditPage })));
+const GatheringFormPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringFormPage }) => ({ default: GatheringFormPage })));
 const GatheringDetailPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringDetailPage }) => ({ default: GatheringDetailPage })));
 const GatheringListPage = lazy(() => import("./features/gathering/GatheringPages").then(({ GatheringListPage }) => ({ default: GatheringListPage })));
 const PersonalPostsPage = lazy(() => import("./features/publication/PersonalPostsPage"));
 const SearchPage = lazy(() => import("./features/publication/SearchPage"));
 const CorrectionCreatePage = lazy(() => import("./CorrectionCreatePage"));
+const AdoptionEditPage = lazy(() => import("./AdoptionCreatePage").then(({ AdoptionEditPage }) => ({ default: AdoptionEditPage })));
 const AdoptionCreatePage = lazy(() => import("./AdoptionCreatePage"));
 const AdoptionDetailPage = lazy(() => import("./AdoptionDetailPage"));
 const TownLandingPage = lazy(() => import("./TownLandingPage"));
@@ -61,7 +64,8 @@ const NeighborhoodMapPage = lazy(() => import("./NeighborhoodMapPage"));
 const TownSectionPage = lazy(() => import("./TownSectionPage"));
 const PostSightingsPage = lazy(() => import("./PostSightingsPage"));
 const BestPage = lazy(() => import("./BestPage"));
-const CareCreatePage = lazy(() => import("./features/care/CarePages").then(({ CareCreatePage }) => ({ default: CareCreatePage })));
+const CareEditPage = lazy(() => import("./features/care/CarePages").then(({ CareEditPage }) => ({ default: CareEditPage })));
+const CareFormPage = lazy(() => import("./features/care/CarePages").then(({ CareFormPage }) => ({ default: CareFormPage })));
 const CareDetailPage = lazy(() => import("./features/care/CarePages").then(({ CareDetailPage }) => ({ default: CareDetailPage })));
 const CareListPage = lazy(() => import("./features/care/CarePages").then(({ CareListPage }) => ({ default: CareListPage })));
 const VolunteerPage = lazy(() => import("./VolunteerPage"));
@@ -318,6 +322,7 @@ function AppShell() {
         <Route path="/corrections/new" element={<MemberRoute><CorrectionCreatePage /></MemberRoute>} />
         <Route path="/best" element={<BestPage />} />
         <Route path="/adoptions/new" element={<MemberRoute><AdoptionCreatePage /></MemberRoute>} />
+        <Route path="/adoptions/:adoptionId/edit" element={<MemberRoute><AdoptionEditPage /></MemberRoute>} />
         <Route path="/adoptions/:adoptionId" element={<AdoptionDetailPage />} />
         <Route path="/volunteer" element={<VolunteerPage />} />
         <Route path="/hospital-reviews" element={<HospitalReviewPage />} />
@@ -347,9 +352,11 @@ function AppShell() {
         <Route path="/lounges/breeds/:breedCode/groupbuys/new" element={<MemberRoute><MarketplaceFormPage initialKind="GROUP_BUY" /></MemberRoute>} />
         <Route path="/gatherings" element={<GatheringListPage />} />
         <Route path="/care" element={<CareListPage />} />
-        <Route path="/care/new" element={<MemberRoute><CareCreatePage /></MemberRoute>} />
+        <Route path="/care/new" element={<MemberRoute><CareFormPage /></MemberRoute>} />
+        <Route path="/care/:requestId/edit" element={<MemberRoute><CareEditPage /></MemberRoute>} />
         <Route path="/care/:requestId" element={<CareDetailPage />} />
-        <Route path="/gatherings/new" element={<MemberRoute><GatheringCreatePage /></MemberRoute>} />
+        <Route path="/gatherings/new" element={<MemberRoute><GatheringFormPage /></MemberRoute>} />
+        <Route path="/gatherings/:gatheringId/edit" element={<MemberRoute><GatheringEditPage /></MemberRoute>} />
         <Route path="/gatherings/:gatheringId" element={<GatheringDetailPage />} />
         <Route path="/members/:memberId" element={<PublicMemberProfilePage />} />
         <Route path="/users/:memberId" element={<PublicMemberProfilePage />} />
@@ -367,6 +374,7 @@ function AppShell() {
         <Route path="/lost/new" element={<MemberRoute><LostFoundAlertFormPage /></MemberRoute>} />
         <Route path="/lost-found/:alertId/sightings/new" element={<MemberRoute><SightingFormRedirect /></MemberRoute>} />
         <Route path="/lost-found/sightings/:sightingId/exact" element={<MemberRoute><LostFoundExactLocationPage /></MemberRoute>} />
+        <Route path="/lost-found/:alertId/edit" element={<MemberRoute><LostFoundAlertEditPage /></MemberRoute>} />
         <Route path="/lost-found/:alertId" element={<LostFoundDetailPage />} />
         <Route path="/posts/:publicationId/sightings" element={<MemberRoute><PostSightingsPage /></MemberRoute>} />
         <Route path="*" element={<NotFoundPage />} />

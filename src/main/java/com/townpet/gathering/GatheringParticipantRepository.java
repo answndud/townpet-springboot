@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 interface GatheringParticipantRepository extends JpaRepository<GatheringParticipantEntity, UUID> {
   long countByGatheringId(UUID gatheringId);
 
+  List<GatheringParticipantEntity> findAllByGatheringId(UUID gatheringId);
+
   @Query("select p.gatheringId as gatheringId, count(p) as participantCount from GatheringParticipantEntity p where p.gatheringId in :gatheringIds group by p.gatheringId")
   List<ParticipantCount> countByGatheringIdIn(@Param("gatheringIds") Collection<UUID> gatheringIds);
 

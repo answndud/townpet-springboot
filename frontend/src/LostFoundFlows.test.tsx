@@ -72,6 +72,28 @@ describe("LostFound journeys", () => {
     expect(body).toMatchObject({ latitude: 37.556, longitude: 126.905 });
   });
 
+  it("lets the author edit the post and keeps the place that was not chosen again", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: alert.reporterMemberId, nickname: "demo", role: "MEMBER", pets: [] }));
+      if (path.endsWith(alert.id)) return Promise.resolve(response({ ...alert, title: init?.method === "PUT" ? "망고를 찾습니다" : alert.title }));
+      return Promise.resolve(response(path.endsWith("/csrf") ? { headerName: "X-CSRF-TOKEN", parameterName: "_csrf", token: "test" } : []));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={[`/lost-found/${alert.id}`]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("link", { name: "수정" }));
+    fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "망고를 찾습니다" } });
+    fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    const body = JSON.parse(String(put?.[1]?.body));
+    expect(body).toMatchObject({ title: "망고를 찾습니다", version: alert.version });
+    expect(body).not.toHaveProperty("latitude");
+    expect(await screen.findByRole("link", { name: "수정" })).toBeInTheDocument();
+  });
+
   it("sends a guest to log in before reporting and brings them back to the form", async () => {
     stubDetail(response({ detail: "Unauthorized" }, 401));
 

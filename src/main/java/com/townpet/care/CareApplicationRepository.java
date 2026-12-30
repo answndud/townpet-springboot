@@ -24,5 +24,8 @@ interface CareApplicationRepository extends JpaRepository<CareApplicationEntity,
   Optional<CareApplicationEntity> findByRequestIdAndApplicantMemberId(
       UUID requestId, UUID applicantMemberId);
 
+  List<CareApplicationEntity> findAllByRequestIdAndStatus(
+      UUID requestId, CareApplicationStatus status);
+
   Optional<CareApplicationEntity> findByIdAndRequestId(UUID id, UUID requestId);
 }

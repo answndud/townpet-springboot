@@ -73,6 +73,39 @@ class HospitalReviewService implements HospitalReviewDirectory {
     return find(id).orElseThrow();
   }
 
+  @Transactional
+  Review update(
+      UUID member, UUID id, long version, String name, String address, int rating, String body) {
+    requireOwned(member, id);
+    int updated;
+    try {
+      updated =
+          jdbc.update(
+              "UPDATE hospital_review SET hospital_name=?,address=?,rating=?,body=?,updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=? AND version=?",
+              name.trim(),
+              address.trim(),
+              rating,
+              body.trim(),
+              id,
+              version);
+    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+      throw new HospitalReviewAlreadyExistsException();
+    }
+    if (updated != 1) throw new WelfareEditConflictException();
+    return find(id).orElseThrow();
+  }
+
+  @Transactional
+  void delete(UUID member, UUID id) {
+    requireOwned(member, id);
+    jdbc.update("DELETE FROM hospital_review WHERE id = ?", id);
+  }
+
+  private void requireOwned(UUID member, UUID id) {
+    Review review = find(id).orElseThrow(WelfarePostNotFoundException::new);
+    if (!review.authorMemberId().equals(member)) throw new WelfareOwnershipException();
+  }
+
   private static Review map(ResultSet r) throws SQLException {
     return new Review(
         r.getObject("id", UUID.class),

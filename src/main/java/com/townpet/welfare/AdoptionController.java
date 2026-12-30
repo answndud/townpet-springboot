@@ -4,7 +4,10 @@ import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -12,8 +15,10 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -63,6 +68,34 @@ public class AdoptionController {
             request.neighborhoodId()));
   }
 
+  @PutMapping("/{id}")
+  @MemberOnly
+  Response update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody UpdateRequest request) {
+    guard.edit(currentMemberId, request.title(), request.description(), request.breed());
+    return response(
+        adoptions.update(
+            currentMemberId,
+            id,
+            request.version(),
+            request.title(),
+            request.description(),
+            request.species(),
+            request.breed()));
+  }
+
+  @PatchMapping("/{id}/status")
+  @MemberOnly
+  Response changeStatus(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID id,
+      @Valid @RequestBody StatusRequest request) {
+    return response(
+        adoptions.changeStatus(currentMemberId, id, request.version(), request.status()));
+  }
+
   private static Response response(AdoptionService.Listing item) {
     return new Response(
         item.id(),
@@ -84,6 +117,17 @@ public class AdoptionController {
       @NotBlank @Size(max = 30) String species,
       @Nullable @Size(max = 80) String breed,
       @Nullable UUID neighborhoodId) {}
+
+  record UpdateRequest(
+      @NotBlank @Size(max = 120) String title,
+      @NotBlank @Size(max = 5000) String description,
+      @NotBlank @Size(max = 30) String species,
+      @Nullable @Size(max = 80) String breed,
+      @NotNull @Min(0) Long version) {}
+
+  record StatusRequest(
+      @NotNull @Pattern(regexp = "OPEN|RESERVED|ADOPTED") String status,
+      @NotNull @Min(0) Long version) {}
 
   public record Response(
       UUID id,

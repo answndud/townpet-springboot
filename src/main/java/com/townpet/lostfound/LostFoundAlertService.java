@@ -114,6 +114,38 @@ class LostFoundAlertService {
     return jdbc.query(sql, (rs, rowNum) -> mapAlert(rs), args);
   }
 
+  /** A null point keeps the place: the exact one was never stored, so the author cannot resend it. */
+  @Transactional
+  AlertView update(
+      UUID ownerMemberId,
+      UUID alertId,
+      long version,
+      String title,
+      String description,
+      Instant lastSeenAt,
+      @Nullable Double latitude,
+      @Nullable Double longitude) {
+    AlertView current = find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
+    if (!current.reporterMemberId().equals(ownerMemberId)) {
+      throw new LostFoundAlertOwnershipException();
+    }
+    int updated =
+        jdbc.update(
+            "UPDATE lost_found_alert SET title = ?, description = ?, last_seen_at = ?, "
+                + "approx_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
+                + "updated_at = CURRENT_TIMESTAMP, version = version + 1 "
+                + "WHERE id = ? AND version = ? AND status = 'ACTIVE'",
+            title.trim(),
+            description.trim(),
+            Timestamp.from(lastSeenAt),
+            approximate(longitude == null ? current.longitude() : longitude),
+            approximate(latitude == null ? current.latitude() : latitude),
+            alertId,
+            version);
+    if (updated != 1) throw new LostFoundAlertStateException();
+    return find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
+  }
+
   @Transactional
   AlertView changeStatus(
       UUID ownerMemberId,

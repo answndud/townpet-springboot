@@ -654,6 +654,7 @@ export const gatheringApi = {
   list(signal?: AbortSignal) { return apiFetch<Gathering[]>("/api/v1/gatherings", { signal }); },
   detail(id: string, signal?: AbortSignal) { return apiFetch<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}`, { signal }); },
   create(input: { title: string; description: string; location: string; startsAt: string; capacity: number }) { return mutate<Gathering>("/api/v1/gatherings", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  update(id: string, input: { title: string; description: string; location: string; startsAt: string; capacity: number; version: number }) { return mutate<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
   join(id: string) { return mutate<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}/participants`, { method: "POST", headers: jsonHeaders }); },
   leave(id: string) { return mutate<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}/participants/me`, { method: "DELETE", headers: jsonHeaders }); },
   cancel(id: string) { return mutate<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}/cancel`, { method: "PATCH", headers: jsonHeaders }); },
@@ -663,6 +664,9 @@ export const adoptionApi = {
   create(input: { title: string; description: string; species: string; breed?: string; neighborhoodId?: string }) {
     return mutate<AdoptionListing>("/api/v1/adoptions", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) });
   },
+  detail(id: string, signal?: AbortSignal) { return apiFetch<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}`, { signal }); },
+  update(id: string, input: { title: string; description: string; species: string; breed?: string; version: number }) { return mutate<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  changeStatus(id: string, status: "OPEN" | "RESERVED" | "ADOPTED", version: number) { return mutate<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}/status`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status, version }) }); },
 };
 
 export const trustApi = {
@@ -1047,14 +1051,15 @@ export const careApi = {
   applications(id: string, signal?: AbortSignal) { return apiFetch<CareApplication[]>(`/api/v1/care/requests/${encodeURIComponent(id)}/applications`, { signal }); },
   assignment(id: string, signal?: AbortSignal) { return apiFetch<CareAssignment>(`/api/v1/care/requests/${encodeURIComponent(id)}/assignment`, { signal }); },
   create(input: { title: string; description: string; location: string; startsAt: string; endsAt: string; rewardHint?: string }) { return mutate<CareRequest>("/api/v1/care/requests", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  update(id: string, input: { title: string; description: string; location: string; startsAt: string; endsAt: string; rewardHint?: string; version: number }) { return mutate<CareRequest>(`/api/v1/care/requests/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
   cancel(id: string, version: number) { return mutate<CareRequest>(`/api/v1/care/requests/${encodeURIComponent(id)}/cancel`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ version }) }); },
   apply(requestId: string, message: string) { return mutate<CareApplication>(`/api/v1/care/requests/${encodeURIComponent(requestId)}/applications`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ message }) }); },
   accept(requestId: string, applicationId: string, version: number) { return mutate<CareAssignment>(`/api/v1/care/requests/${encodeURIComponent(requestId)}/applications/${encodeURIComponent(applicationId)}/accept`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ version }) }); },
   transition(assignmentId: string, status: CareAssignment["status"], version: number) { return mutate<CareAssignment>(`/api/v1/care/assignments/${encodeURIComponent(assignmentId)}/status`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status, version }) }); },
   feedback(assignmentId: string, body: string) { return mutate(`/api/v1/care/assignments/${encodeURIComponent(assignmentId)}/feedback`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ body }) }); },
 };
-export const volunteerApi = { list(signal?: AbortSignal) { return apiFetch<VolunteerOpportunity[]>("/api/v1/volunteer", { signal }); }, apply(id: string, message: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ message }) }); }, create(input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number }) { return mutate<VolunteerOpportunity>("/api/v1/volunteer", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); } };
-export const hospitalReviewApi = { list(query = "", signal?: AbortSignal) { const params = query ? `?hospital=${encodeURIComponent(query)}` : ""; return apiFetch<HospitalReview[]>(`/api/v1/hospital-reviews${params}`, { signal }); }, create(input: { hospitalName: string; address: string; rating: number; body: string }) { return mutate<HospitalReview>("/api/v1/hospital-reviews", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); } };
+export const volunteerApi = { list(signal?: AbortSignal) { return apiFetch<VolunteerOpportunity[]>("/api/v1/volunteer", { signal }); }, apply(id: string, message: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ message }) }); }, create(input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number }) { return mutate<VolunteerOpportunity>("/api/v1/volunteer", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number; version: number }) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, close(id: string, version: number) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}/close`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ version }) }); } };
+export const hospitalReviewApi = { list(query = "", signal?: AbortSignal) { const params = query ? `?hospital=${encodeURIComponent(query)}` : ""; return apiFetch<HospitalReview[]>(`/api/v1/hospital-reviews${params}`, { signal }); }, create(input: { hospitalName: string; address: string; rating: number; body: string }) { return mutate<HospitalReview>("/api/v1/hospital-reviews", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { hospitalName: string; address: string; rating: number; body: string; version: number }) { return mutate<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, remove(id: string) { return mutate<void>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "DELETE" }); } };
 
 export const marketplaceApi = {
   list(kind?: MarketplaceListingKind, limit = 20, signal?: AbortSignal, filter?: { query?: string; searchField?: string }) {
@@ -1113,6 +1118,9 @@ export const lostFoundApi = {
   },
   detail(alertId: string, signal?: AbortSignal) {
     return apiFetch<LostFoundAlert>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}`, { signal });
+  },
+  update(alertId: string, input: { title: string; description: string; lastSeenAt: string; latitude?: number; longitude?: number; version: number }) {
+    return mutate<LostFoundAlert>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) });
   },
   create(input: {
     kind: LostFoundAlertKind;

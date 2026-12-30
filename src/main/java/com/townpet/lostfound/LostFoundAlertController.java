@@ -7,6 +7,7 @@ import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -109,6 +110,25 @@ class LostFoundAlertController {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
+  @org.springframework.web.bind.annotation.PutMapping("/{alertId}")
+  @MemberOnly
+  AlertResponse update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID alertId,
+      @Valid @RequestBody UpdateAlertRequest request) {
+    guard.edit(currentMemberId, request.title(), request.description());
+    return toResponse(
+        alerts.update(
+            currentMemberId,
+            alertId,
+            request.version(),
+            request.title(),
+            request.description(),
+            request.lastSeenAt(),
+            request.latitude(),
+            request.longitude()));
+  }
+
   @org.springframework.web.bind.annotation.PatchMapping("/{alertId}/status")
   @MemberOnly
   AlertResponse changeStatus(
@@ -155,6 +175,14 @@ class LostFoundAlertController {
       @NotNull Instant lastSeenAt,
       @DecimalMin("-90.0") @DecimalMax("90.0") double latitude,
       @DecimalMin("-180.0") @DecimalMax("180.0") double longitude) {}
+
+  record UpdateAlertRequest(
+      @NotBlank @Size(max = 120) String title,
+      @NotBlank @Size(max = 5000) String description,
+      @NotNull Instant lastSeenAt,
+      @Nullable @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
+      @Nullable @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
+      @NotNull @Min(0) Long version) {}
 
   record ChangeStatusRequest(
       @NotNull LostFoundAlertStatus status,
