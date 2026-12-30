@@ -677,6 +677,8 @@ export const adminModerationApi = {
     invalidateCachedGet(`publication:${id}`);
     return result;
   },
+  /** The server takes at most 100 reports at once, which is also as many as the queue shows. */
+  reviewReports(ids: string[], status: "REVIEWED" | "REJECTED") { return mutate<{ updated: number; status: string }>("/api/reports/bulk", { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ ids, status }) }); },
   moderateComment(id: string, action: "DELETE" | "RESTORE", reason: string) { return mutate<AdminComment>(`/api/admin/comments/${encodeURIComponent(id)}/moderation`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ action, reason }) }); },
   async memberAction(action: MemberAction, memberId: string, reason: string) {
     const result = await mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason }) });
@@ -685,6 +687,8 @@ export const adminModerationApi = {
   },
   mediaCleanup(dryRun: boolean) { return mutate<{ candidateCount: number; candidateBytes: number; deletedCount: number; observedAt: string }>(`/api/v1/operations/media/uploads/cleanup?dryRun=${dryRun}`, { method: "POST" }); },
 };
+
+export type HiddenPost = { id: string; title: string; excerpt: string; guest: boolean; reason: string | null; hiddenAt: string };
 
 export type AdminComment = {
   id: string;

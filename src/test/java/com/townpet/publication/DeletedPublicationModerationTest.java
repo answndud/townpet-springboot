@@ -2,6 +2,7 @@ package com.townpet.publication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.townpet.support.PostgresSpringTest;
 import java.time.Instant;
@@ -72,6 +73,40 @@ class DeletedPublicationModerationTest {
     service.restore(AUTHOR, id, version(id));
 
     assertEquals(PublicationLifecycle.ACTIVE, find(id).getLifecycle());
+  }
+
+  @Test
+  void aModeratorCanTakeDownAGuestPostAndBringItBack() {
+    UUID guest = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO guest_author (id, public_id, management_password_hash) VALUES (?, ?, 'x')",
+        guest,
+        UUID.randomUUID());
+    UUID id =
+        publications
+            .save(
+                PublicationEntity.forGuest(
+                    guest, "광고", "본문", Instant.parse("2026-02-03T04:05:06Z")))
+            .getId();
+
+    setVisible(id, false);
+
+    assertEquals(PublicationLifecycle.HIDDEN, find(id).getLifecycle());
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM townpet_public_feed_item WHERE source_id = ?",
+            Integer.class,
+            id));
+    PublicationModerationController.HiddenPost listed =
+        moderation.hidden().stream().filter(post -> post.id().equals(id)).findFirst().orElseThrow();
+    assertEquals("신고 검토", listed.reason());
+    assertTrue(listed.guest());
+
+    setVisible(id, true);
+
+    assertEquals(PublicationLifecycle.ACTIVE, find(id).getLifecycle());
+    assertTrue(moderation.hidden().stream().noneMatch(post -> post.id().equals(id)));
   }
 
   /** Does what the member moderation endpoint does: changes the posts, then records the action. */

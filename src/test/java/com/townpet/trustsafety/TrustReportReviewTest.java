@@ -26,13 +26,9 @@ class TrustReportReviewTest {
 
   @Test
   void aReviewNeedsAKnownStatusAndRecordsTheReviewer() throws Exception {
-    UUID report = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO trust_report (id, reporter_member_id, target_type, target_id, reason, status,"
-            + " created_at) SELECT ?, member_id, 'PUBLICATION', ?, 'SPAM', 'OPEN', CURRENT_TIMESTAMP"
-            + " FROM identity_credential WHERE email = 'demo-member-1@townpet.local'",
-        report,
-        UUID.randomUUID());
+    UUID report = openReport();
+    UUID second = openReport();
+    UUID third = openReport();
     jdbc.update(
         "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
             + " identity_credential WHERE email = ?) WHERE email = ?",
@@ -52,6 +48,34 @@ class TrustReportReviewTest {
                 String.class,
                 report))
         .isEqualTo("demo-moderator@townpet.local");
+
+    mockMvc
+        .perform(
+            patch("/api/reports/bulk")
+                .cookie(moderator)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ids\":[\"" + second + "\"],\"status\":\"REJECTED\"}"))
+        .andExpect(status().isOk());
+
+    assertThat(statusOf(second)).isEqualTo("REJECTED");
+    assertThat(statusOf(third)).isEqualTo("OPEN");
+  }
+
+  private UUID openReport() {
+    UUID report = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO trust_report (id, reporter_member_id, target_type, target_id, reason, status,"
+            + " created_at) SELECT ?, member_id, 'PUBLICATION', ?, 'SPAM', 'OPEN', CURRENT_TIMESTAMP"
+            + " FROM identity_credential WHERE email = 'demo-member-1@townpet.local'",
+        report,
+        UUID.randomUUID());
+    return report;
+  }
+
+  private String statusOf(UUID report) {
+    return jdbc.queryForObject(
+        "SELECT status FROM trust_report WHERE id = ?", String.class, report);
   }
 
   private ResultActions review(UUID report, Cookie moderator, String body) throws Exception {

@@ -13,9 +13,8 @@ export function SectionHeading({ id, title, href, more }: { id?: string; title: 
   );
 }
 
-/** The no-break space keeps a short count from wrapping onto a line of its own. */
 export function CommentCount({ count }: { count?: number | null }) {
-  return count ? <>{"\u00a0"}<span className="comment-count" aria-label={`댓글 ${count}개`}>{count}</span></> : null;
+  return count ? <span className="comment-count" aria-label={`댓글 ${count}개`}>{count}</span> : null;
 }
 
 function authorLabel(item: FeedItem) {

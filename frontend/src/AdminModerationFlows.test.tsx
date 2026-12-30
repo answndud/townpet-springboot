@@ -1,0 +1,72 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+function response(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+}
+
+/** Answers as a signed-in moderator; `api` handles the requests of the page itself. */
+function open(path: string, api: (path: string, init?: RequestInit) => unknown) {
+  const fetchMock = vi.fn<typeof fetch>((input, init) => {
+    const url = String(input);
+    if (url.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: "moderator-id", nickname: "운영자", role: "MODERATOR" }));
+    if (url.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+    const body = api(url, init);
+    return body === undefined ? Promise.reject(new Error(`Unexpected request: ${url}`)) : Promise.resolve(response(body));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+  render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+  return (suffix: string) => {
+    const call = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith(suffix) && init?.method === "PATCH");
+    return call ? JSON.parse(String(call[1]?.body)) : null;
+  };
+}
+
+afterEach(() => {
+  document.cookie = "XSRF-TOKEN=; Max-Age=0; path=/";
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("Admin moderation", () => {
+  it("makes a hidden post public again", async () => {
+    let hidden = true;
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const sent = open("/admin/hidden-posts", (path, init) => {
+      if (path.endsWith("/api/admin/moderation/posts/post-1/visibility") && init?.method === "PATCH") {
+        hidden = false;
+        return { id: "post-1", lifecycle: "ACTIVE" };
+      }
+      if (path.endsWith("/api/admin/moderation/posts")) return hidden ? [{ id: "post-1", title: "잘못 숨긴 글", excerpt: "본문", guest: true, reason: "운영자 판단", hiddenAt: "2026-12-30T09:00:00Z" }] : [];
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "다시 공개" }));
+
+    expect(await screen.findByText("숨긴 글 없음")).toBeInTheDocument();
+    expect(sent("/visibility")).toEqual({ visible: true, reason: "운영자 판단" });
+  });
+
+  it("closes only the chosen reports in one request", async () => {
+    let open_ = ["report-1", "report-2", "report-3"];
+    const sent = open("/admin/reports", (path, init) => {
+      if (path.endsWith("/api/reports/bulk") && init?.method === "PATCH") {
+        open_ = ["report-3"];
+        return { updated: 2, status: "REJECTED" };
+      }
+      if (path.endsWith("/api/admin/reports")) return open_.map((id) => ({ id, targetType: "PUBLICATION", targetId: "post-1", reason: "SPAM", detail: id, status: "OPEN", createdAt: "2026-12-30T09:00:00Z" }));
+    });
+
+    const boxes = await screen.findAllByRole("checkbox", { name: /신고 선택/ });
+    expect(screen.getByRole("button", { name: "선택한 신고 기각" })).toBeDisabled();
+    fireEvent.click(boxes[0]);
+    fireEvent.click(boxes[1]);
+    fireEvent.click(screen.getByRole("button", { name: "선택한 신고 기각" }));
+
+    expect(await screen.findByText("신고 2건을 기각했습니다.")).toBeInTheDocument();
+    expect(sent("/api/reports/bulk")).toEqual({ ids: ["report-1", "report-2"], status: "REJECTED" });
+    await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /신고 선택/ })).toHaveLength(1));
+  });
+});

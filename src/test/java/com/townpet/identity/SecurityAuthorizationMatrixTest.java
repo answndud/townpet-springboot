@@ -105,6 +105,8 @@ class SecurityAuthorizationMatrixTest {
         // Moderator-only areas.
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("PATCH", "/api/reports/bulk", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/v1/operations/web-vitals/summary", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/v1/trust-reports", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/actuator/metrics", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

@@ -45,7 +45,7 @@ export function DataRows({ label, lead, title = "제목", columns = [], rows }: 
         {rows.map((row) => (
           <li className="post-row" key={row.key}>
             {lead ? <span className="post-row-board">{row.lead}</span> : null}
-            <span className="post-row-title">{row.href ? <Link to={row.href}>{row.title}</Link> : row.title}</span>
+            <span className="post-row-title">{row.href ? <Link to={row.href}>{row.title}</Link> : <span>{row.title}</span>}</span>
             {columns.map((column, index) => <span className={column.number ? "number" : "post-row-cell"} key={column.label}>{row.cells?.[index]}</span>)}
           </li>
         ))}
@@ -55,10 +55,10 @@ export function DataRows({ label, lead, title = "제목", columns = [], rows }: 
 }
 
 /** For lists whose items are read in place because they have no page of their own. */
-export function Entry({ title, state, meta, children, actions }: { title: ReactNode; state?: ReactNode; meta?: ReactNode; children?: ReactNode; actions?: ReactNode }) {
+export function Entry({ select, title, state, meta, children, actions }: { select?: ReactNode; title: ReactNode; state?: ReactNode; meta?: ReactNode; children?: ReactNode; actions?: ReactNode }) {
   return (
     <li>
-      <div className="entry-head"><h2>{title}</h2>{state}</div>
+      <div className="entry-head">{select}<h2>{title}</h2>{state}</div>
       {meta ? <p className="entry-meta">{meta}</p> : null}
       {children ? <p className="entry-body">{children}</p> : null}
       {actions ? <div className="entry-actions">{actions}</div> : null}
