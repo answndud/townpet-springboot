@@ -4,6 +4,7 @@ import com.townpet.common.UuidV7;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -41,6 +42,7 @@ class AcquisitionEventController {
               request.eventName(),
               request.route(),
               hash(request.anonymousKey()),
+              request.referrerHost(),
               request.clientEventId(), Instant.now(clock)));
     } catch (DataIntegrityViolationException exception) {
       if (request.clientEventId() == null
@@ -68,5 +70,6 @@ class AcquisitionEventController {
       @NotBlank @Size(max = 80) String eventName,
       @NotBlank @Size(max = 200) String route,
       @Size(max = 200) String anonymousKey,
+      @Nullable @Size(max = 120) @Pattern(regexp = "[A-Za-z0-9.-]+") String referrerHost,
       @Nullable UUID clientEventId) {}
 }

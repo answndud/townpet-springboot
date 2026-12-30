@@ -1161,3 +1161,18 @@ export const noticeApi = {
   create(input: NoticeInput) { return mutate<Notice[]>("/api/admin/notices", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
   update(id: string, input: NoticeInput) { return mutate<Notice[]>(`/api/admin/notices/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };
+
+export type Inquiry = { id: string; memberId: string | null; kind: "CORRECTION" | "INQUIRY"; title: string; body: string; status: "OPEN" | "REVIEWED" | "REJECTED"; createdAt: string };
+export const inquiryApi = {
+  create(input: { kind: Inquiry["kind"]; title: string; body: string }) { return mutate<{ id: string }>("/api/corrections", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  list(signal?: AbortSignal) { return apiFetch<Inquiry[]>("/api/admin/corrections", { signal }); },
+  handle(id: string, status: "REVIEWED" | "REJECTED") { return mutate<Inquiry>(`/api/admin/corrections/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
+};
+type Usage = { label: string; count: number };
+export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; searches: Usage[]; referrers: Usage[] };
+export const dashboardApi = { get(signal?: AbortSignal) { return apiFetch<Dashboard>("/api/admin/dashboard", { signal }); } };
+/** Usage counts are extra: a failure must not reach the page. */
+export const usageApi = {
+  search(query: string) { mutate("/api/search/log", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, route: "/" }) }).catch(() => undefined); },
+  visit(referrerHost: string | null) { mutate("/api/acquisition/events", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ eventName: "VISIT", route: window.location.pathname.slice(0, 200), referrerHost }) }).catch(() => undefined); },
+};

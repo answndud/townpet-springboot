@@ -85,6 +85,7 @@ public class SecurityConfig {
     "/api/posts/*/view",
     "/api/posts/*/share",
     "/api/v1/trust-reports",
+    "/api/corrections",
     "/api/v1/operations/web-vitals",
     "/api/metrics/web-vitals"
   };

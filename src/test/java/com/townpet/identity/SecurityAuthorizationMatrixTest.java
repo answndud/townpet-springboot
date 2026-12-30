@@ -112,12 +112,20 @@ class SecurityAuthorizationMatrixTest {
             ALLOWED,
             ALLOWED,
             FORBIDDEN),
+        row(
+            "POST",
+            "/api/corrections",
+            "{\"kind\":\"INQUIRY\",\"title\":\"문의\",\"body\":\"내용\"}",
+            ALLOWED,
+            ALLOWED,
+            FORBIDDEN),
         // Any signed-in account, staff included.
         row("GET", "/api/v1/members/me", UNAUTHENTICATED, ALLOWED, ALLOWED),
         // Moderator-only areas.
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/dashboard", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/notices", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/posting-rules", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/content", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

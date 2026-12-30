@@ -3,7 +3,7 @@ import { animalLabel } from "../features/community/boards";
 const SEO_BASE_URL = "https://townpet.cloud";
 const PRIVATE_ROUTE_PREFIXES = [
   "/admin", "/profile", "/notifications", "/my-posts", "/my-activity", "/saved", "/bookmarks",
-  "/login", "/signup", "/password", "/verify-email", "/onboarding", "/corrections/new",
+  "/login", "/signup", "/password", "/verify-email", "/onboarding", "/corrections/new", "/contact",
   "/adoptions/new", "/marketplace/new", "/gatherings/new", "/care/new",
   "/lost-found/new", "/lost/new", "/posts/new", "/guest/posts/new",
   "/campaigns/neighborhood-map",

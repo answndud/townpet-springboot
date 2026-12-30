@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
-import { authApi, NOTIFICATIONS_READ, notificationApi } from "./api/client";
+import { authApi, NOTIFICATIONS_READ, notificationApi, usageApi } from "./api/client";
 import LoginPage from "./LoginPage";
 import PasswordResetPage from "./PasswordResetPage";
 import VerifyEmailPage from "./VerifyEmailPage";
@@ -59,7 +59,7 @@ const NoticeDetailPage = lazy(() => import("./NoticePages").then(({ NoticeDetail
 const MyActivityPage = lazy(() => import("./MyActivityPage"));
 const PersonalPostsPage = lazy(() => import("./features/publication/PersonalPostsPage"));
 const SearchPage = lazy(() => import("./features/publication/SearchPage"));
-const CorrectionCreatePage = lazy(() => import("./CorrectionCreatePage"));
+const ContactPage = lazy(() => import("./ContactPage"));
 const AdoptionEditPage = lazy(() => import("./AdoptionCreatePage").then(({ AdoptionEditPage }) => ({ default: AdoptionEditPage })));
 const AdoptionCreatePage = lazy(() => import("./AdoptionCreatePage"));
 const AdoptionDetailPage = lazy(() => import("./AdoptionDetailPage"));
@@ -153,6 +153,7 @@ function Header() {
       <form key={query} id="site-search" className={searchOpen ? "site-search open" : "site-search"} role="search" onSubmit={(event) => {
         event.preventDefault();
         const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+        if (value) usageApi.search(value);
         navigate(value ? `/?q=${encodeURIComponent(value)}` : "/");
       }}>
         <input ref={searchInput} type="search" name="q" aria-label="글 검색" placeholder="제목, 내용 검색" maxLength={80} defaultValue={query} />
@@ -190,6 +191,7 @@ function Footer() {
         <p>처음 오신 분을 위한 예시 글이 섞여 있습니다</p>
         <nav aria-label="서비스 안내">
           <Link to="/notices">공지</Link>
+          <Link to="/contact">문의하기</Link>
           <Link to="/terms">이용약관</Link>
           <Link to="/privacy">개인정보처리방침</Link>
         </nav>
@@ -330,7 +332,8 @@ function AppShell() {
         <Route path="/bookmarks" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/search/guest" element={<SearchPage guest />} />
-        <Route path="/corrections/new" element={<MemberRoute><CorrectionCreatePage /></MemberRoute>} />
+        <Route path="/corrections/new" element={<NonModeratorRoute><ContactPage correction /></NonModeratorRoute>} />
+        <Route path="/contact" element={<NonModeratorRoute><ContactPage /></NonModeratorRoute>} />
         <Route path="/best" element={<BestPage />} />
         <Route path="/adoptions/new" element={<MemberRoute><AdoptionCreatePage /></MemberRoute>} />
         <Route path="/adoptions/:adoptionId/edit" element={<MemberRoute><AdoptionEditPage /></MemberRoute>} />

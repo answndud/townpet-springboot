@@ -1,8 +1,39 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { adminModerationApi, ApiError } from "./api/client";
+import { adminModerationApi, ApiError, dashboardApi, type Dashboard } from "./api/client";
 import AdminPage from "./components/AdminPage";
+import { DataRows, FactList, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
+import { useAbortableRequest } from "./hooks/useAbortableRequest";
+
+function DashboardNumbers() {
+  const { data, error, loading, retry } = useAbortableRequest<Dashboard>((signal) => dashboardApi.get(signal), []);
+  return (
+    <section aria-label="운영 현황" aria-busy={loading}>
+      <SectionHeading title="운영 현황" />
+      <ListState loading={loading} loadingText="현황을 불러오는 중..." error={error ? "현황을 불러오지 못했습니다." : null} onRetry={retry}>
+        {data ? <>
+          <FactList facts={[
+            ["대기 중인 신고", <Link to="/admin/reports">{data.openReports}건</Link>],
+            ["대기 중인 문의", <Link to="/admin/corrections">{data.openInquiries}건</Link>],
+            ["새 가입자", `오늘 ${data.membersToday}명 · 최근 7일 ${data.membersThisWeek}명`],
+            ["새 글", `오늘 ${data.postsToday}개 · 최근 7일 ${data.postsThisWeek}개`],
+          ]} />
+          <Usages title="많이 찾은 검색어" note="최근 7일 동안 두 번 이상 찾은 단어입니다. 전화번호처럼 보이는 검색은 남기지 않습니다." items={data.searches} empty="아직 모인 검색어가 없습니다." />
+          <Usages title="유입 경로" note="최근 7일 동안 어느 사이트에서 들어왔는지입니다." items={data.referrers} empty="아직 모인 방문 기록이 없습니다." />
+        </> : null}
+      </ListState>
+    </section>
+  );
+}
+
+function Usages({ title, note, items, empty }: { title: string; note: string; items: Dashboard["searches"]; empty: string }) {
+  return <>
+    <SectionHeading title={title} />
+    <p className="section-note">{note}</p>
+    {items.length ? <DataRows label={title} title="이름" columns={[{ label: "횟수", width: "72px", number: true }]} rows={items.map((item) => ({ key: item.label, title: item.label || "직접 방문", cells: [item.count] }))} /> : <p className="list-state">{empty}</p>}
+  </>;
+}
 
 export default function AdminHomePage() {
   const [result, setResult] = useState<string | null>(null);
@@ -23,8 +54,9 @@ export default function AdminHomePage() {
 
   return (
     <AdminPage title="운영 콘솔" back={null} error={error} notice={result}>
+      <DashboardNumbers />
       <nav className="admin-menu" aria-label="운영 기능">
-        <section><h2>신고·검토</h2><Link to="/admin/reports">신고 큐</Link><Link to="/admin/hidden-posts">숨긴 글</Link><Link to="/admin/comments">댓글 운영 관리</Link><Link to="/admin/corrections">정보 정정</Link><Link to="/admin/hospital-review-flags">병원 후기 검토</Link><Link to="/admin/care-feedbacks">돌봄 피드백</Link><Link to="/admin/moderation/direct">회원 조치</Link></section>
+        <section><h2>신고·검토</h2><Link to="/admin/reports">신고 큐</Link><Link to="/admin/hidden-posts">숨긴 글</Link><Link to="/admin/comments">댓글 운영 관리</Link><Link to="/admin/corrections">문의·정정</Link><Link to="/admin/hospital-review-flags">병원 후기 검토</Link><Link to="/admin/care-feedbacks">돌봄 피드백</Link><Link to="/admin/moderation/direct">회원 조치</Link></section>
         <section><h2>기록·보안</h2><Link to="/admin/moderation-logs">운영 로그</Link><Link to="/admin/auth-audits">인증 감사</Link><Link to="/admin/mfa">운영자 인증</Link></section>
         <section><h2>서비스 관리</h2><Link to="/admin/notices">공지</Link><Link to="/admin/breeds">품종 카탈로그</Link><Link to="/admin/personalization">개인화 설정</Link><Link to="/admin/posting-rules">글쓰기 제한</Link><Link to="/admin/policies">정책 문서</Link></section>
       </nav>

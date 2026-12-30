@@ -13,6 +13,10 @@ class SearchEventEntity {
   @Column(nullable = false, length = 64)
   private String queryHash;
 
+  @Nullable
+  @Column(length = 80)
+  private String queryText;
+
   @Column(nullable = false, length = 200)
   private String route;
 
@@ -23,9 +27,16 @@ class SearchEventEntity {
 
   protected SearchEventEntity() {}
 
-  SearchEventEntity(UUID id, String queryHash, String route, @Nullable UUID clientEventId, Instant now) {
+  SearchEventEntity(
+      UUID id,
+      String queryHash,
+      @Nullable String queryText,
+      String route,
+      @Nullable UUID clientEventId,
+      Instant now) {
     this.id = id;
     this.queryHash = queryHash;
+    this.queryText = queryText;
     this.route = route;
     this.createdAt = now;
     this.clientEventId = clientEventId;

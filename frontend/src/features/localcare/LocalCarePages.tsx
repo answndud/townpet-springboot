@@ -64,6 +64,7 @@ export function LocalCareDetailPage() {
         <div className="post-body"><p className="post-summary">{item.summary}</p>{item.content}</div>
         <div className="post-actions post-actions-start">
           {sourceUrl ? <a className="button button-primary" href={sourceUrl} rel="noreferrer noopener" target="_blank">원문 보기</a> : null}
+          <Link className="button button-soft" to={`/corrections/new?about=${encodeURIComponent(item.title)}`}>틀린 정보 알리기</Link>
           <Link className="button button-soft" to="/guides">가이드 목록</Link>
         </div>
       </article>

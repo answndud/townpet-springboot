@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,7 @@ class SearchEventController {
           new SearchEventEntity(
               UuidV7.randomUuid(),
               hash(request.query()),
+              countable(request.query()),
               request.route(),
               request.clientEventId(), Instant.now(clock)));
     } catch (DataIntegrityViolationException exception) {
@@ -48,6 +50,13 @@ class SearchEventController {
       }
       // A replayed client event is already recorded; keep the endpoint idempotent.
     }
+  }
+
+  /** Null for text that may be a phone number, an address or an email: those are not kept. */
+  static @Nullable String countable(String query) {
+    String text = query.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    boolean personal = text.contains("@") || text.replaceAll("\\D", "").length() > 4;
+    return personal || text.length() > 40 ? null : text;
   }
 
   private static String hash(String value) {

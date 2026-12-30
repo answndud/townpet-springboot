@@ -7,14 +7,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @Table(name = "correction_request")
 public class CorrectionRequestEntity {
   @Id private UUID id;
 
-  @Column(nullable = false)
-  private UUID memberId;
+  /** Null for a guest. */
+  @Nullable private UUID memberId;
+
+  @Column(nullable = false, length = 20)
+  private String kind;
 
   @Column(nullable = false, length = 120)
   private String title;
@@ -28,11 +32,17 @@ public class CorrectionRequestEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
+  @Nullable private UUID handledBy;
+
+  @Nullable private Instant handledAt;
+
   protected CorrectionRequestEntity() {}
 
-  public CorrectionRequestEntity(UUID memberId, String title, String body, Instant now) {
+  public CorrectionRequestEntity(
+      @Nullable UUID memberId, String kind, String title, String body, Instant now) {
     this.id = UuidV7.randomUuid();
     this.memberId = memberId;
+    this.kind = kind;
     this.title = title.trim();
     this.body = body.trim();
     this.status = "OPEN";
@@ -43,7 +53,17 @@ public class CorrectionRequestEntity {
     return id;
   }
 
-  public UUID getMemberId() {
+  void handle(String status, UUID moderator, Instant now) {
+    this.status = status;
+    this.handledBy = moderator;
+    this.handledAt = now;
+  }
+
+  public String getKind() {
+    return kind;
+  }
+
+  public @Nullable UUID getMemberId() {
     return memberId;
   }
 

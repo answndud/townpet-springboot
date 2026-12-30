@@ -20,6 +20,11 @@ class AcquisitionEventEntity {
   @Column(length = 64)
   private String anonymousKeyHash;
 
+  /** Host name of the site the visit came from; null when it came directly. */
+  @Nullable
+  @Column(length = 120)
+  private String referrerHost;
+
   @Column(nullable = false)
   private Instant createdAt;
 
@@ -32,11 +37,13 @@ class AcquisitionEventEntity {
       String eventName,
       String route,
       @Nullable String anonymousKeyHash,
+      @Nullable String referrerHost,
       @Nullable UUID clientEventId, Instant now) {
     this.id = id;
     this.eventName = eventName;
     this.route = route;
     this.anonymousKeyHash = anonymousKeyHash;
+    this.referrerHost = referrerHost;
     this.createdAt = now;
     this.clientEventId = clientEventId;
   }
