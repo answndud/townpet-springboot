@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -137,6 +138,32 @@ class LostFoundSightingControllerTest {
     org.assertj.core.api.Assertions.assertThat(
             SentNotifications.of(jdbc, "/lost-found/" + alertId))
         .containsExactly("demo-member-1@townpet.local SIGHTING");
+  }
+
+  @Test
+  void aTimeInTheFutureIsRefusedEverywhere() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    String alertId = createAlert(owner);
+    String future = java.time.Instant.now().plusSeconds(3600).toString();
+    String alert =
+        "{\"kind\":\"LOST\",\"title\":\"제목\",\"description\":\"설명\",\"lastSeenAt\":\""
+            + future
+            + "\",\"latitude\":37.55,\"longitude\":126.91,\"version\":0}";
+
+    for (var request :
+        java.util.List.of(
+            post("/api/v1/lost-found/alerts").content(alert),
+            put("/api/v1/lost-found/alerts/{alertId}", alertId).content(alert),
+            post("/api/v1/lost-found/alerts/{alertId}/sightings", alertId)
+                .content(
+                    "{\"seenAt\":\""
+                        + future
+                        + "\",\"description\":\"봤어요\",\"latitude\":37.55,\"longitude\":126.91}"))) {
+      mockMvc
+          .perform(request.cookie(owner).with(csrf()).contentType(MediaType.APPLICATION_JSON))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("SEEN_IN_FUTURE"));
+    }
   }
 
   private String createAlert(Cookie session) throws Exception {

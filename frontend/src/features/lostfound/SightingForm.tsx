@@ -55,7 +55,7 @@ export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundA
         </div>
       </fieldset>
       {place === OTHER ? <PlaceSelect label="동네 이름" value={otherPlace} onChange={setOtherPlace} exclude={nearby.map((item) => item.label)} /> : null}
-      <label>언제 봤나요?<input type="datetime-local" value={seenAt} onChange={(event) => setSeenAt(event.target.value)} /></label>
+      <label>언제 봤나요?<input type="datetime-local" max={toDateTimeLocalValue(new Date())} value={seenAt} onChange={(event) => setSeenAt(event.target.value)} /></label>
       <label>어떤 모습이었나요?<textarea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-submit">

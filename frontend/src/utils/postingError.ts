@@ -3,6 +3,7 @@ import { EXAMPLE_NOTICE } from "../components/ExampleMark";
 
 const MESSAGES: Record<string, string> = {
   EXAMPLE_POST: EXAMPLE_NOTICE,
+  SEEN_IN_FUTURE: "본 시각이 지금보다 늦습니다. 시각을 확인해 주세요.",
   BANNED_WORD: "쓸 수 없는 단어가 들어 있습니다. 내용을 고친 뒤 다시 올려 주세요.",
   TOO_MANY_LINKS: "링크는 한 개까지만 넣을 수 있습니다. 가입한 지 7일이 지나면 제한이 없어집니다.",
   GUEST_WRITING_OFF: "지금은 비회원 글과 댓글을 받지 않습니다. 로그인하면 쓸 수 있습니다.",

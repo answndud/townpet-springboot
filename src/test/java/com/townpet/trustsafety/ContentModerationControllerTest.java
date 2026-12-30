@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.identity.MfaTestSupport;
-import com.townpet.support.Notifications;
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Objects;
@@ -97,8 +97,8 @@ class ContentModerationControllerTest {
 
     setVisible(moderator(), gathering, false);
 
-    Notifications.await(
-        jdbc, "demo-member-3@townpet.local", null, "참여한 글이 운영자에 의해 내려갔습니다");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-3@townpet.local", null))
+        .containsExactly("참여한 글이 운영자에 의해 내려갔습니다");
     assertThat(
             jdbc.queryForObject(
                 "SELECT n.body FROM notification n JOIN member_account m"

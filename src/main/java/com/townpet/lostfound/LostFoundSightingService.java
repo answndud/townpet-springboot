@@ -44,6 +44,7 @@ class LostFoundSightingService {
     if ((exactLatitude == null) != (exactLongitude == null)) {
       throw new IllegalArgumentException("Exact latitude and longitude must be provided together");
     }
+    alerts.requirePast(seenAt);
     LostFoundAlertService.AlertView alert =
         alerts.find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
     examples.requireReal(alert.reporterMemberId());

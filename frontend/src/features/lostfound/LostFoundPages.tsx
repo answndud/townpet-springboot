@@ -102,7 +102,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
         <label>제목<input required maxLength={120} placeholder={lost ? "예: 합정동에서 갈색 푸들을 찾습니다" : "예: 망원동에서 흰 고양이를 보호 중입니다"} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <PlaceSelect label={lost ? "마지막으로 본 동네" : "발견한 동네"} value={place} onChange={setPlace} />
         {item ? <p className="field-help">지금 위치는 {approximateArea(item.approximateLocation)}입니다. 고르지 않으면 그대로 둡니다.</p> : null}
-        <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<input required type="datetime-local" value={lastSeenAt} onChange={(event) => setLastSeenAt(event.target.value)} /></label>
+        <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<input required type="datetime-local" max={toDateTimeLocalValue(new Date())} value={lastSeenAt} onChange={(event) => setLastSeenAt(event.target.value)} /></label>
         <label>설명<textarea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <PhotoField photos={photos} />
       </BoardForm>

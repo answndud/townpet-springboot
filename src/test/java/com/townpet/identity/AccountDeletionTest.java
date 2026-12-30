@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.townpet.support.Notifications;
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -201,7 +201,8 @@ class AccountDeletionTest {
 
     delete(login("shelter"), PASSWORD).andExpect(status().isNoContent());
 
-    Notifications.await(jdbc, "applicant@example.com", "/volunteer", "봉사 모집이 취소되었습니다");
+    assertThat(SentNotifications.titles(jdbc, "applicant@example.com", "/volunteer"))
+        .containsExactly("봉사 모집이 취소되었습니다");
   }
 
   @Test

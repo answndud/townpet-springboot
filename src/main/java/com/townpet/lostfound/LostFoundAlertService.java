@@ -3,6 +3,8 @@ package com.townpet.lostfound;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.UuidV7;
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -15,10 +17,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class LostFoundAlertService {
+  private static final Duration CLOCK_DIFFERENCE = Duration.ofMinutes(10);
   private final JdbcTemplate jdbc;
+  private final Clock clock;
 
-  LostFoundAlertService(JdbcTemplate jdbc) {
+  LostFoundAlertService(JdbcTemplate jdbc, Clock clock) {
     this.jdbc = jdbc;
+    this.clock = clock;
+  }
+
+  /** The newest time leads the list, so a future one would hold the top of it. */
+  void requirePast(Instant seenAt) {
+    if (seenAt.isAfter(Instant.now(clock).plus(CLOCK_DIFFERENCE))) throw new SeenInFutureException();
   }
 
   @Transactional
@@ -30,6 +40,7 @@ class LostFoundAlertService {
       Instant lastSeenAt,
       double latitude,
       double longitude) {
+    requirePast(lastSeenAt);
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO lost_found_alert "
@@ -125,6 +136,7 @@ class LostFoundAlertService {
       Instant lastSeenAt,
       @Nullable Double latitude,
       @Nullable Double longitude) {
+    requirePast(lastSeenAt);
     AlertView current = find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
     if (!current.reporterMemberId().equals(ownerMemberId)) {
       throw new LostFoundAlertOwnershipException();
@@ -253,6 +265,12 @@ final class LostFoundAlertNotFoundException extends DomainProblemException {
 final class LostFoundAlertOwnershipException extends DomainProblemException {
   LostFoundAlertOwnershipException() {
     super(HttpStatus.FORBIDDEN, "LOST_FOUND_ALERT_OWNERSHIP");
+  }
+}
+
+final class SeenInFutureException extends DomainProblemException {
+  SeenInFutureException() {
+    super(HttpStatus.BAD_REQUEST, "SEEN_IN_FUTURE");
   }
 }
 

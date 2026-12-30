@@ -1,11 +1,11 @@
 package com.townpet.engagement;
 
 import com.townpet.common.DomainProblemException;
-import com.townpet.common.UuidV7;
 import com.townpet.notification.api.NotificationEvent;
 import com.townpet.publication.api.ActivePublication;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -65,7 +65,7 @@ class ReactionService {
                     events.publishEvent(
                         new NotificationEvent(
                             recipient,
-                            UuidV7.randomUuid(),
+                            likeEventId(publicationId, memberId),
                             memberId,
                             "REACTION",
                             "새 공감이 도착했습니다",
@@ -78,6 +78,12 @@ class ReactionService {
       existing.ifPresent(reactions::delete);
     }
     return new ReactionState(active, reactions.countByPublicationIdAndType(publicationId, TYPE));
+  }
+
+  /** The same for every like by this member, so taking it back and liking again notifies once. */
+  private static UUID likeEventId(UUID publicationId, UUID memberId) {
+    return UUID.nameUUIDFromBytes(
+        ("like:" + publicationId + ":" + memberId).getBytes(StandardCharsets.UTF_8));
   }
 
   private ActivePublication requireAccessiblePublication(

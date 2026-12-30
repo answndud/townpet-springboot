@@ -1,5 +1,6 @@
 package com.townpet.care;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -9,8 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.townpet.support.Notifications;
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Objects;
@@ -341,15 +342,11 @@ class CareControllerTest {
 
     expectRequestStatus(requestId, "CANCELLED");
     if (actor.equals("demo-member-1@townpet.local")) {
-      Notifications.await(
-          jdbc,
-          "demo-member-2@townpet.local",
-          "/care/" + requestId,
-          "돌봄 지원이 수락되었습니다",
-          "확정된 돌봄이 취소되었습니다");
+      assertThat(SentNotifications.titles(jdbc, "demo-member-2@townpet.local", "/care/" + requestId))
+        .containsExactly("돌봄 지원이 수락되었습니다", "확정된 돌봄이 취소되었습니다");
     } else {
-      Notifications.await(
-          jdbc, actor.replace("2", "1"), "/care/" + requestId, "돌봄 지원이 도착했습니다", "확정된 돌봄이 취소되었습니다");
+      assertThat(SentNotifications.titles(jdbc, actor.replace("2", "1"), "/care/" + requestId))
+        .containsExactly("돌봄 지원이 도착했습니다", "확정된 돌봄이 취소되었습니다");
     }
   }
 
@@ -377,14 +374,17 @@ class CareControllerTest {
                 .content("{\"status\":\"DECLINED\",\"version\":" + application.path("version") + "}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("DECLINED"));
-    Notifications.await(jdbc, "demo-member-2@townpet.local", "/care/" + declined, "돌봄 지원이 거절되었습니다");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-2@townpet.local", "/care/" + declined))
+        .containsExactly("돌봄 지원이 거절되었습니다");
 
     String matched = createRequest(owner);
     JsonNode chosen = applyTo(matched, second);
     applyTo(matched, third);
     accept(owner, matched, chosen);
-    Notifications.await(jdbc, "demo-member-2@townpet.local", "/care/" + matched, "돌봄 지원이 수락되었습니다");
-    Notifications.await(jdbc, "demo-member-3@townpet.local", "/care/" + matched, "돌봄 지원이 거절되었습니다");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-2@townpet.local", "/care/" + matched))
+        .containsExactly("돌봄 지원이 수락되었습니다");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-3@townpet.local", "/care/" + matched))
+        .containsExactly("돌봄 지원이 거절되었습니다");
 
     String cancelled = createRequest(owner);
     applyTo(cancelled, second);
@@ -396,7 +396,8 @@ class CareControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":0}"))
         .andExpect(status().isOk());
-    Notifications.await(jdbc, "demo-member-2@townpet.local", "/care/" + cancelled, "지원한 돌봄 요청이 취소되었습니다");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-2@townpet.local", "/care/" + cancelled))
+        .containsExactly("지원한 돌봄 요청이 취소되었습니다");
     mockMvc
         .perform(get("/api/v1/members/me/activity?joined=true").cookie(second))
         .andExpect(jsonPath("$.items[0].status").value("CANCELLED"));

@@ -1,5 +1,6 @@
 package com.townpet.engagement;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +87,19 @@ class ReactionControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"active\":true}"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void likingAgainDoesNotNotifyTheAuthorAgain() throws Exception {
+    Cookie other = login("demo-member-2@townpet.local");
+    String publicationId = createPublication(login("demo-member-1@townpet.local"));
+
+    setReaction(publicationId, other, true, 1);
+    setReaction(publicationId, other, false, 0);
+    setReaction(publicationId, other, true, 1);
+
+    assertThat(SentNotifications.titles(jdbc, "demo-member-1@townpet.local", "/posts/" + publicationId))
+        .containsExactly("새 공감이 도착했습니다");
   }
 
   private void setReaction(String publicationId, Cookie session, boolean active, int count)
