@@ -137,6 +137,13 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/dashboard", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row(
+            "POST", "/api/admin/members/search", "{\"query\":\"x\"}",
+            UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/members/" + MISSING_ID, UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row(
+            "POST", "/api/admin/moderation/users/warn", "{}",
+            UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row(
             "PUT",
             "/api/admin/neighborhoods/" + MISSING_ID,
             "{\"name\":\"이름\"}",

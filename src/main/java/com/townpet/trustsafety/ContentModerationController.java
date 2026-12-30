@@ -2,6 +2,7 @@ package com.townpet.trustsafety;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ModeratedContent;
+import com.townpet.notification.api.NotificationEvent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -11,6 +12,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -33,8 +35,14 @@ class ContentModerationController {
   private final List<ModeratedContent> contents;
   private final JdbcTemplate jdbc;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
-  ContentModerationController(List<ModeratedContent> contents, JdbcTemplate jdbc, Clock clock) {
+  ContentModerationController(
+      List<ModeratedContent> contents,
+      JdbcTemplate jdbc,
+      Clock clock,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.contents = contents;
     this.jdbc = jdbc;
     this.clock = clock;
@@ -85,6 +93,11 @@ class ContentModerationController {
           id,
           request.visible() ? "MAKE_VISIBLE" : "HIDE",
           request.reason());
+      if (!request.visible()) {
+        events.publishEvent(
+            NotificationEvent.takenDown(
+                item.authorMemberId(), "쓴 글이", item.title(), request.reason()));
+      }
     }
     return new Response(kind, id, request.visible());
   }

@@ -1,5 +1,7 @@
 package com.townpet.identity;
 
+import java.time.Clock;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -11,10 +13,13 @@ import org.springframework.stereotype.Service;
 public class MemberUserDetailsService implements UserDetailsService {
   private final CredentialRepository credentials;
   private final boolean demoDataEnabled;
+  private final Clock clock;
 
   public MemberUserDetailsService(
       CredentialRepository credentials,
-      @Value("${townpet.demo-data.enabled:false}") boolean demoDataEnabled) {
+      @Value("${townpet.demo-data.enabled:false}") boolean demoDataEnabled,
+      Clock clock) {
+    this.clock = clock;
     this.credentials = credentials;
     this.demoDataEnabled = demoDataEnabled;
   }
@@ -31,7 +36,7 @@ public class MemberUserDetailsService implements UserDetailsService {
     }
     return User.withUsername(credential.getMemberId().toString())
         .password(credential.getPasswordHash())
-        .disabled(!credential.isEnabled() || !credential.isEmailVerified())
+        .disabled(credential.isSuspended(Instant.now(clock)) || !credential.isEmailVerified())
         .roles(credential.getRole())
         .build();
   }

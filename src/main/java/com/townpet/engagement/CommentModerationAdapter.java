@@ -110,6 +110,7 @@ class CommentModerationAdapter implements CommentModeration {
         comment.getPublicationId(),
         comment.getParentCommentId(),
         comment.getGuestAuthorId() == null ? "MEMBER" : "GUEST",
+        comment.getAuthorMemberId(),
         comment.getLifecycle().name(),
         comment.getBody(),
         comment.getCreatedAt(),

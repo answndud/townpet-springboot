@@ -485,7 +485,7 @@ class IdentityMemberControllerTest {
     passwordResets.confirm(token, "Changed!2026");
 
     org.assertj.core.api.Assertions.assertThat(
-            credentials.findByMemberId(MEMBER_ID).orElseThrow().isEnabled())
+            !credentials.findByMemberId(MEMBER_ID).orElseThrow().isSuspended(java.time.Instant.now()))
         .isFalse();
   }
 

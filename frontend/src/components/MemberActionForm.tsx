@@ -2,34 +2,40 @@ import { useState } from "react";
 import { adminModerationApi, ApiError, type MemberAction } from "../api/client";
 
 const BUTTONS: { action: MemberAction; label: string; danger?: boolean }[] = [
-  { action: "sanction", label: "계정 제재", danger: true },
-  { action: "lift-sanction", label: "제재 해제" },
-  { action: "hide-content", label: "콘텐츠 숨김" },
-  { action: "restore-content", label: "콘텐츠 복구" },
+  { action: "warn", label: "경고" },
+  { action: "sanction", label: "이용 정지", danger: true },
+  { action: "lift-sanction", label: "정지 해제" },
+  { action: "hide-content", label: "쓴 글 모두 숨김" },
+  { action: "restore-content", label: "숨긴 글 복구" },
 ];
+const PERIODS = [["3", "3일"], ["7", "7일"], ["30", "30일"], ["90", "90일"], ["", "영구"]] as const;
 
 function errorMessage(error: unknown, action: MemberAction) {
   if (error instanceof ApiError && error.status === 404) return "회원을 찾을 수 없습니다.";
   if (error instanceof ApiError && error.status === 409) {
-    if (action === "sanction") return "운영자 계정은 제재할 수 없습니다.";
-    if (action === "lift-sanction") return "제재 중인 회원이 아닙니다.";
+    if (action === "lift-sanction") return "정지 중인 회원이 아닙니다.";
+    return "운영자 계정에는 할 수 없습니다.";
   }
   return "회원 조치를 처리하지 못했습니다.";
 }
 
-export default function MemberActionForm({ onError, onNotice }: { onError: (message: string | null) => void; onNotice: (message: string | null) => void }) {
-  const [memberId, setMemberId] = useState("");
+/** Without a member the operator types the id, as on the review queues. */
+export default function MemberActionForm({ member, onDone, onError, onNotice }: { member?: string; onDone?: () => void; onError: (message: string | null) => void; onNotice: (message: string | null) => void }) {
+  const [typedId, setTypedId] = useState("");
   const [reason, setReason] = useState("");
+  const [days, setDays] = useState("7");
   const [pending, setPending] = useState<MemberAction | null>(null);
+  const memberId = member ?? typedId.trim();
 
   async function run(action: MemberAction) {
-    if (!memberId.trim() || pending) return;
+    if (!memberId || !reason.trim() || pending) return;
     setPending(action);
     onError(null);
     onNotice(null);
     try {
-      await adminModerationApi.memberAction(action, memberId.trim(), reason.trim() || "운영자 판단");
+      await adminModerationApi.memberAction(action, memberId, reason.trim(), action === "sanction" && days ? Number(days) : undefined);
       onNotice("회원 운영 조치를 완료했습니다.");
+      onDone?.();
     } catch (error) {
       onError(errorMessage(error, action));
     } finally {
@@ -41,13 +47,15 @@ export default function MemberActionForm({ onError, onNotice }: { onError: (mess
     <section className="form-box">
       <h2>회원 운영 조치</h2>
       <div className="board-form">
+        {member ? null : <label>회원 ID<input value={typedId} onChange={(e) => setTypedId(e.target.value)} /></label>}
         <div className="field-pair">
-          <label>회원 ID<input value={memberId} onChange={(e) => setMemberId(e.target.value)} /></label>
-          <label>사유<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>
+          <label>사유<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} /></label>
+          <label>정지 기간<select value={days} onChange={(e) => setDays(e.target.value)}>{PERIODS.map(([value, label]) => <option key={label} value={value}>{label}</option>)}</select></label>
         </div>
+        <p className="field-help">사유는 알림과 로그인 화면으로 그 회원에게 그대로 보입니다.</p>
         <div className="post-actions post-actions-start">
           {BUTTONS.map(({ action, label, danger }) => (
-            <button className={danger ? "button button-danger" : "button button-soft"} type="button" key={action} disabled={!memberId.trim() || Boolean(pending)} onClick={() => void run(action)}>{pending === action ? "처리 중..." : label}</button>
+            <button className={danger ? "button button-danger" : "button button-soft"} type="button" key={action} disabled={!memberId || !reason.trim() || Boolean(pending)} onClick={() => void run(action)}>{pending === action ? "처리 중..." : label}</button>
           ))}
         </div>
       </div>

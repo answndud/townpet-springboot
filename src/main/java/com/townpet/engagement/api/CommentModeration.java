@@ -27,6 +27,7 @@ public interface CommentModeration {
       UUID publicationId,
       @Nullable UUID parentCommentId,
       String authorType,
+      @Nullable UUID authorMemberId,
       String lifecycle,
       String body,
       Instant createdAt,

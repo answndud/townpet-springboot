@@ -79,7 +79,9 @@ public class GlobalProblemHandler {
   @ExceptionHandler(DomainProblemException.class)
   ProblemDetail handleDomainProblem(
       DomainProblemException exception, HttpServletRequest request, HttpServletResponse response) {
-    return problem(exception.status(), exception.code(), request, response);
+    ProblemDetail problem = problem(exception.status(), exception.code(), request, response);
+    exception.properties().forEach(problem::setProperty);
+    return problem;
   }
 
   @ExceptionHandler(ResponseStatusException.class)

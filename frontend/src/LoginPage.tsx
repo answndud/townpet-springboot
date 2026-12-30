@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
+import { formatDateTimeLong } from "./utils/date";
 
 const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL;
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD;
@@ -40,6 +41,11 @@ export default function LoginPage() {
         navigate(nextPath);
       }
     } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.problem.code === "ACCOUNT_SUSPENDED") {
+        const { suspendedUntil, suspensionReason } = requestError.problem;
+        setError(`이용이 정지된 계정입니다. 기간: ${suspendedUntil ? `${formatDateTimeLong(suspendedUntil)}까지` : "영구"}.${suspensionReason ? ` 사유: ${suspensionReason}` : ""}`);
+        return;
+      }
       setRejected(requestError instanceof ApiError && requestError.status === 401);
       setError(
         requestError instanceof ApiError && requestError.status === 401

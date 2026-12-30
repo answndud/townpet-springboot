@@ -8,6 +8,8 @@ export type ProblemDetail = {
   code?: string;
   traceId?: string;
   fieldErrors?: Array<{ field: string; message: string }>;
+  suspendedUntil?: string;
+  suspensionReason?: string;
 };
 
 export type Session = {
@@ -675,7 +677,20 @@ export const trustApi = {
   report(input: { targetType: string; targetId: string; reason: TrustReportReason; detail?: string }) { return mutate("/api/v1/trust-reports", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };
 
-export type MemberAction = "sanction" | "lift-sanction" | "hide-content" | "restore-content";
+export type AdminMember = { id: string; nickname: string; email: string; role: "MEMBER" | "MODERATOR"; joinedAt: string; suspended: boolean; suspendedUntil: string | null; suspensionReason: string | null };
+export type AdminMemberDetail = {
+  member: AdminMember;
+  posts: Array<{ kind: string; id: string; title: string; path: string; hidden: boolean; createdAt: string }>;
+  reports: Array<{ id: string; targetType: string; reason: string; status: string; createdAt: string }>;
+  actions: Array<{ id: string; targetType: string; action: string; reason: string | null; createdAt: string }>;
+};
+export const adminMemberApi = {
+  /** A POST, so that an email address stays out of the access log. */
+  search(query: string, suspendedOnly: boolean, signal?: AbortSignal) { return mutate<AdminMember[]>("/api/admin/members/search", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, suspendedOnly }), signal }); },
+  get(id: string, signal?: AbortSignal) { return apiFetch<AdminMemberDetail>(`/api/admin/members/${encodeURIComponent(id)}`, { signal }); },
+};
+
+export type MemberAction = "warn" | "sanction" | "lift-sanction" | "hide-content" | "restore-content";
 export const adminModerationApi = {
   reviewReport(id: string, status: "REVIEWED" | "REJECTED") { return mutate(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
   async setPublicationVisibility(id: string, visible: boolean, reason: string) {
@@ -689,8 +704,8 @@ export const adminModerationApi = {
   /** The server takes at most 100 reports at once, which is also as many as the queue shows. */
   reviewReports(ids: string[], status: "REVIEWED" | "REJECTED") { return mutate<{ updated: number; status: string }>("/api/reports/bulk", { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ ids, status }) }); },
   moderateComment(id: string, action: "DELETE" | "RESTORE", reason: string) { return mutate<AdminComment>(`/api/admin/comments/${encodeURIComponent(id)}/moderation`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ action, reason }) }); },
-  async memberAction(action: MemberAction, memberId: string, reason: string) {
-    const result = await mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason }) });
+  async memberAction(action: MemberAction, memberId: string, reason: string, days?: number) {
+    const result = await mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason, days }) });
     invalidateCachedGets("publication:");
     return result;
   },

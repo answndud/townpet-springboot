@@ -26,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 class TrustReportController {
   private final TrustReportRepository reports;
   private final Clock clock;
+  private final ReportReview reviews;
   private final CommentModeration comments;
   private final List<ModeratedContent> contents;
   private final RequestRateLimiter limiter;
@@ -33,7 +34,8 @@ class TrustReportController {
 
   TrustReportController(TrustReportRepository reports, CommentModeration comments,
       List<ModeratedContent> contents, RequestRateLimiter limiter, ClientAddress clientAddress,
-      Clock clock) {
+      Clock clock, ReportReview reviews) {
+    this.reviews = reviews;
     this.limiter = limiter;
     this.clientAddress = clientAddress;
     this.reports = reports;
@@ -115,7 +117,7 @@ class TrustReportController {
       @CurrentMember UUID currentMemberId) {
     TrustReportEntity report =
         reports.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    report.review(r.status(), currentMemberId, Instant.now(clock));
+    reviews.review(List.of(report), r.status(), currentMemberId);
     return response(report);
   }
 

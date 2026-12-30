@@ -36,6 +36,13 @@ public class CredentialEntity {
 
   @Nullable private Instant emailVerifiedAt;
 
+  /** Set only while {@code enabled} is false; null means that there is no end. */
+  @Nullable private Instant suspendedUntil;
+
+  @Nullable
+  @Column(length = 500)
+  private String suspensionReason;
+
   protected CredentialEntity() {}
 
   public CredentialEntity(UUID memberId, String email, String passwordHash) {
@@ -68,12 +75,31 @@ public class CredentialEntity {
     return passwordHash;
   }
 
-  public boolean isEnabled() {
-    return enabled;
+  /** A suspension with an end is over at that time without anyone lifting it. */
+  public boolean isSuspended(Instant now) {
+    return !enabled && (suspendedUntil == null || suspendedUntil.isAfter(now));
   }
 
-  public void setEnabled(boolean enabled) {
-    this.enabled = enabled;
+  void suspend(@Nullable Instant until, String reason) {
+    enabled = false;
+    suspendedUntil = until;
+    suspensionReason = reason;
+  }
+
+  void liftSuspension() {
+    enabled = true;
+    suspendedUntil = null;
+    suspensionReason = null;
+  }
+
+  @Nullable
+  Instant getSuspendedUntil() {
+    return suspendedUntil;
+  }
+
+  @Nullable
+  String getSuspensionReason() {
+    return suspensionReason;
   }
 
   public String getRole() {

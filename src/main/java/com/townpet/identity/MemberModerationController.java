@@ -1,10 +1,22 @@
 package com.townpet.identity;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.ModeratedContent;
+import com.townpet.notification.api.NotificationEvent;
 import com.townpet.publication.api.PublicationModeration;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,12 +35,21 @@ class MemberModerationController {
   private final JdbcTemplate jdbc;
   private final PublicationModeration publications;
   private final SessionRevocationService sessionRevocation;
+  private final List<ModeratedContent> contents;
+  private final ApplicationEventPublisher events;
+  private final Clock clock;
 
   MemberModerationController(
       CredentialRepository credentials,
       JdbcTemplate jdbc,
       PublicationModeration publications,
-      SessionRevocationService sessionRevocation) {
+      SessionRevocationService sessionRevocation,
+      List<ModeratedContent> contents,
+      ApplicationEventPublisher events,
+      Clock clock) {
+    this.contents = contents;
+    this.events = events;
+    this.clock = clock;
     this.credentials = credentials;
     this.jdbc = jdbc;
     this.publications = publications;
@@ -50,11 +71,24 @@ class MemberModerationController {
     }
     String action =
         http.getRequestURI().endsWith("restore-content") ? "RESTORE_CONTENT" : "HIDE_CONTENT";
-    int affected =
-        publications.setAuthorContentVisibility(
-            request.memberId(), action.equals("RESTORE_CONTENT"));
-    recordAction(
-        currentMemberId, request.memberId(), request.memberId(), action, request.reason());
+    boolean restore = action.equals("RESTORE_CONTENT");
+    // PostgreSQL keeps microseconds; the posts and the record must carry the same time.
+    Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+    int affected = publications.setAuthorContentVisibility(request.memberId(), restore);
+    if (restore) {
+      List<Instant> hiddenAt = bulkHideTimes(request.memberId());
+      for (ModeratedContent content : contents) {
+        affected += content.showAllBy(request.memberId(), hiddenAt);
+      }
+    } else {
+      for (ModeratedContent content : contents) {
+        affected += content.hideAllBy(request.memberId(), now);
+      }
+    }
+    recordAction(currentMemberId, request.memberId(), action, request.reason(), now);
+    if (!restore && affected > 0) {
+      tell(request.memberId(), "올린 글이 모두 숨겨졌습니다", "사유: " + request.reason());
+    }
     return new Response(credential.getMemberId(), action, affected);
   }
 
@@ -72,10 +106,16 @@ class MemberModerationController {
     if ("MODERATOR".equals(credential.getRole())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot be sanctioned");
     }
-    credential.setEnabled(false);
+    Instant now = Instant.now(clock);
+    Instant until = request.days() == null ? null : now.plus(Duration.ofDays(request.days()));
+    credential.suspend(until, request.reason());
     credentials.saveAndFlush(credential);
     recordAction(
-        currentMemberId, request.memberId(), request.memberId(), "SANCTION", request.reason());
+        currentMemberId,
+        request.memberId(),
+        until == null ? "SANCTION" : "SUSPEND_" + request.days() + "_DAYS",
+        request.reason(),
+        now);
     sessionRevocation.revokeAllAfterCommit(request.memberId());
     return new Response(credential.getMemberId(), "SANCTION", 0);
   }
@@ -89,32 +129,71 @@ class MemberModerationController {
             .findByMemberId(request.memberId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     // Moderators are disabled outside this API, so it must not switch one back on.
-    if (credential.isEnabled() || "MODERATOR".equals(credential.getRole())) {
+    if (!credential.isSuspended(Instant.now(clock)) || "MODERATOR".equals(credential.getRole())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Member is not sanctioned");
     }
-    credential.setEnabled(true);
+    credential.liftSuspension();
     credentials.saveAndFlush(credential);
     recordAction(
-        currentMemberId, request.memberId(), request.memberId(), "LIFT_SANCTION", request.reason());
+        currentMemberId,
+        request.memberId(),
+        "LIFT_SANCTION",
+        request.reason(),
+        Instant.now(clock));
+    tell(request.memberId(), "이용 정지가 풀렸습니다", "다시 글과 댓글을 쓸 수 있습니다.");
     return new Response(credential.getMemberId(), "LIFT_SANCTION", 0);
   }
 
+  /** Leaves a record and tells the member; the account stays as it is. */
+  @PostMapping("/warn")
+  @Transactional
+  Response warn(@RequestBody @Valid MemberRequest request, @CurrentMember UUID currentMemberId) {
+    CredentialEntity credential =
+        credentials
+            .findByMemberId(request.memberId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if ("MODERATOR".equals(credential.getRole())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot be warned");
+    }
+    recordAction(
+        currentMemberId, request.memberId(), "WARN", request.reason(), Instant.now(clock));
+    tell(
+        request.memberId(),
+        "운영자가 경고했습니다",
+        "사유: " + request.reason() + " 계속되면 이용이 정지될 수 있습니다.");
+    return new Response(credential.getMemberId(), "WARN", 0);
+  }
+
+  private void tell(UUID member, String title, String body) {
+    events.publishEvent(NotificationEvent.fromOperators(member, title, body, null));
+  }
+
+  private List<Instant> bulkHideTimes(UUID member) {
+    return jdbc.query(
+        "SELECT created_at FROM moderation_action WHERE target_member_id = ?"
+            + " AND action = 'HIDE_CONTENT'",
+        (row, index) -> row.getTimestamp("created_at").toInstant(),
+        member);
+  }
+
   private void recordAction(
-      UUID actor, UUID targetMember, UUID targetId, String action, String reason) {
+      UUID actor, UUID targetMember, String action, String reason, Instant now) {
     jdbc.update(
-        "INSERT INTO moderation_action (id, actor_member_id, target_member_id, target_type, target_id, action, reason) VALUES (?, ?, ?, 'MEMBER', ?, ?, ?)",
+        "INSERT INTO moderation_action (id, actor_member_id, target_member_id, target_type, target_id, action, reason, created_at) VALUES (?, ?, ?, 'MEMBER', ?, ?, ?, ?)",
         UUID.randomUUID(),
         actor,
         targetMember,
-        targetId,
+        targetMember,
         action,
-        reason);
+        reason,
+        Timestamp.from(now));
   }
 
   record MemberRequest(
       @NotNull UUID memberId,
       @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500)
-          String reason) {}
+          String reason,
+      @Nullable @Min(1) @Max(365) Integer days) {}
 
   record Response(UUID memberId, String action, int affectedPublications) {}
 }

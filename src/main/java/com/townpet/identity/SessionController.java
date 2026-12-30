@@ -1,6 +1,7 @@
 package com.townpet.identity;
 
 import com.townpet.common.ClientAddress;
+import com.townpet.common.DomainProblemException;
 import com.townpet.common.RequestRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,7 +12,9 @@ import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +27,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -46,6 +50,7 @@ public class SessionController {
   private final Duration sessionTimeout;
   private final MfaService mfa;
   private final Clock clock;
+  private final PasswordEncoder passwords;
   private final SecurityContextRepository securityContexts =
       new HttpSessionSecurityContextRepository();
 
@@ -57,7 +62,9 @@ public class SessionController {
       ClientAddress clientAddress,
       @Value("${spring.session.timeout:30m}") Duration sessionTimeout,
       MfaService mfa,
-      Clock clock) {
+      Clock clock,
+      PasswordEncoder passwords) {
+    this.passwords = passwords;
     this.authenticationManager = authenticationManager;
     this.credentials = credentials;
     this.secureCookies = secureCookies;
@@ -102,6 +109,7 @@ public class SessionController {
           authenticationManager.authenticate(
               UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
     } catch (AuthenticationException exception) {
+      rejectSuspended(email, request.password());
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
 
@@ -125,7 +133,7 @@ public class SessionController {
     // committed after the password check may have missed it, so check the credential once more.
     if (credentials
         .findByMemberId(memberId)
-        .filter(current -> current.isEnabled() && current.getPasswordHash().equals(passwordHash))
+        .filter(current -> !current.isSuspended(Instant.now(clock)) && current.getPasswordHash().equals(passwordHash))
         .isEmpty()) {
       SecurityContextHolder.clearContext();
       httpRequest.getSession().invalidate();
@@ -140,6 +148,18 @@ public class SessionController {
                 role,
                 "MODERATOR".equals(role),
                 "MODERATOR".equals(role) && mfa.isEnabled(memberId)));
+  }
+
+  /** Only someone who knows the password learns that the account is suspended, and why. */
+  private void rejectSuspended(String email, String password) {
+    credentials
+        .findByEmailIgnoreCase(email)
+        .filter(credential -> credential.isSuspended(Instant.now(clock)))
+        .filter(credential -> passwords.matches(password, credential.getPasswordHash()))
+        .ifPresent(
+            credential -> {
+              throw new AccountSuspendedException(credential);
+            });
   }
 
   @DeleteMapping("/sessions/current")
@@ -159,4 +179,23 @@ public class SessionController {
       UUID memberId, Instant expiresAt, String role, boolean mfaRequired, boolean mfaEnrolled) {}
 
   record CsrfResponse(String token) {}
+}
+
+final class AccountSuspendedException extends DomainProblemException {
+  private final transient Map<String, Object> properties = new HashMap<>();
+
+  AccountSuspendedException(CredentialEntity credential) {
+    super(HttpStatus.UNAUTHORIZED, "ACCOUNT_SUSPENDED");
+    if (credential.getSuspendedUntil() != null) {
+      properties.put("suspendedUntil", credential.getSuspendedUntil().toString());
+    }
+    if (credential.getSuspensionReason() != null) {
+      properties.put("suspensionReason", credential.getSuspensionReason());
+    }
+  }
+
+  @Override
+  public Map<String, Object> properties() {
+    return properties;
+  }
 }

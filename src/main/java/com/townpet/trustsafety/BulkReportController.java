@@ -5,8 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
-import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,19 +19,18 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('MODERATOR')")
 class BulkReportController {
   private final TrustReportRepository reports;
-  private final Clock clock;
+  private final ReportReview reviews;
 
-  BulkReportController(TrustReportRepository reports, Clock clock) {
+  BulkReportController(TrustReportRepository reports, ReportReview reviews) {
     this.reports = reports;
-    this.clock = clock;
+    this.reviews = reviews;
   }
 
   @PatchMapping
   @Transactional
   Response update(@RequestBody @Valid Request request, @CurrentMember UUID currentMemberId) {
-    Instant now = Instant.now(clock);
     List<TrustReportEntity> selected = reports.findAllById(request.ids());
-    selected.forEach(report -> report.review(request.status(), currentMemberId, now));
+    reviews.review(selected, request.status(), currentMemberId);
     return new Response(selected.size(), request.status());
   }
 

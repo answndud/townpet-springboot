@@ -1,6 +1,7 @@
 package com.townpet.publication;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.notification.api.NotificationEvent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -28,10 +30,12 @@ import org.springframework.web.server.ResponseStatusException;
 class PublicationModerationController {
   private final PublicationRepository publications;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
   private final JdbcTemplate jdbc;
 
   PublicationModerationController(PublicationRepository publications, JdbcTemplate jdbc,
-      Clock clock) {
+      Clock clock, ApplicationEventPublisher events) {
+    this.events = events;
     this.publications = publications;
     this.jdbc = jdbc;
     this.clock = clock;
@@ -77,6 +81,7 @@ class PublicationModerationController {
         publications
             .findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    boolean takesDown = !request.visible() && publication.getLifecycle() == PublicationLifecycle.ACTIVE;
     Instant now = Instant.now(clock);
     if (request.visible()) publication.makeVisible(now);
     else publication.hide(now);
@@ -89,6 +94,11 @@ class PublicationModerationController {
         id,
         action(request.visible(), publication.isDeleted()),
         request.reason());
+    if (takesDown && publication.getAuthorMemberId() != null) {
+      events.publishEvent(
+          NotificationEvent.takenDown(
+              publication.getAuthorMemberId(), "쓴 글이", publication.getTitle(), request.reason()));
+    }
     return new Response(id, publication.getLifecycle().name());
   }
 

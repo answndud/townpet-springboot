@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,7 @@ public abstract class ModeratedTable implements ModeratedContent {
   private final JdbcTemplate jdbc;
   private final String kind;
   private final String table;
+  private final String author;
   private final String select;
 
   /** The names go into SQL as they are, so they must be constants. */
@@ -23,6 +25,7 @@ public abstract class ModeratedTable implements ModeratedContent {
     this.jdbc = jdbc;
     this.kind = kind;
     this.table = table;
+    this.author = author;
     this.select =
         "SELECT id, %s AS title, LEFT(%s, 200) AS excerpt, %s AS author_id, hidden_at FROM %s"
             .formatted(title, body, author, table);
@@ -59,6 +62,27 @@ public abstract class ModeratedTable implements ModeratedContent {
                 Timestamp.from(hiddenAt),
                 id)
             == 1;
+  }
+
+  @Override
+  public int hideAllBy(UUID member, Instant hiddenAt) {
+    return jdbc.update(
+        "UPDATE " + table + " SET hidden_at = ? WHERE " + author + " = ? AND hidden_at IS NULL",
+        Timestamp.from(hiddenAt),
+        member);
+  }
+
+  @Override
+  public int showAllBy(UUID member, Collection<Instant> hiddenAt) {
+    int shown = 0;
+    for (Instant time : hiddenAt) {
+      shown +=
+          jdbc.update(
+              "UPDATE " + table + " SET hidden_at = NULL WHERE " + author + " = ? AND hidden_at = ?",
+              member,
+              Timestamp.from(time));
+    }
+    return shown;
   }
 
   private Item item(ResultSet row) throws SQLException {

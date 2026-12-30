@@ -1,5 +1,6 @@
 package com.townpet.common;
 
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -31,5 +32,10 @@ public abstract class DomainProblemException extends RuntimeException {
 
   public String code() {
     return code;
+  }
+
+  /** What the client may show about this failure besides its code. */
+  public Map<String, Object> properties() {
+    return Map.of();
   }
 }

@@ -4,6 +4,7 @@ import com.townpet.common.CurrentMember;
 import com.townpet.common.UuidV7;
 import com.townpet.engagement.api.CommentModeration;
 import com.townpet.engagement.api.CommentModeration.CommentView;
+import com.townpet.notification.api.NotificationEvent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,8 +38,11 @@ import org.springframework.web.server.ResponseStatusException;
 class AdminCommentModerationController {
   private final CommentModeration comments;
   private final JdbcTemplate jdbc;
+  private final ApplicationEventPublisher events;
 
-  AdminCommentModerationController(CommentModeration comments, JdbcTemplate jdbc) {
+  AdminCommentModerationController(
+      CommentModeration comments, JdbcTemplate jdbc, ApplicationEventPublisher events) {
+    this.events = events;
     this.comments = comments;
     this.jdbc = jdbc;
   }
@@ -74,13 +79,23 @@ class AdminCommentModerationController {
         (delete ? comments.delete(commentId) : comments.restore(commentId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT));
     jdbc.update(
-        "INSERT INTO moderation_action (id, actor_member_id, target_type, target_id, action, reason) "
-            + "VALUES (?, ?, 'COMMENT', ?, ?, ?)",
+        "INSERT INTO moderation_action (id, actor_member_id, target_member_id, target_type, target_id, action, reason) "
+            + "VALUES (?, ?, ?, 'COMMENT', ?, ?, ?)",
         UuidV7.randomUuid(),
         currentMemberId,
+        result.authorMemberId(),
         commentId,
         delete ? "COMMENT_DELETED" : "COMMENT_RESTORED",
         request.reason().trim());
+    if (delete && result.authorMemberId() != null) {
+      String body = result.body();
+      events.publishEvent(
+          NotificationEvent.takenDown(
+              result.authorMemberId(),
+              "쓴 댓글이",
+              body.length() > 60 ? body.substring(0, 60) + "..." : body,
+              request.reason().trim()));
+    }
     return result;
   }
 
