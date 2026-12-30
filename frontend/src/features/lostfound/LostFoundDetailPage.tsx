@@ -6,6 +6,7 @@ import BoardSidebar from "../../components/BoardSidebar";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
+import { PublicationAttachments } from "../publication/components/PublicationAttachments";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
@@ -95,6 +96,7 @@ export default function LostFoundDetailPage() {
             <div><dt>{alert.kind === "LOST" ? "마지막 시각" : "발견 시각"}</dt><dd>{formatDateTimeLong(alert.lastSeenAt)}</dd></div>
           </dl>
           <div className="post-body">{alert.description}</div>
+          <PublicationAttachments kind="LOST_FOUND" id={alert.id} />
           <div className="post-actions post-actions-start">
             {active && member?.role !== "MODERATOR" ? <a className="button button-primary" href="#report" onClick={(event) => { event.preventDefault(); report.current?.scrollIntoView?.(); }}>목격 제보하기</a> : null}
             <button className="button button-soft" type="button" onClick={() => void copyLink()}>링크 복사</button>

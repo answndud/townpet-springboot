@@ -38,6 +38,12 @@ class UploadAssetEntity {
 
   @Nullable private UUID publicationId;
 
+  @Nullable
+  @Column(length = 20)
+  private String contentKind;
+
+  @Nullable private UUID contentId;
+
   @Column(nullable = false)
   private Instant expiresAt;
 
@@ -78,6 +84,14 @@ class UploadAssetEntity {
       throw new MediaAssetStateException();
     }
     status = MediaAssetStatus.READY;
+    updatedAt = changedAt;
+  }
+
+  void attachToContent(String kind, UUID id, Instant changedAt) {
+    if (status != MediaAssetStatus.READY) throw new MediaAssetStateException();
+    this.contentKind = kind;
+    this.contentId = id;
+    status = MediaAssetStatus.ATTACHED;
     updatedAt = changedAt;
   }
 

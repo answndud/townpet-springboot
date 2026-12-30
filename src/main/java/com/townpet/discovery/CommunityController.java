@@ -184,7 +184,8 @@ class CommunityController {
         item.targetPath(),
         lookup.likes(item),
         lookup.comments(item),
-        lookup.views(item));
+        lookup.views(item),
+        lookup.picture(item));
   }
 
   record CommunityFeedResponse(
@@ -210,5 +211,6 @@ class CommunityController {
       @Nullable String href,
       @Nullable Long recommendationCount,
       @Nullable Long commentCount,
-      @Nullable Long viewCount) {}
+      @Nullable Long viewCount,
+      @Nullable String imageUrl) {}
 }

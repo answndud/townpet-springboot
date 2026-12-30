@@ -1,6 +1,7 @@
 package com.townpet.media;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -112,6 +113,87 @@ class MediaControllerTest {
     mockMvc.perform(get(shareImage)).andExpect(status().isNotFound());
     mockMvc.perform(get(path)).andExpect(status().isNotFound());
     mockMvc.perform(get(path).cookie(author)).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void photosOfAListingAreAsPublicAsTheListing() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    Cookie other = login("demo-member-2@townpet.local");
+    UUID authorId = UUID.fromString("00000000-0000-4000-8000-000000000201");
+    UUID listing = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO market_listing (id, owner_member_id, kind, title, description)"
+            + " VALUES (?, ?, 'SHARE', '나눔', '설명')",
+        listing,
+        authorId);
+    String path = "/api/v1/contents/MARKETPLACE/" + listing;
+    String target = "/attachments/contents/MARKETPLACE/" + listing;
+
+    String first = readyUpload(author, authorId);
+    mockMvc
+        .perform(post("/api/v1/media/uploads/" + first + target).cookie(author).with(csrf()))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            post("/api/v1/media/uploads/"
+                    + readyUpload(other, UUID.fromString("00000000-0000-4000-8000-000000000202"))
+                    + target)
+                .cookie(other)
+                .with(csrf()))
+        .andExpect(status().isForbidden());
+    for (int more = 1; more < MediaService.MAX_ATTACHMENTS; more++) {
+      mockMvc
+          .perform(
+              post("/api/v1/media/uploads/" + readyUpload(author, authorId) + target)
+                  .cookie(author)
+                  .with(csrf()))
+          .andExpect(status().isOk());
+    }
+    mockMvc
+        .perform(
+            post("/api/v1/media/uploads/" + readyUpload(author, authorId) + target)
+                .cookie(author)
+                .with(csrf()))
+        .andExpect(status().isConflict());
+
+    mockMvc
+        .perform(get(path + "/attachments"))
+        .andExpect(jsonPath("$.length()").value(5))
+        .andExpect(jsonPath("$[0].id").value(first));
+    mockMvc.perform(get(path + "/share-image")).andExpect(status().isFound());
+    mockMvc
+        .perform(get("/api/v1/marketplace/listings"))
+        .andExpect(
+            jsonPath("$[?(@.id == '" + listing + "')].imageUrl").value(path + "/share-image"));
+    mockMvc
+        .perform(get("/api/v1/discovery"))
+        .andExpect(
+            jsonPath("$.items[?(@.id == '" + listing + "')].imageUrl")
+                .value(path + "/share-image"));
+
+    String key = objectKey(first);
+    mockMvc
+        .perform(delete("/api/v1/media/uploads/" + first).cookie(other).with(csrf()))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(delete("/api/v1/media/uploads/" + first).cookie(author).with(csrf()))
+        .andExpect(status().isNoContent());
+    org.assertj.core.api.Assertions.assertThat(storage.inspect(key)).isEmpty();
+    mockMvc.perform(get(path + "/attachments")).andExpect(jsonPath("$.length()").value(4));
+
+    jdbc.update("UPDATE market_listing SET hidden_at = now() WHERE id = ?", listing);
+    mockMvc.perform(get(path + "/attachments")).andExpect(status().isNotFound());
+    mockMvc.perform(get(path + "/share-image")).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(path + "/attachments").cookie(author))
+        .andExpect(status().isNotFound());
+  }
+
+  private String readyUpload(Cookie session, UUID ownerId) throws Exception {
+    String assetId = createUpload(session);
+    storage.put(objectKey(assetId), "image/jpeg", JPEG_BYTES);
+    media.finalizeUpload(ownerId, UUID.fromString(assetId), CHECKSUM);
+    return assetId;
   }
 
   @Test

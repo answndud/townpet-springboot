@@ -13,6 +13,11 @@ export function SectionHeading({ id, title, href, more }: { id?: string; title: 
   );
 }
 
+/** The first photo of a post. The title beside it already says what the row is. */
+export function RowPhoto({ src }: { src?: string | null }) {
+  return src ? <img className="row-photo" src={src} alt="" width={36} height={36} loading="lazy" /> : null;
+}
+
 export function CommentCount({ count }: { count?: number | null }) {
   return count ? <span className="comment-count" aria-label={`댓글 ${count}개`}>{count}</span> : null;
 }
@@ -39,6 +44,7 @@ export function PostRows({ items, currentId, label, lead }: { items: FeedItem[];
               <span className="post-row-title">
                 <Link to={item.href || `/posts/${item.id}`} aria-current={current ? "page" : undefined}>{item.title}</Link>
                 <CommentCount count={item.commentCount} />
+                <RowPhoto src={item.imageUrl} />
               </span>
               <span className="post-row-author">{authorLabel(item)}</span>
               <time className="number" dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>

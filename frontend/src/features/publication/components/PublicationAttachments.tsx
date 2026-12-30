@@ -1,12 +1,12 @@
-import { publicationApi, type PublicationAttachment } from "../../../api/client";
+import { publicationApi, type PostTarget, type PublicationAttachment } from "../../../api/client";
 import { useAbortableRequest } from "../../../hooks/useAbortableRequest";
 
 function fileSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(bytes / 1024)}KB`;
 }
 
-export function PublicationAttachments({ publicationId }: { publicationId: string }) {
-  const { data, error } = useAbortableRequest<PublicationAttachment[]>((signal) => publicationApi.attachments(publicationId, signal), [publicationId]);
+export function PublicationAttachments({ id, kind }: PostTarget) {
+  const { data, error } = useAbortableRequest<PublicationAttachment[]>((signal) => publicationApi.attachments({ id, kind }, signal), [id, kind]);
   if (error) return <p className="post-attachments" role="status">첨부 파일을 불러오지 못했습니다.</p>;
   if (!data?.length) return null;
   return (

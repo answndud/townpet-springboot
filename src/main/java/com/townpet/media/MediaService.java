@@ -1,6 +1,7 @@
 package com.townpet.media;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.ModeratedContent;
 import com.townpet.media.api.MediaOperations;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.PublicationAccess;
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,10 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class MediaService implements MediaOperations {
+  /** Posts other than publications that take photos. */
+  private static final Set<String> PHOTO_KINDS = Set.of("MARKETPLACE", "ADOPTION", "LOST_FOUND");
+
+  static final int MAX_ATTACHMENTS = 5;
   static final int MAX_UPLOADS_PER_UTC_DAY = 50;
   static final long MAX_STORED_BYTES_PER_MEMBER = 100L * 1024 * 1024;
   private final UploadAssetRepository assets;
   private final PublicationAccess publications;
+  private final List<ModeratedContent> contents;
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final ObjectStoragePort storage;
@@ -34,6 +41,7 @@ class MediaService implements MediaOperations {
   MediaService(
       UploadAssetRepository assets,
       PublicationAccess publications,
+      List<ModeratedContent> contents,
       BlockDirectory blocks,
       MemberDirectory members,
       ObjectStoragePort storage,
@@ -41,6 +49,7 @@ class MediaService implements MediaOperations {
       Clock clock) {
     this.assets = assets;
     this.publications = publications;
+    this.contents = contents;
     this.blocks = blocks;
     this.members = members;
     this.storage = storage;
@@ -102,11 +111,7 @@ class MediaService implements MediaOperations {
             .findActive(publicationId)
             .orElseThrow(MediaPublicationNotFoundException::new)
             .authorMemberId();
-    if (viewerMemberId != null
-        && authorId != null
-        && blocks.isBlocked(viewerMemberId, authorId)) {
-      throw new MediaPublicationNotFoundException();
-    }
+    requireNoBlock(viewerMemberId, authorId);
     return assets.findByPublicationIdAndStatusOrderByCreatedAtAscIdAsc(
         publicationId, MediaAssetStatus.ATTACHED);
   }
@@ -206,9 +211,61 @@ class MediaService implements MediaOperations {
             "SELECT COUNT(*) FROM upload_asset WHERE publication_id = ? AND status = 'ATTACHED'",
             Integer.class,
             publicationId);
-    if (attachmentCount != null && attachmentCount >= 5) throw new MediaAttachmentLimitException();
+    if (attachmentCount != null && attachmentCount >= MAX_ATTACHMENTS) throw new MediaAttachmentLimitException();
     asset.attach(publicationId, Instant.now(clock));
     return assets.saveAndFlush(asset);
+  }
+
+  /** Photos are as visible as the listing, adoption or lost pet they belong to. */
+  @Transactional(readOnly = true)
+  List<UploadAssetEntity> contentAttachments(
+      String kind, UUID contentId, @Nullable UUID viewerMemberId) {
+    requireNoBlock(viewerMemberId, contentAuthor(kind, contentId, viewerMemberId));
+    return assets.findByContentIdAndContentKindAndStatusOrderByCreatedAtAscIdAsc(
+        contentId, kind, MediaAssetStatus.ATTACHED);
+  }
+
+  @Transactional
+  UploadAssetEntity attachToContent(
+      UUID ownerMemberId, UUID assetId, String kind, UUID contentId) {
+    UploadAssetEntity asset = ownedAsset(ownerMemberId, assetId);
+    if (!asset.getContentType().startsWith("image/")) throw new MediaInputNotAllowedException();
+    // Only the author attaches, so holding the author's row keeps the count right.
+    members.lock(ownerMemberId);
+    if (!contentAuthor(kind, contentId, ownerMemberId).equals(ownerMemberId)) {
+      throw new MediaOwnershipException();
+    }
+    if (assets.countByContentIdAndContentKindAndStatus(contentId, kind, MediaAssetStatus.ATTACHED)
+        >= MAX_ATTACHMENTS) {
+      throw new MediaAttachmentLimitException();
+    }
+    asset.attachToContent(kind, contentId, Instant.now(clock));
+    return assets.saveAndFlush(asset);
+  }
+
+  /** Takes the file off its post, if it has one, and deletes it. */
+  @Transactional
+  void remove(UUID ownerMemberId, UUID assetId) {
+    UploadAssetEntity asset = ownedAsset(ownerMemberId, assetId);
+    storage.delete(asset.getObjectKey());
+    assets.delete(asset);
+  }
+
+  private UUID contentAuthor(String kind, UUID contentId, @Nullable UUID viewerMemberId) {
+    return contents.stream()
+        .filter(content -> PHOTO_KINDS.contains(kind) && content.kind().equals(kind))
+        .findFirst()
+        .flatMap(content -> content.findReadable(contentId, viewerMemberId))
+        .orElseThrow(MediaPublicationNotFoundException::new)
+        .authorMemberId();
+  }
+
+  private void requireNoBlock(@Nullable UUID viewerMemberId, @Nullable UUID authorId) {
+    if (viewerMemberId != null
+        && authorId != null
+        && blocks.isBlocked(viewerMemberId, authorId)) {
+      throw new MediaPublicationNotFoundException();
+    }
   }
 
   private UploadAssetEntity ownedAsset(UUID ownerMemberId, UUID assetId) {

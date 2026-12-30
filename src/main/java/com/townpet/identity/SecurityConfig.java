@@ -60,7 +60,7 @@ public class SecurityConfig {
     "/api/v1/gatherings/**",
     "/api/v1/care/requests/**",
     "/api/v1/publications/**",
-    "/api/v1/contents/*/*/comments",
+    "/api/v1/contents/**",
     "/api/v1/lost-found/alerts/**",
     "/api/v1/lost-found/sightings/**",
     "/api/v1/marketplace/listings/**",

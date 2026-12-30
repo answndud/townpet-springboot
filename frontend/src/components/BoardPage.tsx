@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import BoardSidebar from "./BoardSidebar";
+import { RowPhoto } from "./PostRows";
 
 export default function BoardPage({ children }: { children: ReactNode }) {
   return <main className="page board-layout"><div className="board-main">{children}</div><BoardSidebar /></main>;
@@ -30,7 +31,7 @@ export function ListState({ loading, loadingText = "목록을 불러오는 중..
 }
 
 type Column = { label: string; width: string; number?: boolean };
-export type DataRow = { key: string; href?: string; title: ReactNode; lead?: ReactNode; cells?: ReactNode[] };
+export type DataRow = { key: string; href?: string; title: ReactNode; photo?: string | null; lead?: ReactNode; cells?: ReactNode[] };
 
 /** The front page's row list for boards whose posts carry other facts, such as a price or a place. */
 export function DataRows({ label, lead, title = "제목", columns = [], rows }: { label: string; lead?: Column; title?: string; columns?: Column[]; rows: DataRow[] }) {
@@ -45,7 +46,7 @@ export function DataRows({ label, lead, title = "제목", columns = [], rows }: 
         {rows.map((row) => (
           <li className="post-row" key={row.key}>
             {lead ? <span className="post-row-board">{row.lead}</span> : null}
-            <span className="post-row-title">{row.href ? <Link to={row.href}>{row.title}</Link> : <span>{row.title}</span>}</span>
+            <span className="post-row-title">{row.href ? <Link to={row.href}>{row.title}</Link> : <span>{row.title}</span>}<RowPhoto src={row.photo} /></span>
             {columns.map((column, index) => <span className={column.number ? "number" : "post-row-cell"} key={column.label}>{row.cells?.[index]}</span>)}
           </li>
         ))}

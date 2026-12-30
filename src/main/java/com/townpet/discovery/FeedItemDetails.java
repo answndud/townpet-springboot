@@ -1,5 +1,6 @@
 package com.townpet.discovery;
 
+import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.MemberDirectory;
 import java.util.Collection;
 import java.util.List;
@@ -37,8 +38,10 @@ class FeedItemDetails {
 
   private final DSLContext query;
   private final MemberDirectory members;
+  private final PostPictures pictures;
 
-  FeedItemDetails(DSLContext query, MemberDirectory members) {
+  FeedItemDetails(DSLContext query, MemberDirectory members, PostPictures pictures) {
+    this.pictures = pictures;
     this.query = query;
     this.members = members;
   }
@@ -59,7 +62,8 @@ class FeedItemDetails {
             items.stream()
                 .filter(item -> !item.itemKind().equals("PUBLICATION"))
                 .map(CommunityFeed.Item::sourceId)
-                .toList()));
+                .toList()),
+        pictures.addresses(items.stream().map(CommunityFeed.Item::sourceId).toList()));
   }
 
   /** Comments on listings, adoptions and the other posts that are not publications. */
@@ -98,10 +102,17 @@ class FeedItemDetails {
 
   /** Views and likes are null for items that are not publications: those have neither. */
   record Lookup(
-      Map<UUID, String> nicknames, Map<UUID, Counts> counts, Map<UUID, Long> contentComments) {
+      Map<UUID, String> nicknames,
+      Map<UUID, Counts> counts,
+      Map<UUID, Long> contentComments,
+      Map<UUID, String> pictures) {
     @Nullable String nickname(CommunityFeed.Item item) {
       UUID authorId = item.authorId();
       return authorId == null ? null : nicknames.get(authorId);
+    }
+
+    @Nullable String picture(CommunityFeed.Item item) {
+      return pictures.get(item.sourceId());
     }
 
     @Nullable Long comments(CommunityFeed.Item item) {

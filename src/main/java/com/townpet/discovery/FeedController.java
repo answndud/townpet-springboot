@@ -135,7 +135,8 @@ class FeedController {
         item.targetPath(),
         lookup.likes(item),
         lookup.comments(item),
-        lookup.views(item));
+        lookup.views(item),
+        lookup.picture(item));
   }
 
   record FeedResponse(List<FeedItemResponse> items, PageInfo page) {}
@@ -160,7 +161,8 @@ class FeedController {
       @Nullable String href,
       @Nullable Long recommendationCount,
       @Nullable Long commentCount,
-      @Nullable Long viewCount) {
+      @Nullable Long viewCount,
+      @Nullable String imageUrl) {
     FeedItemResponse(
         UUID id,
         String kind,
@@ -188,6 +190,7 @@ class FeedController {
           createdAt,
           updatedAt,
           version,
+          null,
           null,
           null,
           null,

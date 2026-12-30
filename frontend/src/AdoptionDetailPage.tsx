@@ -7,6 +7,7 @@ import BoardPage, { FactList, PostHeader } from "./components/BoardPage";
 import ContentComments from "./components/ContentComments";
 import PostTools from "./components/PostTools";
 import PageState from "./components/PageState";
+import { PublicationAttachments } from "./features/publication/components/PublicationAttachments";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong } from "./utils/date";
 import { editingError } from "./utils/postingError";
@@ -48,6 +49,7 @@ export default function AdoptionDetailPage() {
           ["품종", item.breed ?? "정보 없음"],
         ]} />
         <div className="post-body">{item.description}</div>
+        <PublicationAttachments kind="ADOPTION" id={item.id} />
         {owner && editable ? (
           <div className="post-actions post-actions-start">
             {item.status !== "OPEN" ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void changeStatus("OPEN")}>다시 가족 찾기</button> : null}

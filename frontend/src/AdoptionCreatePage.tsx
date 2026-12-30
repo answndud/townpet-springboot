@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { adoptionApi, ApiError, type AdoptionListing } from "./api/client";
 import FormPage, { BoardForm } from "./components/FormPage";
+import PhotoField, { PhotoError, usePhotos } from "./components/PhotoField";
 import PageState from "./components/PageState";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
@@ -17,6 +18,7 @@ export function AdoptionEditPage() {
 export default function AdoptionCreatePage({ item }: { item?: AdoptionListing }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(item ? { title: item.title, description: item.description, species: item.species, breed: item.breed ?? "" } : { title: "", description: "", species: "", breed: "" });
+  const photos = usePhotos(item ? { id: item.id, kind: "ADOPTION" } : undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,14 +29,20 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
     setError(null);
     try {
       const input = { ...form, breed: form.breed.trim() || undefined };
-      const saved = item ? await adoptionApi.update(item.id, { ...input, version: item.version }) : await adoptionApi.create(input);
-      navigate(`/adoptions/${saved.id}`);
+      if (item) {
+        await photos.save({ id: item.id, kind: "ADOPTION" });
+        await adoptionApi.update(item.id, { ...input, version: item.version });
+        navigate(`/adoptions/${item.id}`);
+      } else {
+        const created = await adoptionApi.create(input);
+        await photos.finish({ id: created.id, kind: "ADOPTION" }, `/adoptions/${created.id}`);
+      }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         navigate(`/login?next=${encodeURIComponent(item ? `/adoptions/${item.id}/edit` : "/adoptions/new")}`);
         return;
       }
-      setError(item ? editingError(requestError, "글을 고치지 못했습니다. 입력한 내용을 확인해 주세요.") : postingError(requestError, "글을 등록하지 못했습니다. 입력한 내용을 확인해 주세요."));
+      setError(requestError instanceof PhotoError ? requestError.message : item ? editingError(requestError, "글을 고치지 못했습니다. 입력한 내용을 확인해 주세요.") : postingError(requestError, "글을 등록하지 못했습니다. 입력한 내용을 확인해 주세요."));
     } finally {
       setSaving(false);
     }
@@ -49,6 +57,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
           <label>품종 (선택)<input maxLength={80} value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })} /></label>
         </div>
         <label>설명<textarea required rows={8} maxLength={5000} placeholder="나이, 성격, 건강 상태와 바라는 환경을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <PhotoField photos={photos} />
       </BoardForm>
     </FormPage>
   );

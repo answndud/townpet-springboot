@@ -70,7 +70,8 @@ class GroupBuyCompatibilityController {
         listing.priceKrw(),
         listing.createdAt(),
         listing.updatedAt(),
-        listing.version());
+        listing.version(),
+        null);
   }
 
   record Request(

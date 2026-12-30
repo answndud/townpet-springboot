@@ -168,6 +168,11 @@ li.post-row:hover { background:var(--surface-muted); }
 .post-meta { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:8px; color:var(--muted-text); font-size:14px; }
 .post-meta strong { color:var(--text); font-weight:500; }
 .post-body { max-width:680px; padding:24px 0; font-size:16px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
+.row-photo { flex:none; align-self:center; width:36px; height:36px; margin-left:auto; border:1px solid var(--row-border); object-fit:cover; }
+.photo-field { display:grid; gap:6px; }
+.photo-list { display:flex; flex-wrap:wrap; gap:12px; margin:0; padding:0; list-style:none; }
+.photo-list li { display:grid; gap:4px; justify-items:center; }
+.photo-list img,.photo-list span { display:grid; place-items:center; width:88px; height:88px; border:1px solid var(--row-border); object-fit:cover; }
 .post-attachments { display:grid; gap:12px; margin:0; padding:0 0 24px; list-style:none; }
 .post-attachments img { display:block; max-width:100%; height:auto; }
 .post-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }

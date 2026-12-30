@@ -4,6 +4,7 @@ import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertKind } 
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
@@ -40,7 +41,7 @@ export function LostFoundListPage() {
         <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={setKind}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}개</span> : null}</ListTabs>
         <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : area ? "이 근처에는 등록된 글이 없습니다. 거리를 넓혀 보세요." : "등록된 글이 없습니다."}>
           <DataRows label="찾습니다 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "장소", width: "128px" }, { label: "마지막 확인", width: "76px", number: true }]}
-            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, cells: [approximateArea(item.approximateLocation), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
+            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, photo: item.imageUrl, cells: [approximateArea(item.approximateLocation), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
         </ListState>
       </section>
     </BoardPage>
@@ -62,6 +63,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
   const [place, setPlace] = useState(EMPTY_PLACE);
   const [lastSeenAt, setLastSeenAt] = useState(() => toDateTimeLocalValue(item ? new Date(item.lastSeenAt) : new Date()));
   const [error, setError] = useState<string | null>(null);
+  const photos = usePhotos(item ? { id: item.id, kind: "LOST_FOUND" } : undefined);
   const [saving, setSaving] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -73,12 +75,17 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
     setError(null);
     try {
       const input = { title: title.trim(), description: description.trim(), lastSeenAt: new Date(lastSeenAt).toISOString() };
-      const saved = item ? await lostFoundApi.update(item.id, { ...input, ...point, version: item.version })
-        : point ? await lostFoundApi.create({ ...input, ...point, kind }) : null;
-      if (saved) navigate(`/lost-found/${saved.id}`);
+      if (item) {
+        await photos.save({ id: item.id, kind: "LOST_FOUND" });
+        await lostFoundApi.update(item.id, { ...input, ...point, version: item.version });
+        navigate(`/lost-found/${item.id}`);
+      } else if (point) {
+        const created = await lostFoundApi.create({ ...input, ...point, kind });
+        await photos.finish({ id: created.id, kind: "LOST_FOUND" }, `/lost-found/${created.id}`);
+      }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=${item ? `/lost-found/${item.id}/edit` : "/lost-found/new"}`); return; }
-      setError(item ? editingError(requestError, "글을 고치지 못했습니다. 제목, 설명, 시각을 확인해 주세요.") : postingError(requestError, "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요."));
+      setError(requestError instanceof PhotoError ? requestError.message : item ? editingError(requestError, "글을 고치지 못했습니다. 제목, 설명, 시각을 확인해 주세요.") : postingError(requestError, "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요."));
     } finally {
       setSaving(false);
     }
@@ -94,6 +101,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
         {item ? <p className="field-help">지금 위치는 {approximateArea(item.approximateLocation)}입니다. 고르지 않으면 그대로 둡니다.</p> : null}
         <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<input required type="datetime-local" value={lastSeenAt} onChange={(event) => setLastSeenAt(event.target.value)} /></label>
         <label>설명<textarea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <PhotoField photos={photos} />
       </BoardForm>
     </FormPage>
   );

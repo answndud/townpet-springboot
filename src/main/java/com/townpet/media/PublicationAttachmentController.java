@@ -24,15 +24,15 @@ class PublicationAttachmentController {
       @PathVariable UUID publicationId) {
     return media.attachments(publicationId, currentMemberId).stream()
         .map(
-            asset ->
-                new AttachmentResponse(
-                    asset.getId(),
-                    asset.getContentType(),
-                    asset.getByteSize(),
-                    media.temporaryReadUrl(asset)))
+            asset -> AttachmentResponse.of(asset, media.temporaryReadUrl(asset)))
         .toList();
   }
 
   /** The owner id and object key stay out of this public response. */
-  record AttachmentResponse(UUID id, String contentType, long byteSize, String url) {}
+  record AttachmentResponse(UUID id, String contentType, long byteSize, String url) {
+    static AttachmentResponse of(UploadAssetEntity asset, String url) {
+      return new AttachmentResponse(
+          asset.getId(), asset.getContentType(), asset.getByteSize(), url);
+    }
+  }
 }

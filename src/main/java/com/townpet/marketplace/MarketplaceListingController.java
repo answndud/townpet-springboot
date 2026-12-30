@@ -2,6 +2,7 @@ package com.townpet.marketplace;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -28,8 +30,11 @@ import org.springframework.web.server.ResponseStatusException;
 class MarketplaceListingController {
   private final PostingGuard guard;
   private final MarketplaceListingService listings;
+  private final PostPictures pictures;
 
-  MarketplaceListingController(MarketplaceListingService listings, PostingGuard guard) {
+  MarketplaceListingController(
+      MarketplaceListingService listings, PostPictures pictures, PostingGuard guard) {
+    this.pictures = pictures;
     this.guard = guard;
     this.listings = listings;
   }
@@ -69,7 +74,12 @@ class MarketplaceListingController {
     }
     List<MarketplaceListingService.ListingView> available =
         listings.listAvailable(Optional.ofNullable(kind), limit, q.trim(), searchField);
-    return available.stream().map(MarketplaceListingController::toResponse).toList();
+    Map<UUID, String> images =
+        pictures.addresses(
+            available.stream().map(MarketplaceListingService.ListingView::id).toList());
+    return available.stream()
+        .map(listing -> toResponse(listing, images.get(listing.id())))
+        .toList();
   }
 
   @GetMapping("/{listingId}")
@@ -111,6 +121,11 @@ class MarketplaceListingController {
   }
 
   private static ListingResponse toResponse(MarketplaceListingService.ListingView listing) {
+    return toResponse(listing, null);
+  }
+
+  private static ListingResponse toResponse(
+      MarketplaceListingService.ListingView listing, @Nullable String imageUrl) {
     return new ListingResponse(
         listing.id(),
         listing.ownerMemberId(),
@@ -121,7 +136,8 @@ class MarketplaceListingController {
         listing.priceKrw(),
         listing.createdAt(),
         listing.updatedAt(),
-        listing.version());
+        listing.version(),
+        imageUrl);
   }
 
   record CreateListingRequest(
@@ -148,5 +164,6 @@ class MarketplaceListingController {
       Long priceKrw,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      @Nullable String imageUrl) {}
 }

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { LostFoundAlert } from "../../api/client";
+import { RowPhoto } from "../../components/PostRows";
 import { formatListTime } from "../../utils/date";
 
 export function alertState(alert: Pick<LostFoundAlert, "kind" | "status">) {
@@ -20,6 +21,7 @@ export default function LostFoundRows({ alerts }: { alerts: LostFoundAlert[] }) 
         <li key={alert.id}>
           <AlertState alert={alert} />
           <Link to={`/lost-found/${alert.id}`}>{alert.title}</Link>
+          <RowPhoto src={alert.imageUrl} />
           <time dateTime={alert.lastSeenAt}>{formatListTime(alert.lastSeenAt)}</time>
         </li>
       ))}

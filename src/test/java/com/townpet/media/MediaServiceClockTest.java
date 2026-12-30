@@ -26,6 +26,7 @@ class MediaServiceClockTest {
       new MediaService(
           assets,
           mock(PublicationAccess.class),
+          java.util.List.of(),
           mock(BlockDirectory.class),
           mock(MemberDirectory.class),
           mock(ObjectStoragePort.class),

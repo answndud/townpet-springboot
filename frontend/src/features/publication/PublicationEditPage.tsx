@@ -7,6 +7,7 @@ import {
   type Publication,
 } from "../../api/client";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
@@ -25,6 +26,7 @@ export default function PublicationEditPage() {
   const [body, setBody] = useState("");
   const [publicationType, setPublicationType] = useState<Publication["type"]>("FREE_BOARD");
   const [animalCommunityCodes, setAnimalCommunityCodes] = useState<string[]>([]);
+  const photos = usePhotos({ id: publicationId });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,7 @@ export default function PublicationEditPage() {
     setSubmitting(true);
     setError(null);
     try {
+      await photos.save({ id: publication.id });
       const edited = await publicationApi.edit(publication.id, {
         title: title.trim(),
         body: body.trim(),
@@ -98,7 +101,9 @@ export default function PublicationEditPage() {
       });
       navigate(`/posts/${edited.id}`, { replace: true });
     } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 409) {
+      if (requestError instanceof PhotoError) {
+        setError(requestError.message);
+      } else if (requestError instanceof ApiError && requestError.status === 409) {
         setError("그사이 글이 바뀌었습니다. 새로고침해서 최신 내용을 확인해 주세요.");
       } else if (requestError instanceof ApiError && requestError.status === 403) {
         setError("작성자만 이 게시글을 수정할 수 있습니다.");
@@ -124,6 +129,7 @@ export default function PublicationEditPage() {
         <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />
         <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => setTitle(event.target.value)} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
         <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => setBody(event.target.value)} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
+        <PhotoField photos={photos} documents />
       </BoardForm>
     </FormPage>
   );

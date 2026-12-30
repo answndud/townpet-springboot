@@ -353,7 +353,7 @@ export default function PublicationDetailPage() {
             <button className="button button-primary" type="submit" disabled={guestManagePassword.length < 8}>수정 저장</button>
           </form>
         ) : <div className="post-body">{publication.body}</div>}
-        <PublicationAttachments publicationId={publication.id} />
+        <PublicationAttachments id={publication.id} />
         <div className="post-actions" role="group" aria-label="게시글 반응">
           {memberViewer ? (
             <button

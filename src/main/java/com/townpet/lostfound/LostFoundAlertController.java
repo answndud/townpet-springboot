@@ -2,6 +2,7 @@ package com.townpet.lostfound;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -32,8 +34,14 @@ class LostFoundAlertController {
   private final PostingGuard guard;
   private final LostFoundAlertService alerts;
   private final MemberDirectory members;
+  private final PostPictures pictures;
 
-  LostFoundAlertController(LostFoundAlertService alerts, MemberDirectory members, PostingGuard guard) {
+  LostFoundAlertController(
+      LostFoundAlertService alerts,
+      MemberDirectory members,
+      PostPictures pictures,
+      PostingGuard guard) {
+    this.pictures = pictures;
     this.guard = guard;
     this.alerts = alerts;
     this.members = members;
@@ -84,15 +92,17 @@ class LostFoundAlertController {
             || radiusMeters > 100_000)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid radius filter");
     }
-    return alerts
-        .listActive(
+    List<LostFoundAlertService.AlertView> found =
+        alerts.listActive(
             Optional.ofNullable(kind),
             limit,
             Optional.ofNullable(latitude),
             Optional.ofNullable(longitude),
-            Optional.ofNullable(radiusMeters))
-        .stream()
-        .map(LostFoundAlertController::toResponse)
+            Optional.ofNullable(radiusMeters));
+    Map<UUID, String> images =
+        pictures.addresses(found.stream().map(LostFoundAlertService.AlertView::id).toList());
+    return found.stream()
+        .map(alert -> toResponse(alert, null, images.get(alert.id())))
         .toList();
   }
 
@@ -106,7 +116,8 @@ class LostFoundAlertController {
                     alert,
                     members
                         .nicknames(List.of(alert.reporterMemberId()))
-                        .get(alert.reporterMemberId())))
+                        .get(alert.reporterMemberId()),
+                    null))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -146,11 +157,11 @@ class LostFoundAlertController {
   }
 
   private static AlertResponse toResponse(LostFoundAlertService.AlertView alert) {
-    return toResponse(alert, null);
+    return toResponse(alert, null, null);
   }
 
   private static AlertResponse toResponse(
-      LostFoundAlertService.AlertView alert, @Nullable String reporterNickname) {
+      LostFoundAlertService.AlertView alert, @Nullable String reporterNickname, @Nullable String imageUrl) {
     return new AlertResponse(
         alert.id(),
         alert.reporterMemberId(),
@@ -165,7 +176,8 @@ class LostFoundAlertController {
         alert.closeReason(),
         alert.createdAt(),
         alert.updatedAt(),
-        alert.version());
+        alert.version(),
+        imageUrl);
   }
 
   record CreateAlertRequest(
@@ -204,7 +216,8 @@ class LostFoundAlertController {
       String closeReason,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      @Nullable String imageUrl) {}
 
   record ApproximateLocation(double latitude, double longitude) {}
 }

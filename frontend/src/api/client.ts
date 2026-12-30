@@ -75,6 +75,7 @@ export type LostFoundAlert = {
   createdAt: string;
   updatedAt: string;
   version: number;
+  imageUrl?: string | null;
 };
 export type LostFoundSighting = {
   id: string;
@@ -121,6 +122,7 @@ export type FeedItem = {
   recommendationCount?: number | null;
   commentCount?: number | null;
   viewCount?: number | null;
+  imageUrl?: string | null;
 };
 
 export type Comment = {
@@ -188,10 +190,13 @@ export type EditPublicationInput = CreatePublicationInput & {
   version: number;
 };
 
-/** The post that comments belong to; no kind means a publication. */
-export type CommentTarget = { id: string; path: string; kind?: ContentKind };
+/** A post of any kind; no kind means a publication. */
+export type PostTarget = { id: string; kind?: ContentKind };
+export type CommentTarget = PostTarget & { path: string };
 
-const commentsUrl = ({ id, kind }: CommentTarget) => `/api/v1/${kind ? `contents/${kind}` : "publications"}/${encodeURIComponent(id)}/comments`;
+const postUrl = ({ id, kind }: PostTarget) => `/api/v1/${kind ? `contents/${kind}` : "publications"}/${encodeURIComponent(id)}`;
+
+const commentsUrl = (target: CommentTarget) => `${postUrl(target)}/comments`;
 const guestCommentsUrl = ({ id, kind }: CommentTarget) => `/api/guest/${kind ? `contents/${kind}` : "posts"}/${encodeURIComponent(id)}/comments`;
 
 export type CreateCommentInput = {
@@ -271,6 +276,7 @@ export type MarketplaceListing = {
   createdAt: string;
   updatedAt: string;
   version: number;
+  imageUrl?: string | null;
 };
 
 export type CreateMarketplaceListingInput = {
@@ -778,8 +784,8 @@ export const publicationApi = {
     const path = `/api/v1/publications/${encodeURIComponent(publicationId)}`;
     return cachedGet<Publication>(`publication:${publicationId}`, path, signal, 30_000);
   },
-  attachments(publicationId: string, signal?: AbortSignal) {
-    return apiFetch<PublicationAttachment[]>(`/api/v1/publications/${encodeURIComponent(publicationId)}/attachments`, { signal });
+  attachments(target: PostTarget, signal?: AbortSignal) {
+    return apiFetch<PublicationAttachment[]>(`${postUrl(target)}/attachments`, { signal });
   },
   async edit(publicationId: string, input: EditPublicationInput) {
     const updated = await mutate<Publication>(`/api/v1/publications/${encodeURIComponent(publicationId)}`, {
@@ -1022,7 +1028,8 @@ export const mediaApi = {
   },
   uploadContent(id: string, file: File) { const body = new FormData(); body.append("file", file); return mutate<MediaUpload>(`/api/v1/media/uploads/${encodeURIComponent(id)}/content`, { method: "PUT", body }); },
   finalize(id: string, checksumSha256: string) { return mutate<MediaUpload>(`/api/v1/media/uploads/${encodeURIComponent(id)}/finalize`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ checksumSha256 }) }); },
-  attach(id: string, publicationId: string) { return mutate<MediaUpload>(`/api/v1/media/uploads/${encodeURIComponent(id)}/attachments/publications/${encodeURIComponent(publicationId)}`, { method: "POST", headers: jsonHeaders }); },
+  attach(id: string, target: PostTarget) { return mutate<MediaUpload>(`/api/v1/media/uploads/${encodeURIComponent(id)}/attachments/${target.kind ? `contents/${target.kind}` : "publications"}/${encodeURIComponent(target.id)}`, { method: "POST", headers: jsonHeaders }); },
+  remove(id: string) { return mutate<void>(`/api/v1/media/uploads/${encodeURIComponent(id)}`, { method: "DELETE" }); },
 };
 
 export const guestApi = {

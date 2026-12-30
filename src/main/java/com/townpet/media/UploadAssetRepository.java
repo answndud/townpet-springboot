@@ -11,6 +11,13 @@ interface UploadAssetRepository extends JpaRepository<UploadAssetEntity, UUID> {
   java.util.List<UploadAssetEntity> findByPublicationIdAndStatusOrderByCreatedAtAscIdAsc(
       UUID publicationId, MediaAssetStatus status);
 
+  java.util.List<UploadAssetEntity>
+      findByContentIdAndContentKindAndStatusOrderByCreatedAtAscIdAsc(
+          UUID contentId, String contentKind, MediaAssetStatus status);
+
+  int countByContentIdAndContentKindAndStatus(
+      UUID contentId, String contentKind, MediaAssetStatus status);
+
   java.util.List<UploadAssetEntity> findByOwnerMemberIdAndStatusNot(
       UUID ownerMemberId, MediaAssetStatus status);
 

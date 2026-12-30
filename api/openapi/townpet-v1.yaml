@@ -735,8 +735,9 @@ components:
               version: { type: integer, format: int64 }
               href: { type: [string, "null"] }
               recommendationCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications. }
-              commentCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications. }
+              commentCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications and have no comments. }
               viewCount: { type: [integer, "null"], format: int64, description: Null for items that are not publications. }
+              imageUrl: { type: [string, "null"], description: Address of the first picture; null when there is none. }
         page:
           type: object
           required: [hasNext]

@@ -14,6 +14,8 @@ import FormPage, { BoardForm } from "../../components/FormPage";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
+import { PublicationAttachments } from "../publication/components/PublicationAttachments";
+import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
@@ -69,7 +71,7 @@ export function MarketplaceListPage() {
         <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개</span> : null}</ListTabs>
         <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : "등록된 물품이 없습니다."}>
           <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
-            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
+            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
         <BoardSearch label="거래 물품 검색" inputLabel="거래 검색" query={query} field={searchField} onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
       </section>
@@ -110,6 +112,7 @@ export function MarketplaceDetailPage() {
         <PostHeader board={{ label: "거래", href: "/marketplace" }} title={listing.title} meta={<><strong>회원</strong><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
         <FactList facts={[["가격", <strong className="price">{formatPrice(listing.priceKrw)}</strong>], ["유형", KIND_LABELS[listing.kind]], ["상태", <ListingState status={listing.status} />]]} />
         <div className="post-body">{listing.description}</div>
+        <PublicationAttachments kind="MARKETPLACE" id={listing.id} />
         {!owner ? <p className="post-note" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         {owner && open ? (
@@ -137,6 +140,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
   const [version, setVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const photos = usePhotos(edit ? { id: listingId, kind: "MARKETPLACE" } : undefined);
   const { data: loadedItem, error: loadError, loading } = useAbortableRequest<MarketplaceListing | null>((signal) => edit ? marketplaceApi.detail(listingId, signal) : Promise.resolve(null), [edit, listingId]);
   useEffect(() => {
     if (!loadedItem) return;
@@ -152,13 +156,15 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
     setSubmitting(true); setError(null);
     try {
       const input = { kind, title: title.trim(), description: description.trim(), priceKrw };
+      if (edit) await photos.save({ id: listingId, kind: "MARKETPLACE" });
       const item = edit
         ? await marketplaceApi.update(listingId, { ...input, version })
         : await marketplaceApi.create(input);
-      navigate(`/marketplace/${item.id}`);
+      if (edit) navigate(`/marketplace/${item.id}`);
+      else await photos.finish({ id: item.id, kind: "MARKETPLACE" }, `/marketplace/${item.id}`);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=${edit ? `/marketplace/${listingId}/edit` : "/marketplace/new"}`); return; }
-      setError(requestError instanceof ApiError && requestError.status === 409 ? "예약된 글은 거래 조건을 바꿀 수 없습니다." : postingError(requestError, "글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
+      setError(requestError instanceof PhotoError ? requestError.message : requestError instanceof ApiError && requestError.status === 409 ? "예약된 글은 거래 조건을 바꿀 수 없습니다." : postingError(requestError, "글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally { setSubmitting(false); }
   }
 
@@ -170,6 +176,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
         <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setPrice(event.target.value)} /></label>}
         <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <PhotoField photos={photos} />
       </BoardForm>
     </FormPage>
   );
