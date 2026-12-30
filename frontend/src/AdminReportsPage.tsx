@@ -54,7 +54,7 @@ export default function AdminReportsPage() {
     if (!isPost(item.targetType) || pendingAction) return;
     const reason = `신고 ${item.id} 검토 결과`;
     setPendingAction(`${item.id}:hide`); setActionError(null); setNotice(null);
-    try { 
+    try {
       if (item.targetType === "PUBLICATION") await adminModerationApi.setPublicationVisibility(item.targetId, false, reason);
       else await adminModerationApi.setContentVisibility(item.targetType, item.targetId, false, reason);
       setNotice("게시글을 숨겼습니다."); }
