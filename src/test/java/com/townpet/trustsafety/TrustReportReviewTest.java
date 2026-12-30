@@ -62,6 +62,31 @@ class TrustReportReviewTest {
     assertThat(statusOf(third)).isEqualTo("OPEN");
   }
 
+  @Test
+  void aListingCanBeReportedUntilItIsHidden() throws Exception {
+    UUID listing = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO market_listing (id, owner_member_id, kind, title, description)"
+            + " VALUES (?, '00000000-0000-4000-8000-000000000201', 'SHARE', '제목', '본문')",
+        listing);
+
+    report("demo-member-2@townpet.local", listing).andExpect(status().isCreated());
+
+    jdbc.update("UPDATE market_listing SET hidden_at = CURRENT_TIMESTAMP WHERE id = ?", listing);
+    report("demo-member-1@townpet.local", listing).andExpect(status().isNotFound());
+  }
+
+  private ResultActions report(String email, UUID listing) throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/trust-reports")
+            .cookie(login(email))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"targetType\":\"MARKETPLACE\",\"targetId\":\"" + listing
+                    + "\",\"reason\":\"SPAM\"}"));
+  }
+
   private UUID openReport() {
     UUID report = UUID.randomUUID();
     jdbc.update(

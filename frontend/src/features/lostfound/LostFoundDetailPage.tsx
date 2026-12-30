@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertStatus, type LostFoundSighting } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import BoardSidebar from "../../components/BoardSidebar";
-import ModeratorRemoveButton from "../../components/ModeratorRemoveButton";
+import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
@@ -103,7 +103,7 @@ export default function LostFoundDetailPage() {
           </div>
           {notice ? <p className="action-notice" role="status">{notice}</p> : null}
           {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
-          <div className="post-tools"><ModeratorRemoveButton kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} className="danger" onRemoved={() => navigate("/lost-found", { replace: true })} /></div>
+          <PostTools kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} authorMemberId={alert.reporterMemberId} onRemoved={() => navigate("/lost-found", { replace: true })} />
         </article>
 
         <section>

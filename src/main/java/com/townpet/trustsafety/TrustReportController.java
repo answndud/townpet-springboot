@@ -2,6 +2,7 @@ package com.townpet.trustsafety;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.common.ModeratedContent;
 import com.townpet.common.UuidV7;
 import com.townpet.engagement.api.CommentModeration;
 import jakarta.validation.Valid;
@@ -21,11 +22,13 @@ class TrustReportController {
   private final TrustReportRepository reports;
   private final Clock clock;
   private final CommentModeration comments;
+  private final List<ModeratedContent> contents;
 
   TrustReportController(TrustReportRepository reports, CommentModeration comments,
-      Clock clock) {
+      List<ModeratedContent> contents, Clock clock) {
     this.reports = reports;
     this.comments = comments;
+    this.contents = contents;
     this.clock = clock;
   }
 
@@ -35,11 +38,8 @@ class TrustReportController {
   ReportResponse create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
     UUID member = currentMemberId;
-    if ("COMMENT".equals(r.targetType()) && !comments.isActive(r.targetId())) {
+    if (!isReportable(r.targetType(), r.targetId())) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    }
-    if (!"COMMENT".equals(r.targetType()) && !"PUBLICATION".equals(r.targetType())) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported report target");
     }
     if (reports
         .findByReporterMemberIdAndTargetTypeAndTargetId(member, r.targetType(), r.targetId())
@@ -53,6 +53,20 @@ class TrustReportController {
                 r.targetId(),
                 r.reason(),
                 r.detail(), Instant.now(clock))));
+  }
+
+  private boolean isReportable(String type, UUID id) {
+    if ("PUBLICATION".equals(type)) return true;
+    if ("COMMENT".equals(type)) return comments.isActive(id);
+    return contents.stream()
+        .filter(content -> content.kind().equals(type))
+        .findFirst()
+        .orElseThrow(
+            () ->
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported report target"))
+        .find(id)
+        .filter(item -> item.hiddenAt() == null)
+        .isPresent();
   }
 
   @GetMapping

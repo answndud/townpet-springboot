@@ -5,7 +5,7 @@ import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
 import { PublicationCommentThread } from "./PublicationCommentThread";
-import { ReportForm } from "./ReportForm";
+import { ReportForm } from "../../../components/ReportForm";
 
 export function PublicationComments({ publicationId, list }: { publicationId: string; list: PublicationCommentList }) {
   const navigate = useNavigate();

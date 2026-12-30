@@ -22,7 +22,7 @@ import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS } from "../community/boards";
 import { PublicationAttachments } from "./components/PublicationAttachments";
 import { PublicationComments } from "./components/PublicationComments";
-import { ReportForm } from "./components/ReportForm";
+import { ReportForm } from "../../components/ReportForm";
 import { usePublicationComments } from "./usePublicationComments";
 
 const BOARD_PATHS: Record<Publication["type"], string> = {

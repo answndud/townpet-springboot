@@ -64,6 +64,17 @@ describe("Admin moderation", () => {
     expect(sent("/visibility")).toEqual({ visible: false, reason: "운영자 판단" });
   });
 
+  it("hides a reported listing from the report", async () => {
+    const report = { id: "report-1", targetType: "MARKETPLACE", targetId: "listing-1", reason: "SPAM", detail: null, status: "OPEN", createdAt: "2026-12-30T09:00:00Z" };
+    const sent = open("/admin/reports/report-1", (path) => path.endsWith("/api/admin/reports/report-1") ? report : path.endsWith("/content/MARKETPLACE/listing-1/visibility") ? {} : undefined);
+
+    expect(await screen.findByRole("link", { name: "신고된 글 보기" })).toHaveAttribute("href", "/marketplace/listing-1");
+    fireEvent.click(screen.getByRole("button", { name: "게시글 숨김" }));
+
+    expect(await screen.findByText("게시글을 숨겼습니다.")).toBeInTheDocument();
+    expect(sent("/visibility")).toMatchObject({ visible: false });
+  });
+
   it("closes only the chosen reports in one request", async () => {
     let open_ = ["report-1", "report-2", "report-3"];
     const sent = open("/admin/reports", (path, init) => {

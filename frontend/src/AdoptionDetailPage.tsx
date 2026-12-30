@@ -3,13 +3,13 @@ import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, apiFetch } from "./api/client";
 import BoardPage, { FactList, PostHeader } from "./components/BoardPage";
-import ModeratorRemoveButton from "./components/ModeratorRemoveButton";
+import PostTools from "./components/PostTools";
 import PageState from "./components/PageState";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTimeLong } from "./utils/date";
 import { setDynamicSeo } from "./utils/seo";
 
-type Adoption = { id: string; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string };
+type Adoption = { id: string; publisherMemberId: string; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string };
 const speciesLabels: Record<string, string> = { ...Object.fromEntries(ANIMAL_BOARD_OPTIONS.map(({ code, label }) => [code, label])), RABBIT: "토끼", FISH: "물고기" };
 const STATUS_LABELS: Record<string, string> = { OPEN: "가족을 찾는 중", RESERVED: "상담 중", CLOSED: "상담 종료", ADOPTED: "입양 완료" };
 
@@ -34,7 +34,7 @@ export default function AdoptionDetailPage() {
           ["품종", item.breed ?? "정보 없음"],
         ]} />
         <div className="post-body">{item.description}</div>
-        <div className="post-tools"><ModeratorRemoveButton kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} className="danger" onRemoved={() => navigate("/boards/adoption", { replace: true })} /></div>
+        <PostTools kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} authorMemberId={item.publisherMemberId} onRemoved={() => navigate("/boards/adoption", { replace: true })} />
       </article>
     </BoardPage>
   );

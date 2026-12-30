@@ -1,11 +1,11 @@
 import { type FormEvent, type ReactNode, useState } from "react";
-import { ApiError, trustApi, type TrustReportReason } from "../../../api/client";
+import { ApiError, trustApi, type ContentKind, type TrustReportReason } from "../api/client";
 
 interface ReportFormProps {
   heading: ReactNode;
-  targetType: "PUBLICATION" | "COMMENT";
+  targetType: "PUBLICATION" | "COMMENT" | ContentKind;
   targetId: string;
-  targetName: "게시글" | "댓글";
+  targetName: string;
   onMessage: (message: string) => void;
   onClose: () => void;
 }
@@ -18,12 +18,12 @@ export function ReportForm({ heading, targetType, targetId, targetName, onMessag
     event.preventDefault();
     try {
       await trustApi.report({ targetType, targetId, reason, detail: detail.trim() || undefined });
-      onMessage(targetType === "PUBLICATION" ? "신고 접수 · 운영 검토 예정" : "댓글 신고를 접수했습니다.");
+      onMessage(targetType === "COMMENT" ? "댓글 신고를 접수했습니다." : "신고 접수 · 운영 검토 예정");
       onClose();
     } catch (requestError) {
       const duplicate = requestError instanceof ApiError && requestError.status === 409;
       if (duplicate) onMessage(`이미 신고한 ${targetName}입니다.`);
-      else onMessage(targetType === "PUBLICATION" ? "신고를 접수하지 못했습니다." : "댓글 신고를 접수하지 못했습니다.");
+      else onMessage(targetType === "COMMENT" ? "댓글 신고를 접수하지 못했습니다." : "신고를 접수하지 못했습니다.");
     }
   }
 

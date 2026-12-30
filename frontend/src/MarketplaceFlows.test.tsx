@@ -107,4 +107,25 @@ describe("Marketplace journeys", () => {
     );
     expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/api/v1/auth/csrf"))).toHaveLength(0);
   });
+
+  it("lets a member report someone else's listing with a reason", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: "reader-id", nickname: "독자", role: "MEMBER" }));
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (path.endsWith("/api/v1/trust-reports")) return Promise.resolve(response({}, 201));
+      if (path.endsWith(`/listings/${listing.id}`)) return Promise.resolve(response(listing));
+      return Promise.resolve(response([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={[`/marketplace/${listing.id}`]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "신고" }));
+    fireEvent.change(screen.getByLabelText("사유"), { target: { value: "SPAM" } });
+    fireEvent.click(screen.getByRole("button", { name: "신고 접수" }));
+
+    expect(await screen.findByText("신고 접수 · 운영 검토 예정")).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/api/v1/trust-reports"));
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ targetType: "MARKETPLACE", targetId: listing.id, reason: "SPAM" });
+  });
 });
