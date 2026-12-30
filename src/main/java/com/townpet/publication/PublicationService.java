@@ -189,6 +189,21 @@ class PublicationService implements PublicationModeration {
         authorMemberId, PublicationLifecycle.ACTIVE, PublicationLifecycle.HIDDEN, now);
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<PostView> find(UUID publicationId) {
+    return publications
+        .findById(publicationId)
+        .map(
+            post ->
+                new PostView(
+                    post.getId(),
+                    post.getAuthorMemberId(),
+                    post.getTitle(),
+                    post.getBody(),
+                    post.getLifecycle() == PublicationLifecycle.ACTIVE));
+  }
+
   @Transactional
   PublicationEntity edit(
       UUID memberId,

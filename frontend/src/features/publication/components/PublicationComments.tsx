@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ApiError, guestApi, postingRulesApi, publicationApi, type Comment, type CommentTarget } from "../../../api/client";
+import { adminModerationApi, ApiError, guestApi, postingRulesApi, publicationApi, type Comment, type CommentTarget } from "../../../api/client";
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
@@ -87,13 +87,20 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       setCommentError(null);
       return;
     }
-    if (!window.confirm("이 댓글을 삭제할까요?")) return;
+    if (!window.confirm(moderatorViewer ? "운영자 권한으로 이 댓글을 삭제할까요?" : "이 댓글을 삭제할까요?")) return;
     setCommentError(null);
     try {
-      await publicationApi.deleteComment(target, comment.id, comment.version);
+      if (moderatorViewer) await adminModerationApi.moderateComment(comment.id, "DELETE", "운영자 판단");
+      else await publicationApi.deleteComment(target, comment.id, comment.version);
       setComments((current) => current.filter((item) => item.id !== comment.id));
     } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 409) {
+      const failed = requestError instanceof ApiError ? requestError.status : null;
+      if (moderatorViewer && failed === 401) {
+        navigate(loginPath, { replace: true });
+      } else if (moderatorViewer && failed === 403) {
+        // A moderator who has not entered the code of the second sign-in step.
+        navigate(`/admin/mfa?next=${target.path}`);
+      } else if (failed === 409) {
         setCommentError("댓글 변경됨 · 새로고침 필요");
       } else {
         setCommentError("댓글을 삭제하지 못했습니다.");
@@ -163,6 +170,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
             comments={comments}
             replyingTo={replyingTo}
             memberViewer={memberViewer}
+            moderatorViewer={moderatorViewer}
             guestViewer={guestViewer}
             canReply={canComment}
             viewerId={viewerId}

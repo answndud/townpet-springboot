@@ -75,6 +75,33 @@ describe("Admin moderation", () => {
     expect(sent("/visibility")).toMatchObject({ visible: false });
   });
 
+  it("shows a reported comment and deletes it from the report", async () => {
+    let visible = true;
+    const sent: unknown[] = [];
+    open("/admin/reports/report-1", (path, init) => {
+      if (path.endsWith("/api/admin/comments/comment-1/moderation")) {
+        visible = false;
+        sent.push(JSON.parse(String(init?.body)));
+        return {};
+      }
+      if (path.endsWith("/api/admin/reports/report-1")) return {
+        id: "report-1", targetType: "COMMENT", targetId: "comment-1", reason: "ABUSE", detail: null, status: "OPEN", createdAt: "2026-12-30T09:00:00Z", openReports: 2,
+        target: { title: null, excerpt: "나쁜 말", authorMemberId: "member-9", authorNickname: "두부네", path: "/posts/post-1#comments", visible },
+      };
+    });
+
+    expect(await screen.findByText("나쁜 말")).toBeInTheDocument();
+    expect(screen.getByText("처리 안 된 신고 2건")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "두부네" })).toHaveAttribute("href", "/admin/members/member-9");
+    expect(screen.getByRole("link", { name: "신고된 댓글 보기" })).toHaveAttribute("href", "/posts/post-1#comments");
+    fireEvent.click(screen.getByRole("button", { name: "댓글 삭제" }));
+
+    expect(await screen.findByText("이미 내려감")).toBeInTheDocument();
+    expect(screen.getByText("댓글을 삭제했습니다.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "댓글 삭제" })).not.toBeInTheDocument();
+    expect(sent).toEqual([{ action: "DELETE", reason: "신고 report-1 검토 결과" }]);
+  });
+
   it("closes only the chosen reports in one request", async () => {
     let open_ = ["report-1", "report-2", "report-3"];
     const sent = open("/admin/reports", (path, init) => {

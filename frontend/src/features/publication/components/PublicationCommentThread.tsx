@@ -6,6 +6,7 @@ type PublicationCommentThreadProps = {
   comments: Comment[];
   replyingTo: Comment | null;
   memberViewer: boolean;
+  moderatorViewer: boolean;
   guestViewer: boolean;
   canReply: boolean;
   viewerId: string | null;
@@ -41,6 +42,7 @@ function CommentItem({
   children,
   isReplying,
   memberViewer,
+  moderatorViewer,
   guestViewer,
   canReply,
   viewerId,
@@ -81,6 +83,7 @@ function CommentItem({
           <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
           <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
         </> : null}
+        {moderatorViewer ? <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>운영자 삭제</button> : null}
         {guestViewer || (memberViewer && viewerId !== comment.authorId) ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
         {canReply ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
       </div>

@@ -2,15 +2,19 @@ package com.townpet.trustsafety;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.townpet.identity.MfaTestSupport;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -23,19 +27,14 @@ class TrustReportReviewTest {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  private static @Nullable Cookie moderatorSession;
 
   @Test
   void aReviewNeedsAKnownStatusAndRecordsTheReviewer() throws Exception {
     UUID report = openReport();
     UUID second = openReport();
     UUID third = openReport();
-    jdbc.update(
-        "UPDATE identity_credential SET password_hash = (SELECT password_hash FROM"
-            + " identity_credential WHERE email = ?) WHERE email = ?",
-        "demo-member-1@townpet.local",
-        "demo-moderator@townpet.local");
-    Cookie moderator =
-        MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
+    Cookie moderator = moderator();
 
     review(report, moderator, "{\"status\":\"ANYTHING\"}").andExpect(status().isBadRequest());
     review(report, moderator, "{\"status\":\"REVIEWED\"}").andExpect(status().isOk());
@@ -60,6 +59,76 @@ class TrustReportReviewTest {
 
     assertThat(statusOf(second)).isEqualTo("REJECTED");
     assertThat(statusOf(third)).isEqualTo("OPEN");
+  }
+
+  @Test
+  void aReportShowsWhatWasReported() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    String post = create("/api/v1/publications", author, "{\"title\":\"글 제목\",\"body\":\"" + "🐶".repeat(201) + "\"}");
+    String comment =
+        create("/api/v1/publications/" + post + "/comments", author, "{\"body\":\"댓글 내용\"}");
+    UUID listing = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO market_listing (id, owner_member_id, kind, title, description, hidden_at)"
+            + " VALUES (?, '00000000-0000-4000-8000-000000000201', 'SHARE', '제목', '본문', now())",
+        listing);
+    UUID postReport = openReport("PUBLICATION", UUID.fromString(post));
+    // A guest leaves no name; a member can report the same post only once.
+    jdbc.update(
+        "INSERT INTO trust_report (id, target_type, target_id, reason, status, created_at)"
+            + " VALUES (?, 'PUBLICATION', ?, 'SPAM', 'OPEN', now())",
+        UUID.randomUUID(),
+        UUID.fromString(post));
+
+    detail(postReport, moderator())
+        .andExpect(jsonPath("$.openReports").value(2))
+        .andExpect(jsonPath("$.target.title").value("글 제목"))
+        .andExpect(jsonPath("$.target.excerpt").value("🐶".repeat(200) + "..."))
+        .andExpect(jsonPath("$.target.authorNickname").isNotEmpty())
+        .andExpect(jsonPath("$.target.visible").value(true));
+    detail(openReport("COMMENT", UUID.fromString(comment)), moderator())
+        .andExpect(jsonPath("$.target.excerpt").value("댓글 내용"))
+        .andExpect(jsonPath("$.target.path").value("/posts/" + post + "#comments"))
+        .andExpect(jsonPath("$.target.visible").value(true));
+    detail(openReport("MARKETPLACE", listing), moderator())
+        .andExpect(jsonPath("$.target.title").value("제목"))
+        .andExpect(jsonPath("$.target.visible").value(false));
+    detail(openReport(), moderator()).andExpect(jsonPath("$.target").isEmpty());
+
+    mockMvc
+        .perform(get("/api/admin/reports/{id}", postReport).cookie(author))
+        .andExpect(status().isForbidden());
+  }
+
+  private ResultActions detail(UUID report, Cookie moderator) throws Exception {
+    return mockMvc
+        .perform(get("/api/admin/reports/{id}", report).cookie(moderator))
+        .andExpect(status().isOk());
+  }
+
+  private String create(String path, Cookie session, String body) throws Exception {
+    return JsonPath.read(
+        mockMvc
+            .perform(
+                post(path)
+                    .cookie(session)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString(),
+        "$.id");
+  }
+
+  /** The second sign-in step can be set up only once in the database of this class. */
+  private Cookie moderator() throws Exception {
+    if (moderatorSession == null) {
+      moderatorSession =
+          MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
+    }
+    return moderatorSession;
   }
 
   @Test
@@ -88,13 +157,18 @@ class TrustReportReviewTest {
   }
 
   private UUID openReport() {
+    return openReport("PUBLICATION", UUID.randomUUID());
+  }
+
+  private UUID openReport(String type, UUID target) {
     UUID report = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO trust_report (id, reporter_member_id, target_type, target_id, reason, status,"
-            + " created_at) SELECT ?, member_id, 'PUBLICATION', ?, 'SPAM', 'OPEN', CURRENT_TIMESTAMP"
+            + " created_at) SELECT ?, member_id, ?, ?, 'SPAM', 'OPEN', CURRENT_TIMESTAMP"
             + " FROM identity_credential WHERE email = 'demo-member-1@townpet.local'",
         report,
-        UUID.randomUUID());
+        type,
+        target);
     return report;
   }
 

@@ -16,6 +16,9 @@ public interface CommentModeration {
       @Nullable Instant createdBefore,
       int limit);
 
+  /** Finds a comment whether it was removed or not. */
+  Optional<CommentView> find(UUID commentId);
+
   Optional<CommentView> delete(UUID commentId);
 
   Optional<CommentView> restore(UUID commentId);

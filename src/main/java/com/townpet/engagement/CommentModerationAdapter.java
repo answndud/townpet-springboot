@@ -72,6 +72,12 @@ class CommentModerationAdapter implements CommentModeration {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public Optional<CommentView> find(UUID commentId) {
+    return comments.findById(commentId).map(CommentModerationAdapter::view);
+  }
+
+  @Override
   @Transactional
   public Optional<CommentView> delete(UUID commentId) {
     return comments
