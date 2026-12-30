@@ -2,6 +2,7 @@ package com.townpet.care;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -15,8 +16,11 @@ import org.springframework.web.bind.annotation.*;
 class CareApplicationController {
   private final PostingGuard guard;
   private final CareApplicationService applications;
+  private final MemberDirectory members;
 
-  CareApplicationController(CareApplicationService applications, PostingGuard guard) {
+  CareApplicationController(
+      CareApplicationService applications, PostingGuard guard, MemberDirectory members) {
+    this.members = members;
     this.guard = guard;
     this.applications = applications;
   }
@@ -25,9 +29,10 @@ class CareApplicationController {
   @MemberOnly
   List<Response> list(
       @CurrentMember UUID currentMemberId, @PathVariable UUID requestId) {
-    return applications.listForRequester(currentMemberId, requestId).stream()
-        .map(CareApplicationController::response)
-        .toList();
+    List<CareApplicationEntity> found = applications.listForRequester(currentMemberId, requestId);
+    Map<UUID, String> nicknames =
+        members.nicknames(found.stream().map(CareApplicationEntity::getApplicantMemberId).toList());
+    return found.stream().map(application -> response(application, nicknames)).toList();
   }
 
   @PostMapping
@@ -53,11 +58,16 @@ class CareApplicationController {
             currentMemberId, requestId, applicationId, request.status(), request.version()));
   }
 
-  private static Response response(CareApplicationEntity a) {
+  private Response response(CareApplicationEntity a) {
+    return response(a, members.nicknames(List.of(a.getApplicantMemberId())));
+  }
+
+  private static Response response(CareApplicationEntity a, Map<UUID, String> nicknames) {
     return new Response(
         a.getId(),
         a.getRequestId(),
         a.getApplicantMemberId(),
+        nicknames.getOrDefault(a.getApplicantMemberId(), "회원"),
         a.getMessage(),
         a.getStatus(),
         a.getCreatedAt(),
@@ -73,6 +83,7 @@ class CareApplicationController {
       UUID id,
       UUID requestId,
       UUID applicantMemberId,
+      String applicantNickname,
       String message,
       CareApplicationStatus status,
       Instant createdAt,

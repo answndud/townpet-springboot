@@ -60,6 +60,10 @@ class CareAssignmentService {
     if (application.getVersion() != appVersion) throw new CareVersionConflictException();
     application.changeStatus(CareApplicationStatus.ACCEPTED, Instant.now(clock));
     applications.save(application);
+    for (CareApplicationEntity other :
+        applications.findAllByRequestIdAndStatus(requestId, CareApplicationStatus.PENDING)) {
+      events.publishEvent(CareApplicationService.declined(other, requester));
+    }
     applications.declineOtherPending(requestId, application.getId(), Instant.now(clock));
     CareAssignmentEntity assignment =
         assignments.save(new CareAssignmentEntity(

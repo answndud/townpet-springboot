@@ -23,7 +23,7 @@ function careRequest(status = "OPEN") {
   return { id: requestId, requesterMemberId: ownerId, title: "주말 고양이 돌봄", description: "사료 급여", location: "마포구", startsAt: "2099-01-01T00:00:00Z", endsAt: "2099-01-02T00:00:00Z", rewardHint: null, status, createdAt: at, updatedAt: at, version: 0 };
 }
 function careApplication(status = "PENDING") {
-  return { id: "application-1", requestId, applicantMemberId: caregiverId, message: "가능합니다", status, createdAt: at, updatedAt: at, version: 3 };
+  return { id: "application-1", requestId, applicantMemberId: caregiverId, applicantNickname: "돌보미", message: "가능합니다", status, createdAt: at, updatedAt: at, version: 3 };
 }
 function careAssignment(status = "MATCHED", version = 0) {
   return { id: "assignment-1", requestId, caregiverMemberId: caregiverId, status, createdAt: at, updatedAt: at, version };
@@ -134,6 +134,33 @@ describe("Care detail journeys", () => {
     applications.resolve(response([careApplication()]));
     expect(await screen.findByRole("heading", { name: "지원자 1명" })).toBeInTheDocument();
     expect(screen.queryByText("지원자를 불러오는 중...")).not.toBeInTheDocument();
+  });
+
+  it("lets the requester decline an applicant and cancel the open request", async () => {
+    vi.stubGlobal("confirm", vi.fn().mockReturnValue(true));
+    const sent: unknown[] = [];
+    let application = careApplication();
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(ownerId)),
+      [`GET ${detailPath}`]: () => response(careRequest()),
+      [`GET ${detailPath}/applications`]: () => response([application]),
+      [`PATCH ${detailPath}/applications/application-1`]: (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        application = careApplication("DECLINED");
+        return response(application);
+      },
+      [`PATCH ${detailPath}/cancel`]: (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return response(careRequest("CANCELLED"));
+      },
+    });
+
+    expect(await screen.findByRole("link", { name: "돌보미" })).toHaveAttribute("href", `/members/${caregiverId}`);
+    fireEvent.click(screen.getByRole("button", { name: "거절" }));
+    expect(await screen.findByText("거절함")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "거절" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "요청 취소" }));
+    await waitFor(() => expect(sent).toEqual([{ status: "DECLINED", version: 3 }, { version: 0 }]));
   });
 
   it("reloads the assignment after accepting and after each transition", async () => {

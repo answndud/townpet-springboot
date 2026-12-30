@@ -94,6 +94,18 @@ class CareApplicationService {
             .orElseThrow(CareNotFoundException::new);
     if (application.getVersion() != version) throw new CareVersionConflictException();
     application.changeStatus(status, Instant.now(clock));
+    events.publishEvent(declined(application, requester));
     return applications.saveAndFlush(application);
+  }
+
+  static NotificationEvent declined(CareApplicationEntity application, UUID requester) {
+    return new NotificationEvent(
+        application.getApplicantMemberId(),
+        UuidV7.randomUuid(),
+        requester,
+        "CARE",
+        "돌봄 지원이 거절되었습니다",
+        "지원한 돌봄 요청에서 다른 분을 찾기로 했습니다.",
+        "/care/" + application.getRequestId());
   }
 }

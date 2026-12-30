@@ -106,6 +106,20 @@ export function CareDetailPage() {
     catch { setActionError("지원자를 수락하지 못했습니다."); }
     finally { setPendingAction(null); }
   }
+  async function decline(application: CareApplication) {
+    if (pendingAction) return;
+    setPendingAction(`decline:${application.id}`); setActionError(null); setNotice(null);
+    try { await careApi.decline(requestId, application.id, application.version); setNotice("지원을 거절했습니다."); retry(); }
+    catch { setActionError("지원을 거절하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요."); }
+    finally { setPendingAction(null); }
+  }
+  async function cancelRequest() {
+    if (!request || pendingAction || !window.confirm("돌봄 요청을 취소할까요? 지원한 사람에게 알림이 가고 되돌릴 수 없습니다.")) return;
+    setPendingAction("cancel"); setActionError(null); setNotice(null);
+    try { await careApi.cancel(request.id, request.version); setNotice("돌봄 요청을 취소했습니다."); retry(); }
+    catch (requestError) { setActionError(editingError(requestError, "돌봄 요청을 취소하지 못했습니다.")); }
+    finally { setPendingAction(null); }
+  }
   async function transition(status: CareAssignment["status"]) {
     if (!assignment || pendingAction) return;
     setPendingAction(status); setActionError(null); setNotice(null);
@@ -145,6 +159,7 @@ export function CareDetailPage() {
         <div className="post-body">{request.description}</div>
         {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
         {open && !example && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
+        {open && owner ? <div className="post-actions post-actions-start"><button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={() => void cancelRequest()}>요청 취소</button></div> : null}
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         <PostTools kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} authorMemberId={request.requesterMemberId} editable={open} onRemoved={() => navigate("/care", { replace: true })} />
@@ -182,9 +197,9 @@ export function CareDetailPage() {
             <ul className="entry-list">
               {applications.map((application) => (
                 <li key={application.id}>
-                  <p className="comment-meta"><strong>{APPLICATION_LABELS[application.status]}</strong><time dateTime={application.createdAt}>{formatDateTimeLong(application.createdAt)}</time></p>
+                  <p className="comment-meta"><Link to={`/members/${application.applicantMemberId}`}>{application.applicantNickname}</Link><strong>{APPLICATION_LABELS[application.status]}</strong><time dateTime={application.createdAt}>{formatDateTimeLong(application.createdAt)}</time></p>
                   <p className="entry-body">{application.message}</p>
-                  {application.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button></div> : null}
+                  {open && application.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button><button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void decline(application)}>거절</button></div> : null}
                 </li>
               ))}
             </ul>

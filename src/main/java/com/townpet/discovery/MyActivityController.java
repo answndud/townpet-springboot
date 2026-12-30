@@ -44,7 +44,8 @@ class MyActivityController {
              p.joined_at AS created_at, '/gatherings/' || g.id AS target_path
         FROM gathering_participant p JOIN gathering g ON g.id = p.gathering_id
         WHERE p.member_id = ? AND g.hidden_at IS NULL
-      UNION ALL SELECT a.id, 'CARE_REQUEST', r.title, a.status, a.created_at, '/care/' || r.id
+      UNION ALL SELECT a.id, 'CARE_REQUEST', r.title, CASE r.status WHEN 'CANCELLED' THEN 'CANCELLED' ELSE a.status END,
+             a.created_at, '/care/' || r.id
         FROM care_application a JOIN care_request r ON r.id = a.request_id
         WHERE a.applicant_member_id = ? AND r.hidden_at IS NULL
       UNION ALL SELECT a.id, 'VOLUNTEER', o.title, CASE o.status WHEN 'CLOSED' THEN 'CANCELLED' ELSE a.status END,

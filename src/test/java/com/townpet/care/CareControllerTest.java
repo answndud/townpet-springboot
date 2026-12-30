@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.townpet.support.Notifications;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -25,6 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @PostgresSpringTest
 class CareControllerTest {
   @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
 
   @Test
   void volunteerListIsPublicButCreatingAnOpportunityRequiresMemberAuthentication() throws Exception {
@@ -337,6 +340,55 @@ class CareControllerTest {
         .andExpect(jsonPath("$.status").value(next));
 
     expectRequestStatus(requestId, "CANCELLED");
+  }
+
+  @Test
+  void applicantsLearnThatTheyWereDeclinedOrThatTheRequestWasCancelled() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    Cookie second = login("demo-member-2@townpet.local");
+    Cookie third = login("demo-member-3@townpet.local");
+
+    String declined = createRequest(owner);
+    JsonNode application = applyTo(declined, second);
+    mockMvc
+        .perform(get("/api/v1/care/requests/{id}/applications", declined).cookie(owner))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].applicantNickname").value("보리네집"));
+    mockMvc
+        .perform(
+            patch(
+                    "/api/v1/care/requests/{requestId}/applications/{applicationId}",
+                    declined,
+                    application.path("id").asText())
+                .cookie(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DECLINED\",\"version\":" + application.path("version") + "}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("DECLINED"));
+    Notifications.await(jdbc, "demo-member-2@townpet.local", "/care/" + declined, "돌봄 지원이 거절되었습니다");
+
+    String matched = createRequest(owner);
+    JsonNode chosen = applyTo(matched, second);
+    applyTo(matched, third);
+    accept(owner, matched, chosen);
+    Notifications.await(jdbc, "demo-member-2@townpet.local", "/care/" + matched, "돌봄 지원이 수락되었습니다");
+    Notifications.await(jdbc, "demo-member-3@townpet.local", "/care/" + matched, "돌봄 지원이 거절되었습니다");
+
+    String cancelled = createRequest(owner);
+    applyTo(cancelled, second);
+    mockMvc
+        .perform(
+            patch("/api/v1/care/requests/{id}/cancel", cancelled)
+                .cookie(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0}"))
+        .andExpect(status().isOk());
+    Notifications.await(jdbc, "demo-member-2@townpet.local", "/care/" + cancelled, "지원한 돌봄 요청이 취소되었습니다");
+    mockMvc
+        .perform(get("/api/v1/members/me/activity?joined=true").cookie(second))
+        .andExpect(jsonPath("$.items[0].status").value("CANCELLED"));
   }
 
   private String createRequest(Cookie owner) throws Exception {

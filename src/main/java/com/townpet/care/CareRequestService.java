@@ -91,18 +91,21 @@ class CareRequestService {
             || !request.getLocation().equals(location.trim());
     request.edit(title, description, location, startsAt, endsAt, rewardHint, now);
     requests.saveAndFlush(request);
-    if (!moved) return;
+    if (moved) notifyPending(request, "돌봄 일시나 장소가 바뀌었습니다", "지원한 돌봄 요청의 바뀐 내용을 확인해 주세요.");
+  }
+
+  private void notifyPending(CareRequestEntity request, String title, String body) {
     for (CareApplicationEntity application :
-        applications.findAllByRequestIdAndStatus(id, CareApplicationStatus.PENDING)) {
+        applications.findAllByRequestIdAndStatus(request.getId(), CareApplicationStatus.PENDING)) {
       events.publishEvent(
           new NotificationEvent(
               application.getApplicantMemberId(),
               UuidV7.randomUuid(),
-              memberId,
+              request.getRequesterMemberId(),
               "CARE",
-              "돌봄 일시나 장소가 바뀌었습니다",
-              "지원한 돌봄 요청의 바뀐 내용을 확인해 주세요.",
-              "/care/" + id));
+              title,
+              body,
+              "/care/" + request.getId()));
     }
   }
 
@@ -110,12 +113,13 @@ class CareRequestService {
   void cancel(UUID memberId, UUID id, long version) {
     CareRequestEntity request =
         requests
-            .findByIdAndStatusAndHiddenAtIsNull(id, CareRequestStatus.OPEN)
+            .findForUpdateByIdAndStatusAndHiddenAtIsNull(id, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(memberId)) throw new CareAccessDeniedException();
     if (request.getVersion() != version) throw new CareVersionConflictException();
     request.cancel(Instant.now(clock));
     requests.saveAndFlush(request);
+    notifyPending(request, "지원한 돌봄 요청이 취소되었습니다", "요청한 사람이 돌봄 요청을 취소했습니다.");
   }
 
   record CreateResult(CareRequestEntity request) {}
