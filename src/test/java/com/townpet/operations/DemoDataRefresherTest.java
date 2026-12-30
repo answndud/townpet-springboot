@@ -38,6 +38,7 @@ class DemoDataRefresherTest {
   void movesPastFixtureActivitiesBackToTheirOffsetsAndLeavesOtherRowsAlone() {
     Instant yesterday = Instant.now().minus(1, ChronoUnit.DAYS);
     insertGathering(FIXTURE_GATHERING, yesterday);
+    Timestamp posted = postedAt(FIXTURE_GATHERING);
     UUID unrelated = UUID.randomUUID();
     insertGathering(unrelated, yesterday);
 
@@ -47,6 +48,8 @@ class DemoDataRefresherTest {
     assertThat(startsAt("gathering", FIXTURE_GATHERING))
         .isCloseTo(Instant.now().plus(Duration.ofDays(6)), within(1, ChronoUnit.MINUTES));
     assertThat(startsAt("gathering", unrelated)).isCloseTo(yesterday, within(1, ChronoUnit.SECONDS));
+    // A newer time would push the members' posts down the newest list.
+    assertThat(postedAt(FIXTURE_GATHERING)).isEqualTo(posted);
   }
 
   @Test
@@ -73,6 +76,11 @@ class DemoDataRefresherTest {
     assertThat(endsAt).isCloseTo(Instant.now().plus(Duration.ofDays(9)), within(1, ChronoUnit.MINUTES));
 
     assertThat(refresher.refresh()).isZero();
+  }
+
+  private Timestamp postedAt(UUID gathering) {
+    return jdbc.queryForObject(
+        "SELECT created_at FROM gathering WHERE id = ?", Timestamp.class, gathering);
   }
 
   private Instant startsAt(String table, UUID id) {

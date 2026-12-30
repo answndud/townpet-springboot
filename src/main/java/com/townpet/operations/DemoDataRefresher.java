@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
  * <p>The demo gatherings, care requests and volunteer opportunities are loaded from the fixtures
  * under {@code migration/fixtures} with fixed ids. Their start times pass as the demo ages, which
  * used to need a new Flyway migration each time. This job moves a row back to its original offset
- * once it starts within a day (or has started), so the sandbox always has upcoming activity.
+ * once it starts within a day (or has started), so the sandbox always has upcoming activity. The
+ * time of posting stays as it is: a newer one would push the members' posts down the newest list.
  *
  * <p>Only the fixture ids below are touched, so it does nothing on a database without them. It
  * reads and writes the tables of other modules directly because it maintains fixture data rather
@@ -35,7 +36,6 @@ import org.springframework.stereotype.Component;
 class DemoDataRefresher {
   private static final Logger log = LoggerFactory.getLogger(DemoDataRefresher.class);
   private static final Duration RESET_WHEN_STARTING_WITHIN = Duration.ofHours(24);
-  private static final Duration SHOWN_AS_POSTED = Duration.ofDays(2);
 
   /** A fixture row and how far ahead of "now" it should start (and end, for care requests). */
   record Slot(String id, Duration startsAfter, Duration endsAfter) {
@@ -109,37 +109,29 @@ class DemoDataRefresher {
   int refresh() {
     Instant now = Instant.now(clock);
     Timestamp resetBefore = Timestamp.from(now.plus(RESET_WHEN_STARTING_WITHIN));
-    Timestamp posted = Timestamp.from(now.minus(SHOWN_AS_POSTED));
     int moved = 0;
     for (Slot slot : GATHERINGS) {
       moved +=
           jdbc.update(
-              "UPDATE gathering SET starts_at = ?, created_at = ? WHERE id = ? AND starts_at <= ?",
+              "UPDATE gathering SET starts_at = ? WHERE id = ? AND starts_at <= ?",
               Timestamp.from(now.plus(slot.startsAfter())),
-              posted,
               UUID.fromString(slot.id()),
               resetBefore);
     }
     for (Slot slot : CARE_REQUESTS) {
       moved +=
           jdbc.update(
-              "UPDATE care_request SET starts_at = ?, ends_at = ?, created_at = ?, updated_at = ?"
-                  + " WHERE id = ? AND starts_at <= ?",
+              "UPDATE care_request SET starts_at = ?, ends_at = ? WHERE id = ? AND starts_at <= ?",
               Timestamp.from(now.plus(slot.startsAfter())),
               Timestamp.from(now.plus(slot.endsAfter())),
-              posted,
-              posted,
               UUID.fromString(slot.id()),
               resetBefore);
     }
     for (Slot slot : VOLUNTEER_OPPORTUNITIES) {
       moved +=
           jdbc.update(
-              "UPDATE volunteer_opportunity SET starts_at = ?, created_at = ?, updated_at = ?"
-                  + " WHERE id = ? AND starts_at <= ?",
+              "UPDATE volunteer_opportunity SET starts_at = ? WHERE id = ? AND starts_at <= ?",
               Timestamp.from(now.plus(slot.startsAfter())),
-              posted,
-              posted,
               UUID.fromString(slot.id()),
               resetBefore);
     }
