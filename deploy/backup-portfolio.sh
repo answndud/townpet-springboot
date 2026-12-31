@@ -245,4 +245,8 @@ phase=checksum
 (cd "$backup_root" && find . -type f ! -name manifest.sha256 -print0 | sort -z | xargs -0 sha256sum > manifest.sha256)
 backup_complete=1
 disable_maintenance
+# For the operator console. The backup counts without it, also before the table exists.
+docker exec "$POSTGRES_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "INSERT INTO last_backup (finished_at) VALUES (CURRENT_TIMESTAMP) ON CONFLICT (only_row) DO UPDATE SET finished_at = excluded.finished_at" >/dev/null 2>&1 ||
+  echo "event=backup_record outcome=failure backup_id=$backup_id" >&2
 echo "event=backup outcome=success execution_id=$BACKUP_EXECUTION_ID backup_id=$backup_id duration_seconds=$(($(date +%s) - started_epoch)) backup_root=$backup_root"

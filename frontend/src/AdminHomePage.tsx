@@ -5,9 +5,28 @@ import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
 import { DataRows, FactList, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { formatDateTime } from "./utils/date";
 
 /** What the mail provider sends for us in a day. */
 const MAIL_LIMIT = 100;
+/** A backup runs every night, so a day and a half means that one did not. */
+const BACKUP_LATE_MS = 36 * 60 * 60 * 1000;
+
+function ServerState({ server }: { server: Dashboard["server"] }) {
+  const gigabytes = (bytes: number) => `${Math.floor(bytes / 1024 ** 3)}GB`;
+  const backupLate = server.lastBackupAt !== null && Date.now() - Date.parse(server.lastBackupAt) > BACKUP_LATE_MS;
+  return <>
+    <SectionHeading title="서버 상태" />
+    {server.freeBytes < server.totalBytes * 0.15 ? <p className="form-error section-note" role="alert">서버의 디스크 공간이 얼마 남지 않았습니다. 가득 차면 글과 사진을 저장할 수 없습니다.</p> : null}
+    {backupLate ? <p className="form-error section-note" role="alert">하루 반 넘게 백업이 되지 않았습니다. 서버의 백업 기록을 확인해 주세요.</p> : null}
+    {server.lateNotifications ? <p className="form-error section-note" role="alert">10분 넘게 보내지 못한 알림이 있습니다. 메일 발송 서비스의 상태를 확인해 주세요.</p> : null}
+    <FactList facts={[
+      ["디스크 공간", `${gigabytes(server.freeBytes)} 남음 · 전체 ${gigabytes(server.totalBytes)}`],
+      ["마지막 백업", server.lastBackupAt ? formatDateTime(server.lastBackupAt) : "아직 기록이 없습니다"],
+      ["밀린 알림", `${server.lateNotifications}건`],
+    ]} />
+  </>;
+}
 
 function DashboardNumbers() {
   const { data, error, loading, retry } = useAbortableRequest<Dashboard>((signal) => dashboardApi.get(signal), []);
@@ -26,6 +45,7 @@ function DashboardNumbers() {
             ["새 글", `오늘 ${data.postsToday}개 · 최근 7일 ${data.postsThisWeek}개`],
             ["보낸 메일", `최근 24시간 ${data.mailsLastDay}통 · 하루 한도 ${MAIL_LIMIT}통`],
           ]} />
+          <ServerState server={data.server} />
           <Usages title="많이 찾은 검색어" note="최근 7일 동안 두 번 이상 찾은 단어입니다. 전화번호처럼 보이는 검색은 남기지 않습니다." items={data.searches} empty="아직 모인 검색어가 없습니다." />
           <Usages title="유입 경로" note="최근 7일 동안 어느 사이트에서 들어왔는지입니다." items={data.referrers} empty="아직 모인 방문 기록이 없습니다." />
         </> : null}

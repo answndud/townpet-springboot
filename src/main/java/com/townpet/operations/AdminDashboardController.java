@@ -1,5 +1,6 @@
 package com.townpet.operations;
 
+import java.io.File;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -8,6 +9,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,6 +22,7 @@ class AdminDashboardController {
   private static final String NEW_POSTS =
       "SELECT count(*) FROM moderated_item WHERE NOT hidden AND kind NOT IN ('COMMENT', 'SIGHTING')"
           + " AND created_at >= ?";
+  private static final Duration LATE = Duration.ofMinutes(10);
   private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
   private final JdbcTemplate jdbc;
@@ -54,7 +57,28 @@ class AdminDashboardController {
         top(
             "SELECT coalesce(referrer_host, '') AS label, count(*) AS uses FROM acquisition_event"
                 + " WHERE created_at >= ? AND event_name = 'VISIT' GROUP BY 1",
-            week));
+            week),
+        server(now));
+  }
+
+  private Server server(Instant now) {
+    // The container stands on the disk of the server, so this is the space of that disk.
+    File disk = new File("/");
+    return new Server(
+        disk.getUsableSpace(),
+        disk.getTotalSpace(),
+        jdbc
+            .query(
+                "SELECT finished_at FROM last_backup",
+                (rs, row) -> rs.getTimestamp("finished_at").toInstant())
+            .stream()
+            .findFirst()
+            .orElse(null),
+        // One that was just published is on its way, not late.
+        count(
+            "SELECT count(*) FROM event_publication WHERE completion_date IS NULL"
+                + " AND publication_date < ?",
+            Timestamp.from(now.minus(LATE))));
   }
 
   private long count(String sql, Object... arguments) {
@@ -69,6 +93,9 @@ class AdminDashboardController {
         since);
   }
 
+  record Server(
+      long freeBytes, long totalBytes, @Nullable Instant lastBackupAt, long lateNotifications) {}
+
   record Usage(String label, long count) {}
 
   record Dashboard(
@@ -81,5 +108,6 @@ class AdminDashboardController {
       long mailsLastDay,
       long failedMailsLastDay,
       List<Usage> searches,
-      List<Usage> referrers) {}
+      List<Usage> referrers,
+      Server server) {}
 }

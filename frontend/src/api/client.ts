@@ -1257,7 +1257,7 @@ export const inquiryApi = {
   mailAgain(id: string) { return mutate<Inquiry>(`/api/admin/corrections/${encodeURIComponent(id)}/mail`, { method: "POST" }); },
 };
 type Usage = { label: string; count: number };
-export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; mailsLastDay: number; failedMailsLastDay: number; searches: Usage[]; referrers: Usage[] };
+export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; mailsLastDay: number; failedMailsLastDay: number; searches: Usage[]; referrers: Usage[]; server: { freeBytes: number; totalBytes: number; lastBackupAt: string | null; lateNotifications: number } };
 export const dashboardApi = { get(signal?: AbortSignal) { return apiFetch<Dashboard>("/api/admin/dashboard", { signal }); } };
 /** Usage counts are extra: a failure must not reach the page. */
 export const usageApi = {

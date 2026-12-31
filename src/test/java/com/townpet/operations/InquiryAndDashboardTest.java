@@ -93,6 +93,31 @@ class InquiryAndDashboardTest {
     assertThat(dashboard.dashboard().failedMailsLastDay()).isOne();
   }
 
+  @Test
+  void theDashboardShowsTheDiskTheLastBackupAndNotificationsThatAreLate() {
+    AdminDashboardController.Server before = dashboard.dashboard().server();
+    assertThat(before.freeBytes()).isPositive().isLessThan(before.totalBytes());
+    assertThat(before.lastBackupAt()).isNull();
+
+    java.time.Instant finished = java.time.Instant.parse("2026-12-30T20:30:00Z");
+    jdbc.update(
+        "INSERT INTO last_backup (finished_at) VALUES (?)", java.sql.Timestamp.from(finished));
+    for (String[] event : new String[][] {{"11", null}, {"9", null}, {"11", "11"}}) {
+      jdbc.update(
+          "INSERT INTO event_publication (id, event_type, listener_id, serialized_event,"
+              + " completion_attempts, publication_date, completion_date) VALUES"
+              + " (gen_random_uuid(), 't', 'l', '{}', 3, now() - ?::int * interval '1 minute',"
+              + " now() - ?::int * interval '1 minute')",
+          event[0],
+          event[1]);
+    }
+
+    AdminDashboardController.Server after = dashboard.dashboard().server();
+    assertThat(after.lastBackupAt()).isEqualTo(finished);
+    assertThat(after.lateNotifications()).isEqualTo(before.lateNotifications() + 1);
+    jdbc.update("DELETE FROM event_publication WHERE listener_id = 'l'");
+  }
+
   private static void signInAs(String role) {
     SecurityContextHolder.getContext()
         .setAuthentication(
