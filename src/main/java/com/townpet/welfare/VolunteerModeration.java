@@ -22,7 +22,7 @@ class VolunteerModeration extends ModeratedTable {
             "SELECT a.applicant_member_id FROM volunteer_application a"
                 + " JOIN volunteer_opportunity o ON o.id = a.opportunity_id"
                 + " WHERE o.id = ? AND a.applicant_member_id <> o.publisher_member_id"
-                + " AND a.status <> 'DECLINED'"
+                + " AND a.status IN ('PENDING', 'ACCEPTED')"
                 + " AND o.status IN ('OPEN', 'FULL') AND o.starts_at > CURRENT_TIMESTAMP",
             UUID.class,
             id));

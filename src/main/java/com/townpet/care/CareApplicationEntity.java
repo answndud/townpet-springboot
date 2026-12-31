@@ -53,6 +53,23 @@ class CareApplicationEntity {
     updatedAt = now;
   }
 
+  void withdraw(Instant now) {
+    if (status != CareApplicationStatus.PENDING)
+      throw new CareStateConflictException("Application is not pending");
+    status = CareApplicationStatus.WITHDRAWN;
+    updatedAt = now;
+  }
+
+  /** The same row again, because a member has one application for each request. */
+  void applyAgain(String newMessage, Instant now) {
+    if (status != CareApplicationStatus.WITHDRAWN)
+      throw new CareStateConflictException("Already applied");
+    status = CareApplicationStatus.PENDING;
+    message = newMessage.trim();
+    createdAt = now;
+    updatedAt = now;
+  }
+
   UUID getId() {
     return id;
   }

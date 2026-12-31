@@ -39,12 +39,16 @@ class CareApplicationService {
       throw new CareStateConflictException("Request has expired");
     if (request.getRequesterMemberId().equals(applicant))
       throw new CareInvalidRequestException("Requester cannot apply");
-    if (applications.findByRequestIdAndApplicantMemberId(requestId, applicant).isPresent())
-      throw new CareStateConflictException("Already applied");
+    Instant now = Instant.now(clock);
+    CareApplicationEntity earlier =
+        applications.findByRequestIdAndApplicantMemberId(requestId, applicant).orElse(null);
+    if (earlier != null) earlier.applyAgain(message, now);
     try {
       CareApplicationEntity application =
           applications.saveAndFlush(
-              new CareApplicationEntity(requestId, applicant, message, Instant.now(clock)));
+              earlier != null
+                  ? earlier
+                  : new CareApplicationEntity(requestId, applicant, message, now));
       events.publishEvent(
           new NotificationEvent(
               request.getRequesterMemberId(),
@@ -58,6 +62,24 @@ class CareApplicationService {
     } catch (DataIntegrityViolationException e) {
       throw new CareStateConflictException("Already applied", e);
     }
+  }
+
+  @Transactional(readOnly = true)
+  Optional<CareApplicationEntity> ownApplication(UUID applicant, UUID requestId) {
+    if (requests.findByIdAndHiddenAtIsNull(requestId).isEmpty()) throw new CareNotFoundException();
+    return applications.findByRequestIdAndApplicantMemberId(requestId, applicant);
+  }
+
+  /** Only until the requester has answered; the lock keeps an acceptance from crossing it. */
+  @Transactional
+  void withdraw(UUID applicant, UUID requestId) {
+    if (requests
+        .findForUpdateByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
+        .isEmpty()) throw new CareNotFoundException();
+    applications
+        .findByRequestIdAndApplicantMemberId(requestId, applicant)
+        .orElseThrow(CareNotFoundException::new)
+        .withdraw(Instant.now(clock));
   }
 
   @Transactional(readOnly = true)

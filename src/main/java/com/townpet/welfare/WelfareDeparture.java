@@ -37,7 +37,7 @@ class WelfareDeparture implements MemberDeparture {
             "SELECT a.applicant_member_id, o.id FROM volunteer_application a"
                 + " JOIN volunteer_opportunity o ON o.id = a.opportunity_id"
                 + " WHERE o.publisher_member_id = ? AND o.status IN ('OPEN', 'FULL')"
-                + " AND o.starts_at > ? AND o.hidden_at IS NULL AND a.status <> 'DECLINED'",
+                + " AND o.starts_at > ? AND o.hidden_at IS NULL AND a.status IN ('PENDING', 'ACCEPTED')",
             (row, index) ->
                 VolunteerService.closed(
                     row.getObject("applicant_member_id", UUID.class),
@@ -56,7 +56,7 @@ class WelfareDeparture implements MemberDeparture {
         "UPDATE volunteer_opportunity o SET status = 'OPEN', updated_at = ?, version = version + 1"
             + " WHERE o.status = 'FULL' AND o.starts_at > ? AND EXISTS (SELECT 1"
             + " FROM volunteer_application a WHERE a.opportunity_id = o.id"
-            + " AND a.applicant_member_id = ? AND a.status <> 'DECLINED')",
+            + " AND a.applicant_member_id = ? AND a.status IN ('PENDING', 'ACCEPTED'))",
         now,
         now,
         memberId);

@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ApiError, careApi, type CareApplication, type CareAssignment, type CareRequest } from "../../api/client";
+import { ApiError, careApi, type CareApplication, type CareAssignment, type CareFeedback, type CareRequest } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
 import ContentComments from "../../components/ContentComments";
+import OwnApplication from "../../components/OwnApplication";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
@@ -77,6 +78,18 @@ export function CareDetailPage() {
       : Promise.resolve(null),
     [request, member?.id, member?.role],
   );
+  const { data: own } = useAbortableRequest(
+    async (signal) => request && member?.role === "MEMBER" && member.id !== request.requesterMemberId
+      ? { application: await careApi.ownApplication(request.id, signal).catch(() => undefined) }
+      : null,
+    [request, member?.id, member?.role],
+  );
+  const applied = own?.application && own.application.status !== "WITHDRAWN" ? own.application : null;
+  const { data: feedbacks, retry: reloadFeedbacks } = useAbortableRequest<CareFeedback[] | null>(
+    (signal) => assignment?.status === "COMPLETED" ? careApi.feedbacks(assignment.id, signal).catch(() => []) : Promise.resolve(null),
+    [assignment],
+  );
+  const wrote = feedbacks?.some((item) => item.authorMemberId === member?.id);
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -94,8 +107,15 @@ export function CareDetailPage() {
     event.preventDefault();
     if (!message.trim() || pendingAction) return;
     setPendingAction("apply"); setActionError(null); setNotice(null);
-    try { await careApi.apply(requestId, message.trim()); setMessage(""); setNotice("지원이 등록되었습니다."); }
+    try { await careApi.apply(requestId, message.trim()); setMessage(""); setNotice("지원이 등록되었습니다."); retry(); }
     catch (requestError) { setActionError(requestError instanceof ApiError && requestError.status === 401 ? "로그인이 필요합니다." : postingError(requestError, "지원하지 못했습니다. 이미 지원했거나 모집이 끝난 요청일 수 있습니다.")); }
+    finally { setPendingAction(null); }
+  }
+  async function withdraw() {
+    if (pendingAction || !window.confirm("지원을 취소할까요?")) return;
+    setPendingAction("withdraw"); setActionError(null); setNotice(null);
+    try { await careApi.withdraw(requestId); setNotice("지원을 취소했습니다."); retry(); }
+    catch { setActionError("지원을 취소하지 못했습니다. 이미 답이 왔을 수 있습니다."); }
     finally { setPendingAction(null); }
   }
   async function accept(application: CareApplication) {
@@ -135,7 +155,7 @@ export function CareDetailPage() {
     event.preventDefault();
     if (!assignment || !feedback?.trim() || pendingAction) return;
     setPendingAction("feedback"); setActionError(null); setNotice(null);
-    try { await careApi.feedback(assignment.id, feedback.trim()); setFeedback(null); setNotice("후기를 등록했습니다."); }
+    try { await careApi.feedback(assignment.id, feedback.trim()); setFeedback(null); setNotice("후기를 등록했습니다."); reloadFeedbacks(); }
     catch (requestError) { setActionError(postingError(requestError, "후기를 등록하지 못했습니다.")); }
     finally { setPendingAction(null); }
   }
@@ -171,8 +191,18 @@ export function CareDetailPage() {
             {assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}
             {assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}
             {assignment.status === "MATCHED" || assignment.status === "IN_PROGRESS" ? <button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={cancelAssignment}>돌봄 취소</button> : null}
-            {assignment.status === "COMPLETED" && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
+            {feedbacks && !wrote && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
           </div>
+          {feedbacks?.length ? (
+            <ul className="entry-list" aria-label="돌봄 후기 목록">
+              {feedbacks.map((item) => (
+                <li key={item.id}>
+                  <p className="comment-meta"><strong>{item.authorMemberId === member.id ? "내 후기" : owner ? "돌보미의 후기" : "요청한 사람의 후기"}</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></p>
+                  <p className="entry-body">{item.body}</p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {assignment.status === "COMPLETED" && feedback !== null ? (
             <form className="form-box inline-form" aria-label="돌봄 후기" onSubmit={leaveFeedback}>
               <label>돌봄 후기<textarea required rows={3} autoFocus value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
@@ -181,7 +211,8 @@ export function CareDetailPage() {
           ) : null}
         </section>
       ) : null}
-      {open && !example && member?.role === "MEMBER" && !owner ? (
+      {applied ? <OwnApplication application={applied} pending={Boolean(pendingAction)} onWithdraw={open ? () => void withdraw() : undefined} /> : null}
+      {open && !example && own && !applied ? (
         <form className="form-box inline-form" aria-label="돌봄 지원" onSubmit={apply}>
           <h2>지원하기</h2>
           <label>지원 메시지<textarea required rows={3} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>

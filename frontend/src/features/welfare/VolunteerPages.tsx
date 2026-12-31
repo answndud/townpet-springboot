@@ -13,6 +13,7 @@ import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
 import { setDynamicSeo } from "../../utils/seo";
+import OwnApplication from "../../components/OwnApplication";
 import VolunteerApplications from "./VolunteerApplications";
 
 function volunteerState(item: VolunteerOpportunity) {
@@ -56,6 +57,14 @@ export function VolunteerDetailPage() {
   const examples = useExampleMembers();
   const path = `/volunteer/${opportunityId}`;
   const { data: item, error: requestError, loading, retry } = useAbortableRequest<VolunteerOpportunity>((signal) => volunteerApi.detail(opportunityId, signal), [opportunityId]);
+  // Undefined until it is known, so that the button to apply does not appear first.
+  const { data: own } = useAbortableRequest(
+    async (signal) => item && member?.role === "MEMBER" && member.id !== item.publisherMemberId
+      ? { application: await volunteerApi.ownApplication(item.id, signal).catch(() => undefined) }
+      : null,
+    [item, member?.id, member?.role],
+  );
+  const applied = own?.application && own.application.status !== "WITHDRAWN" ? own.application : null;
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -79,6 +88,9 @@ export function VolunteerDetailPage() {
     event.preventDefault();
     if (message?.trim()) void run(() => volunteerApi.apply(opportunityId, message.trim()), "봉사 신청이 접수되었습니다.", (requestError) => postingError(requestError, "신청하지 못했습니다. 이미 신청했거나 모집이 끝난 봉사일 수 있습니다."));
   }
+  function withdraw() {
+    if (window.confirm("신청을 취소할까요?")) void run(() => volunteerApi.withdraw(opportunityId), "신청을 취소했습니다.", (requestError) => postingError(requestError, "신청을 취소하지 못했습니다. 이미 답이 왔을 수 있습니다."));
+  }
   function close(version: number) {
     if (window.confirm("모집을 취소할까요? 신청한 사람에게 알림이 가고 되돌릴 수 없습니다.")) void run(() => volunteerApi.close(opportunityId, version), "모집을 취소했습니다.", (requestError) => editingError(requestError, "모집을 취소하지 못했습니다."));
   }
@@ -98,7 +110,8 @@ export function VolunteerDetailPage() {
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
-        {message !== null && open ? (
+        {applied ? <OwnApplication application={applied} pending={pending} onWithdraw={upcoming ? withdraw : undefined} /> : null}
+        {message !== null && open && !applied ? (
           <form className="form-box board-form" aria-label="봉사 신청" onSubmit={apply}>
             <label>신청 메시지<textarea required rows={3} maxLength={1000} autoFocus value={message} onChange={(event) => setMessage(event.target.value)} /></label>
             <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setMessage(null)}>취소</button><button className="button button-primary" type="submit" disabled={pending}>{pending ? "신청 중..." : "신청 보내기"}</button></div>
@@ -106,7 +119,7 @@ export function VolunteerDetailPage() {
         ) : (
           <div className="post-actions post-actions-start">
             {open && !example && status === "anonymous" ? <Link className="button button-primary" to={`/login?next=${path}`}>로그인하고 신청하기</Link> : null}
-            {open && !example && member?.role === "MEMBER" && !publisher ? <button className="button button-primary" type="button" onClick={() => setMessage("")}>신청하기</button> : null}
+            {open && !example && own && !applied ? <button className="button button-primary" type="button" onClick={() => setMessage("")}>신청하기</button> : null}
             {publisher && upcoming ? <button className="button button-danger" type="button" disabled={pending} onClick={() => close(item.version)}>모집 취소</button> : null}
           </div>
         )}

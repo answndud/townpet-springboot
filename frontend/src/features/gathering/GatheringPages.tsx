@@ -58,7 +58,7 @@ export function GatheringDetailPage() {
     if (item) setDynamicSeo({ title: item.title, description: item.description, canonicalPath: `/gatherings/${item.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "모임을 불러오지 못했습니다.", canonicalPath: `/gatherings/${gatheringId}`, indexable: false });
   }, [error, gatheringId, item, requestError]);
-  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.status === 409 && !isExamplePost(requestError)) setActionError("모임 정원이 가득 찼습니다."); else setActionError(postingError(requestError, requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다.")); } finally { setSaving(false); } }
+  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.problem.code === "REMOVED_FROM_GATHERING") setActionError("모임을 연 사람이 참여를 취소해 다시 참여할 수 없습니다."); else if (requestError instanceof ApiError && requestError.status === 409 && !isExamplePost(requestError)) setActionError("모임 정원이 가득 찼습니다."); else setActionError(postingError(requestError, requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다.")); } finally { setSaving(false); } }
   if (error && !item) return <PageState message={error}><Link className="button button-soft" to="/gatherings">모임 목록</Link></PageState>;
   if (!item || loading) return <PageState loading message="모임을 불러오는 중..." />;
   const upcoming = item.status === "ACTIVE" && new Date(item.startsAt).getTime() > Date.now();
@@ -82,19 +82,29 @@ export function GatheringDetailPage() {
         ) : null}
         <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} editable={upcoming} onRemoved={() => navigate("/gatherings", { replace: true })} />
       </article>
-      {host ? <Participants gatheringId={item.id} count={item.participantCount} /> : null}
+      {host ? <Participants gatheringId={item.id} count={item.participantCount} removable={upcoming} onRemoved={retry} /> : null}
       <ContentComments kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} />
     </BoardPage>
   );
 }
 
-function Participants({ gatheringId, count }: { gatheringId: string; count: number }) {
+function Participants({ gatheringId, count, removable, onRemoved }: { gatheringId: string; count: number; removable: boolean; onRemoved: () => void }) {
   const { data, error, loading, retry } = useAbortableRequest((signal) => gatheringApi.participants(gatheringId, signal), [gatheringId, count]);
+  const [removing, setRemoving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function remove(memberId: string, nickname: string) {
+    if (removing || !window.confirm(`${nickname}님을 모임에서 내보낼까요? 알림이 가고 다시 참여할 수 없습니다.`)) return;
+    setRemoving(true); setFailed(false);
+    try { await gatheringApi.remove(gatheringId, memberId); onRemoved(); }
+    catch { setFailed(true); }
+    finally { setRemoving(false); }
+  }
   return (
     <section aria-busy={loading}>
       <SectionHeading title={`참여자 ${count}명`} />
+      {failed ? <p className="form-error" role="alert">참여자를 내보내지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.</p> : null}
       <ListState loading={loading} loadingText="참여자를 불러오는 중..." error={error ? "참여자를 불러오지 못했습니다." : null} onRetry={retry} empty={data?.length ? null : "아직 참여한 사람이 없습니다."}>
-        <ul className="entry-list" aria-label="참여자 목록">{data?.map((person) => <li key={person.memberId}><Link to={`/members/${person.memberId}`}>{person.nickname}</Link></li>)}</ul>
+        <ul className="entry-list" aria-label="참여자 목록">{data?.map((person) => <li key={person.memberId}><p className="comment-meta"><Link to={`/members/${person.memberId}`}>{person.nickname}</Link>{removable ? <button className="comment-action comment-action-danger" type="button" disabled={removing} aria-label={`${person.nickname} 내보내기`} onClick={() => void remove(person.memberId, person.nickname)}>내보내기</button> : null}</p></li>)}</ul>
       </ListState>
     </section>
   );

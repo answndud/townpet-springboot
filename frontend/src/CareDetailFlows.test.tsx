@@ -198,4 +198,39 @@ describe("Care detail journeys", () => {
     expect(count(`GET ${detailPath}/applications`)).toBe(4);
     expect(screen.getByText("수락함")).toBeInTheDocument();
   });
+
+  it("shows the applicant their own application instead of the form until they take it back", async () => {
+    vi.stubGlobal("confirm", vi.fn().mockReturnValue(true));
+    let own: ReturnType<typeof careApplication> | null = null;
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(caregiverId)),
+      [`GET ${detailPath}`]: () => response(careRequest()),
+      [`GET ${detailPath}/applications/me`]: () => own ? response(own) : new Response(null, { status: 204 }),
+      [`POST ${detailPath}/applications`]: () => { own = careApplication(); return response(own, 201); },
+      [`DELETE ${detailPath}/applications/me`]: () => { own = careApplication("WITHDRAWN"); return new Response(null, { status: 204 }); },
+    });
+
+    fireEvent.change(await screen.findByLabelText("지원 메시지"), { target: { value: "가능합니다" } });
+    fireEvent.click(screen.getByRole("button", { name: "지원" }));
+    expect(await screen.findByText("답변 대기")).toBeInTheDocument();
+    expect(screen.queryByLabelText("지원 메시지")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "신청 취소" }));
+    expect(await screen.findByLabelText("지원 메시지")).toBeInTheDocument();
+  });
+
+  it("shows both people the feedback and asks for it only once", async () => {
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(caregiverId)),
+      [`GET ${detailPath}`]: () => response(careRequest("MATCHED")),
+      [`GET ${detailPath}/assignment`]: () => response(careAssignment("COMPLETED", 2)),
+      "GET /api/v1/care/assignments/assignment-1/feedback": () => response([
+        { id: "f1", authorMemberId: ownerId, body: "고맙습니다", createdAt: at },
+        { id: "f2", authorMemberId: caregiverId, body: "순한 고양이였어요", createdAt: at },
+      ]),
+    });
+
+    expect(await screen.findByText("고맙습니다")).toBeInTheDocument();
+    expect(screen.getByText("순한 고양이였어요")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "후기 쓰기" })).not.toBeInTheDocument();
+  });
 });

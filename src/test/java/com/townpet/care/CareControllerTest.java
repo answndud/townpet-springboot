@@ -291,6 +291,15 @@ class CareControllerTest {
                 .content("{\"body\":\"안전하게 완료했습니다\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.body").value("안전하게 완료했습니다"));
+    mockMvc
+        .perform(get("/api/v1/care/assignments/{id}/feedback", assignmentId).cookie(caregiver))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].body").value("안전하게 완료했습니다"));
+    mockMvc
+        .perform(
+            get("/api/v1/care/assignments/{id}/feedback", assignmentId)
+                .cookie(login("demo-member-3@townpet.local")))
+        .andExpect(status().isForbidden());
   }
 
   @Test

@@ -35,6 +35,24 @@ class CareApplicationController {
     return found.stream().map(application -> response(application, nicknames)).toList();
   }
 
+  /** Empty for a member who has not applied. */
+  @GetMapping("/me")
+  @MemberOnly
+  ResponseEntity<Response> own(@CurrentMember UUID currentMemberId, @PathVariable UUID requestId) {
+    return applications
+        .ownApplication(currentMemberId, requestId)
+        .map(this::response)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.noContent().build());
+  }
+
+  @DeleteMapping("/me")
+  @MemberOnly
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void withdraw(@CurrentMember UUID currentMemberId, @PathVariable UUID requestId) {
+    applications.withdraw(currentMemberId, requestId);
+  }
+
   @PostMapping
   @MemberOnly
   ResponseEntity<Response> apply(

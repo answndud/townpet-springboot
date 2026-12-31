@@ -1,8 +1,10 @@
 package com.townpet.gathering;
 
+import com.townpet.common.DomainProblemException;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -141,6 +143,7 @@ class GatheringService {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering has already started");
     if (participants.findByGatheringIdAndMemberId(id, member).isPresent())
       return view(gathering, member);
+    if (participants.wasRemoved(id, member)) throw new RemovedFromGatheringException();
     if (participants.countByGatheringId(id) >= gathering.getCapacity())
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is full");
     participants.save(
@@ -179,6 +182,34 @@ class GatheringService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     participants.findByGatheringIdAndMemberId(id, member).ifPresent(participants::delete);
     return view(gathering, member);
+  }
+
+  @Transactional
+  GatheringView removeParticipant(UUID id, UUID host, UUID member) {
+    GatheringEntity gathering =
+        gatherings
+            .findForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!gathering.getHostMemberId().equals(host))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    Instant now = Instant.now(clock);
+    if (gathering.getStatus() != GatheringStatus.ACTIVE || !gathering.getStartsAt().isAfter(now))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is over");
+    participants.delete(
+        participants
+            .findByGatheringIdAndMemberId(id, member)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    participants.recordRemoval(id, member, Timestamp.from(now));
+    events.publishEvent(
+        new NotificationEvent(
+            member,
+            UuidV7.randomUuid(),
+            host,
+            "GATHERING",
+            "모임 참여가 취소되었습니다",
+            "모임을 연 사람이 참여를 취소했습니다.",
+            "/gatherings/" + id));
+    return view(gathering, host);
   }
 
   @Transactional
@@ -232,4 +263,10 @@ class GatheringService {
       GatheringStatus status,
       boolean joined,
       long version) {}
+}
+
+final class RemovedFromGatheringException extends DomainProblemException {
+  RemovedFromGatheringException() {
+    super(HttpStatus.CONFLICT, "REMOVED_FROM_GATHERING");
+  }
 }

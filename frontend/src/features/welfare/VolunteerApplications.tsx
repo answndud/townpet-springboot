@@ -6,7 +6,7 @@ import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
 
-const LABELS = { PENDING: "답변 대기", ACCEPTED: "수락", DECLINED: "거절" };
+const LABELS = { PENDING: "답변 대기", ACCEPTED: "수락", DECLINED: "거절", WITHDRAWN: "신청 취소" };
 
 /** Shown to the publisher only; the server refuses everyone else. */
 export default function VolunteerApplications({ opportunityId, answerable, onDecided }: { opportunityId: string; answerable: boolean; onDecided: () => void }) {

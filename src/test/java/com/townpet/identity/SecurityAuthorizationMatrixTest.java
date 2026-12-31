@@ -106,6 +106,42 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row(
+            "GET",
+            "/api/v1/volunteer/" + MISSING_ID + "/applications/me",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "DELETE",
+            "/api/v1/volunteer/" + MISSING_ID + "/applications/me",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "GET",
+            "/api/v1/care/requests/" + MISSING_ID + "/applications/me",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "DELETE",
+            "/api/v1/care/requests/" + MISSING_ID + "/applications/me",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "GET",
+            "/api/v1/care/assignments/" + MISSING_ID + "/feedback",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "DELETE",
+            "/api/v1/gatherings/" + MISSING_ID + "/participants/" + MISSING_ID,
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
         row("GET", "/api/v1/notifications", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row("PATCH", "/api/v1/notifications/read-all", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row(

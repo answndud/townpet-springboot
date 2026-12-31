@@ -46,6 +46,15 @@ class CareAssignmentController {
     return response(service.transition(currentMemberId, assignmentId, r.status(), r.version()));
   }
 
+  @GetMapping("/assignments/{assignmentId}/feedback")
+  @MemberOnly
+  List<FeedbackResponse> feedbacks(
+      @CurrentMember UUID currentMemberId, @PathVariable UUID assignmentId) {
+    return service.feedbacks(currentMemberId, assignmentId).stream()
+        .map(CareAssignmentController::response)
+        .toList();
+  }
+
   @PostMapping("/assignments/{assignmentId}/feedback")
   @MemberOnly
   FeedbackResponse feedback(
@@ -53,7 +62,10 @@ class CareAssignmentController {
       @PathVariable UUID assignmentId,
       @Valid @RequestBody FeedbackRequest r) {
     guard.respond(currentMemberId, r.body());
-    CareFeedbackEntity f = service.feedback(currentMemberId, assignmentId, r.body());
+    return response(service.feedback(currentMemberId, assignmentId, r.body()));
+  }
+
+  private static FeedbackResponse response(CareFeedbackEntity f) {
     return new FeedbackResponse(
         f.getId(), f.getAssignmentId(), f.getAuthorMemberId(), f.getBody(), f.getCreatedAt());
   }

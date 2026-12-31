@@ -114,6 +114,50 @@ class OwnPostEditingTest {
   }
 
   @Test
+  void anUnansweredApplicationIsTakenBackAndSentAgain() throws Exception {
+    String volunteer =
+        "/api/v1/volunteer/"
+            + create("/api/v1/volunteer", volunteer("보호소", "").replace("\"capacity\":4", "\"capacity\":1"));
+    String care = "/api/v1/care/requests/" + create("/api/v1/care/requests", care("공원", ""));
+    for (String path : java.util.List.of(volunteer, care)) {
+      String own = path + "/applications/me";
+      send(guest, get(own), "").andExpect(status().isNoContent());
+      send(guest, post(path + "/applications"), "{\"message\":\"처음\"}").andExpect(status().isCreated());
+      send(guest, post(path + "/applications"), "{\"message\":\"또\"}").andExpect(status().isConflict());
+      send(guest, delete(own), "{}").andExpect(status().isNoContent());
+      send(guest, delete(own), "{}").andExpect(status().isConflict());
+      send(guest, get(own), "").andExpect(jsonPath("$.status").value("WITHDRAWN"));
+      send(author, get(path), "").andExpect(jsonPath("$.status").value("OPEN"));
+      send(guest, post(path + "/applications"), "{\"message\":\"다시\"}").andExpect(status().isCreated());
+      send(guest, get(own), "")
+          .andExpect(jsonPath("$.status").value("PENDING"))
+          .andExpect(jsonPath("$.message").value("다시"));
+    }
+    String answered =
+        JsonPath.read(
+            send(author, get(volunteer + "/applications"), "").andReturn().getResponse().getContentAsString(),
+            "$[0].id");
+    send(author, patch(volunteer + "/applications/" + answered), "{\"status\":\"ACCEPTED\"}")
+        .andExpect(status().isOk());
+    send(guest, delete(volunteer + "/applications/me"), "{}").andExpect(status().isConflict());
+  }
+
+  @Test
+  void theHostRemovesAParticipantForGood() throws Exception {
+    String id = create("/api/v1/gatherings", gathering(LATER, "공원", ""));
+    String participants = "/api/v1/gatherings/" + id + "/participants";
+    send(guest, post(participants), "{}").andExpect(status().isOk());
+    send(guest, delete(participants + "/" + guest), "{}").andExpect(status().isForbidden());
+    send(author, delete(participants + "/" + guest), "{}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participantCount").value(0));
+    send(guest, post(participants), "{}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REMOVED_FROM_GATHERING"));
+    assertThat(SentNotifications.of(jdbc, "/gatherings/" + id)).contains(email(guest) + " GATHERING");
+  }
+
+  @Test
   void aMemberFindsWhatTheyWroteAndJoined() throws Exception {
     String gathering = create("/api/v1/gatherings", gathering(LATER, "공원", ""));
     create("/api/v1/adoptions", adoption("입양", ""));

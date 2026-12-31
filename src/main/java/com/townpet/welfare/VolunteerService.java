@@ -153,7 +153,7 @@ class VolunteerService {
 
   private List<UUID> applicants(UUID id) {
     return jdbc.queryForList(
-        "SELECT applicant_member_id FROM volunteer_application WHERE opportunity_id = ? AND status <> 'DECLINED'",
+        "SELECT applicant_member_id FROM volunteer_application WHERE opportunity_id = ? AND status IN ('PENDING', 'ACCEPTED')",
         UUID.class,
         id);
   }
@@ -177,7 +177,7 @@ class VolunteerService {
     }
     Integer applicationCountValue =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM volunteer_application WHERE opportunity_id = ? AND status <> 'DECLINED'",
+            "SELECT COUNT(*) FROM volunteer_application WHERE opportunity_id = ? AND status IN ('PENDING', 'ACCEPTED')",
             Integer.class,
             id);
     int applicationCount = Objects.requireNonNullElse(applicationCountValue, 0);
@@ -187,20 +187,22 @@ class VolunteerService {
           id);
       throw new VolunteerStateException("Opportunity is full");
     }
-    try {
-      jdbc.update(
-          "INSERT INTO volunteer_application(id,opportunity_id,applicant_member_id,message) VALUES(?,?,?,?)",
-          UuidV7.randomUuid(),
-          id,
-          applicant,
-          message.trim());
-      if (applicationCount + 1 >= opportunity.capacity()) {
+    // Whoever took an application back may apply again.
+    int applied =
         jdbc.update(
-            "UPDATE volunteer_opportunity SET status = 'FULL', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            id);
-      }
-    } catch (org.springframework.dao.DataIntegrityViolationException e) {
-      throw new VolunteerStateException("Already applied");
+            "INSERT INTO volunteer_application AS a (id,opportunity_id,applicant_member_id,message) VALUES(?,?,?,?)"
+                + " ON CONFLICT (opportunity_id, applicant_member_id) DO UPDATE"
+                + " SET status = 'PENDING', message = EXCLUDED.message, created_at = CURRENT_TIMESTAMP"
+                + " WHERE a.status = 'WITHDRAWN'",
+            UuidV7.randomUuid(),
+            id,
+            applicant,
+            message.trim());
+    if (applied != 1) throw new VolunteerStateException("Already applied");
+    if (applicationCount + 1 >= opportunity.capacity()) {
+      jdbc.update(
+          "UPDATE volunteer_opportunity SET status = 'FULL', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+          id);
     }
     events.publishEvent(
         notification(
@@ -209,6 +211,38 @@ class VolunteerService {
             id,
             "새 봉사 신청이 있습니다",
             "등록한 봉사 기회에 새로운 신청이 있습니다."));
+  }
+
+  @Transactional(readOnly = true)
+  Optional<Application> ownApplication(UUID applicant, UUID id) {
+    if (find(id).isEmpty()) throw new VolunteerNotFoundException();
+    return jdbc
+        .query(
+            "SELECT id,applicant_member_id,message,status,created_at FROM volunteer_application WHERE opportunity_id=? AND applicant_member_id=?",
+            (rs, row) -> application(rs),
+            id,
+            applicant)
+        .stream()
+        .findFirst();
+  }
+
+  /** Only until the publisher has answered. */
+  @Transactional
+  void withdraw(UUID applicant, UUID id) {
+    lock(id);
+    int updated =
+        jdbc.update(
+            "UPDATE volunteer_application SET status='WITHDRAWN' WHERE opportunity_id=? AND applicant_member_id=? AND status='PENDING'",
+            id,
+            applicant);
+    if (updated != 1) throw new VolunteerStateException("No unanswered application");
+    reopen(id);
+  }
+
+  private void reopen(UUID id) {
+    jdbc.update(
+        "UPDATE volunteer_opportunity SET status='OPEN',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='FULL'",
+        id);
   }
 
   /** Only the publisher sees who applied and what they wrote. */
@@ -234,11 +268,7 @@ class VolunteerService {
             id);
     if (updated != 1) throw new WelfareEditConflictException();
     boolean accepted = status.equals("ACCEPTED");
-    if (!accepted) {
-      jdbc.update(
-          "UPDATE volunteer_opportunity SET status='OPEN',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='FULL'",
-          id);
-    }
+    if (!accepted) reopen(id);
     Application application =
         jdbc.query(
                 "SELECT id,applicant_member_id,message,status,created_at FROM volunteer_application WHERE id=?",

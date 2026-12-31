@@ -38,7 +38,7 @@ class CareDeparture implements MemberDeparture {
         memberId);
   }
 
-  /** An applicant has no way to withdraw, so waiting applications are withdrawn here. */
+  /** Takes back the applications that nobody has answered. */
   @Override
   public void onDeparture(UUID memberId) {
     jdbc.update(

@@ -116,6 +116,15 @@ class CareAssignmentService {
     return assignments.saveAndFlush(assignment);
   }
 
+  /** Only the two people of the assignment read what they wrote about it. */
+  @Transactional(readOnly = true)
+  List<CareFeedbackEntity> feedbacks(UUID actor, UUID assignmentId) {
+    CareAssignmentEntity assignment =
+        assignments.findById(assignmentId).orElseThrow(CareNotFoundException::new);
+    findForParticipant(actor, assignment.getRequestId());
+    return feedbacks.findByAssignmentIdOrderByCreatedAtAsc(assignmentId);
+  }
+
   @Transactional
   CareFeedbackEntity feedback(UUID author, UUID assignmentId, String body) {
     CareAssignmentEntity a =

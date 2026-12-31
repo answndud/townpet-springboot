@@ -94,6 +94,24 @@ class VolunteerController {
     service.apply(currentMemberId, id, r.message());
   }
 
+  /** Empty for a member who has not applied. */
+  @GetMapping("/{id}/applications/me")
+  @MemberOnly
+  ResponseEntity<ApplicationResponse> own(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
+    return service
+        .ownApplication(currentMemberId, id)
+        .map(this::withNickname)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.noContent().build());
+  }
+
+  @DeleteMapping("/{id}/applications/me")
+  @MemberOnly
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void withdraw(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
+    service.withdraw(currentMemberId, id);
+  }
+
   @GetMapping("/{id}/applications")
   @MemberOnly
   List<ApplicationResponse> applications(
@@ -114,10 +132,11 @@ class VolunteerController {
       @PathVariable UUID id,
       @PathVariable UUID applicationId,
       @Valid @RequestBody DecisionRequest r) {
-    VolunteerService.Application application =
-        service.decide(currentMemberId, id, applicationId, r.status());
-    return response(
-        application, members.nicknames(List.of(application.applicantMemberId())));
+    return withNickname(service.decide(currentMemberId, id, applicationId, r.status()));
+  }
+
+  private ApplicationResponse withNickname(VolunteerService.Application application) {
+    return response(application, members.nicknames(List.of(application.applicantMemberId())));
   }
 
   private static ApplicationResponse response(

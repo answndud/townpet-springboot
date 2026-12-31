@@ -95,6 +95,13 @@ class GatheringController {
     return response(service.leave(id, currentMemberId));
   }
 
+  @DeleteMapping("/{id}/participants/{memberId}")
+  @MemberOnly
+  Response removeParticipant(
+      @CurrentMember UUID currentMemberId, @PathVariable UUID id, @PathVariable UUID memberId) {
+    return response(service.removeParticipant(id, currentMemberId, memberId));
+  }
+
   @PatchMapping("/{id}/cancel")
   @MemberOnly
   Response cancel(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
