@@ -246,6 +246,10 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/dashboard", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/client-errors", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row(
+            "POST", "/api/v1/client-errors", "{\"name\":\"TypeError\",\"route\":\"/\"}",
+            ALLOWED, ALLOWED, ALLOWED),
         row(
             "POST", "/api/admin/members/search", "{\"query\":\"x\"}",
             UNAUTHENTICATED, FORBIDDEN, ALLOWED),

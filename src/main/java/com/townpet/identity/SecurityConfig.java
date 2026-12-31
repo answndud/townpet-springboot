@@ -85,13 +85,14 @@ public class SecurityConfig {
     "/sitemap-posts.xml"
   };
 
-  /** Anonymous visitors may count views and shares, report posts and send web vitals. */
+  /** Anonymous visitors may count views and shares, report posts, send web vitals and broken pages. */
   private static final String[] PUBLIC_POST = {
     "/api/posts/*/view",
     "/api/posts/*/share",
     "/api/v1/trust-reports",
     NotificationEmailController.UNSUBSCRIBE_PATH,
     "/api/corrections",
+    "/api/v1/client-errors",
     "/api/v1/operations/web-vitals",
     "/api/metrics/web-vitals"
   };

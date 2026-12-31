@@ -118,6 +118,42 @@ class InquiryAndDashboardTest {
     jdbc.update("DELETE FROM event_publication WHERE listener_id = 'l'");
   }
 
+  @Test
+  void aBrokenPageIsCountedWithoutItsQuery() throws Exception {
+    String broken =
+        "{\"name\":\"TypeError\",\"route\":\"/market/1\",\"place\":\"index-a1.js:1:204\"}";
+    send("/api/v1/client-errors", broken);
+    send("/api/v1/client-errors", broken);
+    for (String refused :
+        new String[] {
+          "{\"name\":\"TypeError\",\"route\":\"/reset-password?token=secret\"}",
+          "{\"name\":\"내가 쓴 글\",\"route\":\"/\"}",
+          "{\"name\":\"TypeError\",\"route\":\"/\",\"place\":\"내가 쓴 글\"}"
+        })
+      mockMvc
+          .perform(
+              post("/api/v1/client-errors")
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(refused))
+          .andExpect(status().is4xxClientError());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT name || ' ' || route || ' ' || place FROM client_error", String.class))
+        .containsExactly(
+            "TypeError /market/1 index-a1.js:1:204", "TypeError /market/1 index-a1.js:1:204");
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                "/api/admin/client-errors")
+                .with(
+                    org.springframework.security.test.web.servlet.request
+                        .SecurityMockMvcRequestPostProcessors.user("someone")
+                        .roles("MEMBER")))
+        .andExpect(status().isForbidden());
+  }
+
   private static void signInAs(String role) {
     SecurityContextHolder.getContext()
         .setAuthentication(

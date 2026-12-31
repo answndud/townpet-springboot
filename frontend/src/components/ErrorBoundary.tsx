@@ -1,5 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { clientErrorApi } from "../api/client";
 import PageState from "./PageState";
 
 type Props = { children: ReactNode; resetKey?: string };
@@ -35,7 +36,8 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Unhandled render error", { message: error.message, componentStack: info.componentStack });
-    reloadForNewVersion(error);
+    if (MISSING_FILE.test(error?.message)) reloadForNewVersion(error);
+    else if (error instanceof Error) clientErrorApi.report(error);
   }
 
   render() {

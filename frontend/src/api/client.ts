@@ -493,7 +493,7 @@ export function getCsrfToken(): Promise<string> {
   return csrfRequest;
 }
 
-const LIST_NEUTRAL_WRITES = /\/(view|share|log|web-vitals)$/;
+const LIST_NEUTRAL_WRITES = /\/(view|share|log|web-vitals|client-errors)$/;
 
 export async function apiMutate<T>(path: string, init: RequestInit): Promise<T> {
   const csrfToken = await getCsrfToken();
@@ -1259,6 +1259,15 @@ export const inquiryApi = {
 type Usage = { label: string; count: number };
 export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; mailsLastDay: number; failedMailsLastDay: number; searches: Usage[]; referrers: Usage[]; server: { freeBytes: number; totalBytes: number; lastBackupAt: string | null; lateNotifications: number } };
 export const dashboardApi = { get(signal?: AbortSignal) { return apiFetch<Dashboard>("/api/admin/dashboard", { signal }); } };
+export type ClientError = { name: string; route: string; place: string | null; times: number; lastAt: string };
+export const clientErrorApi = {
+  list(signal?: AbortSignal) { return apiFetch<ClientError[]>("/api/admin/client-errors", { signal }); },
+  /** The message is left out, because it may repeat what someone wrote. */
+  report(error: Error) {
+    const place = /([\w.-]+\.[jt]sx?)[^\s:)]*(:\d+:\d+)/.exec(error.stack ?? "");
+    mutate("/api/v1/client-errors", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ name: /^[A-Za-z]{1,60}$/.test(error.name) ? error.name : "Error", route: window.location.pathname.slice(0, 200), place: place ? (place[1] + place[2]).slice(-160) : null }) }).catch(() => undefined);
+  },
+};
 /** Usage counts are extra: a failure must not reach the page. */
 export const usageApi = {
   search(query: string) { mutate("/api/search/log", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, route: "/" }) }).catch(() => undefined); },

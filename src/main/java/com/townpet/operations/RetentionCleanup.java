@@ -37,6 +37,8 @@ class RetentionCleanup {
 
   static final Duration SENT_EVENTS = Duration.ofDays(7);
 
+  static final Duration CLIENT_ERRORS = Duration.ofDays(30);
+
   static final String ERASED = "삭제된 글입니다.";
 
   private static final Logger log = LoggerFactory.getLogger(RetentionCleanup.class);
@@ -84,6 +86,9 @@ class RetentionCleanup {
     run("sightings", () -> sightings(times));
     run("exact_locations", () -> exactLocations(times));
     run("notifications", () -> notifications(times));
+    run(
+        "client_errors",
+        () -> jdbc.update("DELETE FROM client_error WHERE created_at < :broken", times));
     // Last, because the steps above ask when an operator took something down.
     run("records", () -> records(times));
   }
@@ -96,6 +101,7 @@ class RetentionCleanup {
         .addValue("located", Timestamp.from(now.minus(EXACT_LOCATION)))
         .addValue("viewed", Timestamp.from(now.minus(EXACT_LOCATION_VIEWS)))
         .addValue("notified", Timestamp.from(now.minus(NOTIFICATIONS)))
+        .addValue("broken", Timestamp.from(now.minus(CLIENT_ERRORS)))
         .addValue("sent", Timestamp.from(now.minus(SENT_EVENTS)))
         .addValue("erased", ERASED);
   }

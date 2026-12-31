@@ -220,6 +220,22 @@ class RetentionCleanupTest {
   }
 
   @Test
+  void aBrokenPageIsForgottenAfterThirtyDays() {
+    UUID old = UUID.randomUUID();
+    UUID recent = UUID.randomUUID();
+    String insert =
+        "INSERT INTO client_error (id, name, route, created_at)"
+            + " VALUES (?, 'TypeError', '/', now() - ? * interval '1 day')";
+    jdbc.update(insert, old, 31);
+    jdbc.update(insert, recent, 29);
+
+    cleanup.deleteExpired();
+
+    assertThat(count("client_error WHERE id = ?", old)).isZero();
+    assertThat(count("client_error WHERE id = ?", recent)).isOne();
+  }
+
+  @Test
   void finishedRecordsGoAfterAYearButOpenOnesAndSuspensionsStay() {
     UUID suspended = member();
     jdbc.update(

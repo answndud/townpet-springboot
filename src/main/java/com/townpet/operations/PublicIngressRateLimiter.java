@@ -22,6 +22,13 @@ public final class PublicIngressRateLimiter {
         "public-telemetry", clientAddress.resolve(request), 600, Duration.ofMinutes(1));
   }
 
+  /** A page breaks rarely, and what is stored here is read by a person. */
+  void requireClientErrorCapacity(HttpServletRequest request) {
+    limiter.requireCapacity(
+        "client-error", clientAddress.resolve(request), 20, Duration.ofHours(1));
+    limiter.requireCapacity("client-error-global", "all", 1_000, Duration.ofHours(1));
+  }
+
   public void requireSearchCapacity(HttpServletRequest request) {
     limiter.requireCapacity(
         "public-search", clientAddress.resolve(request), 120, Duration.ofMinutes(1));
