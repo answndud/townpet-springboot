@@ -21,7 +21,7 @@ export default function PostSightingsPage() {
           <ul className="sighting-list" aria-label="목격 제보 목록">
             {sightings.map((item) => (
               <li key={item.id}>
-                <p className="comment-meta"><strong>{approximateArea(item.approximateLocation)}</strong><time dateTime={item.seenAt}>{formatDateTimeLong(item.seenAt)}</time></p>
+                <p className="comment-meta"><strong>{approximateArea(item.approximateLocation)}</strong><span>{item.reporterNickname ?? "회원"}</span><time dateTime={item.seenAt}>{formatDateTimeLong(item.seenAt)}</time></p>
                 <p>{item.description}</p>
               </li>
             ))}

@@ -93,6 +93,19 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row(
+            "PUT",
+            "/api/v1/lost-found/sightings/" + MISSING_ID,
+            "{\"seenAt\":\"2026-08-11T10:00:00Z\",\"description\":\"x\",\"version\":0}",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "DELETE",
+            "/api/v1/lost-found/sightings/" + MISSING_ID,
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
         row("GET", "/api/v1/notifications", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row("PATCH", "/api/v1/notifications/read-all", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row(

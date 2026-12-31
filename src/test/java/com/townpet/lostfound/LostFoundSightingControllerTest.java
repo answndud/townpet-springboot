@@ -1,6 +1,7 @@
 package com.townpet.lostfound;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -164,6 +165,98 @@ class LostFoundSightingControllerTest {
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("SEEN_IN_FUTURE"));
     }
+  }
+
+  @Test
+  void theReporterEditsAndRemovesASightingAndAModeratorTakesItDown() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    Cookie reporter = login("demo-member-2@townpet.local");
+    String alertId = createAlert(owner);
+    String kept = createSighting(reporter, alertId);
+    String removed = createSighting(reporter, alertId);
+    String list = "/api/v1/lost-found/alerts/" + alertId + "/sightings";
+    String edit = "{\"seenAt\":\"2026-08-11T10:30:00Z\",\"description\":\"고친 제보\",\"version\":0}";
+    var put =
+        put("/api/v1/lost-found/sightings/{id}", kept)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(edit)
+            .with(csrf());
+
+    mockMvc.perform(put.cookie(owner)).andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            put("/api/v1/lost-found/sightings/{id}", kept)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(edit)
+                .with(csrf())
+                .cookie(reporter))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.description").value("고친 제보"))
+        .andExpect(jsonPath("$.reporterNickname").isNotEmpty())
+        .andExpect(jsonPath("$.version").value(1));
+    String exact = "/api/v1/lost-found/sightings/{id}/exact-location";
+    mockMvc.perform(get(exact, kept).cookie(owner)).andExpect(status().isOk());
+    mockMvc.perform(get(exact, removed).cookie(owner)).andExpect(status().isOk());
+
+    mockMvc
+        .perform(delete("/api/v1/lost-found/sightings/{id}", removed).cookie(owner).with(csrf()))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(delete("/api/v1/lost-found/sightings/{id}", removed).cookie(reporter).with(csrf()))
+        .andExpect(status().isNoContent());
+    mockMvc.perform(get(exact, removed).cookie(owner)).andExpect(status().isNotFound());
+    mockMvc.perform(get(list)).andExpect(jsonPath("$[*].id").value(kept));
+
+    mockMvc
+        .perform(
+            post("/api/v1/trust-reports")
+                .cookie(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"targetType\":\"SIGHTING\",\"targetId\":\"" + kept + "\",\"reason\":\"SPAM\"}"))
+        .andExpect(status().isCreated());
+    Cookie moderator =
+        com.townpet.identity.MfaTestSupport.completeEnrollment(
+            mockMvc, login("demo-moderator@townpet.local"));
+    String report =
+        jdbc.queryForObject(
+            "SELECT id::text FROM trust_report WHERE target_id = ?",
+            String.class,
+            java.util.UUID.fromString(kept));
+    mockMvc
+        .perform(get("/api/admin/reports/{id}", report).cookie(moderator))
+        .andExpect(jsonPath("$.target.path").value("/lost-found/" + alertId + "#sighting-" + kept));
+    mockMvc
+        .perform(
+            patch("/api/admin/moderation/content/SIGHTING/{id}/visibility", kept)
+                .cookie(moderator)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"visible\":false,\"reason\":\"허위 제보\"}"))
+        .andExpect(status().isOk());
+    mockMvc.perform(get(list)).andExpect(jsonPath("$").isEmpty());
+    mockMvc.perform(get(exact, kept).cookie(owner)).andExpect(status().isNotFound());
+  }
+
+  private String createSighting(Cookie session, String alertId) throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                post("/api/v1/lost-found/alerts/{alertId}/sightings", alertId)
+                    .cookie(session)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"seenAt\":\"2026-08-11T10:00:00Z\",\"description\":\"봤어요\","
+                            + "\"latitude\":37.551,\"longitude\":126.912,"
+                            + "\"exactLatitude\":37.5512,\"exactLongitude\":126.9123}"))
+            .andExpect(status().isCreated())
+            .andReturn();
+    return new com.fasterxml.jackson.databind.ObjectMapper()
+        .readTree(result.getResponse().getContentAsString())
+        .path("id")
+        .asText();
   }
 
   private String createAlert(Cookie session) throws Exception {

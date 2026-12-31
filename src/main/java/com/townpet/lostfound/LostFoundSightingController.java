@@ -2,20 +2,26 @@ package com.townpet.lostfound;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -26,11 +32,14 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/lost-found")
 class LostFoundSightingController {
   private final PostingGuard guard;
+  private final MemberDirectory members;
   private final LostFoundSightingService sightings;
   private final LostFoundExactLocationService exactLocations;
 
   LostFoundSightingController(
-      LostFoundSightingService sightings, LostFoundExactLocationService exactLocations, PostingGuard guard) {
+      LostFoundSightingService sightings, LostFoundExactLocationService exactLocations, PostingGuard guard,
+      MemberDirectory members) {
+    this.members = members;
     this.guard = guard;
     this.sightings = sightings;
     this.exactLocations = exactLocations;
@@ -67,17 +76,40 @@ class LostFoundSightingController {
     if (limit < 1 || limit > 50) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
     }
-    return sightings.listForAlert(alertId, limit).stream()
-        .map(LostFoundSightingController::toResponse)
-        .toList();
+    return toResponses(sightings.listForAlert(alertId, limit));
   }
 
   @GetMapping("/sightings/{sightingId}")
   SightingResponse get(@PathVariable UUID sightingId) {
     return sightings
         .find(sightingId)
-        .map(LostFoundSightingController::toResponse)
+        .map(this::toResponse)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  }
+
+  @PutMapping("/sightings/{sightingId}")
+  @MemberOnly
+  SightingResponse update(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable UUID sightingId,
+      @Valid @RequestBody UpdateSightingRequest request) {
+    guard.edit(currentMemberId, request.description());
+    return toResponse(
+        sightings.update(
+            currentMemberId,
+            sightingId,
+            request.version(),
+            request.seenAt(),
+            request.description(),
+            request.latitude(),
+            request.longitude()));
+  }
+
+  @DeleteMapping("/sightings/{sightingId}")
+  @MemberOnly
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void delete(@CurrentMember UUID currentMemberId, @PathVariable UUID sightingId) {
+    sightings.delete(currentMemberId, sightingId);
   }
 
   @GetMapping("/sightings/{sightingId}/exact-location")
@@ -93,15 +125,34 @@ class LostFoundSightingController {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
-  private static SightingResponse toResponse(LostFoundSightingService.SightingView sighting) {
+  private SightingResponse toResponse(LostFoundSightingService.SightingView sighting) {
+    return toResponses(List.of(sighting)).getFirst();
+  }
+
+  private List<SightingResponse> toResponses(List<LostFoundSightingService.SightingView> found) {
+    Map<UUID, String> nicknames =
+        members.nicknames(
+            found.stream()
+                .map(LostFoundSightingService.SightingView::reporterMemberId)
+                .distinct()
+                .toList());
+    return found.stream()
+        .map(sighting -> toResponse(sighting, nicknames.get(sighting.reporterMemberId())))
+        .toList();
+  }
+
+  private static SightingResponse toResponse(
+      LostFoundSightingService.SightingView sighting, @Nullable String nickname) {
     return new SightingResponse(
         sighting.id(),
         sighting.alertId(),
         sighting.reporterMemberId(),
+        nickname,
         sighting.seenAt(),
         sighting.description(),
         new ApproximateLocation(sighting.latitude(), sighting.longitude()),
-        sighting.createdAt());
+        sighting.createdAt(),
+        sighting.version());
   }
 
   record CreateSightingRequest(
@@ -112,14 +163,24 @@ class LostFoundSightingController {
       @DecimalMin("-90.0") @DecimalMax("90.0") Double exactLatitude,
       @DecimalMin("-180.0") @DecimalMax("180.0") Double exactLongitude) {}
 
+  /** Without a point the place stays as it is. */
+  record UpdateSightingRequest(
+      @NotNull Instant seenAt,
+      @NotBlank @Size(max = 2000) String description,
+      @DecimalMin("-90.0") @DecimalMax("90.0") @Nullable Double latitude,
+      @DecimalMin("-180.0") @DecimalMax("180.0") @Nullable Double longitude,
+      @NotNull @Min(0) Long version) {}
+
   record SightingResponse(
       UUID id,
       UUID alertId,
       UUID reporterMemberId,
+      @Nullable String reporterNickname,
       Instant seenAt,
       String description,
       ApproximateLocation approximateLocation,
-      Instant createdAt) {}
+      Instant createdAt,
+      long version) {}
 
   record ApproximateLocation(double latitude, double longitude) {}
 

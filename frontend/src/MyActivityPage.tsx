@@ -6,7 +6,7 @@ import MyPostsNav from "./components/MyPostsNav";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatListTime } from "./utils/date";
 
-const KINDS: Record<ContentKind, string> = { MARKETPLACE: "거래", ADOPTION: "입양", LOST_FOUND: "찾습니다", HOSPITAL_REVIEW: "병원 후기", GATHERING: "모임", CARE_REQUEST: "돌봄", VOLUNTEER: "봉사" };
+const KINDS: Record<ContentKind, string> = { MARKETPLACE: "거래", ADOPTION: "입양", LOST_FOUND: "찾습니다", HOSPITAL_REVIEW: "병원 후기", GATHERING: "모임", CARE_REQUEST: "돌봄", VOLUNTEER: "봉사", SIGHTING: "목격 제보" };
 const STATUSES: Record<string, string> = {
   AVAILABLE: "거래 가능", SOLD: "거래 완료", COMPLETED: "완료", RESERVED: "예약·상담 중", OPEN: "모집 중", FULL: "마감", CLOSED: "종료", MATCHED: "진행 중", EXPIRED: "기간 지남",
   ACTIVE: "공개 중", RESOLVED: "찾음", ADOPTED: "입양 완료", CANCELLED: "취소", JOINED: "참여", PENDING: "답변 대기", ACCEPTED: "수락됨", DECLINED: "거절됨", WITHDRAWN: "신청 취소",

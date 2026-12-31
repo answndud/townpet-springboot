@@ -40,8 +40,13 @@ public abstract class ModeratedTable implements ModeratedContent {
 
   @Override
   public Optional<Item> find(UUID id) {
-    return jdbc.query(select + " WHERE id = ?", (row, index) -> item(row), id).stream()
+    return jdbc.query(select + " WHERE id = ? AND " + existsCondition(), (row, index) -> item(row), id).stream()
         .findFirst();
+  }
+
+  /** Leaves out rows that their author removed for good, as a constant SQL condition. */
+  protected String existsCondition() {
+    return "TRUE";
   }
 
   /** Narrows which posts others than the author may open, as a constant SQL condition. */
@@ -54,7 +59,9 @@ public abstract class ModeratedTable implements ModeratedContent {
     return jdbc
         .query(
             select
-                + " WHERE id = ? AND hidden_at IS NULL AND ("
+                + " WHERE id = ? AND hidden_at IS NULL AND "
+                + existsCondition()
+                + " AND ("
                 + publicCondition()
                 + " OR "
                 + author
@@ -73,7 +80,9 @@ public abstract class ModeratedTable implements ModeratedContent {
         jdbc.queryForList(
             "SELECT id FROM "
                 + table
-                + " WHERE hidden_at IS NULL AND ("
+                + " WHERE hidden_at IS NULL AND "
+                + existsCondition()
+                + " AND ("
                 + publicCondition()
                 + ") AND id IN ("
                 + String.join(", ", Collections.nCopies(ids.size(), "?"))
@@ -85,7 +94,10 @@ public abstract class ModeratedTable implements ModeratedContent {
   @Override
   public List<Item> hidden(int limit) {
     return jdbc.query(
-        select + " WHERE hidden_at IS NOT NULL ORDER BY hidden_at DESC, id DESC LIMIT ?",
+        select
+            + " WHERE hidden_at IS NOT NULL AND "
+            + existsCondition()
+            + " ORDER BY hidden_at DESC, id DESC LIMIT ?",
         (row, index) -> item(row),
         limit);
   }
@@ -98,7 +110,7 @@ public abstract class ModeratedTable implements ModeratedContent {
                 id)
             == 1
         : jdbc.update(
-                "UPDATE " + table + " SET hidden_at = ? WHERE id = ? AND hidden_at IS NULL",
+                "UPDATE " + table + " SET hidden_at = ? WHERE id = ? AND hidden_at IS NULL AND " + existsCondition(),
                 Timestamp.from(hiddenAt),
                 id)
             == 1;
@@ -111,7 +123,9 @@ public abstract class ModeratedTable implements ModeratedContent {
             + table
             + " SET hidden_at = ? WHERE "
             + author
-            + " = ? AND hidden_at IS NULL RETURNING id",
+            + " = ? AND hidden_at IS NULL AND "
+            + existsCondition()
+            + " RETURNING id",
         UUID.class,
         Timestamp.from(hiddenAt),
         member);

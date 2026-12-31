@@ -56,6 +56,10 @@ class AdminMemberController {
                '/volunteer' FROM volunteer_opportunity WHERE publisher_member_id = ?
         UNION ALL SELECT 'HOSPITAL_REVIEW', id, hospital_name, created_at, hidden_at IS NOT NULL,
                '/hospital-reviews' FROM hospital_review WHERE author_member_id = ?
+        UNION ALL SELECT 'SIGHTING', id, LEFT(description, 100), created_at,
+               hidden_at IS NOT NULL OR deleted_at IS NOT NULL,
+               '/lost-found/' || alert_id || '#sighting-' || id
+               FROM lost_found_sighting_report WHERE reporter_member_id = ?
       )
       """;
 
@@ -112,7 +116,7 @@ class AdminMemberController {
                     row.getString("path"),
                     row.getBoolean("hidden"),
                     row.getTimestamp("created_at").toInstant()),
-            id, id, id, id, id, id, id, id);
+            id, id, id, id, id, id, id, id, id);
     List<Report> reports =
         jdbc.query(
             POSTS
@@ -130,7 +134,7 @@ class AdminMemberController {
                     row.getString("reason"),
                     row.getString("status"),
                     row.getTimestamp("created_at").toInstant()),
-            id, id, id, id, id, id, id, id, id);
+            id, id, id, id, id, id, id, id, id, id);
     List<Action> actions =
         jdbc.query(
             "SELECT id, target_type, action, reason, created_at FROM moderation_action"

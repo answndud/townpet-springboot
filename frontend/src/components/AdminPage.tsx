@@ -26,7 +26,7 @@ export function useModeratorRedirect(error: unknown) {
 }
 
 const TARGETS: Record<string, string> = {
-  MARKETPLACE: "거래 글", ADOPTION: "입양 글", LOST_FOUND: "분실 글", GATHERING: "모임", CARE_REQUEST: "돌봄 요청", VOLUNTEER: "봉사 기회",
+  MARKETPLACE: "거래 글", ADOPTION: "입양 글", LOST_FOUND: "분실 글", SIGHTING: "목격 제보", GATHERING: "모임", CARE_REQUEST: "돌봄 요청", VOLUNTEER: "봉사 기회",
   PUBLICATION: "게시글", COMMENT: "댓글", MEMBER: "회원", HOSPITAL_REVIEW: "병원 후기", CARE_FEEDBACK: "돌봄 후기", CARE_ASSIGNMENT: "돌봄", REPORT: "신고",
 };
 const ACTIONS: Record<string, string> = {

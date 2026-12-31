@@ -14,6 +14,7 @@ import { formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 import LostFoundRows, { AlertState } from "./LostFoundRows";
 import SightingForm from "./SightingForm";
+import SightingItem from "./SightingItem";
 import { approximateArea } from "./regions";
 
 const STATUS_CHANGES = {
@@ -34,7 +35,6 @@ export default function LostFoundDetailPage() {
     Promise.all([lostFoundApi.detail(alertId, signal), lostFoundApi.sightings(alertId, 50, signal)])
       .then(([alert, sightings]) => ({ alert, sightings })), [alertId]);
   const { data: others } = useAbortableRequest<LostFoundAlert[]>((signal) => lostFoundApi.list({ limit: 6, signal }), [alertId]);
-  const [added, setAdded] = useState<LostFoundSighting[]>([]);
   const [changing, setChanging] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export default function LostFoundDetailPage() {
   const loadError = !requestError ? null
     : requestError instanceof ApiError && requestError.status === 404 ? "글을 찾을 수 없습니다." : "글을 불러오지 못했습니다.";
 
-  useEffect(() => { setAdded([]); setNotice(null); setActionError(null); }, [alertId]);
+  useEffect(() => { setNotice(null); setActionError(null); }, [alertId]);
   useEffect(() => {
     if (alert) setDynamicSeo({ title: alert.title, description: alert.description, canonicalPath: `/lost-found/${alert.id}` });
     else if (loadError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: loadError, canonicalPath: `/lost-found/${alertId}`, indexable: false });
@@ -82,8 +82,7 @@ export default function LostFoundDetailPage() {
   const active = alert.status === "ACTIVE";
   const example = examples.has(alert.reporterMemberId);
   const reportable = active && !example && member?.role !== "MODERATOR";
-  const known = new Set(data?.sightings.map((item) => item.id));
-  const sightings = [...added.filter((item) => !known.has(item.id)), ...(data?.sightings ?? [])];
+  const sightings = data?.sightings ?? [];
   const otherAlerts = (Array.isArray(others) ? others : []).filter((item) => item.id !== alert.id).slice(0, 5);
 
   return (
@@ -120,10 +119,7 @@ export default function LostFoundDetailPage() {
           {sightings.length ? (
             <ul className="sighting-list">
               {sightings.map((sighting) => (
-                <li key={sighting.id}>
-                  <p className="comment-meta"><strong>{approximateArea(sighting.approximateLocation)}</strong><time dateTime={sighting.seenAt}>{formatDateTimeLong(sighting.seenAt)}</time>{owner ? <Link to={`/lost-found/sightings/${sighting.id}/exact`}>정확 위치 보기</Link> : null}</p>
-                  <p>{sighting.description}</p>
-                </li>
+                <SightingItem key={sighting.id} alert={alert} sighting={sighting} onChanged={retry} />
               ))}
             </ul>
           ) : <p className="list-state">아직 제보가 없습니다.</p>}
@@ -132,7 +128,7 @@ export default function LostFoundDetailPage() {
         {reportable ? (
           <section className="form-box" id="report" ref={report}>
             <h2>목격 제보하기</h2>
-            {member ? <SightingForm key={alert.id} alert={alert} onSubmitted={(sighting) => { setAdded((current) => [sighting, ...current]); setNotice("제보를 등록했습니다."); }} />
+            {member ? <SightingForm key={alert.id} alert={alert} onSubmitted={() => { setNotice("제보를 등록했습니다."); retry(); }} />
               : authStatus === "loading" ? null
                 : <div className="form-submit"><p>로그인하면 동네를 골라 바로 제보할 수 있어요.</p><Link className="button button-primary" to={`/login?next=/lost-found/${alert.id}/sightings/new`}>로그인하고 제보하기</Link></div>}
           </section>

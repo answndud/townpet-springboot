@@ -122,9 +122,18 @@ class AdminReportController {
                           item.title(),
                           item.excerpt(),
                           item.authorMemberId(),
-                          null,
+                          path(item),
                           item.hiddenAt() == null));
     };
+  }
+
+  @Nullable
+  private String path(ModeratedContent.Item item) {
+    return contents.stream()
+        .filter(content -> content.kind().equals(item.kind()))
+        .findFirst()
+        .map(content -> content.path(item.id()))
+        .orElse(null);
   }
 
   private Target target(
@@ -154,7 +163,7 @@ class AdminReportController {
       int openReports,
       @Nullable Target target) {}
 
-  /** Only a comment has no title, and only a comment says where it is. */
+  /** Only a comment has no title. Only a comment or a sighting says where it is. */
   record Target(
       @Nullable String title,
       String excerpt,

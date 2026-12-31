@@ -82,10 +82,12 @@ export type LostFoundSighting = {
   id: string;
   alertId: string;
   reporterMemberId: string;
+  reporterNickname?: string | null;
   seenAt: string;
   description: string;
   approximateLocation: LostFoundLocation;
   createdAt: string;
+  version: number;
 };
 
 export type Publication = {
@@ -731,7 +733,7 @@ export const adminModerationApi = {
 };
 
 /** Every kind of member post other than publications. */
-export type ContentKind = "MARKETPLACE" | "ADOPTION" | "LOST_FOUND" | "HOSPITAL_REVIEW" | "GATHERING" | "CARE_REQUEST" | "VOLUNTEER";
+export type ContentKind = "MARKETPLACE" | "ADOPTION" | "LOST_FOUND" | "HOSPITAL_REVIEW" | "GATHERING" | "CARE_REQUEST" | "VOLUNTEER" | "SIGHTING";
 export type HiddenContent = { kind: ContentKind; id: string; title: string; excerpt: string; reason: string | null; hiddenAt: string };
 export type HiddenPost = { id: string; title: string; excerpt: string; guest: boolean; reason: string | null; hiddenAt: string };
 
@@ -1199,6 +1201,12 @@ export const lostFoundApi = {
   },
   createSighting(alertId: string, input: { seenAt: string; description: string; latitude: number; longitude: number; exactLatitude?: number; exactLongitude?: number }) {
     return mutate<LostFoundSighting>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}/sightings`, { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) });
+  },
+  updateSighting(sightingId: string, input: { seenAt: string; description: string; latitude?: number; longitude?: number; version: number }) {
+    return mutate<LostFoundSighting>(`/api/v1/lost-found/sightings/${encodeURIComponent(sightingId)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) });
+  },
+  deleteSighting(sightingId: string) {
+    return mutate<void>(`/api/v1/lost-found/sightings/${encodeURIComponent(sightingId)}`, { method: "DELETE" });
   },
   exactLocation(sightingId: string, signal?: AbortSignal) {
     return apiFetch<{ sightingId: string; latitude: number; longitude: number }>(`/api/v1/lost-found/sightings/${encodeURIComponent(sightingId)}/exact-location`, { signal });

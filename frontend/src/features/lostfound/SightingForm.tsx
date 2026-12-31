@@ -3,40 +3,40 @@ import { useNavigate } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundSighting } from "../../api/client";
 import { toDateTimeLocalValue } from "../../utils/date";
 import PlaceSelect, { EMPTY_PLACE, placePoint } from "./PlaceSelect";
-import { nearbyNeighborhoods } from "./regions";
-import { isExamplePost, postingError } from "../../utils/postingError";
+import { approximateArea, nearbyNeighborhoods } from "./regions";
+import { editingError, isExamplePost, postingError } from "../../utils/postingError";
 
 const OTHER = "other";
 
-export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundAlert; onSubmitted: (sighting: LostFoundSighting) => void }) {
+export default function SightingForm({ alert, item, onSubmitted }: { alert: LostFoundAlert; item?: LostFoundSighting; onSubmitted: (sighting: LostFoundSighting) => void }) {
   const navigate = useNavigate();
   const nearby = nearbyNeighborhoods(alert.approximateLocation, 5);
   const [place, setPlace] = useState("");
   const [otherPlace, setOtherPlace] = useState(EMPTY_PLACE);
-  const [seenAt, setSeenAt] = useState(() => toDateTimeLocalValue(new Date()));
-  const [description, setDescription] = useState("");
+  const [seenAt, setSeenAt] = useState(() => toDateTimeLocalValue(item ? new Date(item.seenAt) : new Date()));
+  const [description, setDescription] = useState(item?.description ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const chosen = place === OTHER ? otherPlace : { ...EMPTY_PLACE, name: place };
     const seen = placePoint(chosen);
-    if (!seen) { setError(chosen.name ? "위도와 경도를 숫자로 입력해 주세요." : "어느 동네에서 봤는지 골라 주세요."); return; }
+    // An edit keeps the old place unless a new one is chosen.
+    if (!seen && !(item && !chosen.name)) { setError(chosen.name ? "위도와 경도를 숫자로 입력해 주세요." : "어느 동네에서 봤는지 골라 주세요."); return; }
     if (!seenAt) { setError("언제 봤는지 입력해 주세요."); return; }
     if (!description.trim()) { setError("어떤 모습이었는지 적어 주세요."); return; }
     setSaving(true);
     setError(null);
     try {
-      const sighting = await lostFoundApi.createSighting(alert.id, {
-        description: description.trim(),
-        ...seen,
-        seenAt: new Date(seenAt).toISOString(),
-      });
+      const input = { description: description.trim(), seenAt: new Date(seenAt).toISOString() };
+      const sighting = item
+        ? await lostFoundApi.updateSighting(item.id, { ...input, ...seen, version: item.version })
+        : await lostFoundApi.createSighting(alert.id, { ...input, ...seen! });
       setPlace(""); setOtherPlace(EMPTY_PLACE); setDescription("");
       onSubmitted(sighting);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/lost-found/${alert.id}/sightings/new`); return; }
-      setError(requestError instanceof ApiError && requestError.status === 409 && !isExamplePost(requestError)
+      setError(item ? editingError(requestError, "제보를 고치지 못했습니다. 잠시 후 다시 시도해 주세요.") : requestError instanceof ApiError && requestError.status === 409 && !isExamplePost(requestError)
         ? "이미 끝난 글이라 제보를 더 받지 않습니다."
         : postingError(requestError, "제보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally {
@@ -45,12 +45,12 @@ export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundA
   }
 
   return (
-    <form className="sighting-form" aria-label="목격 제보" onSubmit={submit} noValidate>
+    <form className="sighting-form" aria-label={item ? "목격 제보 수정" : "목격 제보"} onSubmit={submit} noValidate>
       <fieldset>
         <legend>어느 동네에서 봤나요?</legend>
         <div className="place-options">
           {[...nearby.map((item) => [item.label, item.label]), [OTHER, "다른 동네"]].map(([value, label]) => (
-            <label key={value}><input type="radio" name="place" value={value} checked={place === value} onChange={() => setPlace(value)} /><span>{label}</span></label>
+            <label key={value}><input type="radio" name={item ? `place-${item.id}` : "place"} value={value} checked={place === value} onChange={() => setPlace(value)} /><span>{label}</span></label>
           ))}
         </div>
       </fieldset>
@@ -59,8 +59,8 @@ export default function SightingForm({ alert, onSubmitted }: { alert: LostFoundA
       <label>어떤 모습이었나요?<textarea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-submit">
-        <p>공개되는 위치는 약 250m 범위로 흐려집니다.</p>
-        <button className="button button-primary" type="submit" disabled={saving}>{saving ? "등록 중..." : "제보 등록"}</button>
+        <p>{item ? `지금 위치는 ${approximateArea(item.approximateLocation)}입니다. 고르지 않으면 그대로 둡니다.` : "공개되는 위치는 약 250m 범위로 흐려집니다."}</p>
+        <button className="button button-primary" type="submit" disabled={saving}>{item ? saving ? "저장 중..." : "수정 저장" : saving ? "등록 중..." : "제보 등록"}</button>
       </div>
     </form>
   );

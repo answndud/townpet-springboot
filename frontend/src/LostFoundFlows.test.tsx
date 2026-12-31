@@ -39,13 +39,17 @@ describe("LostFound journeys", () => {
     await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("latitude=37.555&longitude=126.915&radiusMeters=2000"),expect.anything()));
   });
 
-  const sighting = { id: "0198f342-13d7-7000-8000-000000000501", alertId: alert.id, seenAt: "2026-08-10T10:00:00Z", description: "골목에서 걸어갔어요.", approximateLocation: { latitude: 37.555, longitude: 126.905 }, createdAt: "2026-08-10T10:05:00Z" };
+  const sighting = { id: "0198f342-13d7-7000-8000-000000000501", alertId: alert.id, reporterMemberId: "00000000-0000-4000-8000-000000000202", reporterNickname: "demo", version: 0, seenAt: "2026-08-10T10:00:00Z", description: "골목에서 걸어갔어요.", approximateLocation: { latitude: 37.555, longitude: 126.905 }, createdAt: "2026-08-10T10:05:00Z" };
 
   function stubDetail(session: Response) {
+    let sent = false;
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return Promise.resolve(session);
-      if (path.includes("/sightings")) return Promise.resolve(init?.method === "POST" ? response(sighting, 201) : response([]));
+      if (path.includes("/sightings")) {
+        if (init?.method === "POST") sent = true;
+        return Promise.resolve(init?.method === "POST" ? response(sighting, 201) : response(sent ? [sighting] : []));
+      }
       if (path.endsWith(alert.id)) return Promise.resolve(response({ ...alert, reporterNickname: "성산동보리" }));
       return Promise.resolve(response(path.endsWith("/csrf") ? { headerName: "X-CSRF-TOKEN", parameterName: "_csrf", token: "test" } : []));
     });
@@ -70,6 +74,14 @@ describe("LostFound journeys", () => {
     const body = JSON.parse(String(post?.[1]?.body));
     expect(Object.keys(body).sort()).toEqual(["description", "latitude", "longitude", "seenAt"]);
     expect(body).toMatchObject({ latitude: 37.556, longitude: 126.905 });
+
+    const item = within(document.getElementById(`sighting-${sighting.id}`)!);
+    fireEvent.click(item.getByRole("button", { name: "수정" }));
+    fireEvent.change(item.getByLabelText("어떤 모습이었나요?"), { target: { value: "역 쪽으로 갔어요." } });
+    fireEvent.click(item.getByRole("button", { name: "수정 저장" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(Object.keys(JSON.parse(String(put?.[1]?.body))).sort()).toEqual(["description", "seenAt", "version"]);
   });
 
   it("lets the author edit the post and keeps the place that was not chosen again", async () => {

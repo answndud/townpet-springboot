@@ -23,7 +23,8 @@ class LostFoundExactLocationService {
                 + "ST_X(s.exact_location::geometry) AS longitude "
                 + "FROM lost_found_sighting_report s "
                 + "JOIN lost_found_alert a ON a.id = s.alert_id "
-                + "WHERE s.id = ? AND a.reporter_member_id = ? AND a.hidden_at IS NULL AND s.exact_location IS NOT NULL",
+                + "WHERE s.id = ? AND a.reporter_member_id = ? AND a.hidden_at IS NULL "
+                + "AND s.hidden_at IS NULL AND s.deleted_at IS NULL AND s.exact_location IS NOT NULL",
             (rs, rowNum) ->
                 new ExactLocation(
                     rs.getObject("id", UUID.class),

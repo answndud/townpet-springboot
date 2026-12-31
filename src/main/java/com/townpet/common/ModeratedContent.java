@@ -36,6 +36,12 @@ public interface ModeratedContent {
     return Set.of();
   }
 
+  /** Where to read it, for a kind without a page of its own. */
+  @Nullable
+  default String path(UUID id) {
+    return null;
+  }
+
   /** Shows what was hidden at exactly these times, so posts hidden one by one stay hidden. */
   int showAllBy(UUID author, Collection<Instant> hiddenAt);
 
