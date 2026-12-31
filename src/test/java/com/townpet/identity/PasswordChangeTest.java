@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +60,68 @@ class PasswordChangeTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("ACCOUNT_PROTECTED"));
     login("shared", OLD).andExpect(status().isCreated());
+  }
+
+  @Test
+  void aModeratorNeedsThePasswordAndANewCode() throws Exception {
+    String longer = "a much longer password";
+    member("operator", true);
+    jdbc.update(
+        "UPDATE identity_credential SET role = 'MODERATOR' WHERE email = 'operator@example.com'");
+    Cookie here = signedIn("operator");
+    Cookie elsewhere = signedIn("operator");
+    changeModerator(here, OLD, longer, "000000").andExpect(status().isForbidden());
+
+    String secret =
+        JsonPath.read(
+            mockMvc
+                .perform(post("/api/v1/auth/mfa/enrollment").cookie(here).with(csrf()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.secret");
+    long step = Instant.now().getEpochSecond() / 30;
+    String used = new TotpService().generate(secret, step);
+    String fresh = new TotpService().generate(secret, step + 1);
+    mockMvc
+        .perform(
+            post("/api/v1/auth/mfa/enrollment/confirm")
+                .cookie(here)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + used + "\"}"))
+        .andExpect(status().isOk());
+
+    changeModerator(here, "Wrong-password-1", longer, fresh)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH"));
+    changeModerator(here, OLD, NEW, fresh)
+        .andExpect(jsonPath("$.code").value("PASSWORD_NOT_ALLOWED"));
+    changeModerator(here, OLD, longer, used)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("MFA_CODE_INVALID"));
+    login("operator", OLD).andExpect(status().isCreated());
+
+    changeModerator(here, OLD, longer, fresh).andExpect(status().isNoContent());
+
+    mockMvc.perform(get("/api/admin/auth-audits").cookie(here)).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/v1/members/me").cookie(elsewhere))
+        .andExpect(status().isUnauthorized());
+    login("operator", OLD).andExpect(status().isUnauthorized());
+    login("operator", longer).andExpect(status().isCreated());
+  }
+
+  private ResultActions changeModerator(Cookie session, String current, String next, String code)
+      throws Exception {
+    return mockMvc.perform(
+        put("/api/admin/password")
+            .cookie(session)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\",\"code\":\"%s\"}"
+                    .formatted(current, next, code)));
   }
 
   private void member(String name, boolean locked) {

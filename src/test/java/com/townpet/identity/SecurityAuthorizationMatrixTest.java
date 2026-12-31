@@ -240,6 +240,13 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row(
+            "PUT",
+            "/api/admin/password",
+            "{\"currentPassword\":\"wrong\",\"newPassword\":\"Quiet-river-58\",\"code\":\"000000\"}",
+            UNAUTHENTICATED,
+            FORBIDDEN,
+            ALLOWED),
         row("GET", "/api/admin/recent", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation-logs", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

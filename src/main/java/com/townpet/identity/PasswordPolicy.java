@@ -34,7 +34,19 @@ final class PasswordPolicy {
         || COMMON_PASSWORDS.contains(password.trim().toLowerCase(Locale.ROOT))) {
       throw new PasswordNotAllowedException();
     }
-    // BCrypt accepts at most 72 bytes, which multi-byte characters reach before 72 characters.
+    requireBcryptLength(password);
+  }
+
+  /** A moderator needs a longer password, and then the kinds of characters matter less. */
+  static void validateModerator(String password) {
+    if (password.length() < 16 || password.chars().distinct().count() < 6) {
+      throw new PasswordNotAllowedException();
+    }
+    requireBcryptLength(password);
+  }
+
+  // BCrypt accepts at most 72 bytes, which multi-byte characters reach before 72 characters.
+  private static void requireBcryptLength(String password) {
     if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
       throw new PasswordNotAllowedException();
     }

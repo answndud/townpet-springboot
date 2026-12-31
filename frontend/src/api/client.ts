@@ -548,6 +548,9 @@ export const authApi = {
   changePassword(currentPassword: string, newPassword: string) {
     return mutate<void>("/api/v1/auth/password", { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ currentPassword, newPassword }) });
   },
+  changeModeratorPassword(currentPassword: string, newPassword: string, code: string) {
+    return mutate<void>("/api/admin/password", { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ currentPassword, newPassword, code }) });
+  },
   async deleteAccount(password: string) {
     await mutate<void>("/api/v1/auth/account-deletion", {
       method: "POST",

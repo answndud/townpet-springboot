@@ -28,6 +28,7 @@ const AdminHiddenPostsPage = lazy(() => import("./AdminHiddenPostsPage"));
 const AdminHomePage = lazy(() => import("./AdminHomePage"));
 const MfaPage = lazy(() => import("./MfaPage"));
 const AdminClientErrorsPage = lazy(() => import("./AdminClientErrorsPage"));
+const AdminPasswordPage = lazy(() => import("./AdminPasswordPage"));
 const AdminAuthAuditsPage = lazy(() => import("./AdminAuthAuditsPage"));
 const AdminCorrectionPage = lazy(() => import("./AdminCorrectionPage"));
 const AdminModerationLogsPage = lazy(() => import("./AdminModerationLogsPage"));
@@ -380,6 +381,7 @@ function AppShell() {
         <Route path="/admin" element={<ModeratorRoute><AdminHomePage /></ModeratorRoute>} />
         <Route path="/admin/ops" element={<ModeratorRoute><AdminHomePage /></ModeratorRoute>} />
         <Route path="/admin/client-errors" element={<ModeratorRoute><AdminClientErrorsPage /></ModeratorRoute>} />
+        <Route path="/admin/password" element={<ModeratorRoute><AdminPasswordPage /></ModeratorRoute>} />
         <Route path="/admin/auth-audits" element={<ModeratorRoute><AdminAuthAuditsPage /></ModeratorRoute>} />
         <Route path="/admin/breeds" element={<ModeratorRoute><AdminBreedsPage /></ModeratorRoute>} />
         <Route path="/admin/corrections" element={<ModeratorRoute><AdminCorrectionPage /></ModeratorRoute>} />

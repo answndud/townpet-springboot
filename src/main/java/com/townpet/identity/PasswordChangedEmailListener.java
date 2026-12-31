@@ -50,8 +50,12 @@ class PasswordChangedEmailListener {
     message.setText(
         KOREAN_TIME.format(event.changedAt())
             + "에 TownPet 비밀번호가 바뀌었습니다.\n\n"
-            + "직접 바꿨다면 이 메일은 무시하세요. 바꾼 적이 없다면 아래에서 비밀번호를 바로 다시 설정하세요.\n\n"
-            + properties.publicBaseUrl().resolve("/password/reset"));
+            + "직접 바꿨다면 이 메일은 무시하세요. "
+            // The reset page does nothing for a locked account.
+            + (credential.isLifecycleLocked()
+                ? "바꾼 적이 없다면 서버에서 운영자 비밀번호를 바로 다시 바꾸세요."
+                : "바꾼 적이 없다면 아래에서 비밀번호를 바로 다시 설정하세요.\n\n"
+                    + properties.publicBaseUrl().resolve("/password/reset")));
     try {
       mailSender.send(message);
       deliveries.record(true);

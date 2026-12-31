@@ -117,6 +117,12 @@ public class CredentialEntity {
     this.passwordHash = passwordHash;
   }
 
+  /** The lock is against changes by email; the caller has checked both factors of a moderator. */
+  void changeModeratorPassword(String passwordHash) {
+    if (!"MODERATOR".equals(role)) throw new IllegalStateException("Not a moderator");
+    this.passwordHash = passwordHash;
+  }
+
   public boolean isEmailVerified() {
     return emailVerifiedAt != null;
   }
