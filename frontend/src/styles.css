@@ -146,6 +146,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .post-row .well-liked { color:var(--brand); font-weight:700; }
 .post-row.current { background:var(--brand-soft); }
 .post-row.current .post-row-title a { color:var(--text); font-weight:700; }
+.uncounted .post-row { grid-template-columns:84px minmax(0,1fr) 96px 52px; }
 .row-label { display:none; }
 .popular-rows.two-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(5,auto); grid-auto-flow:column; column-gap:28px; }
 .popular-rows li { display:flex; min-height:38px; align-items:baseline; gap:10px; border-bottom:1px solid var(--row-border); padding:7px 8px; font-size:15px; }
@@ -436,6 +437,7 @@ nav.auth-form { margin-top:12px; }
   .post-row-title a { font-size:16px; }
   .post-row .number { text-align:left; }
   .row-label { display:inline; }
+  .no-count { display:none; }
   .post-row.current { padding-inline:8px; }
   .list-toolbar { gap:0; }
   .list-toolbar h2 { width:100%; }

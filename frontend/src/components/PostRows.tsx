@@ -29,11 +29,17 @@ function authorLabel(item: FeedItem) {
 
 const WELL_LIKED = 20;
 
+function Count({ name, value }: { name: string; value?: number | null }) {
+  return value == null ? <span className="no-count" aria-hidden="true">-</span> : <><span className="row-label">{name} </span>{value.toLocaleString("ko-KR")}</>;
+}
+
 export function PostRows({ items, currentId, label, lead }: { items: FeedItem[]; currentId?: string; label: string; lead?: { label: string; text: (item: FeedItem) => string } }) {
+  // Some boards, such as adoption, count neither views nor likes.
+  const counted = items.some((item) => item.viewCount != null || item.recommendationCount != null);
   return (
-    <div className="post-rows">
+    <div className={counted ? "post-rows" : "post-rows uncounted"}>
       <div className="post-row post-row-head" aria-hidden="true">
-        <span>{lead?.label ?? "게시판"}</span><span>제목</span><span>글쓴이</span><span className="number">시간</span><span className="number">조회</span><span className="number">추천</span>
+        <span>{lead?.label ?? "게시판"}</span><span>제목</span><span>글쓴이</span><span className="number">시간</span>{counted ? <><span className="number">조회</span><span className="number">추천</span></> : null}
       </div>
       <ul aria-label={label}>
         {items.map((item) => {
@@ -48,8 +54,10 @@ export function PostRows({ items, currentId, label, lead }: { items: FeedItem[];
               </span>
               <span className="post-row-author">{authorLabel(item)}</span>
               <time className="number" dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>
-              <span className="number">{item.viewCount != null ? <><span className="row-label">조회 </span>{item.viewCount.toLocaleString("ko-KR")}</> : null}</span>
-              <span className={(item.recommendationCount ?? 0) >= WELL_LIKED ? "number well-liked" : "number"}>{item.recommendationCount != null ? <><span className="row-label">추천 </span>{item.recommendationCount}</> : null}</span>
+              {counted ? <>
+                <span className="number"><Count name="조회" value={item.viewCount} /></span>
+                <span className={(item.recommendationCount ?? 0) >= WELL_LIKED ? "number well-liked" : "number"}><Count name="추천" value={item.recommendationCount} /></span>
+              </> : null}
             </li>
           );
         })}
