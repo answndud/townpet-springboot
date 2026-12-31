@@ -18,6 +18,7 @@ public class EmailVerificationService {
   private final ApplicationEventPublisher events;
   private final Clock clock;
   private final AccountTokenCipher cipher;
+  private final MailDeliveryLog mails;
 
   public EmailVerificationService(
       CredentialRepository credentials,
@@ -25,7 +26,9 @@ public class EmailVerificationService {
       AuthAuditRepository audit,
       ApplicationEventPublisher events,
       AccountTokenCipher cipher,
+      MailDeliveryLog mails,
       Clock clock) {
+    this.mails = mails;
     this.credentials = credentials;
     this.tokens = tokens;
     this.audit = audit;
@@ -36,6 +39,7 @@ public class EmailVerificationService {
 
   @Transactional
   public void request(String email) {
+    mails.requireRoomForSignUp();
     CredentialEntity credential = credentials.findByEmailIgnoreCase(email.trim()).orElse(null);
     if (credential == null || credential.isLifecycleLocked() || credential.isEmailVerified()) {
       return;

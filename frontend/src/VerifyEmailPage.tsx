@@ -24,8 +24,10 @@ export default function VerifyEmailPage() {
       await authApi.requestEmailVerification(email);
       setRequestSent(true);
     } catch (requestError) {
-      setError(requestError instanceof ApiError && requestError.problem.code === "ACCOUNT_MAIL_LIMIT"
+      const code = requestError instanceof ApiError ? requestError.problem.code : null;
+      setError(code === "ACCOUNT_MAIL_LIMIT"
         ? "한 시간에 3번까지 요청할 수 있어 메일을 더 보내지 않았습니다. 이미 받은 메일과 스팸함을 확인해 주세요."
+        : code === "SIGN_UP_MAIL_LIMIT" ? "오늘 보낼 수 있는 인증 메일을 거의 다 보냈습니다. 내일 다시 요청해 주세요."
         : "인증 메일을 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setRequesting(false);

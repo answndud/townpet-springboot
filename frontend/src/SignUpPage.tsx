@@ -16,6 +16,8 @@ function failureMessage(error: unknown) {
     const nicknameMessage = nicknameError(error);
     if (nicknameMessage) return nicknameMessage;
     if (error.problem.code === "SIGN_UP_OFF") return SIGN_UP_OFF;
+    if (error.problem.code === "SIGN_UP_LIMIT") return "이 인터넷 연결에서 한 시간에 가입할 수 있는 5번을 모두 썼습니다. 한 시간 뒤에 다시 시도해 주세요.";
+    if (error.problem.code === "SIGN_UP_MAIL_LIMIT") return "오늘 보낼 수 있는 인증 메일을 거의 다 보냈습니다. 내일 다시 가입해 주세요.";
     if (error.status === 429) return "가입 시도가 많습니다. 잠시 후 다시 시도해 주세요.";
     if (error.status === 400) return "입력한 내용을 확인해 주세요. 이메일 주소와 비밀번호 조건이 맞아야 합니다.";
   }

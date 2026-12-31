@@ -19,3 +19,9 @@ CREATE TABLE IF NOT EXISTS posting_setting (
 );
 MERGE INTO posting_setting (id, guest_posts_enabled, guest_comments_enabled) VALUES (1, TRUE, TRUE);
 CREATE TABLE IF NOT EXISTS banned_word (word VARCHAR(40) PRIMARY KEY);
+
+CREATE TABLE IF NOT EXISTS mail_delivery (
+    id UUID PRIMARY KEY,
+    delivered BOOLEAN NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -22,6 +23,58 @@ class RegistrationTest {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired LocalAccountTokenCapture accountTokens;
+  private static int addresses;
+  private String address = "";
+
+  /** Sign-ups are counted per address. */
+  @BeforeEach
+  void comeFromAnotherAddress() {
+    address = "198.51.100." + ++addresses;
+  }
+
+  @Test
+  void oneAddressMakesFiveAccountsAnHourAndRefusedOnesDoNotCount() throws Exception {
+    register("limit1@example.com", PASSWORD, "가입한도1").andExpect(status().isAccepted());
+    for (int attempt = 0; attempt < 5; attempt++) {
+      register("limit" + (10 + attempt) + "@example.com", PASSWORD, "가입한도1")
+          .andExpect(status().isConflict());
+    }
+    for (int number = 2; number <= 5; number++) {
+      register("limit" + number + "@example.com", PASSWORD, "가입한도" + number)
+          .andExpect(status().isAccepted());
+    }
+    register("limit6@example.com", PASSWORD, "가입한도6")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("SIGN_UP_LIMIT"));
+
+    comeFromAnotherAddress();
+    register("limit6@example.com", PASSWORD, "가입한도6").andExpect(status().isAccepted());
+  }
+
+  @Test
+  void signUpsLeaveMailsForPasswordResets() throws Exception {
+    register("mail@example.com", PASSWORD, "메일한도").andExpect(status().isAccepted());
+    jdbc.update(
+        "INSERT INTO mail_delivery (id, delivered, created_at)"
+            + " SELECT gen_random_uuid(), true, now() FROM generate_series(1, 80)");
+    try {
+      register("late@example.com", PASSWORD, "늦은가입")
+          .andExpect(status().isTooManyRequests())
+          .andExpect(jsonPath("$.code").value("SIGN_UP_MAIL_LIMIT"));
+      // The same answer with and without an account.
+      for (String email : new String[] {"mail@example.com", "nobody@example.com"}) {
+        send("/api/v1/auth/email-verifications", "{\"email\":\"" + email + "\"}")
+            .andExpect(status().isTooManyRequests())
+            .andExpect(jsonPath("$.code").value("SIGN_UP_MAIL_LIMIT"));
+      }
+      send("/api/v1/auth/password-resets", "{\"email\":\"mail@example.com\"}")
+          .andExpect(status().isAccepted());
+      assertThat(accountTokens.find(AccountTokenPurpose.PASSWORD_RESET, "mail@example.com"))
+          .isPresent();
+    } finally {
+      jdbc.update("DELETE FROM mail_delivery WHERE delivered");
+    }
+  }
 
   @Test
   void aNewMemberSignsInOnlyAfterVerifyingTheEmail() throws Exception {
@@ -109,7 +162,15 @@ class RegistrationTest {
 
   private ResultActions send(String path, String body) throws Exception {
     return mockMvc.perform(
-        post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
+        post(path)
+            .with(csrf())
+            .with(
+                request -> {
+                  request.setRemoteAddr(address);
+                  return request;
+                })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
   }
 
   private String token(String email) {

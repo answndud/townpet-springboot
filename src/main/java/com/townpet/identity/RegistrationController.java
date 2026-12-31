@@ -35,15 +35,16 @@ class RegistrationController {
   @PostMapping
   ResponseEntity<Void> register(
       @Valid @RequestBody RegistrationRequest request, HttpServletRequest httpRequest) {
+    String address = clientAddress.resolve(httpRequest);
     rateLimiter.requireCapacity(
-        "registration-ip", clientAddress.resolve(httpRequest), 30, Duration.ofHours(1));
+        "registration-ip", address, 30, Duration.ofHours(1));
     rateLimiter.requireCapacity("registration-global", "all", 60, Duration.ofMinutes(1));
     rateLimiter.requireCapacity(
         "registration-email",
         request.email().trim().toLowerCase(Locale.ROOT),
         5,
         Duration.ofHours(1));
-    registrations.register(request.email(), request.password(), request.nickname());
+    registrations.register(address, request.email(), request.password(), request.nickname());
     return ResponseEntity.accepted().build();
   }
 

@@ -1,6 +1,7 @@
 package com.townpet.identity;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.RequestRateLimiter;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.MemberRegistration;
 import com.townpet.member.api.PostingGuard;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 class RegistrationService {
   private static final Pattern NICKNAME = Pattern.compile("[가-힣A-Za-z0-9_]{2,20}");
 
+  private static final int MAX_SIGN_UPS_PER_HOUR = 5;
+
   private static final Duration NICKNAME_CHANGE_INTERVAL = Duration.ofDays(30);
 
   /** Names a visitor could take for the operator or for a guest author. */
@@ -33,6 +36,8 @@ class RegistrationService {
   private final EmailVerificationService verifications;
   private final PasswordEncoder passwords;
   private final PostingGuard guard;
+  private final MailDeliveryLog mails;
+  private final RequestRateLimiter rateLimiter;
   private final Clock clock;
 
   RegistrationService(
@@ -41,7 +46,11 @@ class RegistrationService {
       EmailVerificationService verifications,
       PasswordEncoder passwords,
       PostingGuard guard,
+      MailDeliveryLog mails,
+      RequestRateLimiter rateLimiter,
       Clock clock) {
+    this.mails = mails;
+    this.rateLimiter = rateLimiter;
     this.guard = guard;
     this.credentials = credentials;
     this.members = members;
@@ -55,8 +64,14 @@ class RegistrationService {
    * gets the same outcome, so the response never tells who is a member.
    */
   @Transactional
-  void register(String rawEmail, String password, String rawNickname) {
+  void register(String clientAddress, String rawEmail, String password, String rawNickname) {
     guard.requireSignUp();
+    mails.requireRoomForSignUp();
+    // Rolled back with a sign-up that is refused below, for example for a taken nickname.
+    if (!rateLimiter.acquire(
+        "registration-accepted-ip", clientAddress, MAX_SIGN_UPS_PER_HOUR, Duration.ofHours(1))) {
+      throw new SignUpLimitException();
+    }
     String email = rawEmail.trim();
     String nickname = Normalizer.normalize(rawNickname.trim(), Normalizer.Form.NFC);
     requireAllowedNickname(nickname);
@@ -124,5 +139,12 @@ final class NicknameChangedRecentlyException extends DomainProblemException {
 final class NicknameNotAllowedException extends DomainProblemException {
   NicknameNotAllowedException() {
     super(HttpStatus.BAD_REQUEST, "NICKNAME_NOT_ALLOWED");
+  }
+}
+
+/** Too many accounts were made from one network address. */
+final class SignUpLimitException extends DomainProblemException {
+  SignUpLimitException() {
+    super(HttpStatus.TOO_MANY_REQUESTS, "SIGN_UP_LIMIT");
   }
 }
