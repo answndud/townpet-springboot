@@ -167,6 +167,26 @@ describe("Marketplace journeys", () => {
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ targetType: "MARKETPLACE", targetId: listing.id, reason: "SPAM" });
   });
 
+  it("reserves a listing for a member who commented", async () => {
+    document.cookie = "XSRF-TOKEN=csrf; path=/";
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (init?.method === "PATCH") { sent.push(JSON.parse(String(init.body))); return Promise.resolve(response(listing)); }
+      if (path.endsWith("/possible-buyers")) return Promise.resolve(response([{ id: "buyer-id", nickname: "살사람" }]));
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf" }));
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: listing.ownerMemberId, nickname: "나", role: "MEMBER" }));
+      if (path.endsWith(`/api/v1/marketplace/listings/${listing.id}`)) return Promise.resolve(response(listing));
+      return Promise.resolve(response({ items: [], nextCursor: null }));
+    }));
+    render(<MemoryRouter initialEntries={[`/marketplace/${listing.id}`]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "예약 처리" }));
+    fireEvent.change(await screen.findByLabelText("거래 상대"), { target: { value: "buyer-id" } });
+    fireEvent.click(screen.getByRole("button", { name: "예약하기" }));
+    await vi.waitFor(() => expect(sent).toEqual([{ status: "RESERVED", buyerMemberId: "buyer-id", version: listing.version }]));
+  });
+
   it("lets the owner delete a finished listing, and says why when the server refuses", async () => {
     document.cookie = "XSRF-TOKEN=csrf; path=/";
     vi.spyOn(window, "confirm").mockReturnValue(true);

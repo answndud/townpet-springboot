@@ -15,6 +15,7 @@ import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
 import { setDynamicSeo } from "../../utils/seo";
+import ContactMemoBox from "../../components/ContactMemoBox";
 import OwnApplication from "../../components/OwnApplication";
 import WriteLink from "../../components/WriteLink";
 import VolunteerApplications from "./VolunteerApplications";
@@ -113,6 +114,7 @@ export function VolunteerDetailPage() {
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
         {applied ? <OwnApplication application={applied} pending={pending} onWithdraw={upcoming ? withdraw : undefined} /> : null}
+        {applied?.status === "ACCEPTED" ? <ContactMemoBox kind="VOLUNTEER" agreementId={applied.id} /> : null}
         {message !== null && open && !applied ? (
           <form className="form-box board-form" aria-label="봉사 신청" onSubmit={apply}>
             <label>신청 메시지<textarea required rows={3} maxLength={1000} autoFocus value={message} onChange={(event) => setMessage(event.target.value)} /></label>

@@ -12,6 +12,7 @@ import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
+import ContactMemoBox from "../../components/ContactMemoBox";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
@@ -93,6 +94,8 @@ export function MarketplaceDetailPage() {
   const examples = useExampleMembers();
   const { data: listing, error: requestError, loading, retry } = useAbortableRequest<MarketplaceListing>((signal) => marketplaceApi.detail(listingId, signal), [listingId]);
   const [changing, setChanging] = useState(false);
+  const [buyers, setBuyers] = useState<Array<{ id: string; nickname: string }> | null>(null);
+  const [buyer, setBuyer] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const error = requestError instanceof ApiError && requestError.status === 404 ? "거래 정보를 찾을 수 없습니다." : requestError ? "거래 정보를 불러오지 못했습니다." : null;
   useEffect(() => {
@@ -100,10 +103,22 @@ export function MarketplaceDetailPage() {
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "거래 정보를 불러오지 못했습니다.", canonicalPath: `/marketplace/${listingId}`, indexable: false });
   }, [error, listing, listingId, requestError]);
 
-  async function changeStatus(status: MarketplaceListingStatus) {
+  /** With nobody in the comments there is no one to choose, so the listing is reserved at once. */
+  async function reserve() {
     if (!listing || changing) return;
     setChanging(true); setActionError(null);
-    try { await marketplaceApi.changeStatus(listing.id, status, listing.version); retry(); }
+    let found: Array<{ id: string; nickname: string }>;
+    try { found = await marketplaceApi.possibleBuyers(listing.id); }
+    catch { setActionError("댓글을 쓴 회원을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."); setChanging(false); return; }
+    setChanging(false);
+    if (found.length) { setBuyer(""); setBuyers(found); }
+    else await changeStatus("RESERVED");
+  }
+
+  async function changeStatus(status: MarketplaceListingStatus, buyerMemberId: string | null = null) {
+    if (!listing) return;
+    setChanging(true); setActionError(null);
+    try { await marketplaceApi.changeStatus(listing.id, status, listing.version, buyerMemberId); setBuyers(null); retry(); }
     catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/marketplace/${listing.id}`); return; }
       setActionError(requestError instanceof ApiError && requestError.status === 409 ? "지금 상태에서는 바꿀 수 없습니다. 새로고침해 주세요." : "거래 상태를 바꾸지 못했습니다.");
@@ -124,14 +139,21 @@ export function MarketplaceDetailPage() {
         <PublicationAttachments kind="MARKETPLACE" id={listing.id} />
         {example ? <p className="post-note" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
-        {owner && open ? (
+        {owner && listing.status === "AVAILABLE" && buyers ? (
+          <form className="form-box inline-form" aria-label="예약 처리" onSubmit={(event) => { event.preventDefault(); void changeStatus("RESERVED", buyer || null); }}>
+            <label>거래 상대<select value={buyer} onChange={(event) => setBuyer(event.target.value)}><option value="">정하지 않음</option>{buyers.map((item) => <option key={item.id} value={item.id}>{item.nickname}</option>)}</select></label>
+            <p className="field-help">댓글을 쓴 회원 중에서 고릅니다. 고른 회원에게 알림이 가고, 둘만 보는 연락 메모가 생깁니다.</p>
+            <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setBuyers(null)}>취소</button><button className="button button-primary" type="submit" disabled={changing}>{changing ? "예약 중..." : "예약하기"}</button></div>
+          </form>
+        ) : owner && open ? (
           <div className="post-actions post-actions-start">
-            {listing.status === "AVAILABLE" ? <button className="button button-primary" type="button" disabled={changing} onClick={() => changeStatus("RESERVED")}>예약 처리</button> : <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("AVAILABLE")}>예약 취소</button>}
+            {listing.status === "AVAILABLE" ? <button className="button button-primary" type="button" disabled={changing} onClick={() => void reserve()}>예약 처리</button> : <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("AVAILABLE")}>예약 취소</button>}
             <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("COMPLETED")}>거래 완료</button>
             {listing.status === "AVAILABLE" ? <Link className="button button-soft" to={`/marketplace/${listing.id}/edit`}>수정</Link> : null}
             <button className="button button-danger" type="button" disabled={changing} onClick={() => changeStatus("CANCELLED")}>게시글 취소</button>
           </div>
         ) : null}
+        {listing.status === "RESERVED" && member?.role === "MEMBER" ? <ContactMemoBox key={listing.version} kind="MARKETPLACE" agreementId={listing.id} /> : null}
         <PostTools kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} authorMemberId={listing.ownerMemberId} onRemoved={() => navigate("/marketplace", { replace: true })} />
       </article>
       <ContentComments kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} />

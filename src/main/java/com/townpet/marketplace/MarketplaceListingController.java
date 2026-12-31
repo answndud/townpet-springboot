@@ -130,6 +130,18 @@ class MarketplaceListingController {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
+  /** For the seller, who can keep the listing for one of them. */
+  @GetMapping("/{listingId}/possible-buyers")
+  @MemberOnly
+  List<PossibleBuyer> possibleBuyers(
+      @CurrentMember UUID currentMemberId, @PathVariable UUID listingId) {
+    List<UUID> found = listings.possibleBuyers(currentMemberId, listingId);
+    Map<UUID, String> nicknames = members.nicknames(found);
+    return found.stream()
+        .map(member -> new PossibleBuyer(member, nicknames.getOrDefault(member, "회원")))
+        .toList();
+  }
+
   @org.springframework.web.bind.annotation.PatchMapping("/{listingId}/status")
   @MemberOnly
   ListingResponse changeStatus(
@@ -138,7 +150,11 @@ class MarketplaceListingController {
       @Valid @RequestBody ChangeStatusRequest request) {
     return toResponse(
         listings.changeStatus(
-            currentMemberId, listingId, request.status(), request.version()));
+            currentMemberId,
+            listingId,
+            request.status(),
+            request.buyerMemberId(),
+            request.version()));
   }
 
   @org.springframework.web.bind.annotation.PatchMapping("/{listingId}")
@@ -197,7 +213,12 @@ class MarketplaceListingController {
       @Min(0) Long priceKrw,
       @Nullable UUID neighborhoodId) {}
 
-  record ChangeStatusRequest(@NotNull MarketplaceListingStatus status, @Min(0) long version) {}
+  record ChangeStatusRequest(
+      @NotNull MarketplaceListingStatus status,
+      @Nullable UUID buyerMemberId,
+      @Min(0) long version) {}
+
+  record PossibleBuyer(UUID id, String nickname) {}
 
   record UpdateListingRequest(
       @NotBlank @Size(max = 120) String title,

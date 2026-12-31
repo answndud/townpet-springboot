@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { volunteerApi, type VolunteerApplication } from "../../api/client";
 import { ListState } from "../../components/BoardPage";
+import ContactMemoBox from "../../components/ContactMemoBox";
 import { SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
@@ -13,6 +14,7 @@ export default function VolunteerApplications({ opportunityId, answerable, onDec
   const { data, error, loading, retry } = useAbortableRequest<VolunteerApplication[]>((signal) => volunteerApi.applications(opportunityId, signal), [opportunityId]);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [memoOf, setMemoOf] = useState<string | null>(null);
   async function decide(id: string, status: "ACCEPTED" | "DECLINED") {
     if (pending) return;
     setPending(true); setFailed(false);
@@ -31,6 +33,8 @@ export default function VolunteerApplications({ opportunityId, answerable, onDec
               <p className="comment-meta"><Link to={`/members/${item.applicantMemberId}`}>{item.applicantNickname}</Link><strong>{LABELS[item.status]}</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></p>
               <p className="entry-body">{item.message}</p>
               {answerable && item.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void decide(item.id, "ACCEPTED")}>수락</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void decide(item.id, "DECLINED")}>거절</button></div> : null}
+              {item.status === "ACCEPTED" ? <div className="entry-actions"><button className="button button-soft" type="button" aria-expanded={memoOf === item.id} onClick={() => setMemoOf(memoOf === item.id ? null : item.id)}>연락 메모</button></div> : null}
+              {memoOf === item.id ? <ContactMemoBox kind="VOLUNTEER" agreementId={item.id} missing="봉사가 끝났거나 취소되어 메모를 볼 수 없습니다." /> : null}
             </li>
           ))}
         </ul>

@@ -24,4 +24,11 @@ class MarketplaceDeparture implements MemberDeparture {
             new OpenActivity(Kind.MARKETPLACE_LISTING, row.getObject("id", UUID.class), row.getString("title")),
         memberId);
   }
+
+  /** The listing stays reserved, but for nobody: the seller can offer it again. */
+  @Override
+  public void onDeparture(UUID memberId) {
+    jdbc.update(
+        "UPDATE market_listing SET buyer_member_id = NULL WHERE buyer_member_id = ?", memberId);
+  }
 }

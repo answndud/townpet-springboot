@@ -5,6 +5,10 @@ import com.townpet.common.ItemPage;
 import com.townpet.common.ListFilter;
 import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
+import com.townpet.engagement.api.CommentAuthors;
+import com.townpet.member.api.MemberDirectory;
+import com.townpet.notification.api.NotificationEvent;
+import com.townpet.relationship.api.BlockDirectory;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -12,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,7 +27,21 @@ import org.springframework.transaction.annotation.Transactional;
 class MarketplaceListingService {
   private final JdbcTemplate jdbc;
 
-  MarketplaceListingService(JdbcTemplate jdbc) {
+  private final CommentAuthors commenters;
+  private final MemberDirectory members;
+  private final BlockDirectory blocks;
+  private final ApplicationEventPublisher events;
+
+  MarketplaceListingService(
+      JdbcTemplate jdbc,
+      CommentAuthors commenters,
+      MemberDirectory members,
+      BlockDirectory blocks,
+      ApplicationEventPublisher events) {
+    this.commenters = commenters;
+    this.members = members;
+    this.blocks = blocks;
+    this.events = events;
     this.jdbc = jdbc;
   }
 
@@ -110,9 +129,27 @@ class MarketplaceListingService {
         item -> new PageCursor(item.createdAt(), item.id()));
   }
 
+  /** Members who commented on the listing. Only they can be chosen, so that nobody is unasked. */
+  @Transactional(readOnly = true)
+  List<UUID> possibleBuyers(UUID ownerMemberId, UUID listingId) {
+    if (!findAny(listingId).ownerMemberId().equals(ownerMemberId)) {
+      throw new MarketplaceListingOwnershipException();
+    }
+    return commenters.membersOn("MARKETPLACE", listingId).stream()
+        .filter(member -> !member.equals(ownerMemberId))
+        .filter(members::exists)
+        .filter(member -> !blocks.isBlocked(ownerMemberId, member))
+        .toList();
+  }
+
+  /** {@code buyerMemberId} counts only for a reservation; any other change forgets the buyer. */
   @Transactional
   ListingView changeStatus(
-      UUID ownerMemberId, UUID listingId, MarketplaceListingStatus nextStatus, long version) {
+      UUID ownerMemberId,
+      UUID listingId,
+      MarketplaceListingStatus nextStatus,
+      @Nullable UUID buyerMemberId,
+      long version) {
     ListingView current = findAny(listingId);
     if (!current.ownerMemberId().equals(ownerMemberId)) {
       throw new MarketplaceListingOwnershipException();
@@ -120,11 +157,16 @@ class MarketplaceListingService {
     if (!isAllowed(current.status(), nextStatus)) {
       throw new MarketplaceListingStateException();
     }
+    UUID buyer = nextStatus == MarketplaceListingStatus.RESERVED ? buyerMemberId : null;
+    if (buyer != null && !possibleBuyers(ownerMemberId, listingId).contains(buyer)) {
+      throw new MarketplaceBuyerException();
+    }
     int updated =
         jdbc.update(
-            "UPDATE market_listing SET status = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 "
+            "UPDATE market_listing SET status = ?, buyer_member_id = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 "
                 + "WHERE id = ? AND owner_member_id = ? AND version = ?",
             nextStatus.name(),
+            buyer,
             listingId,
             ownerMemberId,
             version);
@@ -137,6 +179,17 @@ class MarketplaceListingService {
         ownerMemberId,
         current.status().name(),
         nextStatus.name());
+    if (buyer != null) {
+      events.publishEvent(
+          new NotificationEvent(
+              buyer,
+              UuidV7.randomUuid(),
+              ownerMemberId,
+              "MARKETPLACE",
+              "거래 상대로 정해졌습니다",
+              "\"" + current.title() + "\" 글에서 연락 메모를 함께 쓸 수 있습니다.",
+              "/marketplace/" + listingId));
+    }
     return findAny(listingId);
   }
 
@@ -216,6 +269,12 @@ class MarketplaceListingService {
 final class MarketplaceListingNotFoundException extends DomainProblemException {
   MarketplaceListingNotFoundException() {
     super(HttpStatus.NOT_FOUND, "MARKETPLACE_LISTING_NOT_FOUND");
+  }
+}
+
+final class MarketplaceBuyerException extends DomainProblemException {
+  MarketplaceBuyerException() {
+    super(HttpStatus.BAD_REQUEST, "MARKETPLACE_BUYER");
   }
 }
 

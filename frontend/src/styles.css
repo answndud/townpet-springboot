@@ -302,6 +302,8 @@ li.post-row:hover { background:var(--surface-muted); }
 .entry-body { max-width:680px; margin-top:8px; font-size:15px; line-height:1.65; white-space:pre-wrap; }
 .entry-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .entry-actions > form { flex:1; }
+.contact-memo { display:grid; gap:8px; margin-top:16px; }
+.contact-memo > * { margin:0; }
 .rating { color:var(--brand); font-size:14px; letter-spacing:1px; }
 .rating span { color:var(--surface-border-strong); }
 .notice-rows button { display:grid; width:100%; grid-template-columns:52px minmax(0,1fr) auto; align-items:baseline; gap:10px; border:0; border-bottom:1px solid var(--row-border); background:#fff; padding:11px 8px; color:var(--text); font-size:15px; text-align:left; }

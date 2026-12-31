@@ -1125,6 +1125,16 @@ export const guestApi = {
   },
 };
 
+/** One note that the two members of an agreement share. `version` is 0 while there is none. */
+export type ContactMemo = { partnerNickname: string; body: string; writtenByMe: boolean; updatedAt: string | null; version: number };
+export type ContactMemoKind = "CARE" | "VOLUNTEER" | "MARKETPLACE";
+
+/** Everyone but the two members gets a 404, as if there were no agreement. */
+export const contactMemoApi = {
+  read(kind: ContactMemoKind, id: string, signal?: AbortSignal) { return apiFetch<ContactMemo>(`/api/v1/contact-memos/${kind}/${encodeURIComponent(id)}`, { signal }); },
+  write(kind: ContactMemoKind, id: string, body: string, version: number) { return mutate<ContactMemo>(`/api/v1/contact-memos/${kind}/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ body, version }) }); },
+};
+
 export const careApi = {
   list(input: PageRequest & { neighborhoodId?: string }, signal?: AbortSignal) { return listPage<CareRequest>("/api/v1/care/requests", input, signal); },
   detail(id: string, signal?: AbortSignal) { return apiFetch<CareRequest>(`/api/v1/care/requests/${encodeURIComponent(id)}`, { signal }); },
@@ -1174,13 +1184,17 @@ export const marketplaceApi = {
       { method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input) },
     );
   },
-  changeStatus(listingId: string, status: MarketplaceListingStatus, version: number) {
+  /** Members who commented on the listing; for its seller only. */
+  possibleBuyers(listingId: string) {
+    return apiFetch<Array<{ id: string; nickname: string }>>(`/api/v1/marketplace/listings/${encodeURIComponent(listingId)}/possible-buyers`);
+  },
+  changeStatus(listingId: string, status: MarketplaceListingStatus, version: number, buyerMemberId: string | null = null) {
     return mutate<MarketplaceListing>(
       `/api/v1/marketplace/listings/${encodeURIComponent(listingId)}/status`,
       {
         method: "PATCH",
         headers: jsonHeaders,
-        body: JSON.stringify({ status, version }),
+        body: JSON.stringify({ status, buyerMemberId, version }),
       },
     );
   },

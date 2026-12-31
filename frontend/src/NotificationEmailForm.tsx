@@ -5,7 +5,7 @@ import { useAbortableRequest } from "./hooks/useAbortableRequest";
 const CHOICES: Array<[keyof NotificationEmails, string]> = [
   ["sightings", "찾습니다 글의 목격 제보"],
   ["comments", "내 글의 댓글과 내 댓글의 답글"],
-  ["applications", "모임·돌봄·봉사 신청 소식"],
+  ["applications", "모임·돌봄·봉사 신청과 거래 약속 소식"],
 ];
 
 export default function NotificationEmailForm() {

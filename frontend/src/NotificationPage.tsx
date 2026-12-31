@@ -5,7 +5,7 @@ import BoardPage, { BoardHeading, ListState, ListTabs } from "./components/Board
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatListTime } from "./utils/date";
 
-const TYPE_LABELS: Record<string, string> = { COMMENT: "댓글", REPLY: "답글", REACTION: "추천", SIGHTING: "제보", GATHERING: "모임", CARE: "돌봄", VOLUNTEER: "봉사", INQUIRY: "문의", REPORT: "신고" };
+const TYPE_LABELS: Record<string, string> = { COMMENT: "댓글", REPLY: "답글", REACTION: "추천", SIGHTING: "제보", GATHERING: "모임", CARE: "돌봄", VOLUNTEER: "봉사", MARKETPLACE: "거래", INQUIRY: "문의", REPORT: "신고" };
 
 export default function NotificationPage() {
   const navigate = useNavigate();

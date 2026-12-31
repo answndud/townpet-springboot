@@ -107,6 +107,35 @@ describe("Care detail journeys", () => {
     await waitFor(() => expect(sent).toEqual([{ status: expected, version: 4 }]));
   });
 
+  it("keeps what was typed in the contact note when the other member saved first", async () => {
+    const memo = (body: string, version: number) => ({ partnerNickname: "돌보미", body, writtenByMe: false, updatedAt: version ? at : null, version });
+    const path = "/api/v1/contact-memos/CARE/assignment-1";
+    const sent: unknown[] = [];
+    let current = memo("", 0);
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(ownerId)),
+      [`GET ${detailPath}`]: () => response(careRequest("MATCHED")),
+      [`GET ${detailPath}/assignment`]: () => response(careAssignment("MATCHED")),
+      [`GET ${detailPath}/applications`]: () => response([]),
+      [`GET ${path}`]: () => response(current),
+      [`PUT ${path}`]: (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        if (sent.length === 1) { current = memo("정문에서 만나요", 1); return response({ code: "CONTACT_MEMO_CONFLICT" }, 409); }
+        return response(memo("후문에서 만나요", 2));
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "메모 쓰기" }));
+    fireEvent.change(screen.getByLabelText("메모"), { target: { value: "후문에서 만나요" } });
+    fireEvent.click(screen.getByRole("button", { name: "메모 저장" }));
+    expect(await screen.findByText("정문에서 만나요")).toBeInTheDocument();
+    expect(screen.getByLabelText("메모")).toHaveValue("후문에서 만나요");
+    fireEvent.click(screen.getByRole("button", { name: "메모 저장" }));
+    await waitFor(() => expect(screen.queryByLabelText("메모")).not.toBeInTheDocument());
+    expect(screen.getByText("후문에서 만나요")).toBeInTheDocument();
+    expect(sent).toEqual([{ body: "후문에서 만나요", version: 0 }, { body: "후문에서 만나요", version: 1 }]);
+  });
+
   it("does not ask for the assignment as a moderator", async () => {
     const me = deferred();
     const { count } = openDetail({

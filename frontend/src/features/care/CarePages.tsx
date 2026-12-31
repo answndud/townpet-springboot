@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
+import ContactMemoBox from "../../components/ContactMemoBox";
 import ContentComments from "../../components/ContentComments";
 import OwnApplication from "../../components/OwnApplication";
 import PostTools from "../../components/PostTools";
@@ -199,6 +200,7 @@ export function CareDetailPage() {
             {assignment.status === "MATCHED" || assignment.status === "IN_PROGRESS" ? <button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={cancelAssignment}>돌봄 취소</button> : null}
             {feedbacks && !wrote && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
           </div>
+          {assignment.status === "MATCHED" || assignment.status === "IN_PROGRESS" ? <ContactMemoBox kind="CARE" agreementId={assignment.id} /> : null}
           {feedbacks?.length ? (
             <ul className="entry-list" aria-label="돌봄 후기 목록">
               {feedbacks.map((item) => (

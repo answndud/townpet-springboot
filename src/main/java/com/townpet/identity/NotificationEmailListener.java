@@ -171,7 +171,7 @@ class NotificationEmailListener {
       return switch (notificationType) {
         case "SIGHTING" -> SIGHTING;
         case "COMMENT", "REPLY" -> COMMENT;
-        case "GATHERING", "CARE", "VOLUNTEER" -> APPLICATION;
+        case "GATHERING", "CARE", "VOLUNTEER", "MARKETPLACE" -> APPLICATION;
         default -> null;
       };
     }
