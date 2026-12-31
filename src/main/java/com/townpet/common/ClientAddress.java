@@ -1,7 +1,9 @@
 package com.townpet.common;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -18,6 +20,9 @@ import org.springframework.stereotype.Component;
  * first address that is not a trusted proxy is the client. Everything to the left of it is
  * client-controlled and ignored. Only IP literals are accepted, so a header value can never
  * trigger a DNS lookup.
+ *
+ * <p>One connection has a whole /64 of IPv6 addresses and can change between them at will, so an
+ * IPv6 client is known by its /64 alone. Otherwise every new address would start a new count.
  */
 @Component
 public final class ClientAddress {
@@ -32,20 +37,31 @@ public final class ClientAddress {
   public String resolve(HttpServletRequest request) {
     String remoteAddress = request.getRemoteAddr();
     InetAddress peer = literal(remoteAddress);
-    if (peer == null || !isTrustedProxy(peer)) return remoteAddress;
+    if (peer == null) return remoteAddress;
     String forwarded = request.getHeader(FORWARDED_FOR);
-    if (forwarded == null || forwarded.isBlank()) return remoteAddress;
+    if (!isTrustedProxy(peer) || forwarded == null || forwarded.isBlank()) return connection(peer);
 
     String[] hops = forwarded.split(",");
-    String client = null;
+    InetAddress client = peer;
     for (int index = hops.length - 1; index >= 0; index--) {
       InetAddress hop = literal(hops[index].trim());
       // A malformed hop cannot be attributed to any proxy, so stop trusting the list here.
       if (hop == null) break;
-      client = hop.getHostAddress();
-      if (!isTrustedProxy(hop)) return client;
+      client = hop;
+      if (!isTrustedProxy(hop)) break;
     }
-    return client != null ? client : remoteAddress;
+    return connection(client);
+  }
+
+  /** The address itself for IPv4; the first address of its /64 for IPv6. */
+  private static String connection(InetAddress address) {
+    if (!(address instanceof Inet6Address)) return address.getHostAddress();
+    try {
+      byte[] network = Arrays.copyOf(Arrays.copyOf(address.getAddress(), 8), 16);
+      return InetAddress.getByAddress(network).getHostAddress();
+    } catch (UnknownHostException exception) {
+      throw new IllegalStateException("An IPv6 address has 16 bytes", exception);
+    }
   }
 
   private boolean isTrustedProxy(InetAddress address) {

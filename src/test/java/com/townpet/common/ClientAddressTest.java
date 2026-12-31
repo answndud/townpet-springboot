@@ -1,6 +1,7 @@
 package com.townpet.common;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -36,13 +37,29 @@ class ClientAddressTest {
   }
 
   @Test
-  void handlesIpv6ClientsAndNormalizesTheirAddress() {
+  void handlesIpv6Clients() {
     assertEquals(
-        "2001:db8:0:0:0:0:0:1",
+        "2001:db8:0:0:0:0:0:0",
         resolve("172.18.0.2", "2001:db8::1", "172.18.0.0/16"));
     assertEquals(
-        "2001:db8:0:0:0:0:0:2",
+        "2001:db8:0:0:0:0:0:0",
         resolve("fd00::2", "2001:db8::2, fd00::3", "fd00::/8"));
+  }
+
+  @Test
+  void countsOneIpv6ConnectionOnceWhicheverOfItsAddressesItUses() {
+    String proxy = "172.18.0.2";
+    String trusted = "172.18.0.0/16";
+    String connection = resolve(proxy, "2001:db8:1:2::10", trusted);
+
+    assertEquals(connection, resolve(proxy, "2001:db8:1:2:aaaa:bbbb:cccc:dddd", trusted));
+    assertNotEquals(connection, resolve(proxy, "2001:db8:1:3::10", trusted));
+    // The same without a proxy in front.
+    assertEquals(connection, resolve("2001:db8:1:2::99", "", trusted));
+    // IPv4 stays exact, also when it is written as an IPv6 address.
+    assertNotEquals(
+        resolve(proxy, "203.0.113.7", trusted), resolve(proxy, "203.0.113.8", trusted));
+    assertEquals("203.0.113.7", resolve(proxy, "::ffff:203.0.113.7", trusted));
   }
 
   @Test
