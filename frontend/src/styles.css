@@ -196,13 +196,17 @@ li.post-row:hover { background:var(--surface-muted); }
 .fact-list dd { margin:0; }
 .fact-list .alert-state { font-size:15px; }
 .form-box { border:1px solid var(--surface-border); border-radius:var(--radius); background:var(--surface-muted); padding:16px; }
-.sighting-form,.publication-comment-form { display:grid; gap:16px; }
+.sighting-form { display:grid; gap:16px; }
+.publication-comment-form { display:grid; gap:8px; }
 .form-box .sighting-form { margin-top:16px; }
 .sighting-form fieldset { margin:0; border:0; padding:0; }
-.sighting-form legend,.sighting-form > label,.publication-comment-form label { padding:0; font-size:15px; font-weight:500; }
-.sighting-form > label,.publication-comment-form label { display:grid; gap:8px; }
+.sighting-form legend,.sighting-form > label { padding:0; font-size:15px; font-weight:500; }
+.sighting-form > label { display:grid; gap:8px; }
 .sighting-form input:not([type=radio]),.sighting-form select,.sighting-form textarea,.publication-comment-form input,.publication-comment-form textarea { width:100%; min-height:44px; border:1px solid var(--control-border); border-radius:var(--radius); background:#fff; padding:8px 8px; color:var(--text); font-size:16px; font-weight:400; }
 .sighting-form textarea,.publication-comment-form textarea { resize:vertical; line-height:1.6; }
+.publication-comment-form textarea { field-sizing:content; min-height:68px; max-height:400px; }
+.publication-comment-submit input { flex:0 1 160px; width:160px; min-width:0; }
+.comment-form-buttons { display:flex; gap:8px; margin-left:auto; }
 .sighting-form input[type=datetime-local],.sighting-form select { max-width:280px; }
 .place-options { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .place-options label { position:relative; }
@@ -229,7 +233,6 @@ li.post-row:hover { background:var(--surface-muted); }
 .publication-comments-state { padding:24px 8px; color:var(--muted-text); font-size:15px; }
 .publication-comment-form.form-box { margin-top:12px; padding:12px; }
 .publication-comment-form-inline { margin-top:12px; }
-.publication-replying { display:flex; align-items:center; justify-content:space-between; font-size:14px; }
 .publication-login-prompt { display:block; margin-top:12px; border:1px solid var(--surface-border); border-radius:var(--radius); background:var(--surface-muted); padding:16px; color:var(--brand); font-size:15px; text-align:center; }
 
 /* Headings, tools, and rows of the other boards */
@@ -429,6 +432,9 @@ nav.auth-form { margin-top:12px; }
   .form-box { padding:16px; }
   .sighting-form input[type=datetime-local],.sighting-form select { max-width:none; }
   .comment-action { min-height:40px; }
+  .publication-comment-submit { flex-wrap:nowrap; }
+  .comment-password-help { display:none; }
+  .comment-form-buttons .button { padding-inline:12px; }
   .page { padding:24px 16px 32px; }
   .button { min-height:44px; }
   .list-toolbar :is(a,button) { padding-inline:8px; }

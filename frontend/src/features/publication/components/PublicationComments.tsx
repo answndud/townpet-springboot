@@ -4,6 +4,7 @@ import { adminModerationApi, ApiError, guestApi, postingRulesApi, publicationApi
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
+import { CommentForm } from "./CommentForm";
 import { PublicationCommentThread } from "./PublicationCommentThread";
 import { ReportForm } from "../../../components/ReportForm";
 import { postingError, WRITING_OFF } from "../../../utils/postingError";
@@ -204,26 +205,15 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
         </div>
       ) : null}
       {!replyingTo && canComment ? (
-        <form className="publication-comment-form form-box" aria-label="댓글 작성" onSubmit={createComment} noValidate>
-          {guestViewer ? <>
-            <label>댓글 관리 비밀번호 입력<input type="password" minLength={8} value={guestPassword} onChange={(event) => setGuestPassword(event.target.value)} autoComplete="current-password" /></label>
-          </> : null}
-          <label>
-            댓글
-            <textarea
-              aria-label="댓글"
-              maxLength={5000}
-              value={commentBody}
-              onChange={(event) => setCommentBody(event.target.value)}
-            />
-          </label>
-          <div className="publication-comment-submit">
-            <span className="field-help">{commentBody.length.toLocaleString()}/5,000</span>
-            <button className="button button-primary" type="submit" disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}>
-              {commentSubmitting ? "등록 중..." : "댓글 등록"}
-            </button>
-          </div>
-        </form>
+        <CommentForm
+          className="form-box"
+          label="댓글 작성"
+          onSubmit={createComment}
+          body={{ label: "댓글", placeholder: "댓글을 입력하세요", value: commentBody, onChange: setCommentBody }}
+          password={guestViewer ? { label: "댓글 관리 비밀번호 입력", value: guestPassword, onChange: setGuestPassword } : undefined}
+          submitLabel={commentSubmitting ? "등록 중..." : "댓글 등록"}
+          disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}
+        />
       ) : memberViewer ? (
         <p className="section-note">{WRITING_OFF}</p>
       ) : !replyingTo && !moderatorViewer ? (

@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { type Comment } from "../../../api/client";
 import { formatDateTime } from "../../../utils/date";
+import { CommentForm } from "./CommentForm";
 
 type PublicationCommentThreadProps = {
   comments: Comment[];
@@ -90,33 +91,31 @@ function CommentItem({
       {comment.parentCommentId ? <span className="publication-comment-reply-label">답글</span> : null}
       <p>{comment.body}</p>
       {managedComment?.id === comment.id ? (
-        <form className="publication-comment-form publication-comment-form-inline" aria-label={manageMode === "delete" ? "비회원 댓글 삭제 확인" : guestViewer ? "비회원 댓글 수정" : "댓글 수정"} onSubmit={(event) => onSubmitManage(event, comment)}>
-          {guestViewer ? <label>댓글 비밀번호<input name="password" type="password" minLength={8} maxLength={72} autoComplete="current-password" value={managePassword} onChange={(event) => onChangeManagePassword(event.target.value)} required /></label> : null}
-          {manageMode === "edit" ? <label>댓글 내용<textarea maxLength={5000} value={editBody} onChange={(event) => onChangeEditBody(event.target.value)} required /></label> : null}
-          <div className="publication-comment-submit">
-            <button className="button button-primary" type="submit">{manageMode === "edit" ? "수정 저장" : "댓글 삭제"}</button>
-            <button className="button button-soft" type="button" onClick={onCancelManage}>취소</button>
-          </div>
-        </form>
+        <CommentForm
+          className="publication-comment-form-inline"
+          label={manageMode === "delete" ? "비회원 댓글 삭제 확인" : guestViewer ? "비회원 댓글 수정" : "댓글 수정"}
+          onSubmit={(event) => onSubmitManage(event, comment)}
+          body={manageMode === "edit" ? { label: "댓글 내용", placeholder: "댓글을 입력하세요", value: editBody, onChange: onChangeEditBody } : undefined}
+          password={guestViewer ? { label: "댓글 비밀번호", value: managePassword, onChange: onChangeManagePassword } : undefined}
+          submitLabel={manageMode === "edit" ? "수정 저장" : "댓글 삭제"}
+          disabled={(manageMode === "edit" && !editBody.trim()) || (guestViewer && managePassword.length < 8)}
+        >
+          <button className="button button-soft" type="button" onClick={onCancelManage}>취소</button>
+        </CommentForm>
       ) : null}
       {isReplying ? (
-        <form id={`reply-form-${comment.id}`} className="publication-comment-form publication-comment-form-inline" aria-label="답글 작성" onSubmit={onSubmit} noValidate>
-          <div className="publication-replying">
-            <span>답글 작성</span>
-            <button className="comment-action" type="button" onClick={onCancelReply}>취소</button>
-          </div>
-          <label>
-            답글
-            <textarea aria-label="답글" maxLength={5000} value={commentBody} onChange={(event) => onChangeBody(event.target.value)} autoFocus />
-          </label>
-          {guestViewer ? <>
-            <label>댓글 관리 비밀번호 입력<input type="password" minLength={8} value={guestPassword} onChange={(event) => onChangeGuestPassword(event.target.value)} autoComplete="current-password" /></label>
-          </> : null}
-          <div className="publication-comment-submit">
-            <span className="field-help">{commentBody.length.toLocaleString()}/5,000</span>
-            <button className="button button-primary" type="submit" disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}>{commentSubmitting ? "등록 중..." : "답글 등록"}</button>
-          </div>
-        </form>
+        <CommentForm
+          id={`reply-form-${comment.id}`}
+          className="publication-comment-form-inline"
+          label="답글 작성"
+          onSubmit={onSubmit}
+          body={{ label: "답글", placeholder: "답글을 입력하세요", value: commentBody, onChange: onChangeBody, autoFocus: true }}
+          password={guestViewer ? { label: "댓글 관리 비밀번호 입력", value: guestPassword, onChange: onChangeGuestPassword } : undefined}
+          submitLabel={commentSubmitting ? "등록 중..." : "답글 등록"}
+          disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}
+        >
+          <button className="button button-soft" type="button" onClick={onCancelReply}>취소</button>
+        </CommentForm>
       ) : null}
       {children}
     </article>
