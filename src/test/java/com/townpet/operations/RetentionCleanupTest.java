@@ -181,6 +181,45 @@ class RetentionCleanupTest {
   }
 
   @Test
+  void aSightingGoesWithItsAlertButNotForWhatTheAlertSays() {
+    UUID alive = alert();
+    UUID deleted = alert();
+    jdbc.update(
+        "UPDATE lost_found_alert SET description = ? WHERE id = ?", RetentionCleanup.ERASED, alive);
+    jdbc.update(
+        "UPDATE lost_found_alert SET hidden_at = now() - interval '91 days',"
+            + " deleted_at = now() - interval '91 days' WHERE id = ?",
+        deleted);
+    UUID kept = sighting(alive, 1);
+    UUID erased = sighting(deleted, 1);
+
+    cleanup.deleteExpired();
+
+    String text = "lost_found_sighting_report WHERE description = 'd' AND id = ?";
+    assertThat(count(text, kept)).isOne();
+    assertThat(count(text, erased)).isZero();
+  }
+
+  @Test
+  void aNotificationAndTheCopyInItsEventAreForgotten() {
+    UUID old = notification(91);
+    UUID recent = notification(89);
+    UUID sent = event(8, 8);
+    UUID sentLately = event(8, 6);
+    UUID waiting = event(89, null);
+    UUID givenUp = event(91, null);
+
+    cleanup.deleteExpired();
+
+    assertThat(count("notification WHERE id = ?", old)).isZero();
+    assertThat(count("notification WHERE id = ?", recent)).isOne();
+    assertThat(count("event_publication WHERE id = ?", sent)).isZero();
+    assertThat(count("event_publication WHERE id = ?", sentLately)).isOne();
+    assertThat(count("event_publication WHERE id = ?", waiting)).isOne();
+    assertThat(count("event_publication WHERE id = ?", givenUp)).isZero();
+  }
+
+  @Test
   void finishedRecordsGoAfterAYearButOpenOnesAndSuspensionsStay() {
     UUID suspended = member();
     jdbc.update(
@@ -327,6 +366,29 @@ class RetentionCleanupTest {
         type,
         target,
         days);
+    return id;
+  }
+
+  private UUID notification(int days) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO notification (id, event_id, recipient_member_id, type, title, body,"
+            + " created_at) VALUES (?, gen_random_uuid(), ?, 'MODERATION', 't', 'b', now() - ? * interval '1 day')",
+        id,
+        member,
+        days);
+    return id;
+  }
+
+  private UUID event(int publishedDays, Integer completedDays) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO event_publication (id, event_type, listener_id, serialized_event,"
+            + " completion_attempts, publication_date, completion_date) VALUES (?, 't', 'l', '{}', 3,"
+            + " now() - ? * interval '1 day', now() - CAST(? AS integer) * interval '1 day')",
+        id,
+        publishedDays,
+        completedDays);
     return id;
   }
 

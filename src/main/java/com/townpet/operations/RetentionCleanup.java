@@ -32,6 +32,11 @@ class RetentionCleanup {
   static final Duration EXACT_LOCATION = Duration.ofDays(90);
   static final Duration EXACT_LOCATION_VIEWS = Duration.ofDays(183);
 
+  /** Notifications name the title of a deleted post, so they go no later than the post. */
+  static final Duration NOTIFICATIONS = Duration.ofDays(90);
+
+  static final Duration SENT_EVENTS = Duration.ofDays(7);
+
   static final String ERASED = "삭제된 글입니다.";
 
   private static final Logger log = LoggerFactory.getLogger(RetentionCleanup.class);
@@ -78,6 +83,7 @@ class RetentionCleanup {
     run("comments", () -> comments(times));
     run("sightings", () -> sightings(times));
     run("exact_locations", () -> exactLocations(times));
+    run("notifications", () -> notifications(times));
     // Last, because the steps above ask when an operator took something down.
     run("records", () -> records(times));
   }
@@ -89,6 +95,8 @@ class RetentionCleanup {
         .addValue("finished", Timestamp.from(now.minus(FINISHED_RECORDS)))
         .addValue("located", Timestamp.from(now.minus(EXACT_LOCATION)))
         .addValue("viewed", Timestamp.from(now.minus(EXACT_LOCATION_VIEWS)))
+        .addValue("notified", Timestamp.from(now.minus(NOTIFICATIONS)))
+        .addValue("sent", Timestamp.from(now.minus(SENT_EVENTS)))
         .addValue("erased", ERASED);
   }
 
@@ -241,7 +249,8 @@ class RetentionCleanup {
             + " deleted_at = COALESCE(s.deleted_at, :now), version = version + 1"
             + " WHERE s.description <> :erased AND (s.deleted_at < :deleted"
             + " OR s.hidden_at < :takenDown OR EXISTS (SELECT 1 FROM lost_found_alert a"
-            + " WHERE a.id = s.alert_id AND a.description = :erased))",
+            + " WHERE a.id = s.alert_id AND a.deleted_at IS NOT NULL"
+                + " AND a.description = :erased))",
         times);
   }
 
@@ -257,6 +266,15 @@ class RetentionCleanup {
     return forgotten
         + jdbc.update(
             "DELETE FROM lost_found_location_access_audit WHERE accessed_at < :viewed", times);
+  }
+
+  /** The event of a notification holds a copy of its text, also after the member has left. */
+  private int notifications(MapSqlParameterSource times) {
+    return jdbc.update("DELETE FROM notification WHERE created_at < :notified", times)
+        + jdbc.update(
+            "DELETE FROM event_publication"
+                + " WHERE completion_date < :sent OR publication_date < :notified",
+            times);
   }
 
   private int records(MapSqlParameterSource times) {
