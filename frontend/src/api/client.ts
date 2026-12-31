@@ -623,8 +623,8 @@ export const memberApi = {
   publicPosts(memberId: string, signal?: AbortSignal) {
     return apiFetch<ActivityItem[]>(`/api/v1/members/${encodeURIComponent(memberId)}/activity`, { signal });
   },
-  myPosts(signal?: AbortSignal, cursor?: string | null) {
-    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  myPosts(signal?: AbortSignal, cursor?: string | null, deleted = false) {
+    const query = `?deleted=${deleted}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
     return apiFetch<{ items?: Publication[]; nextCursor?: string | null }>(`/api/v1/publications/mine${query}`, { signal })
       .then((response) => ({ items: Array.isArray(response?.items) ? response.items : [], nextCursor: response?.nextCursor ?? null }));
   },

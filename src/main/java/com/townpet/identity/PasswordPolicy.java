@@ -1,11 +1,11 @@
 package com.townpet.identity;
 
+import com.townpet.common.DomainProblemException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 /** The rules a member password must meet, at sign-up and when it is reset. */
 final class PasswordPolicy {
@@ -32,11 +32,24 @@ final class PasswordPolicy {
   static void validate(String password) {
     if (!STRONG_PASSWORD.matcher(password).matches()
         || COMMON_PASSWORDS.contains(password.trim().toLowerCase(Locale.ROOT))) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password does not meet policy");
+      throw new PasswordNotAllowedException();
     }
     // BCrypt accepts at most 72 bytes, which multi-byte characters reach before 72 characters.
     if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password exceeds 72 bytes");
+      throw new PasswordNotAllowedException();
     }
+  }
+}
+
+final class PasswordNotAllowedException extends DomainProblemException {
+  PasswordNotAllowedException() {
+    super(HttpStatus.BAD_REQUEST, "PASSWORD_NOT_ALLOWED");
+  }
+}
+
+/** The link of a verification or reset email was used already, or an hour has passed. */
+final class AccountLinkExpiredException extends DomainProblemException {
+  AccountLinkExpiredException() {
+    super(HttpStatus.BAD_REQUEST, "ACCOUNT_LINK_EXPIRED");
   }
 }

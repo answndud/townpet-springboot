@@ -39,13 +39,7 @@ pages:
   - path: /admin/breeds
     legacy: true
     spring: verified
-  - path: /admin/care-feedbacks
-    legacy: true
-    spring: verified
   - path: /admin/corrections
-    legacy: true
-    spring: verified
-  - path: /admin/hospital-review-flags
     legacy: true
     spring: verified
   - path: /admin/moderation-logs

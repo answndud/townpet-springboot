@@ -29,9 +29,10 @@ export default function PublicMemberProfilePage() {
   const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "trades" ? memberApi.publicPosts(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
   const { data: relationship, retry: reloadRelationship } = useAbortableRequest<Relationship | null>((signal) => viewer?.role === "MEMBER" && viewer.id !== memberId ? publicationApi.relationship(memberId, signal) : Promise.resolve(null), [viewer?.id, viewer?.role, memberId]);
   const [saving, setSaving] = useState(false);
+  const [toggleError, setToggleError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  useEffect(() => { setReporting(false); setReportMessage(null); }, [memberId]);
+  useEffect(() => { setReporting(false); setReportMessage(null); setToggleError(null); }, [memberId]);
   const error = profileError instanceof ApiError && profileError.status === 401 ? "로그인이 필요합니다." : profileError instanceof ApiError && profileError.status === 404 ? "존재하지 않는 회원입니다." : profileError ? "프로필을 불러오지 못했습니다." : null;
   useEffect(() => {
     if (profileError instanceof ApiError && profileError.status === 401) navigate(`/login?next=/members/${encodeURIComponent(memberId)}`, { replace: true });
@@ -42,9 +43,9 @@ export default function PublicMemberProfilePage() {
   async function toggle(kind: "following" | "blocking") {
     if (!relationship || saving) return;
     const next = { following: kind === "following" ? !relationship.following : relationship.following, blocking: kind === "blocking" ? !relationship.blocking : relationship.blocking };
-    setSaving(true);
+    setSaving(true); setToggleError(null);
     try { await publicationApi.setRelationship(memberId, next.following, next.blocking); reloadRelationship(); }
-    catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/members/${memberId}`, { replace: true }); }
+    catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/members/${memberId}`, { replace: true }); else setToggleError("팔로우나 차단을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요."); }
     finally { setSaving(false); }
   }
   const time = (value: string) => <time dateTime={value}>{formatListTime(value)}</time>;
@@ -64,6 +65,7 @@ export default function PublicMemberProfilePage() {
           </div>
         ) : null}
       </BoardHeading>
+      {toggleError ? <p className="form-error" role="alert">{toggleError}</p> : null}
       {reportMessage ? <p className="action-notice start" role="status">{reportMessage}</p> : null}
       {reporting && relationship && !ownProfile ? <ReportForm heading={<h2>회원 신고</h2>} targetType="MEMBER" targetId={memberId} targetName="회원" onMessage={setReportMessage} onClose={() => setReporting(false)} /> : null}
       <section>

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AdminComment, adminModerationApi, ApiError, apiFetch } from "./api/client";
-import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
+import { AdminComment, adminModerationApi, apiFetch } from "./api/client";
+import AdminPage, { moderatorSignIn, useModeratorRedirect } from "./components/AdminPage";
 import { ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
@@ -52,7 +52,8 @@ export default function AdminCommentModerationPage() {
       setNotice(action === "DELETE" ? "댓글을 운영자 조치로 삭제했습니다." : "댓글을 복구했습니다.");
       retry();
     } catch (error) {
-      if (error instanceof ApiError && [401, 403].includes(error.status)) navigate("/", { replace: true });
+      const signIn = moderatorSignIn(error, "/admin/comments");
+      if (signIn) navigate(signIn, { replace: true });
       else setActionError("댓글 상태를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setPendingId(null);

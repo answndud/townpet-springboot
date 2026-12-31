@@ -141,9 +141,13 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - name: deleted
+          in: query
+          description: Lists the publications I deleted, which I can restore, instead of the active ones.
+          schema: { type: boolean, default: false }
       responses:
         "200":
-          description: One page of my active publications.
+          description: One page of my publications.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PublicationPage" }

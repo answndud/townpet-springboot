@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { BoardHeading } from "./BoardPage";
 
@@ -17,11 +17,20 @@ export default function AdminPage({ title, note, action, error, notice, back = {
   );
 }
 
-/** Someone whose moderator session has ended has no use for an admin page. */
+/** Where an operator signs in again: 403 means that only the second step is missing. */
+export function moderatorSignIn(error: unknown, here: string): string | null {
+  if (!(error instanceof ApiError) || ![401, 403].includes(error.status)) return null;
+  const next = encodeURIComponent(here);
+  return error.status === 403 ? `/admin/mfa?next=${next}` : `/login?next=${next}`;
+}
+
 export function useModeratorRedirect(error: unknown) {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   useEffect(() => {
-    if (error instanceof ApiError && [401, 403].includes(error.status)) navigate("/", { replace: true });
+    const path = moderatorSignIn(error, pathname + search);
+    if (path) navigate(path, { replace: true });
+    // Only a new error sends the operator away, not the change of address that follows.
   }, [navigate, error]);
 }
 

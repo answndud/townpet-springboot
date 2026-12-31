@@ -11,7 +11,7 @@ function safeNextPath(candidate: string | null) {
 export default function MfaPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const mode = searchParams.get("mode") === "enroll" ? "enroll" : "verify";
+  const [mode, setMode] = useState<"enroll" | "verify">(searchParams.get("mode") === "enroll" ? "enroll" : "verify");
   const nextPath = safeNextPath(searchParams.get("next"));
   const [enrollment, setEnrollment] = useState<{ secret: string; otpauthUri: string; expiresAt: string } | null>(null);
   const [code, setCode] = useState("");
@@ -74,6 +74,7 @@ export default function MfaPage() {
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <button className="button button-primary" type="submit" disabled={submitting || (mode === "enroll" && !enrollment)}>{submitting ? "확인 중..." : "확인"}</button>
         {mode === "verify" ? <button className="button button-soft" type="button" onClick={() => { setRecoveryMode((value) => !value); setCode(""); setError(null); }}>{recoveryMode ? "인증 앱 코드 사용" : "복구 코드 사용"}</button> : null}
+        {mode === "verify" && !searchParams.has("mode") ? <button className="button button-soft" type="button" onClick={() => { setMode("enroll"); setRecoveryMode(false); setCode(""); setError(null); }}>인증 앱을 아직 등록하지 않았습니다</button> : null}
       </form>
     </AuthPageLayout>
   );

@@ -73,10 +73,7 @@ public class EmailVerificationService {
     EmailVerificationTokenEntity token =
         tokens
             .findByTokenHashAndExpiresAtAfter(SecureToken.hash(rawToken), now)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Invalid or expired email verification token"));
+            .orElseThrow(AccountLinkExpiredException::new);
     CredentialEntity credential =
         credentials
             .findLockedByMemberId(token.getMemberId())
@@ -84,8 +81,7 @@ public class EmailVerificationService {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Credential not found"));
     // A new sign-up for this address may have replaced the password while this waited for the lock.
     if (tokens.findByTokenHashAndExpiresAtAfter(token.getTokenHash(), now).isEmpty()) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Invalid or expired email verification token");
+      throw new AccountLinkExpiredException();
     }
     if (credential.isLifecycleLocked()) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Credential lifecycle is locked");

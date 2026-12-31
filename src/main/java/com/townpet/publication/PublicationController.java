@@ -77,8 +77,14 @@ class PublicationController {
   MyPublicationsResponse mine(
       @CurrentMember UUID currentMemberId,
       @RequestParam(required = false) @Nullable String cursor,
-      @RequestParam(defaultValue = "100") int limit) {
-    PublicationService.PublicationPage page = publications.mine(currentMemberId, cursor, limit);
+      @RequestParam(defaultValue = "100") int limit,
+      @RequestParam(defaultValue = "false") boolean deleted) {
+    PublicationService.PublicationPage page =
+        publications.mine(
+            currentMemberId,
+            deleted ? PublicationLifecycle.DELETED : PublicationLifecycle.ACTIVE,
+            cursor,
+            limit);
     Map<UUID, List<String>> tags =
         publications.animalCommunityCodes(
             page.items().stream().map(PublicationEntity::getId).toList());

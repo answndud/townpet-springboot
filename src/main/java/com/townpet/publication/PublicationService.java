@@ -145,13 +145,14 @@ class PublicationService implements PublicationModeration {
   }
 
   @Transactional(readOnly = true)
-  PublicationPage mine(UUID memberId, @Nullable String cursor, int limit) {
+  PublicationPage mine(
+      UUID memberId, PublicationLifecycle lifecycle, @Nullable String cursor, int limit) {
     PageCursor.requireLimit(limit, 100);
     PageRequest window = PageRequest.of(0, limit + 1);
     List<PublicationEntity> rows =
         cursor == null || cursor.isBlank()
-            ? publications.findAuthorPage(memberId, PublicationLifecycle.ACTIVE, window)
-            : before(memberId, PageCursor.decode(cursor), window);
+            ? publications.findAuthorPage(memberId, lifecycle, window)
+            : before(memberId, lifecycle, PageCursor.decode(cursor), window);
     boolean hasMore = rows.size() > limit;
     List<PublicationEntity> page = hasMore ? rows.subList(0, limit) : rows;
     String next =
@@ -161,9 +162,10 @@ class PublicationService implements PublicationModeration {
     return new PublicationPage(List.copyOf(page), next);
   }
 
-  private List<PublicationEntity> before(UUID memberId, PageCursor cursor, PageRequest window) {
+  private List<PublicationEntity> before(
+      UUID memberId, PublicationLifecycle lifecycle, PageCursor cursor, PageRequest window) {
     return publications.findAuthorPageBefore(
-        memberId, PublicationLifecycle.ACTIVE, cursor.createdAt(), cursor.id(), window);
+        memberId, lifecycle, cursor.createdAt(), cursor.id(), window);
   }
 
   record PublicationPage(List<PublicationEntity> items, @Nullable String nextCursor) {}

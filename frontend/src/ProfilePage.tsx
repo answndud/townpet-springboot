@@ -73,7 +73,7 @@ export default function ProfilePage() {
   const isMember = member.role === "MEMBER";
   return (
     <main className="page form-page">
-      <header className="form-heading"><h1>{member.nickname}님의 프로필</h1><p>{member.bio || (isMember ? "아직 소개가 없습니다." : "운영자 계정입니다.")}</p></header>
+      <header className="form-heading"><h1>{member.nickname}님의 프로필</h1>{isMember ? null : <p>운영자 계정입니다.</p>}</header>
       {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
       {isMember ? (
         <>
@@ -87,11 +87,15 @@ export default function ProfilePage() {
             <Link to="/onboarding">내 동네 설정</Link>
           </nav>
           <section>
+            <SectionHeading title="소개" href="/onboarding" more="고치기" />
+            <p className="section-note">{member.bio || "아직 소개가 없습니다."}</p>
+          </section>
+          <section>
             <SectionHeading title="닉네임" />
             <NicknameForm member={member} />
           </section>
           <section>
-            <SectionHeading title="반려동물" />
+            <SectionHeading title="반려동물" href="/onboarding" more="고치기" />
             <PetList pets={member.pets} />
           </section>
           <section>

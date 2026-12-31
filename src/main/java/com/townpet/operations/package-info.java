@@ -3,7 +3,6 @@
     allowedDependencies = {
       "media :: api",
       "member :: api",
-      "welfare :: api",
       "notification :: api",
       "common"
     })

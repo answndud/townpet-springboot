@@ -602,4 +602,23 @@ describe("Publication journeys", () => {
     await waitFor(() => expect(within(list).getAllByRole("link", { name: /^저장한 산책 글/ })).toHaveLength(1));
     expect(screen.getByRole("link", { name: "저장한 산책 글 3" })).toBeInTheDocument();
   });
+
+  it("brings back a post its author deleted", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: publication().authorId, nickname: "demo-member-1", role: "MEMBER", pets: [] }));
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (path.endsWith("/restore") && init?.method === "POST") return Promise.resolve(response(publication()));
+      if (path.includes("/publications/mine?deleted=true")) return Promise.resolve(response({ items: [{ ...publication(), lifecycle: "DELETED", version: 2 }], nextCursor: null }));
+      return Promise.resolve(response([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={["/my-posts?deleted=true"]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "저녁 산책 정보를 나눠요 되돌리기" }));
+
+    expect(await screen.findByRole("link", { name: "저녁 산책 정보를 나눠요" })).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/restore"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ version: 2 });
+  });
 });

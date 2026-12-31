@@ -153,4 +153,14 @@ describe("Admin moderation", () => {
     expect(screen.getByRole("checkbox", { name: "새 글 three 선택" })).toBeChecked();
     vi.restoreAllMocks();
   });
+
+  it("sends an operator without the second sign-in step to it", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
+      String(input).endsWith("/api/v1/members/me") ? response({ id: "moderator-id", nickname: "운영자", role: "MODERATOR" })
+        : new Response("{}", { status: 403, headers: { "content-type": "application/json" } }),
+    )));
+    render(<MemoryRouter initialEntries={["/admin/members"]}><App /></MemoryRouter>);
+
+    expect(await screen.findByRole("heading", { name: "운영자 추가 인증" })).toBeInTheDocument();
+  });
 });

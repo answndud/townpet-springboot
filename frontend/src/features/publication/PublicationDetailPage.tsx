@@ -187,13 +187,14 @@ export default function PublicationDetailPage() {
   async function setPublicationReaction() {
     if (!publication || reactionSubmitting) return;
     setReactionSubmitting(true);
+    setMutationError(null);
     try {
       const next = await publicationApi.setReaction(publication.id, !reaction.active);
       setReaction(next);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         navigate(`/login?next=/posts/${publication.id}`, { replace: true });
-      }
+      } else setMutationError("추천을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setReactionSubmitting(false);
     }
@@ -202,13 +203,14 @@ export default function PublicationDetailPage() {
   async function setPublicationBookmark() {
     if (!publication || bookmarkSubmitting) return;
     setBookmarkSubmitting(true);
+    setMutationError(null);
     try {
       const next = await publicationApi.setBookmark(publication.id, !bookmark.active);
       setBookmark(next);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         navigate(`/login?next=/posts/${publication.id}`, { replace: true });
-      }
+      } else setMutationError("저장 상태를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBookmarkSubmitting(false);
     }
@@ -219,19 +221,20 @@ export default function PublicationDetailPage() {
     setRelationshipSubmitting(true);
     const following = next === "following" ? !relationship.following : relationship.following;
     const blocking = next === "blocking" ? !relationship.blocking : relationship.blocking;
+    setMutationError(null);
     try {
       setRelationship(await publicationApi.setRelationship(publication.authorId, following, blocking));
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         navigate(`/login?next=/posts/${publication.id}`, { replace: true });
-      }
+      } else setMutationError("팔로우나 차단을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setRelationshipSubmitting(false);
     }
   }
 
   async function deletePublication() {
-    if (!publication || !window.confirm("이 게시글을 삭제할까요? 삭제 후에는 공개되지 않습니다.")) {
+    if (!publication || !window.confirm("이 게시글을 삭제할까요? 내 글의 \"지운 글\"에서 되돌릴 수 있습니다.")) {
       return;
     }
     setDeleting(true);

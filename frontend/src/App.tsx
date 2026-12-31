@@ -34,7 +34,6 @@ const AdminBreedsPage = lazy(() => import("./AdminBreedsPage"));
 const AdminPersonalizationPage = lazy(() => import("./AdminPersonalizationPage"));
 const AdminMembersPage = lazy(() => import("./AdminMembersPage"));
 const AdminMemberPage = lazy(() => import("./AdminMemberPage"));
-const AdminModeratorCasePage = lazy(() => import("./AdminModeratorCasePage"));
 const PublicMemberProfilePage = lazy(() => import("./PublicMemberProfilePage"));
 const PublicationCreatePage = lazy(() => import("./features/publication/PublicationCreatePage"));
 const PublicationDetailPage = lazy(() => import("./features/publication/PublicationDetailPage"));
@@ -379,9 +378,7 @@ function AppShell() {
         <Route path="/admin/ops" element={<ModeratorRoute><AdminHomePage /></ModeratorRoute>} />
         <Route path="/admin/auth-audits" element={<ModeratorRoute><AdminAuthAuditsPage /></ModeratorRoute>} />
         <Route path="/admin/breeds" element={<ModeratorRoute><AdminBreedsPage /></ModeratorRoute>} />
-        <Route path="/admin/care-feedbacks" element={<ModeratorRoute><AdminModeratorCasePage initialQueue="care-feedbacks" /></ModeratorRoute>} />
         <Route path="/admin/corrections" element={<ModeratorRoute><AdminCorrectionPage /></ModeratorRoute>} />
-        <Route path="/admin/hospital-review-flags" element={<ModeratorRoute><AdminModeratorCasePage initialQueue="hospital-review-flags" /></ModeratorRoute>} />
         <Route path="/admin/moderation-logs" element={<ModeratorRoute><AdminModerationLogsPage /></ModeratorRoute>} />
         <Route path="/admin/members" element={<ModeratorRoute><AdminMembersPage /></ModeratorRoute>} />
         <Route path="/admin/members/:memberId" element={<ModeratorRoute><AdminMemberPage /></ModeratorRoute>} />

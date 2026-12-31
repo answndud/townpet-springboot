@@ -73,10 +73,7 @@ public class PasswordResetService {
     PasswordResetTokenEntity token =
         tokens
             .findByTokenHashAndUsedAtIsNullAndExpiresAtAfter(SecureToken.hash(rawToken), now)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Invalid or expired password reset token"));
+            .orElseThrow(AccountLinkExpiredException::new);
     CredentialEntity credential =
         credentials
             .findByMemberId(token.getMemberId())

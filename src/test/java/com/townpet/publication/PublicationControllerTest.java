@@ -807,6 +807,9 @@ class PublicationControllerTest {
                 .content("{\"version\":2}"))
         .andExpect(status().isForbidden());
     mockMvc
+        .perform(get("/api/v1/publications/mine").param("deleted", "true").cookie(author))
+        .andExpect(jsonPath("$.items[?(@.id == '" + publicationId + "')].version").value(2));
+    mockMvc
         .perform(
             post("/api/v1/publications/{publicationId}/restore", publicationId)
                 .cookie(author)
