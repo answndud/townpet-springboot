@@ -5,6 +5,7 @@ import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.operations.api.GuestInquiryAnswered;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -70,7 +72,7 @@ class AdminOperationsController {
         .toList();
   }
 
-  /** The member hears that it was handled; a guest left no way to be told. */
+  /** The member hears that it was handled. A guest gets the answer by mail, if there is one. */
   @PatchMapping("/corrections/{id}")
   @Transactional
   CorrectionResponse handle(
@@ -87,11 +89,14 @@ class AdminOperationsController {
     UUID member = correction.getMemberId();
     String answer =
         request.answer() == null || request.answer().isBlank() ? null : request.answer().trim();
-    if (answer != null && member == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A guest cannot read an answer");
+    if (answer != null && member == null && !correction.hasReplyEmail()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The guest left no address");
     }
     correction.handle(request.status(), answer, moderator, Instant.now(clock));
-    if (member != null) {
+    if (member == null) {
+      correction.mailAnswer();
+      if (answer != null) events.publishEvent(new GuestInquiryAnswered(id));
+    } else {
       boolean done = request.status().equals("REVIEWED");
       events.publishEvent(
           new NotificationEvent(
@@ -114,6 +119,22 @@ class AdminOperationsController {
         correction, member == null ? Map.of() : members.nicknames(List.of(member)));
   }
 
+  /** For an answer that the mail server did not take. */
+  @PostMapping("/corrections/{id}/mail")
+  @Transactional
+  CorrectionResponse mailAgain(@PathVariable UUID id) {
+    CorrectionRequestEntity correction =
+        corrections
+            .findLockedById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (!"FAILED".equals(correction.getReplyStatus()) || !correction.hasReplyEmail()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Nothing to send again");
+    }
+    correction.mailAnswer();
+    events.publishEvent(new GuestInquiryAnswered(id));
+    return response(correction, Map.of());
+  }
+
   private static CorrectionResponse response(
       CorrectionRequestEntity correction, Map<UUID, String> nicknames) {
     UUID member = correction.getMemberId();
@@ -126,6 +147,8 @@ class AdminOperationsController {
         correction.getBody(),
         correction.getStatus(),
         correction.getAnswer(),
+        member != null || correction.hasReplyEmail(),
+        correction.getReplyStatus(),
         correction.getCreatedAt());
   }
 
@@ -188,6 +211,8 @@ class AdminOperationsController {
       String body,
       String status,
       @Nullable String answer,
+      boolean answerable,
+      @Nullable String replyStatus,
       Instant createdAt) {}
 
   record ModerationLogPage(List<ModerationLogResponse> items, @Nullable String nextCursor) {}

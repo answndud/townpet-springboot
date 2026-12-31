@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import AdminPoliciesPage from "./AdminPoliciesPage";
 import LegalPage from "./LegalPage";
 import LoginPage from "./LoginPage";
+import ContactPage from "./ContactPage";
+import { AuthProvider } from "./auth/AuthContext";
 
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
 
@@ -61,4 +63,22 @@ it("shows a suspended member the rules and how to object", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("사유: 도배");
   expect(screen.getByRole("link", { name: "운영 원칙" })).toHaveAttribute("href", "/rules");
   expect(screen.getByRole("link", { name: "문의하기" })).toHaveAttribute("href", "/contact");
+});
+
+it("sends the address of a guest with the inquiry", async () => {
+  const bodies: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+    if (String(input).endsWith("/members/me")) return Promise.resolve(new Response("{}", { status: 401 }));
+    if (init?.method === "POST") bodies.push(JSON.parse(String(init.body)));
+    return json(String(input).endsWith("/csrf") ? { token: "csrf" } : { id: "one" });
+  }));
+  render(<MemoryRouter><AuthProvider><ContactPage /></AuthProvider></MemoryRouter>);
+  const address = await screen.findByLabelText("답변 받을 이메일 (선택)");
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "질문" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "내용" } });
+  fireEvent.change(address, { target: { value: " guest@example.com " } });
+  fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+
+  expect(await screen.findByText(/적어 주신 이메일로/)).toBeInTheDocument();
+  expect(bodies).toEqual([{ kind: "INQUIRY", title: "질문", body: "내용", replyEmail: "guest@example.com" }]);
 });

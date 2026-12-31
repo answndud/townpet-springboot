@@ -40,6 +40,16 @@ public class CorrectionRequestEntity {
 
   @Nullable private Instant handledAt;
 
+  /** Only for a guest who asked for an answer, and only until it is sent. */
+  @Nullable
+  @Column(length = 320)
+  private String replyEmail;
+
+  /** How the mail to a guest went: WAITING, SENT or FAILED. */
+  @Nullable
+  @Column(length = 10)
+  private String replyStatus;
+
   protected CorrectionRequestEntity() {}
 
   public CorrectionRequestEntity(
@@ -51,6 +61,24 @@ public class CorrectionRequestEntity {
     this.body = body.trim();
     this.status = "OPEN";
     this.createdAt = now;
+  }
+
+  void replyTo(String email) {
+    this.replyEmail = email;
+  }
+
+  /** The answer waits to be mailed; without one, nobody needs the address any more. */
+  void mailAnswer() {
+    if (answer == null) replyEmail = null;
+    else replyStatus = "WAITING";
+  }
+
+  boolean hasReplyEmail() {
+    return replyEmail != null;
+  }
+
+  @Nullable String getReplyStatus() {
+    return replyStatus;
   }
 
   public UUID getId() {

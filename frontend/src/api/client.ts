@@ -1234,11 +1234,12 @@ export const noticeApi = {
   update(id: string, input: NoticeInput) { return mutate<Notice[]>(`/api/admin/notices/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };
 
-export type Inquiry = { id: string; memberId: string | null; memberNickname: string | null; answer: string | null; kind: "CORRECTION" | "INQUIRY"; title: string; body: string; status: "OPEN" | "REVIEWED" | "REJECTED"; createdAt: string };
+export type Inquiry = { id: string; memberId: string | null; memberNickname: string | null; answer: string | null; answerable: boolean; replyStatus: "WAITING" | "SENT" | "FAILED" | null; kind: "CORRECTION" | "INQUIRY"; title: string; body: string; status: "OPEN" | "REVIEWED" | "REJECTED"; createdAt: string };
 export const inquiryApi = {
-  create(input: { kind: Inquiry["kind"]; title: string; body: string }) { return mutate<{ id: string }>("/api/corrections", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  create(input: { kind: Inquiry["kind"]; title: string; body: string; replyEmail?: string }) { return mutate<{ id: string }>("/api/corrections", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
   list(signal?: AbortSignal) { return apiFetch<Inquiry[]>("/api/admin/corrections", { signal }); },
   handle(id: string, status: "REVIEWED" | "REJECTED", answer?: string) { return mutate<Inquiry>(`/api/admin/corrections/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status, answer }) }); },
+  mailAgain(id: string) { return mutate<Inquiry>(`/api/admin/corrections/${encodeURIComponent(id)}/mail`, { method: "POST" }); },
 };
 type Usage = { label: string; count: number };
 export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; mailsLastDay: number; failedMailsLastDay: number; searches: Usage[]; referrers: Usage[] };

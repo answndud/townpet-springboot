@@ -8,6 +8,7 @@ import com.townpet.common.RequestRateLimiter;
 import com.townpet.notification.api.OperatorAlert;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -71,6 +72,11 @@ class CorrectionRequestController {
             request.title(),
             request.body(),
             Instant.now(clock));
+    // Members read the answer on the site.
+    String replyEmail = request.replyEmail();
+    if (memberId == null && replyEmail != null && !replyEmail.isBlank()) {
+      correction.replyTo(replyEmail);
+    }
     transaction.executeWithoutResult(
         status -> {
           corrections.save(correction);
@@ -113,7 +119,8 @@ class CorrectionRequestController {
 
   record Request(
       @Nullable @Pattern(regexp = "CORRECTION|INQUIRY") String kind,
-      @NotBlank @Size(max = 120) String title, @NotBlank @Size(max = 2000) String body) {}
+      @NotBlank @Size(max = 120) String title, @NotBlank @Size(max = 2000) String body,
+      @Nullable @Email @Size(max = 320) String replyEmail) {}
 
   record Response(UUID id, String status, Instant createdAt) {}
 }

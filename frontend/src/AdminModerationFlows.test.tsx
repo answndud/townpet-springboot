@@ -123,17 +123,21 @@ describe("Admin moderation", () => {
     await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /신고 선택/ })).toHaveLength(1));
   });
 
-  it("answers a member's inquiry but offers no answer to a guest", async () => {
-    const inquiry = (id: string, memberId: string | null) => ({ id, memberId, memberNickname: memberId && "산책왕", answer: null, kind: "INQUIRY", title: `문의 ${id}`, body: "내용", status: "OPEN", createdAt: "2026-12-30T08:00:00Z" });
+  it("answers members and guests with an address, and mails a failed answer again", async () => {
+    const inquiry = (id: string, memberId: string | null, answerable = true) => ({ id, memberId, answerable, replyStatus: null as string | null, memberNickname: memberId && "산책왕", answer: null, kind: "INQUIRY", title: `문의 ${id}`, body: "내용", status: "OPEN", createdAt: "2026-12-30T08:00:00Z" });
     const sent = open("/admin/corrections", (path, init) =>
-      init?.method === "PATCH" ? { ...inquiry("one", "member-1"), status: "REVIEWED", answer: "고쳤습니다" }
-        : path.endsWith("/corrections") ? [inquiry("one", "member-1"), inquiry("two", null)] : path.endsWith("/unread-count") ? { count: 3 } : []);
+      path.endsWith("/three/mail") ? { ...inquiry("three", null), status: "REVIEWED", answer: "메일 답변", replyStatus: "WAITING" }
+        : init?.method === "PATCH" ? { ...inquiry("one", "member-1"), status: "REVIEWED", answer: "고쳤습니다" }
+        : path.endsWith("/corrections") ? [inquiry("one", "member-1"), inquiry("two", null, false), { ...inquiry("three", null), status: "REVIEWED", answer: "메일 답변", replyStatus: "FAILED" }, inquiry("four", null)] : path.endsWith("/unread-count") ? { count: 3 } : []);
     const answers = await screen.findAllByLabelText("답변 (선택)");
     expect(answers).toHaveLength(1);
+    expect(screen.getAllByLabelText("메일로 보낼 답변 (선택)")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "메일 다시 보내기" }));
+    expect(await screen.findByText(/메일을 보내는 중/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "내 계정 읽지 않은 알림 3" })).toBeInTheDocument();
     fireEvent.change(answers[0], { target: { value: "고쳤습니다" } });
     fireEvent.click(screen.getAllByRole("button", { name: "처리 완료" })[0]);
-    expect(await screen.findByText("운영자 답변")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("운영자 답변")).toHaveLength(2));
     expect(sent("/corrections/one")).toEqual({ status: "REVIEWED", answer: "고쳤습니다" });
   });
 

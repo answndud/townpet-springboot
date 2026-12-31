@@ -64,6 +64,25 @@ class InquiryAndDashboardTest {
   }
 
   @Test
+  void addressesOfGuestsAreForgottenAfterNinetyDays() {
+    jdbc.update(
+        "INSERT INTO correction_request (id, kind, title, body, reply_email, created_at) VALUES"
+            + " (gen_random_uuid(), 'INQUIRY', '오래된 문의', '내용', 'a@example.com', now() - interval '91 days'),"
+            + " (gen_random_uuid(), 'INQUIRY', '새 문의', '내용', 'b@example.com', now() - interval '89 days')");
+
+    new GuestReplyAddressCleanup(jdbc, java.time.Clock.systemUTC()).deleteExpired();
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT reply_email FROM correction_request WHERE reply_email IS NOT NULL"
+                    + " AND title LIKE '%문의'",
+                String.class))
+        .containsExactly("b@example.com");
+    // The other tests count the waiting inquiries and the mails about them.
+    jdbc.update("DELETE FROM correction_request WHERE title IN ('오래된 문의', '새 문의')");
+  }
+
+  @Test
   void mailsOfTheLastDayAreCounted() {
     jdbc.update(
         "INSERT INTO mail_delivery VALUES (gen_random_uuid(), true, now()),"
