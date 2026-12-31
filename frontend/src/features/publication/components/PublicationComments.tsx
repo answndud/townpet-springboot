@@ -7,6 +7,7 @@ import type { PublicationCommentList } from "../usePublicationComments";
 import { PublicationCommentThread } from "./PublicationCommentThread";
 import { ReportForm } from "../../../components/ReportForm";
 import { postingError } from "../../../utils/postingError";
+import { useDraft } from "../../../hooks/useDraft";
 
 export function PublicationComments({ target, list }: { target: CommentTarget; list: PublicationCommentList }) {
   const navigate = useNavigate();
@@ -30,7 +31,8 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
     return () => controller.abort();
   }, [guestViewer]);
   const canComment = memberViewer || (guestViewer && guestWriting);
-  const [commentBody, setCommentBody] = useState("");
+  const [{ body: commentBody }, setComment] = useDraft(`comment:${target.kind ?? "PUBLICATION"}:${target.id}`, { body: "" });
+  const setCommentBody = (body: string) => setComment({ body });
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
   const [reportingComment, setReportingComment] = useState<Comment | null>(null);

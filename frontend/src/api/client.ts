@@ -1,3 +1,4 @@
+import { clearDrafts } from "../utils/draft";
 import { recordApiTiming } from "../utils/performance";
 
 export type ProblemDetail = {
@@ -519,6 +520,7 @@ export const authApi = {
   },
   async logout() {
     const result = await mutate<void>("/api/v1/auth/sessions/current", { method: "DELETE" });
+    clearDrafts();
     notifyAuthChange();
     return result;
   },
@@ -534,6 +536,7 @@ export const authApi = {
       headers: jsonHeaders,
       body: JSON.stringify({ password }),
     });
+    clearDrafts();
     notifyAuthChange();
   },
   register(input: { email: string; password: string; nickname: string; agreed: boolean }) {

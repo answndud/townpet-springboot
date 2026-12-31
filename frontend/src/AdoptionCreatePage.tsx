@@ -7,6 +7,7 @@ import PageState from "./components/PageState";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { editingError, postingError } from "./utils/postingError";
+import { useDraft } from "./hooks/useDraft";
 
 export function AdoptionEditPage() {
   const { adoptionId = "" } = useParams();
@@ -17,7 +18,7 @@ export function AdoptionEditPage() {
 
 export default function AdoptionCreatePage({ item }: { item?: AdoptionListing }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState(item ? { title: item.title, description: item.description, species: item.species, breed: item.breed ?? "" } : { title: "", description: "", species: "", breed: "" });
+  const [form, setForm, clearDraft] = useDraft(item ? null : "adoption", item ? { title: item.title, description: item.description, species: item.species, breed: item.breed ?? "" } : { title: "", description: "", species: "", breed: "" });
   const photos = usePhotos(item ? { id: item.id, kind: "ADOPTION" } : undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
         navigate(`/adoptions/${item.id}`);
       } else {
         const created = await adoptionApi.create(input);
+        clearDraft();
         await photos.finish({ id: created.id, kind: "ADOPTION" }, `/adoptions/${created.id}`);
       }
     } catch (requestError) {

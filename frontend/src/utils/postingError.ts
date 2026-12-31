@@ -16,6 +16,8 @@ export function isExamplePost(error: unknown): boolean {
 
 /** Why the server refused a text, or the page's own message when it was something else. */
 export function postingError(error: unknown, fallback: string): string {
+  // fetch rejects with a TypeError when the server cannot be reached.
+  if (error instanceof TypeError || (error instanceof ApiError && [502, 503, 504].includes(error.status))) return "서버를 잠깐 점검하고 있습니다. 쓰던 글은 그대로 있으니 잠시 뒤 다시 저장해 주세요.";
   if (!(error instanceof ApiError)) return fallback;
   if (error.status === 429) return "짧은 시간에 너무 많이 올렸습니다. 잠시 후 다시 시도해 주세요.";
   return MESSAGES[error.problem.code ?? ""] ?? fallback;

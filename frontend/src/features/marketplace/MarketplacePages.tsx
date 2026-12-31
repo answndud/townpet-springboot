@@ -21,6 +21,7 @@ import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 import { postingError } from "../../utils/postingError";
+import { useDraft } from "../../hooks/useDraft";
 
 const KIND_LABELS: Record<MarketplaceListingKind, string> = {
   SELL: "판매",
@@ -137,9 +138,8 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
   const { listingId = "" } = useParams();
   const navigate = useNavigate();
   const [kind, setKind] = useState<MarketplaceListingKind>(initialKind);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("");
+  const [text, setText, clearDraft] = useDraft(edit ? null : "marketplace", { title: "", description: "", price: "" });
+  const { title, description, price } = text;
   const [version, setVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,7 +147,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
   const { data: loadedItem, error: loadError, loading } = useAbortableRequest<MarketplaceListing | null>((signal) => edit ? marketplaceApi.detail(listingId, signal) : Promise.resolve(null), [edit, listingId]);
   useEffect(() => {
     if (!loadedItem) return;
-    setKind(loadedItem.kind); setTitle(loadedItem.title); setDescription(loadedItem.description); setPrice(loadedItem.priceKrw === null ? "" : String(loadedItem.priceKrw)); setVersion(loadedItem.version);
+    setKind(loadedItem.kind); setText({ title: loadedItem.title, description: loadedItem.description, price: loadedItem.priceKrw === null ? "" : String(loadedItem.priceKrw) }); setVersion(loadedItem.version);
   }, [loadedItem]);
   useEffect(() => { if (loadError) setError("수정할 거래 정보를 불러오지 못했습니다."); }, [loadError]);
 
@@ -164,7 +164,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
         ? await marketplaceApi.update(listingId, { ...input, version })
         : await marketplaceApi.create(input);
       if (edit) navigate(`/marketplace/${item.id}`);
-      else await photos.finish({ id: item.id, kind: "MARKETPLACE" }, `/marketplace/${item.id}`);
+      else { clearDraft(); await photos.finish({ id: item.id, kind: "MARKETPLACE" }, `/marketplace/${item.id}`); }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=${edit ? `/marketplace/${listingId}/edit` : "/marketplace/new"}`); return; }
       setError(requestError instanceof PhotoError ? requestError.message : requestError instanceof ApiError && requestError.status === 409 ? "예약된 글은 거래 조건을 바꿀 수 없습니다." : postingError(requestError, "글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
@@ -176,9 +176,9 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
     <FormPage title={edit ? "거래 글 수정" : "새 거래 글"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={edit ? `/marketplace/${listingId}` : "/marketplace"} submitLabel={edit ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={submitting}>
         <label>거래 유형<select value={kind} disabled={edit} onChange={(event) => setKind(event.target.value as MarketplaceListingKind)}>{KINDS.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
-        <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setPrice(event.target.value)} /></label>}
-        <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label>제목<input maxLength={120} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>
+        {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setText({ ...text, price: event.target.value })} /></label>}
+        <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
     </FormPage>

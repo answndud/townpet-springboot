@@ -11,6 +11,7 @@ import PageState from "../../components/PageState";
 import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
 import { postingError } from "../../utils/postingError";
+import { useDraft } from "../../hooks/useDraft";
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20_000;
@@ -20,8 +21,8 @@ export default function PublicationCreatePage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { member, status: authStatus } = useAuth();
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [text, setText, clearDraft] = useDraft("post", { title: "", body: "" });
+  const { title, body } = text;
   const photos = usePhotos();
   const initialBoard = searchParams.get("board") ?? "";
   const boardType: Publication["type"] = initialBoard === "questions" ? "QA_QUESTION" : initialBoard === "showcase" ? "PET_SHOWCASE" : initialBoard === "product-reviews" ? "PRODUCT_REVIEW" : "FREE_BOARD";
@@ -58,6 +59,7 @@ export default function PublicationCreatePage() {
           ? { animalInterestCode: animalCommunityCodes[0], animalCommunityCodes }
           : {}),
       });
+      clearDraft();
       await photos.finish({ id: publication.id }, `/posts/${publication.id}`);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
@@ -83,8 +85,8 @@ export default function PublicationCreatePage() {
         error={error}>
         <label>분류<select value={publicationType} onChange={(event) => setPublicationType(event.target.value as Publication["type"])}><option value="FREE_BOARD">자유게시판</option><option value="QA_QUESTION">질문·답변</option><option value="PET_SHOWCASE">반려동물 자랑</option><option value="PRODUCT_REVIEW">용품 후기</option></select></label>
         <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />
-        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => setTitle(event.target.value)} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
-        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => setBody(event.target.value)} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
+        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
+        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => setText({ ...text, body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
         <PhotoField photos={photos} documents />
       </BoardForm>
     </FormPage>

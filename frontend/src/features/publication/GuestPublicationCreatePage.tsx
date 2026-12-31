@@ -5,12 +5,13 @@ import FormPage, { BoardForm } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { postingError } from "../../utils/postingError";
+import { useDraft } from "../../hooks/useDraft";
 
 export default function GuestPublicationCreatePage() {
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [text, setText, clearDraft] = useDraft("post", { title: "", body: "" });
+  const { title, body } = text;
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { data: writing } = useAbortableRequest<GuestWriting>((signal) => postingRulesApi.guests(signal), []);
@@ -23,6 +24,7 @@ export default function GuestPublicationCreatePage() {
     try {
       await guestApi.createAuthor(password);
       const publication = await guestApi.createPublication({ password, title: title.trim(), body: body.trim() });
+      clearDraft();
       navigate(`/posts/${publication.id}/guest`);
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : null;
@@ -40,8 +42,8 @@ export default function GuestPublicationCreatePage() {
   return (
     <FormPage title="비회원 글쓰기" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="비회원으로 등록" pendingLabel="등록 중..." pending={submitting} disabled={password.length < 8 || !title.trim() || !body.trim()}>
-        <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>본문<textarea rows={12} maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label>제목<input maxLength={120} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>
+        <label>본문<textarea rows={12} maxLength={20000} value={body} onChange={(event) => setText({ ...text, body: event.target.value })} /></label>
         <label>글 관리 비밀번호<input aria-label="글 관리 비밀번호" type="password" minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><span className="field-help">8자 이상. 나중에 글을 고치거나 지울 때 필요합니다.</span></label>
       </BoardForm>
     </FormPage>
