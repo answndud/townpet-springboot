@@ -328,6 +328,28 @@ describe("Publication journeys", () => {
     await waitFor(() => expect(sent).toEqual([[`/api/guest/posts/${PUBLICATION_ID}`, { password: "guest-password", version: 0 }]]));
   });
 
+  it("publishes a guest post with only its own password", async () => {
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (path.endsWith("/api/v1/posting-rules")) return Promise.resolve(response({ posts: true, comments: true }));
+      if (init?.method === "POST" && path.includes("/api/guest/")) { sent.push([path, JSON.parse(String(init.body))]); return Promise.resolve(response({ id: PUBLICATION_ID }, 201)); }
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}/comments`)) return Promise.resolve(response({ items: [] }));
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}`)) return Promise.resolve(response({ ...publication(), authorId: null }));
+      return Promise.resolve(response({}, 401));
+    }));
+    render(<MemoryRouter initialEntries={["/guest/posts/new"]}><App /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "산책 친구" } });
+    fireEvent.change(screen.getByLabelText("본문"), { target: { value: "같이 걸어요" } });
+    fireEvent.change(screen.getByLabelText("글 관리 비밀번호"), { target: { value: "guest-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "비회원으로 등록" }));
+    expect(await screen.findByRole("button", { name: "비회원 삭제" })).toBeInTheDocument();
+    expect(sent).toEqual([["/api/guest/posts", { password: "guest-password", title: "산책 친구", body: "같이 걸어요" }]]);
+  });
+
   describe("comments of a signed-in member", () => {
     const ME = "00000000-0000-4000-8000-000000000202";
     const comment = (id: string, body: string, more: object = {}) => ({ id, publicationId: PUBLICATION_ID, authorId: ME, authorNickname: "나", authorType: "MEMBER", parentCommentId: null, body, lifecycle: "ACTIVE", createdAt: "2026-08-10T09:00:00Z", updatedAt: "2026-08-10T09:00:00Z", version: 0, ...more });

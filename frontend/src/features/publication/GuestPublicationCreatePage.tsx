@@ -22,14 +22,12 @@ export default function GuestPublicationCreatePage() {
     setSubmitting(true);
     setError(null);
     try {
-      await guestApi.createAuthor(password);
       const publication = await guestApi.createPublication({ password, title: title.trim(), body: body.trim() });
       clearDraft();
       navigate(`/posts/${publication.id}/guest`);
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : null;
       if (status === 400) setError(postingError(requestError, "비밀번호는 8자 이상이어야 하고, 제목과 본문을 모두 적어야 합니다."));
-      else if (status === 401) setError("이 브라우저에서 전에 쓴 글 관리 비밀번호와 일치하지 않습니다.");
       else if (status === 429) setError("글을 너무 자주 썼습니다. 잠시 후 다시 시도해 주세요.");
       else setError(postingError(requestError, "글을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally {

@@ -1072,13 +1072,6 @@ export const mediaApi = {
 };
 
 export const guestApi = {
-  createAuthor(password: string) {
-    return mutate<{ guestId: string }>("/api/guest/authors", {
-      method: "POST",
-      headers: jsonHeaders,
-      body: JSON.stringify({ password }),
-    });
-  },
   createPublication(input: { password: string; title: string; body: string }) {
     return mutate<{ id: string }>("/api/guest/posts", {
       method: "POST",

@@ -168,17 +168,6 @@ class IdentityMemberControllerTest {
 
   @Test
   void repeatedGuestAuthorFailuresLockTheCredential() throws Exception {
-    assertGuestLocksAfterFiveFailures("/api/guest/authors", "");
-  }
-
-  @Test
-  void repeatedGuestPostFailuresLockTheCredential() throws Exception {
-    assertGuestLocksAfterFiveFailures(
-        "/api/guest/posts", ",\"title\":\"제목\",\"body\":\"본문\"");
-  }
-
-  private void assertGuestLocksAfterFiveFailures(String path, String extraFields)
-      throws Exception {
     MvcResult author =
         mockMvc
             .perform(
@@ -193,20 +182,20 @@ class IdentityMemberControllerTest {
     for (int attempt = 0; attempt < 5; attempt++) {
       mockMvc
           .perform(
-              post(path)
+              post("/api/guest/authors")
                   .cookie(guest)
                   .with(csrf())
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\"password\":\"wrong-password\"" + extraFields + "}"))
+                  .content("{\"password\":\"wrong-password\"}"))
           .andExpect(status().isUnauthorized());
     }
     mockMvc
         .perform(
-            post(path)
+            post("/api/guest/authors")
                 .cookie(guest)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"password\":\"guest-password-123\"" + extraFields + "}"))
+                .content("{\"password\":\"guest-password-123\"}"))
         .andExpect(status().isTooManyRequests());
   }
 

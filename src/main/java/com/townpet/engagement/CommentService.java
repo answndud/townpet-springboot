@@ -59,7 +59,7 @@ class CommentService {
       String body) {
     UUID postAuthor = requireAccessiblePost(target, null);
     CommentEntity parent = findParent(target, parentCommentId, null);
-    GuestDirectory.GuestIdentity guest = guests.createCommentAuthor(password);
+    GuestDirectory.GuestIdentity guest = guests.createAuthor(password);
     CommentEntity comment =
         comments.saveAndFlush(
             CommentEntity.forGuest(
@@ -75,7 +75,7 @@ class CommentService {
     CommentEntity comment = activeComment(commentId);
     if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
     if (comment.getGuestAuthorId() == null) throw new CommentOwnershipException();
-    guests.authenticateByInternalId(comment.getGuestAuthorId(), password);
+    guests.authenticate(comment.getGuestAuthorId(), password);
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
     comment.delete(Instant.now(clock));
     comments.saveAndFlush(comment);
@@ -88,7 +88,7 @@ class CommentService {
     CommentEntity comment = activeComment(commentId);
     if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
     if (comment.getGuestAuthorId() == null) throw new CommentOwnershipException();
-    guests.authenticateByInternalId(comment.getGuestAuthorId(), password);
+    guests.authenticate(comment.getGuestAuthorId(), password);
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
     comment.edit(body, Instant.now(clock));
     return comments.saveAndFlush(comment);

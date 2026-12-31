@@ -422,7 +422,7 @@ paths:
     post:
       tags: [guest]
       summary: Create a guest author
-      description: Sets the `TOWNPET_GUEST_ID` cookie used by the guest publication endpoints.
+      description: Sets the `TOWNPET_GUEST_ID` cookie used by the guest step-up endpoints.
       security: []
       requestBody:
         required: true
@@ -445,7 +445,7 @@ paths:
     post:
       tags: [guest]
       summary: Publish as a guest
-      description: Needs the `TOWNPET_GUEST_ID` cookie and the guest password.
+      description: Each post carries its own password; the same password manages it later.
       security: []
       requestBody:
         required: true
@@ -465,7 +465,6 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Publication" }
         "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
   /api/guest/posts/{publicationId}/comments:
     parameters:

@@ -3,7 +3,6 @@ package com.townpet.publication;
 import com.townpet.common.ClientAddress;
 import com.townpet.common.MemberOrAnonymousOnly;
 import com.townpet.common.RequestRateLimiter;
-import com.townpet.identity.GuestStepUpController;
 import com.townpet.member.api.PostingGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -16,7 +15,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,27 +46,24 @@ class GuestPublicationController {
   @MemberOrAnonymousOnly
   @ResponseStatus(HttpStatus.CREATED)
   Response create(
-      @CookieValue(name = GuestStepUpController.GUEST_COOKIE) UUID guestId,
       @Valid @RequestBody CreateRequest request,
       HttpServletRequest httpRequest) {
     guard.guestPost(request.title(), request.body());
-    requireContentCapacity(guestId, httpRequest, "guest-post-create", 10);
+    requireCapacity(httpRequest, "guest-post-create", 10);
     return response(
-        publications.createGuest(guestId, request.password(), request.title(), request.body()));
+        publications.createGuest(request.password(), request.title(), request.body()));
   }
 
   @PatchMapping("/{publicationId}")
   @MemberOrAnonymousOnly
   Response edit(
       @PathVariable UUID publicationId,
-      @CookieValue(name = GuestStepUpController.GUEST_COOKIE) UUID guestId,
       @Valid @RequestBody EditRequest request,
       HttpServletRequest httpRequest) {
     guard.guestPost(request.title(), request.body());
-    requireContentCapacity(guestId, httpRequest, "guest-post-mutation", 120);
+    requireCapacity(httpRequest, "guest-post-password-check", 20);
     return response(
         publications.editGuest(
-            guestId,
             request.password(),
             publicationId,
             request.version(),
@@ -80,18 +75,17 @@ class GuestPublicationController {
   @MemberOrAnonymousOnly
   void delete(
       @PathVariable UUID publicationId,
-      @CookieValue(name = GuestStepUpController.GUEST_COOKIE) UUID guestId,
       @Valid @RequestBody DeleteRequest request,
       HttpServletRequest httpRequest) {
-    requireContentCapacity(guestId, httpRequest, "guest-post-mutation", 120);
-    publications.deleteGuest(guestId, request.password(), publicationId, request.version());
+    requireCapacity(httpRequest, "guest-post-password-check", 20);
+    publications.deleteGuest(request.password(), publicationId, request.version());
   }
 
-  private void requireContentCapacity(
-      UUID guestId, HttpServletRequest request, String guestBucket, int guestLimit) {
-    rateLimiter.requireCapacity(
-        "guest-content-ip", clientAddress.resolve(request), 120, Duration.ofHours(1));
-    rateLimiter.requireCapacity(guestBucket, guestId.toString(), guestLimit, Duration.ofHours(1));
+  // Counted per address and not per post: a limit on the post would let anyone lock its writer out.
+  private void requireCapacity(HttpServletRequest request, String bucket, int hourlyLimit) {
+    String address = clientAddress.resolve(request);
+    rateLimiter.requireCapacity("guest-content-ip", address, 120, Duration.ofHours(1));
+    rateLimiter.requireCapacity(bucket, address, hourlyLimit, Duration.ofHours(1));
   }
 
   private static Response response(PublicationEntity publication) {

@@ -28,7 +28,7 @@ class PublicationServiceClockTest {
 
   @Test
   void stampsGuestPublicationsWithTheInjectedClock() {
-    when(guests.authenticate(GUEST_PUBLIC_ID, "password-123"))
+    when(guests.createAuthor("password-123"))
         .thenReturn(new GuestDirectory.GuestIdentity(GUEST_INTERNAL_ID, GUEST_PUBLIC_ID));
     when(publications.save(any(PublicationEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
@@ -36,7 +36,7 @@ class PublicationServiceClockTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     PublicationEntity created =
-        serviceAt(CREATED).createGuest(GUEST_PUBLIC_ID, "password-123", "제목", "본문");
+        serviceAt(CREATED).createGuest("password-123", "제목", "본문");
     assertEquals(CREATED, created.getCreatedAt());
     assertEquals(CREATED, created.getUpdatedAt());
 
@@ -45,7 +45,6 @@ class PublicationServiceClockTest {
     PublicationEntity edited =
         serviceAt(EDITED)
             .editGuest(
-                GUEST_PUBLIC_ID,
                 "password-123",
                 created.getId(),
                 created.getVersion(),

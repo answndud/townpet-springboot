@@ -58,9 +58,7 @@ function SameBoardPosts({ publication }: { publication: Publication }) {
 function guestMutationError(requestError: unknown, fallback: string) {
   const status = requestError instanceof ApiError ? requestError.status : null;
   if (status === 401) return "글 관리 비밀번호가 일치하지 않습니다.";
-  // The server also needs the cookie that this browser got when the post was written.
-  if (status === 403 || (status === 400 && requestError instanceof ApiError && requestError.problem.code === "BAD_REQUEST")) return "이 글을 쓴 브라우저에서만 고치거나 지울 수 있습니다.";
-  if (status === 429) return "요청 횟수 초과 · 잠시 후 재시도";
+  if (status === 429) return "비밀번호를 너무 여러 번 확인했습니다. 한 시간 뒤에 다시 시도해 주세요.";
   if (status === 409) return "다른 곳에서 게시글이 변경되었습니다.";
   return postingError(requestError, fallback);
 }

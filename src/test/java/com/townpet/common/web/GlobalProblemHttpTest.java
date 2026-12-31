@@ -100,13 +100,10 @@ class GlobalProblemHttpTest {
                     .getBytes(StandardCharsets.UTF_8));
     List<MockHttpServletRequestBuilder> requests =
         List.of(
-            post("/api/guest/posts")
+            post("/api/guest/step-up/consume")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"password":"guest-password", "title":"제목", "body":"본문"}
-                    """),
+                .content("{\"scope\":\"publication:manage\"}"),
             get("/api/v1/discovery").param("cursor", badDateCursor),
             get("/api/posts").param("cursor", badDateCursor),
             get("/api/v1/discovery/popular").param("limit", "0"),

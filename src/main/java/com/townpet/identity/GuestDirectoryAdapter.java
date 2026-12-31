@@ -13,19 +13,13 @@ class GuestDirectoryAdapter implements GuestDirectory {
   }
 
   @Override
-  public GuestIdentity authenticate(UUID publicId, String password) {
-    GuestAuthorEntity guest = steps.authenticate(publicId, password);
-    return new GuestIdentity(guest.getId(), guest.getPublicId());
-  }
-
-  @Override
-  public GuestIdentity createCommentAuthor(String password) {
+  public GuestIdentity createAuthor(String password) {
     GuestAuthorEntity guest = steps.createGuest(password);
     return new GuestIdentity(guest.getId(), guest.getPublicId());
   }
 
   @Override
-  public GuestIdentity authenticateByInternalId(UUID internalId, String password) {
+  public GuestIdentity authenticate(UUID internalId, String password) {
     GuestAuthorEntity guest = steps.authenticateByInternalId(internalId, password);
     return new GuestIdentity(guest.getId(), guest.getPublicId());
   }

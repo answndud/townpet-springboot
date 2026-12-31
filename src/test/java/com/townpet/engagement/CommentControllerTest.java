@@ -540,21 +540,10 @@ class CommentControllerTest {
   }
 
   private String createGuestPublication() throws Exception {
-    MvcResult author =
-        mockMvc
-            .perform(
-                post("/api/guest/authors")
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"password\":\"guest-password-123\"}"))
-            .andExpect(status().isCreated())
-            .andReturn();
-    Cookie guest = Objects.requireNonNull(author.getResponse().getCookie("TOWNPET_GUEST_ID"));
     MvcResult result =
         mockMvc
             .perform(
                 post("/api/guest/posts")
-                    .cookie(guest)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(

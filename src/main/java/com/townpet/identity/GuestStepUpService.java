@@ -51,8 +51,8 @@ class GuestStepUpService {
   GuestAuthorEntity authenticateByInternalId(UUID internalId, String password) {
     GuestAuthorEntity guest =
         guests.findById(internalId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-    // Comment passwords are verified per comment. Do not persist failed attempts or lock
-    // this credential: anyone who can see a comment could otherwise lock its owner out.
+    // The password of one post or comment. Do not persist failed attempts or lock this
+    // credential: anyone who can see the post could otherwise lock its owner out.
     if (!passwords.matches(password, guest.getManagementPasswordHash())) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid guest credential");
     }

@@ -22,7 +22,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class PublicationService implements PublicationModeration {
@@ -101,47 +100,40 @@ class PublicationService implements PublicationModeration {
                     || !blocks.isBlocked(viewerMemberId, publication.getAuthorMemberId()));
   }
 
-  // Keeps the failed password attempt that GuestDirectory.authenticate records.
-  @Transactional(noRollbackFor = ResponseStatusException.class)
-  PublicationEntity createGuest(UUID guestPublicId, String password, String title, String body) {
-    GuestDirectory.GuestIdentity guest = guests.authenticate(guestPublicId, password);
-    return publications.save(PublicationEntity.forGuest(guest.internalId(), title, body, Instant.now(clock)));
+  /** Every guest post has its own password, so it can be managed from any browser. */
+  @Transactional
+  PublicationEntity createGuest(String password, String title, String body) {
+    GuestDirectory.GuestIdentity guest = guests.createAuthor(password);
+    return publications.save(
+        PublicationEntity.forGuest(guest.internalId(), title, body, Instant.now(clock)));
   }
 
-  // Keeps the failed password attempt that GuestDirectory.authenticate records.
-  @Transactional(noRollbackFor = ResponseStatusException.class)
+  @Transactional
   PublicationEntity editGuest(
-      UUID guestPublicId,
-      String password,
-      UUID publicationId,
-      long expectedVersion,
-      String title,
-      String body) {
-    GuestDirectory.GuestIdentity guest = guests.authenticate(guestPublicId, password);
-    PublicationEntity publication =
-        publications
-            .findByIdAndLifecycle(publicationId, PublicationLifecycle.ACTIVE)
-            .orElseThrow(PublicationNotFoundException::new);
-    if (!guest.internalId().equals(publication.getGuestAuthorId()))
-      throw new PublicationOwnershipException();
+      String password, UUID publicationId, long expectedVersion, String title, String body) {
+    PublicationEntity publication = requireGuestPost(publicationId, password);
     requireCurrentVersion(publication, expectedVersion);
-    publication.edit(null, title.trim(), body.trim(), java.time.Instant.now(clock));
+    publication.edit(null, title.trim(), body.trim(), Instant.now(clock));
     return publications.saveAndFlush(publication);
   }
 
-  // Keeps the failed password attempt that GuestDirectory.authenticate records.
-  @Transactional(noRollbackFor = ResponseStatusException.class)
-  void deleteGuest(UUID guestPublicId, String password, UUID publicationId, long expectedVersion) {
-    GuestDirectory.GuestIdentity guest = guests.authenticate(guestPublicId, password);
+  @Transactional
+  void deleteGuest(String password, UUID publicationId, long expectedVersion) {
+    PublicationEntity publication = requireGuestPost(publicationId, password);
+    requireCurrentVersion(publication, expectedVersion);
+    publication.delete(Instant.now(clock));
+    publications.saveAndFlush(publication);
+  }
+
+  private PublicationEntity requireGuestPost(UUID publicationId, String password) {
     PublicationEntity publication =
         publications
             .findByIdAndLifecycle(publicationId, PublicationLifecycle.ACTIVE)
             .orElseThrow(PublicationNotFoundException::new);
-    if (!guest.internalId().equals(publication.getGuestAuthorId()))
-      throw new PublicationOwnershipException();
-    requireCurrentVersion(publication, expectedVersion);
-    publication.delete(java.time.Instant.now(clock));
-    publications.saveAndFlush(publication);
+    UUID guestAuthorId = publication.getGuestAuthorId();
+    if (guestAuthorId == null) throw new PublicationOwnershipException();
+    guests.authenticate(guestAuthorId, password);
+    return publication;
   }
 
   @Transactional(readOnly = true)
