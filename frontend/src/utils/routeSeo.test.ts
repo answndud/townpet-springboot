@@ -48,6 +48,15 @@ describe("page titles and descriptions for search engines", () => {
     expect(meta("og:url")).toBe(`https://townpet.cloud${mapped("townpet_canonical_path", path)}`);
   });
 
+  it.each([
+    ["/login", "TownPet | 로그인"], ["/posts/new", "TownPet | 글쓰기"], ["/marketplace/new", "TownPet | 글쓰기"],
+    ["/guest/posts/new", "TownPet | 비회원 글쓰기"], ["/notifications", "TownPet"],
+  ])("names the page that only its own visitor sees at %s", (path, title) => {
+    applySeo({ pathname: path, search: "" });
+    expect(document.title).toBe(title);
+    expect(meta("robots")).toBe("noindex,nofollow");
+  });
+
   it("answers every route of the app with a page and other addresses with 404", () => {
     const app = readFileSync("src/App.tsx", "utf8");
     const routes = [...app.matchAll(/<Route path="(\/[^"]*)"/g)].map(([, path]) => path

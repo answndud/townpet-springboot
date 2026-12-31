@@ -45,6 +45,15 @@ export function applySeo(location: { pathname: string; search: string }) {
   const label = animalCode === "ALL" ? "전체 동물" : animalLabel(animalCode);
   const animal = label === animalCode ? "반려동물" : label; // An unknown code has no label.
   const pages: Page[] = [
+    ["/login", "로그인"],
+    ["/signup", "회원가입"],
+    ["/password", "비밀번호 재설정"],
+    ["/verify-email", "메일 인증"],
+    ["/contact", "문의하기"],
+    ["/corrections/new", "정보 정정 요청"],
+    ["/guest/posts/new", "비회원 글쓰기"],
+    ["/search", "검색"],
+    ["/admin", "운영 콘솔"],
     ["/terms", "이용약관", "TownPet 이용약관"],
     ["/privacy", "개인정보 처리방침", "TownPet 개인정보 처리방침"],
     ["/best", "인기 게시글", "추천을 많이 받은 반려생활 글을 모았습니다."],
@@ -67,10 +76,11 @@ export function applySeo(location: { pathname: string; search: string }) {
     ["/users", "", "", "공개 회원 프로필", "TownPet 공개 회원 프로필"],
   ];
   const [path, listTitle, listDescription, itemTitle, itemDescription] = pages.find(([prefix]) => rawPath === prefix || rawPath.startsWith(`${prefix}/`)) ?? [""];
-  const isItem = itemTitle && /^\/[^/]+$/.test(rawPath.slice(path.length));
-  const title = (isItem ? itemTitle : listTitle) || (rawPath === "/" ? "우리 동네 반려생활 정보" : noindex ? "TownPet" : "반려생활 커뮤니티");
+  const isNew = rawPath.endsWith("/new") && rawPath !== path;
+  const isItem = itemTitle && !isNew && /^\/[^/]+$/.test(rawPath.slice(path.length));
+  const title = isNew ? "글쓰기" : (isItem ? itemTitle : listTitle) || (rawPath === "/" ? "우리 동네 반려생활 정보" : noindex ? "" : "반려생활 커뮤니티");
   const description = (isItem ? itemDescription : listDescription) || DEFAULT_DESCRIPTION;
-  document.title = `TownPet | ${title}`;
+  document.title = title ? `TownPet | ${title}` : "TownPet";
   upsertMeta("name", "description", description);
   upsertMeta("name", "robots", noindex ? "noindex,nofollow" : "index,follow");
   upsertMeta("property", "og:title", document.title);

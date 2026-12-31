@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { type Comment } from "../../../api/client";
-import { formatDateTime } from "../../../utils/date";
+import { formatDateTimeLong } from "../../../utils/date";
 import { CommentForm } from "./CommentForm";
 
 type PublicationCommentThreadProps = {
@@ -79,14 +79,16 @@ function CommentItem({
     <article className={comment.parentCommentId ? "publication-comment publication-comment-reply" : "publication-comment"} data-comment-id={comment.id}>
       <div className="publication-comment-meta">
         <strong>{comment.authorType === "GUEST" ? "비회원" : comment.authorNickname ?? "회원"}</strong>
-        <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? " · 수정됨" : null}</time>
-        {(memberViewer && viewerId === comment.authorId) || (guestViewer && comment.authorType === "GUEST") ? <>
-          <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
-          <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
-        </> : null}
-        {moderatorViewer ? <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>운영자 삭제</button> : null}
-        {guestViewer || (memberViewer && viewerId !== comment.authorId) ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
-        {canReply ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
+        <time dateTime={comment.createdAt}>{formatDateTimeLong(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? " · 수정됨" : null}</time>
+        <span className="comment-actions">
+          {(memberViewer && viewerId === comment.authorId) || (guestViewer && comment.authorType === "GUEST") ? <>
+            <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
+            <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
+          </> : null}
+          {moderatorViewer ? <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>운영자 삭제</button> : null}
+          {guestViewer || (memberViewer && viewerId !== comment.authorId) ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
+          {canReply ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
+        </span>
       </div>
       {comment.parentCommentId ? <span className="publication-comment-reply-label">답글</span> : null}
       <p>{comment.body}</p>

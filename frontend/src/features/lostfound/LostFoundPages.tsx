@@ -35,10 +35,10 @@ export function LostFoundListPage() {
       <BoardHeading title="찾습니다" note="잃어버린 동물과 보호 중인 동물을 알리는 게시판입니다.">
         <WriteLink to="/lost-found/new">글 올리기</WriteLink>
       </BoardHeading>
-      <form className="filter-form" aria-label="동물과 동네로 찾기" onSubmit={(event) => { event.preventDefault(); setSubmitted({ region, radius, animal }); }}>
-        <label>동물<select value={animal} onChange={(event) => setAnimal(event.target.value as LostAnimalKind | "")}><option value="">모든 동물</option>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-        <label>동네<select aria-label="동네 선택" value={region} onChange={(event) => setRegion(event.target.value)}><option value="">전체 지역</option>{SEARCH_REGIONS.map((item) => <option key={item.label}>{item.label}</option>)}</select></label>
-        <label>거리<select aria-label="검색 거리" value={radius} onChange={(event) => setRadius(event.target.value)}><option value="2000">2km 이내</option><option value="5000">5km 이내</option><option value="10000">10km 이내</option></select></label>
+      <form className="filter-form narrow-filter" aria-label="동물과 동네로 찾기" onSubmit={(event) => { event.preventDefault(); setSubmitted({ region, radius, animal }); }}>
+        <label><span>동물</span><select value={animal} onChange={(event) => setAnimal(event.target.value as LostAnimalKind | "")}><option value="">모든 동물</option>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+        <label><span>동네</span><select aria-label="동네 선택" value={region} onChange={(event) => setRegion(event.target.value)}><option value="">전체 지역</option>{SEARCH_REGIONS.map((item) => <option key={item.label}>{item.label}</option>)}</select></label>
+        <label><span>거리</span><select aria-label="검색 거리" value={radius} onChange={(event) => setRadius(event.target.value)}><option value="2000">2km 이내</option><option value="5000">5km 이내</option><option value="10000">10km 이내</option></select></label>
         <button className="button button-soft" type="submit">찾기</button>
       </form>
       <section aria-busy={loading}>
