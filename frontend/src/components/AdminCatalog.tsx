@@ -22,7 +22,9 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useModeratorRedirect(error);
-  const items = data ?? [];
+  const [filter, setFilter] = useState("");
+  const all = data ?? [];
+  const items = filter.trim() ? all.filter((item) => Object.values(valuesOf(item)).join(" ").includes(filter.trim())) : all;
 
   function close() { setEditing(null); setValues(empty); }
   async function submit(event: FormEvent) {
@@ -61,7 +63,8 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
       </section>
       <section className="ruled-list" aria-busy={loading}>
         <SectionHeading title={`${noun} 목록`} />
-        <ListState loading={loading} error={error ? "목록을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "아직 없습니다."}>
+        {all.length > 30 ? <div className="board-form"><label>목록에서 찾기<input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} /></label></div> : null}
+        <ListState loading={loading} error={error ? "목록을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : all.length ? "찾는 항목이 없습니다." : "아직 없습니다."}>
           <ul className="entry-list" aria-label={`${noun} 목록`}>
             {items.map((item) => {
               const shown = entry(item);

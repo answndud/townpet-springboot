@@ -24,7 +24,8 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
   await expect(page.getByRole("heading", { name: new RegExp(`e2e-${device}님의 프로필`) })).toBeVisible();
 
   await page.getByRole("link", { name: "내 동네 설정" }).click();
-  await page.getByLabel("대표 동네").selectOption({ label: "서울 마포구" });
+  await page.getByRole("combobox", { name: "대표 동네" }).selectOption("서울");
+  await page.getByLabel("시·군·구").selectOption({ label: "마포구" });
   await page.getByLabel("소개 (선택)").fill(`${device} 실제 세션 온보딩`);
   await page.getByRole("button", { name: "반려동물 추가" }).click();
   await page.getByLabel("이름").fill("봄이");

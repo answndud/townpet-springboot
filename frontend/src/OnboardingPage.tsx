@@ -6,6 +6,7 @@ import { useAuth } from "./auth/AuthContext";
 import FormPage, { BoardForm } from "./components/FormPage";
 import PageState from "./components/PageState";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
+import NeighborhoodSelect from "./features/neighborhood/NeighborhoodSelect";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
 type PetDraft = {
@@ -31,7 +32,6 @@ export default function OnboardingPage() {
     return { key: `pet-${nextPetKey.current}`, name, species };
   };
   const savedMember = useRef<Member | null>(null);
-  const options = neighborhoods ?? [];
   const loading = authStatus === "loading" || neighborhoodsLoading;
   useEffect(() => {
     if (authStatus === "anonymous") { navigate("/login?next=/onboarding", { replace: true }); return; }
@@ -91,13 +91,7 @@ export default function OnboardingPage() {
   return (
     <FormPage title="내 동네와 반려동물 설정">
       <BoardForm onSubmit={save} error={error} submitLabel="설정 저장" pendingLabel="저장 중..." pending={saving} disabled={pets.some((pet) => !pet.name.trim())}>
-        <label>
-          대표 동네 (선택)
-          <select data-testid="onboarding-neighborhood" value={neighborhoodId} onChange={(event) => { setNeighborhoodId(event.target.value); setSaved(false); }}>
-            <option value="">고르지 않음</option>
-            {options.map((neighborhood) => <option key={neighborhood.id} value={neighborhood.id}>{neighborhood.name}</option>)}
-          </select>
-        </label>
+        <NeighborhoodSelect label="대표 동네" neighborhoods={neighborhoods ?? []} value={neighborhoodId} onChange={(id) => { setNeighborhoodId(id); setSaved(false); }} />
         <label>
           소개 (선택)
           <textarea rows={3} maxLength={500} value={bio} onChange={(event) => { setBio(event.target.value); setSaved(false); }} />

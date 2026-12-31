@@ -1,5 +1,6 @@
 package com.townpet.catalog;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -20,7 +21,9 @@ public class NeighborhoodController {
 
   @GetMapping({"/neighborhoods", "/communities"})
   List<NeighborhoodResponse> listNeighborhoods() {
-    return neighborhoods.findAllByOrderByNameAsc().stream()
+    // Sorted here, because the database's collation does not put Korean names in order.
+    return neighborhoods.findAll().stream()
+        .sorted(Comparator.comparing(NeighborhoodEntity::getName))
         .map(
             neighborhood ->
                 new NeighborhoodResponse(

@@ -35,7 +35,10 @@ describe("Profile journeys", () => {
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const path = String(input);
       if (path.endsWith("/api/v1/catalog/neighborhoods")) {
-        return Promise.resolve(response([{ id: neighborhoodId, slug: "mangwon", name: "망원동" }]));
+        return Promise.resolve(response([
+          { id: "busan-1", slug: "busan-junggu", name: "부산 중구" }, { id: "busan-2", slug: "busan-seogu", name: "부산 서구" },
+          { id: neighborhoodId, slug: "seoul-mangwon", name: "서울 망원구" },
+        ]));
       }
       if (path.endsWith("/api/v1/members/me/onboarding")) {
         stored = { ...stored, bio: "새 소개" };
@@ -53,6 +56,12 @@ describe("Profile journeys", () => {
 
     render(<MemoryRouter initialEntries={["/onboarding"]}><App /></MemoryRouter>);
 
+    // The saved neighborhood shows its province; another one is chosen in two steps.
+    expect(await screen.findByDisplayValue("망원구")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "대표 동네 (선택)" }), { target: { value: "부산" } });
+    expect(screen.queryByRole("option", { name: "망원구" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "시·군·구" }), { target: { value: "busan-1" } });
+    expect(screen.getByRole("combobox", { name: "대표 동네 (선택)" })).toHaveValue("부산");
     fireEvent.change(await screen.findByDisplayValue("이전 소개"), { target: { value: "새 소개" } });
     fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
     fireEvent.click(await screen.findByRole("link", { name: "프로필 보기" }));
@@ -63,6 +72,8 @@ describe("Profile journeys", () => {
     fireEvent.click(screen.getByRole("button", { name: "공개 범위 저장" }));
     expect(await screen.findByText("공개 범위가 저장되었습니다.")).toBeInTheDocument();
 
+    const onboarding = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/api/v1/members/me/onboarding"));
+    expect(JSON.parse(String(onboarding?.[1]?.body))).toHaveProperty("neighborhoodId", "busan-1");
     const update = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/api/v1/members/me/profile"));
     expect(JSON.parse(String(update?.[1]?.body))).not.toHaveProperty("bio");
 

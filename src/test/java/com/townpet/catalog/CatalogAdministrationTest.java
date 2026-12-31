@@ -23,8 +23,23 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 @PostgresSpringTest
 class CatalogAdministrationTest {
+  private static final String MAPO = "00000000-0000-4000-8000-000000000101";
+  private static final String SEONGDONG = "00000000-0000-4000-8000-000000000102";
+
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+
+  @Test
+  void everyCityAndDistrictCanBeChosenAndTheFirstTwoKeepTheirIds() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/catalog/neighborhoods"))
+        .andExpect(jsonPath("$[0].name").value("강원 강릉시"))
+        .andExpect(jsonPath("$[?(@.name == '경남 고성군')].slug").value("gyeongnam-goseonggun"))
+        .andExpect(jsonPath("$[?(@.name == '강원 고성군')].slug").value("gangwon-goseonggun"))
+        .andExpect(jsonPath("$[?(@.name == '인천 검단구')]").isNotEmpty())
+        .andExpect(jsonPath("$[?(@.name == '서울 마포구')].id").value(MAPO))
+        .andExpect(jsonPath("$[?(@.name == '서울 성동구')].id").value(SEONGDONG));
+  }
 
   @Test
   void whatAModeratorAddsAndChangesIsWhatReadersSee() throws Exception {
