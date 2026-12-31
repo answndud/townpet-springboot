@@ -2,6 +2,7 @@ package com.townpet.member.api;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ public class MemberRegistration {
         SIGN_UP_LOCK);
   }
 
-  public boolean isNicknameTaken(String nickname) {
+  private boolean isNicknameTaken(String nickname) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM member_account WHERE lower(nickname) = lower(?))",
@@ -39,15 +40,17 @@ public class MemberRegistration {
             nickname));
   }
 
-  public boolean isNicknameTakenByOther(String nickname, UUID memberId) {
-    return Boolean.TRUE.equals(
-        jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM member_account WHERE lower(nickname) = lower(?)"
-                + " AND id <> ?)",
-            Boolean.class,
-            nickname,
-            memberId));
+  /** The accounts with this nickname. Accounts from before the check may share one. */
+  public List<NicknameHolder> nicknameHolders(String nickname) {
+    return jdbc.query(
+        "SELECT id, created_at FROM member_account WHERE lower(nickname) = lower(?)",
+        (row, number) ->
+            new NicknameHolder(
+                row.getObject("id", UUID.class), row.getTimestamp("created_at").toInstant()),
+        nickname);
   }
+
+  public record NicknameHolder(UUID memberId, Instant signedUpAt) {}
 
   /** The email column is required but not mapped on the entity, so this does not go through JPA. */
   public void create(UUID memberId, String email, String nickname, Instant now) {
@@ -71,9 +74,13 @@ public class MemberRegistration {
         == 1;
   }
 
-  /** For a sign-up that has not been verified yet, so it does not count as a change. */
-  public void rename(UUID memberId, String nickname) {
-    jdbc.update("UPDATE member_account SET nickname = ? WHERE id = ?", nickname, memberId);
+  /** Another sign-up for an address that was never verified: the account starts over. */
+  public void signUpAgain(UUID memberId, String nickname, Instant now) {
+    jdbc.update(
+        "UPDATE member_account SET nickname = ?, created_at = ? WHERE id = ?",
+        nickname,
+        Timestamp.from(now),
+        memberId);
   }
 
   /** Gives a neutral name. The member may choose another one without waiting. */

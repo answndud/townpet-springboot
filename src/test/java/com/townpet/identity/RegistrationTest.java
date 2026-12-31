@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -145,6 +146,49 @@ class RegistrationTest {
                 "SELECT count(*) FROM member_account WHERE email = 'second@example.com'",
                 Integer.class))
         .isZero();
+  }
+
+  @Test
+  void anUnverifiedSignUpKeepsItsNicknameForSevenDays() throws Exception {
+    register("slow@example.com", PASSWORD, "느린가입").andExpect(status().isAccepted());
+    signedUpDaysAgo("slow@example.com", 6);
+    register("quick@example.com", PASSWORD, "느린가입")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("NICKNAME_TAKEN"));
+
+    // Signing up again starts the seven days over.
+    signedUpDaysAgo("slow@example.com", 8);
+    register("slow@example.com", PASSWORD, "느린가입").andExpect(status().isAccepted());
+    register("quick@example.com", PASSWORD, "느린가입").andExpect(status().isConflict());
+
+    signedUpDaysAgo("slow@example.com", 8);
+    register("quick@example.com", PASSWORD, "느린가입").andExpect(status().isAccepted());
+
+    assertThat(nickname("quick@example.com")).isEqualTo("느린가입");
+    assertThat(nickname("slow@example.com")).startsWith("회원_");
+    confirm(token("slow@example.com")).andExpect(status().isNoContent());
+    login("slow@example.com", PASSWORD).andExpect(status().isCreated());
+    assertThat(SentNotifications.titles(jdbc, "slow@example.com", "/profile"))
+        .containsExactly("닉네임을 새로 정해 주세요");
+  }
+
+  @Test
+  void aVerifiedMemberKeepsTheNicknameHoweverOldTheAccountIs() throws Exception {
+    register("old@example.com", PASSWORD, "오래된회원").andExpect(status().isAccepted());
+    confirm(token("old@example.com")).andExpect(status().isNoContent());
+    signedUpDaysAgo("old@example.com", 400);
+
+    register("wants@example.com", PASSWORD, "오래된회원")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("NICKNAME_TAKEN"));
+    assertThat(nickname("old@example.com")).isEqualTo("오래된회원");
+  }
+
+  private void signedUpDaysAgo(String email, int days) {
+    jdbc.update(
+        "UPDATE member_account SET created_at = now() - make_interval(days => ?) WHERE email = ?",
+        days,
+        email);
   }
 
   @Test
