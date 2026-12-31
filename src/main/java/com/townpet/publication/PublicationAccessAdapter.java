@@ -53,6 +53,20 @@ class PublicationAccessAdapter implements PublicationAccess {
 
   @Override
   @Transactional(readOnly = true)
+  public Map<UUID, String> findVisibleTitles(
+      Collection<UUID> publicationIds, UUID viewerMemberId) {
+    Set<UUID> blocked = blocks.blockedMemberIds(viewerMemberId);
+    if (publicationIds.isEmpty()) return Map.of();
+    return publications.findByIdInAndLifecycle(publicationIds, PublicationLifecycle.ACTIVE).stream()
+        .filter(
+            publication ->
+                publication.getAuthorMemberId() == null
+                    || !blocked.contains(publication.getAuthorMemberId()))
+        .collect(Collectors.toMap(PublicationEntity::getId, PublicationEntity::getTitle));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public Optional<ActivePublication> findActive(UUID publicationId) {
     return publications.findAccessById(publicationId, PublicationLifecycle.ACTIVE);
   }

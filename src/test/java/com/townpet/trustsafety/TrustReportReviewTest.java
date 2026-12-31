@@ -100,6 +100,37 @@ class TrustReportReviewTest {
         .andExpect(status().isForbidden());
   }
 
+  @Test
+  void aMemberIsReportedByOthersButNotByThemselves() throws Exception {
+    Cookie reporter = login("demo-member-1@townpet.local");
+    report(reporter, "00000000-0000-4000-8000-000000000201").andExpect(status().isBadRequest());
+    report(reporter, UUID.randomUUID().toString()).andExpect(status().isNotFound());
+    String id =
+        JsonPath.read(
+            report(reporter, "00000000-0000-4000-8000-000000000202")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+    detail(UUID.fromString(id), moderator())
+        .andExpect(jsonPath("$.target.title").isNotEmpty())
+        .andExpect(
+            jsonPath("$.target.path").value("/admin/members/00000000-0000-4000-8000-000000000202"));
+    mockMvc
+        .perform(get("/api/admin/members/00000000-0000-4000-8000-000000000202").cookie(moderator()))
+        .andExpect(jsonPath("$.reports[0].id").value(id));
+  }
+
+  private ResultActions report(Cookie reporter, String member) throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/trust-reports")
+            .cookie(reporter)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"targetType\":\"MEMBER\",\"targetId\":\"" + member + "\",\"reason\":\"ABUSE\"}"));
+  }
+
   private ResultActions detail(UUID report, Cookie moderator) throws Exception {
     return mockMvc
         .perform(get("/api/admin/reports/{id}", report).cookie(moderator))

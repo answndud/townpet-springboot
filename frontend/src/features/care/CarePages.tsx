@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, careApi, type CareApplication, type CareAssignment, type CareFeedback, type CareRequest } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
 import ContentComments from "../../components/ContentComments";
@@ -167,7 +168,7 @@ export function CareDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "돌봄", href: "/care" }} title={request.title} meta={<><strong>회원</strong><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
+        <PostHeader board={{ label: "돌봄", href: "/care" }} title={request.title} meta={<><AuthorName id={request.requesterMemberId} nickname={request.authorNickname} /><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
         <FactList facts={[
           ["상태", <CareState item={request} />],
           ["시작", <time dateTime={request.startsAt}>{formatDateTimeLong(request.startsAt)}</time>],

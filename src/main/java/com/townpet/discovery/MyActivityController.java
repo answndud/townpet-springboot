@@ -3,6 +3,8 @@ package com.townpet.discovery;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.common.PageCursor;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -82,14 +84,7 @@ class MyActivityController {
     List<Item> rows =
         jdbc.query(
             "SELECT * FROM (" + sources + ") activity" + after + " ORDER BY created_at DESC, id DESC LIMIT ?",
-            (rs, row) ->
-                new Item(
-                    rs.getObject("id", UUID.class),
-                    rs.getString("kind"),
-                    rs.getString("title"),
-                    rs.getString("status"),
-                    rs.getTimestamp("created_at").toInstant(),
-                    rs.getString("target_path")),
+            MyActivityController::item,
             arguments.toArray());
     List<Item> page = rows.size() > limit ? rows.subList(0, limit) : rows;
     String next =
@@ -97,6 +92,16 @@ class MyActivityController {
             ? new PageCursor(page.getLast().createdAt(), page.getLast().id()).encode()
             : null;
     return new Page(List.copyOf(page), next);
+  }
+
+  static Item item(ResultSet rs, int row) throws SQLException {
+    return new Item(
+        rs.getObject("id", UUID.class),
+        rs.getString("kind"),
+        rs.getString("title"),
+        rs.getString("status"),
+        rs.getTimestamp("created_at").toInstant(),
+        rs.getString("target_path"));
   }
 
   record Page(List<Item> items, @Nullable String nextCursor) {}

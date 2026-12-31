@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, hospitalReviewApi, type HospitalReview } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
 import FormPage, { BoardForm } from "../../components/FormPage";
@@ -66,7 +67,7 @@ export function HospitalReviewDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "병원 후기", href: "/hospital-reviews" }} title={item.hospitalName} meta={<time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time>} />
+        <PostHeader board={{ label: "병원 후기", href: "/hospital-reviews" }} title={item.hospitalName} meta={<><AuthorName id={item.authorMemberId} nickname={item.authorNickname} /><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
         <FactList facts={[["평점", <Rating value={item.rating} />], ["주소", item.address]]} />
         <div className="post-body">{item.body}</div>
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}

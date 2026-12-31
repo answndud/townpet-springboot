@@ -27,14 +27,14 @@ class VolunteerController {
 
   @GetMapping
   List<Response> list() {
-    return service.list().stream().map(VolunteerController::response).toList();
+    return responses(service.list());
   }
 
   @GetMapping("/{id}")
   Response get(@PathVariable UUID id) {
     return service
         .find(id)
-        .map(VolunteerController::response)
+        .map(this::withAuthor)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -43,7 +43,7 @@ class VolunteerController {
   @ResponseStatus(HttpStatus.CREATED)
   Response create(@CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
     guard.post(currentMemberId, r.title(), r.description(), r.organization(), r.location());
-    return response(
+    return withAuthor(
         service.create(
             currentMemberId,
             r.title(),
@@ -61,7 +61,7 @@ class VolunteerController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest r) {
     guard.edit(currentMemberId, r.title(), r.description(), r.organization(), r.location());
-    return response(
+    return withAuthor(
         service.update(
             currentMemberId,
             id,
@@ -80,7 +80,7 @@ class VolunteerController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID id,
       @Valid @RequestBody VersionRequest r) {
-    return response(service.close(currentMemberId, id, r.version()));
+    return withAuthor(service.close(currentMemberId, id, r.version()));
   }
 
   @PostMapping("/{id}/applications")
@@ -150,7 +150,17 @@ class VolunteerController {
         a.createdAt());
   }
 
-  private static Response response(VolunteerService.Opportunity o) {
+  private Response withAuthor(VolunteerService.Opportunity o) {
+    return response(o, members.nicknames(List.of(o.publisherMemberId())));
+  }
+
+  private List<Response> responses(List<VolunteerService.Opportunity> found) {
+    Map<UUID, String> nicknames =
+        members.nicknames(found.stream().map(VolunteerService.Opportunity::publisherMemberId).distinct().toList());
+    return found.stream().map(o -> response(o, nicknames)).toList();
+  }
+
+  private static Response response(VolunteerService.Opportunity o, Map<UUID, String> nicknames) {
     return new Response(
         o.id(),
         o.publisherMemberId(),
@@ -163,7 +173,8 @@ class VolunteerController {
         o.status(),
         o.createdAt(),
         o.updatedAt(),
-        o.version());
+        o.version(),
+        nicknames.getOrDefault(o.publisherMemberId(), "회원"));
   }
 
   record CreateRequest(
@@ -209,5 +220,6 @@ class VolunteerController {
       String status,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      String authorNickname) {}
 }

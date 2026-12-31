@@ -61,6 +61,7 @@ const AdminNoticesPage = lazy(() => import("./AdminNoticesPage"));
 const NoticeListPage = lazy(() => import("./NoticePages").then(({ NoticeListPage }) => ({ default: NoticeListPage })));
 const NoticeDetailPage = lazy(() => import("./NoticePages").then(({ NoticeDetailPage }) => ({ default: NoticeDetailPage })));
 const FollowingPage = lazy(() => import("./FollowingPage"));
+const RelationshipsPage = lazy(() => import("./RelationshipsPage"));
 const MyActivityPage = lazy(() => import("./MyActivityPage"));
 const PersonalPostsPage = lazy(() => import("./features/publication/PersonalPostsPage"));
 const SearchPage = lazy(() => import("./features/publication/SearchPage"));
@@ -342,6 +343,7 @@ function AppShell() {
         <Route path="/admin/neighborhoods" element={<ModeratorRoute><AdminNeighborhoodsPage /></ModeratorRoute>} />
         <Route path="/admin/notices" element={<ModeratorRoute><AdminNoticesPage /></ModeratorRoute>} />
         <Route path="/following" element={<MemberRoute><FollowingPage /></MemberRoute>} />
+        <Route path="/profile/relationships" element={<MemberRoute><RelationshipsPage /></MemberRoute>} />
         <Route path="/my-activity" element={<MemberRoute><MyActivityPage /></MemberRoute>} />
         <Route path="/saved" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />
         <Route path="/bookmarks" element={<MemberRoute><PersonalPostsPage saved /></MemberRoute>} />

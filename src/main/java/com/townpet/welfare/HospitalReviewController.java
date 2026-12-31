@@ -2,6 +2,7 @@ package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -17,23 +18,26 @@ import org.springframework.web.server.ResponseStatusException;
 @Validated
 class HospitalReviewController {
   private final PostingGuard guard;
+  private final MemberDirectory members;
   private final HospitalReviewService service;
 
-  HospitalReviewController(HospitalReviewService s, PostingGuard guard) {
+  HospitalReviewController(
+      HospitalReviewService s, MemberDirectory members, PostingGuard guard) {
     this.guard = guard;
+    this.members = members;
     service = s;
   }
 
   @GetMapping
   List<Response> list(@RequestParam(required = false) @Size(max = 120) String hospital) {
-    return service.list(hospital).stream().map(HospitalReviewController::response).toList();
+    return responses(service.list(hospital));
   }
 
   @GetMapping("/{id}")
   Response get(@PathVariable UUID id) {
     return service
         .find(id)
-        .map(HospitalReviewController::response)
+        .map(this::withAuthor)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -42,7 +46,7 @@ class HospitalReviewController {
   @ResponseStatus(HttpStatus.CREATED)
   Response create(@CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
     guard.post(currentMemberId, r.hospitalName(), r.address(), r.body());
-    return response(
+    return withAuthor(
         service.create(currentMemberId, r.hospitalName(), r.address(), r.rating(), r.body()));
   }
 
@@ -53,7 +57,7 @@ class HospitalReviewController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest r) {
     guard.edit(currentMemberId, r.hospitalName(), r.address(), r.body());
-    return response(
+    return withAuthor(
         service.update(
             currentMemberId,
             id,
@@ -71,7 +75,17 @@ class HospitalReviewController {
     service.delete(currentMemberId, id);
   }
 
-  private static Response response(HospitalReviewService.Review r) {
+  private Response withAuthor(HospitalReviewService.Review r) {
+    return response(r, members.nicknames(List.of(r.authorMemberId())));
+  }
+
+  private List<Response> responses(List<HospitalReviewService.Review> found) {
+    Map<UUID, String> nicknames =
+        members.nicknames(found.stream().map(HospitalReviewService.Review::authorMemberId).distinct().toList());
+    return found.stream().map(r -> response(r, nicknames)).toList();
+  }
+
+  private static Response response(HospitalReviewService.Review r, Map<UUID, String> nicknames) {
     return new Response(
         r.id(),
         r.authorMemberId(),
@@ -81,7 +95,8 @@ class HospitalReviewController {
         r.body(),
         r.createdAt(),
         r.updatedAt(),
-        r.version());
+        r.version(),
+        nicknames.getOrDefault(r.authorMemberId(), "회원"));
   }
 
   record CreateRequest(
@@ -106,5 +121,6 @@ class HospitalReviewController {
       String body,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      String authorNickname) {}
 }

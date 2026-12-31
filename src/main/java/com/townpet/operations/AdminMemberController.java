@@ -125,6 +125,7 @@ class AdminMemberController {
                 + " WHERE p.kind = r.target_type AND p.id = r.target_id)"
                 + " OR (r.target_type = 'COMMENT' AND r.target_id IN"
                 + " (SELECT c.id FROM engagement_comment c WHERE c.author_member_id = ?))"
+                + " OR (r.target_type = 'MEMBER' AND r.target_id = ?)"
                 + " ORDER BY r.created_at DESC, r.id DESC LIMIT "
                 + LIMIT,
             (row, index) ->
@@ -134,7 +135,7 @@ class AdminMemberController {
                     row.getString("reason"),
                     row.getString("status"),
                     row.getTimestamp("created_at").toInstant()),
-            id, id, id, id, id, id, id, id, id, id);
+            id, id, id, id, id, id, id, id, id, id, id);
     List<Action> actions =
         jdbc.query(
             "SELECT id, target_type, action, reason, created_at FROM moderation_action"

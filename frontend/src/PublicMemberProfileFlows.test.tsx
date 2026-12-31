@@ -98,14 +98,14 @@ describe("Public member profile requests", () => {
     const { requests } = mockApi("MEMBER", {
       [MEMBER_A]: { body: profile(MEMBER_A, VISIBLE) },
       [`${MEMBER_A}/comments`]: comment("좋은 글이에요"),
-      [`${MEMBER_A}/reactions`]: { body: [{ publicationId: "p", type: "LIKE", createdAt: "2026-08-10T09:00:00Z" }] },
+      [`${MEMBER_A}/reactions`]: { body: [{ publicationId: "p", title: "좋았던 글", type: "LIKE", createdAt: "2026-08-10T09:00:00Z" }] },
     });
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "댓글" }));
     expect(await screen.findByRole("link", { name: "좋은 글이에요" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "추천" }));
-    expect(await screen.findByRole("link", { name: "추천한 글 보기" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "좋았던 글" })).toBeInTheDocument();
     await settle();
     expect(requests.filter((path) => path.endsWith("/comments"))).toHaveLength(1);
     expect(requests.filter((path) => path.endsWith("/reactions"))).toHaveLength(1);

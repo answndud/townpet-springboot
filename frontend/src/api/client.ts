@@ -50,7 +50,7 @@ export type Member = {
 export type PublicMember = Omit<Member, "role">;
 export type PublicMemberPublication = { id: string; title: string; body: string; createdAt: string; updatedAt: string };
 export type PublicMemberComment = { id: string; path: string; body: string; createdAt: string };
-export type PublicMemberReaction = { publicationId: string; type: string; createdAt: string };
+export type PublicMemberReaction = { publicationId: string; title: string; type: string; createdAt: string };
 
 export type OnboardingInput = {
   bio: string;
@@ -153,11 +153,11 @@ export type Bookmark = {
 export type PublicationStats = { viewCount: number };
 export type PublicationAttachment = { id: string; contentType: string; byteSize: number; url: string };
 export type MediaUpload = { id: string; uploadUrl: string; uploadFields: Record<string, string>; objectKey: string; checksumSha256: string; contentType: string; byteSize: number; status: string; publicationId: string | null; expiresAt: string; version: number };
-export type CareRequest = { id: string; requesterMemberId: string; title: string; description: string; location: string; startsAt: string; endsAt: string; rewardHint: string | null; status: "OPEN" | "MATCHED" | "CANCELLED" | "EXPIRED"; createdAt: string; updatedAt: string; version: number };
+export type CareRequest = { id: string; requesterMemberId: string; title: string; description: string; location: string; startsAt: string; endsAt: string; rewardHint: string | null; status: "OPEN" | "MATCHED" | "CANCELLED" | "EXPIRED"; createdAt: string; updatedAt: string; version: number; authorNickname?: string };
 export type CareApplication = { id: string; requestId: string; applicantMemberId: string; applicantNickname: string; message: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN"; createdAt: string; updatedAt: string; version: number };
 export type CareAssignment = { id: string; requestId: string; caregiverMemberId: string; status: "MATCHED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED_BY_REQUESTER" | "CANCELLED_BY_CAREGIVER" | "ABORTED"; createdAt: string; updatedAt: string; version: number };
-export type VolunteerOpportunity = { id: string; publisherMemberId: string; title: string; description: string; organization: string; location: string; startsAt: string; capacity: number; status: string; createdAt: string; updatedAt: string; version: number };
-export type HospitalReview = { id: string; authorMemberId: string; hospitalName: string; address: string; rating: number; body: string; createdAt: string; updatedAt: string; version: number };
+export type VolunteerOpportunity = { id: string; publisherMemberId: string; title: string; description: string; organization: string; location: string; startsAt: string; capacity: number; status: string; createdAt: string; updatedAt: string; version: number; authorNickname?: string };
+export type HospitalReview = { id: string; authorMemberId: string; hospitalName: string; address: string; rating: number; body: string; createdAt: string; updatedAt: string; version: number; authorNickname?: string };
 
 export type Relationship = {
   following: boolean;
@@ -175,8 +175,8 @@ export type LocalResource = {
   sourceUrl: string | null;
   updatedAt: string;
 };
-export type Gathering = { id: string; hostMemberId: string; title: string; description: string; location: string; startsAt: string; capacity: number; participantCount: number; status: "ACTIVE" | "CANCELLED"; joined: boolean; version: number };
-export type AdoptionListing = { id: string; publisherMemberId: string; neighborhoodId: string | null; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string; updatedAt: string; version: number };
+export type Gathering = { id: string; hostMemberId: string; title: string; description: string; location: string; startsAt: string; capacity: number; participantCount: number; status: "ACTIVE" | "CANCELLED"; joined: boolean; version: number; authorNickname?: string };
+export type AdoptionListing = { id: string; publisherMemberId: string; neighborhoodId: string | null; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string; updatedAt: string; version: number; authorNickname?: string };
 export type TrustReportReason = "SPAM" | "ABUSE" | "PRIVACY" | "ILLEGAL" | "OTHER";
 export type Notification = { id: string; type: string; title: string; body: string; targetPath: string | null; readAt: string | null; createdAt: string };
 export type PolicyDocument = { key: string; title: string; body: string; updatedAt: string };
@@ -271,6 +271,7 @@ export type MarketplaceListingStatus = "AVAILABLE" | "RESERVED" | "COMPLETED" | 
 export type MarketplaceListing = {
   id: string;
   ownerMemberId: string;
+  authorNickname?: string;
   kind: MarketplaceListingKind;
   status: MarketplaceListingStatus;
   title: string;
@@ -618,6 +619,9 @@ export const memberApi = {
   },
   publicReactions(memberId: string, signal?: AbortSignal) {
     return apiFetch<PublicMemberReaction[]>(`/api/v1/members/${encodeURIComponent(memberId)}/reactions`, { signal });
+  },
+  publicPosts(memberId: string, signal?: AbortSignal) {
+    return apiFetch<ActivityItem[]>(`/api/v1/members/${encodeURIComponent(memberId)}/activity`, { signal });
   },
   myPosts(signal?: AbortSignal, cursor?: string | null) {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
@@ -1122,7 +1126,7 @@ export type CareFeedback = { id: string; authorMemberId: string; body: string; c
 export type VolunteerApplication = { id: string; applicantMemberId: string; applicantNickname: string; message: string; status: CareApplication["status"]; createdAt: string };
 export type ActivityItem = { id: string; kind: ContentKind; title: string; status: string; createdAt: string; targetPath: string };
 export const activityApi = {
-  list(joined: boolean, signal?: AbortSignal, cursor?: string) { return apiFetch<{ items: ActivityItem[]; nextCursor: string | null }>(`/api/v1/members/me/activity?joined=${joined}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }); },
+  list(joined: boolean, signal?: AbortSignal, cursor?: string | null) { return apiFetch<{ items: ActivityItem[]; nextCursor: string | null }>(`/api/v1/members/me/activity?joined=${joined}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }); },
 };
 export const volunteerApi = { ownApplication(id: string, signal?: AbortSignal) { return apiFetch<VolunteerApplication | undefined>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/me`, { signal }); }, withdraw(id: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/me`, { method: "DELETE" }); }, applications(id: string, signal?: AbortSignal) { return apiFetch<VolunteerApplication[]>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { signal }); }, decide(id: string, applicationId: string, status: "ACCEPTED" | "DECLINED") { return mutate<VolunteerApplication>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/${encodeURIComponent(applicationId)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); }, list(signal?: AbortSignal) { return apiFetch<VolunteerOpportunity[]>("/api/v1/volunteer", { signal }); }, detail(id: string, signal?: AbortSignal) { return apiFetch<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { signal }); }, apply(id: string, message: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ message }) }); }, create(input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number }) { return mutate<VolunteerOpportunity>("/api/v1/volunteer", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number; version: number }) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, close(id: string, version: number) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}/close`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ version }) }); } };
 export const hospitalReviewApi = { list(query = "", signal?: AbortSignal) { const params = query ? `?hospital=${encodeURIComponent(query)}` : ""; return apiFetch<HospitalReview[]>(`/api/v1/hospital-reviews${params}`, { signal }); }, detail(id: string, signal?: AbortSignal) { return apiFetch<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { signal }); }, create(input: { hospitalName: string; address: string; rating: number; body: string }) { return mutate<HospitalReview>("/api/v1/hospital-reviews", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { hospitalName: string; address: string; rating: number; body: string; version: number }) { return mutate<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, remove(id: string) { return mutate<void>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "DELETE" }); } };

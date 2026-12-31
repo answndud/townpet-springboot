@@ -3,6 +3,7 @@ package com.townpet.marketplace;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.media.api.PostPictures;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -31,9 +32,14 @@ class MarketplaceListingController {
   private final PostingGuard guard;
   private final MarketplaceListingService listings;
   private final PostPictures pictures;
+  private final MemberDirectory members;
 
   MarketplaceListingController(
-      MarketplaceListingService listings, PostPictures pictures, PostingGuard guard) {
+      MarketplaceListingService listings,
+      PostPictures pictures,
+      MemberDirectory members,
+      PostingGuard guard) {
+    this.members = members;
     this.pictures = pictures;
     this.guard = guard;
     this.listings = listings;
@@ -77,8 +83,14 @@ class MarketplaceListingController {
     Map<UUID, String> images =
         pictures.addresses(
             available.stream().map(MarketplaceListingService.ListingView::id).toList());
+    Map<UUID, String> nicknames =
+        members.nicknames(
+            available.stream()
+                .map(MarketplaceListingService.ListingView::ownerMemberId)
+                .distinct()
+                .toList());
     return available.stream()
-        .map(listing -> toResponse(listing, images.get(listing.id())))
+        .map(listing -> toResponse(listing, images.get(listing.id()), nicknames))
         .toList();
   }
 
@@ -88,7 +100,7 @@ class MarketplaceListingController {
       @CurrentMember(required = false) @Nullable UUID currentMemberId) {
     return listings
         .find(listingId, currentMemberId)
-        .map(MarketplaceListingController::toResponse)
+        .map(listing -> toResponse(listing))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -120,12 +132,15 @@ class MarketplaceListingController {
             request.version()));
   }
 
-  private static ListingResponse toResponse(MarketplaceListingService.ListingView listing) {
-    return toResponse(listing, null);
+  private ListingResponse toResponse(MarketplaceListingService.ListingView listing) {
+    return toResponse(
+        listing, null, members.nicknames(List.of(listing.ownerMemberId())));
   }
 
   private static ListingResponse toResponse(
-      MarketplaceListingService.ListingView listing, @Nullable String imageUrl) {
+      MarketplaceListingService.ListingView listing,
+      @Nullable String imageUrl,
+      Map<UUID, String> nicknames) {
     return new ListingResponse(
         listing.id(),
         listing.ownerMemberId(),
@@ -137,7 +152,8 @@ class MarketplaceListingController {
         listing.createdAt(),
         listing.updatedAt(),
         listing.version(),
-        imageUrl);
+        imageUrl,
+        nicknames.getOrDefault(listing.ownerMemberId(), "회원"));
   }
 
   record CreateListingRequest(
@@ -165,5 +181,6 @@ class MarketplaceListingController {
       Instant createdAt,
       Instant updatedAt,
       long version,
-      @Nullable String imageUrl) {}
+      @Nullable String imageUrl,
+      String authorNickname) {}
 }

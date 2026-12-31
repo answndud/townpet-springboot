@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertStatus, type LostFoundSighting } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import AuthorName from "../../components/AuthorName";
 import BoardSidebar from "../../components/BoardSidebar";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
@@ -92,7 +93,7 @@ export default function LostFoundDetailPage() {
           <header className="post-header">
             <Link className="post-board" to="/lost-found">찾습니다</Link>
             <h1>{alert.title}</h1>
-            <p className="post-meta"><strong>{alert.reporterNickname ?? "회원"}</strong><time dateTime={alert.createdAt}>{formatDateTimeLong(alert.createdAt)}</time><span>제보 {sightings.length}</span></p>
+            <p className="post-meta"><AuthorName id={alert.reporterMemberId} nickname={alert.reporterNickname} /><time dateTime={alert.createdAt}>{formatDateTimeLong(alert.createdAt)}</time><span>제보 {sightings.length}</span></p>
           </header>
           <dl className="fact-list">
             <div><dt>상태</dt><dd><AlertState alert={alert} /></dd></div>

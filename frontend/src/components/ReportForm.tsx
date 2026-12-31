@@ -3,7 +3,7 @@ import { ApiError, trustApi, type ContentKind, type TrustReportReason } from "..
 
 interface ReportFormProps {
   heading: ReactNode;
-  targetType: "PUBLICATION" | "COMMENT" | ContentKind;
+  targetType: "PUBLICATION" | "COMMENT" | "MEMBER" | ContentKind;
   targetId: string;
   targetName: string;
   onMessage: (message: string) => void;

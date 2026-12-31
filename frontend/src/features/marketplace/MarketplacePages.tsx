@@ -8,6 +8,7 @@ import {
   type MarketplaceListingStatus,
 } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import FormPage, { BoardForm } from "../../components/FormPage";
@@ -113,7 +114,7 @@ export function MarketplaceDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "거래", href: "/marketplace" }} title={listing.title} meta={<><strong>회원</strong><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
+        <PostHeader board={{ label: "거래", href: "/marketplace" }} title={listing.title} meta={<><AuthorName id={listing.ownerMemberId} nickname={listing.authorNickname} /><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
         <FactList facts={[["가격", <strong className="price">{formatPrice(listing.priceKrw)}</strong>], ["유형", KIND_LABELS[listing.kind]], ["상태", <ListingState status={listing.status} />]]} />
         <div className="post-body">{listing.description}</div>
         <PublicationAttachments kind="MARKETPLACE" id={listing.id} />

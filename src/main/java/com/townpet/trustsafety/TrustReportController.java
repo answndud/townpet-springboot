@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import com.townpet.common.ModeratedContent;
 import com.townpet.common.UuidV7;
 import com.townpet.engagement.api.CommentModeration;
+import com.townpet.member.api.MemberDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Clock;
@@ -31,10 +32,12 @@ class TrustReportController {
   private final List<ModeratedContent> contents;
   private final RequestRateLimiter limiter;
   private final ClientAddress clientAddress;
+  private final MemberDirectory members;
 
   TrustReportController(TrustReportRepository reports, CommentModeration comments,
       List<ModeratedContent> contents, RequestRateLimiter limiter, ClientAddress clientAddress,
-      Clock clock, ReportReview reviews) {
+      Clock clock, ReportReview reviews, MemberDirectory members) {
+    this.members = members;
     this.reviews = reviews;
     this.limiter = limiter;
     this.clientAddress = clientAddress;
@@ -51,6 +54,9 @@ class TrustReportController {
       @CurrentMember(required = false) @Nullable UUID member,
       @Valid @RequestBody CreateRequest r,
       HttpServletRequest httpRequest) {
+    if ("MEMBER".equals(r.targetType()) && r.targetId().equals(member)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot report oneself");
+    }
     if (!isReportable(r.targetType(), r.targetId())) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
@@ -87,6 +93,7 @@ class TrustReportController {
   private boolean isReportable(String type, UUID id) {
     if ("PUBLICATION".equals(type)) return true;
     if ("COMMENT".equals(type)) return comments.isActive(id);
+    if ("MEMBER".equals(type)) return members.exists(id);
     return contents.stream()
         .filter(content -> content.kind().equals(type))
         .findFirst()

@@ -14,7 +14,7 @@ type Report = {
 type Status = "OPEN" | "REVIEWED" | "REJECTED";
 const TABS = [["OPEN", "처리 대기"], ["REVIEWED", "검토 완료"], ["REJECTED", "기각"]] as const;
 
-/** Where a moderator reads the reported post. The server says it for a sighting. */
+/** Where a moderator reads the reported post. The server says it for a sighting and a member. */
 const TARGET_PATHS: Record<"PUBLICATION" | Exclude<ContentKind, "SIGHTING">, (id: string) => string> = {
   PUBLICATION: (id) => `/posts/${id}`, MARKETPLACE: (id) => `/marketplace/${id}`, ADOPTION: (id) => `/adoptions/${id}`, LOST_FOUND: (id) => `/lost-found/${id}`,
   GATHERING: (id) => `/gatherings/${id}`, CARE_REQUEST: (id) => `/care/${id}`, HOSPITAL_REVIEW: (id) => `/hospital-reviews/${id}`, VOLUNTEER: (id) => `/volunteer/${id}`,
@@ -106,15 +106,15 @@ export default function AdminReportsPage() {
   );
 }
 
-function ReportedTarget({ report: { target, openReports } }: { report: Report }) {
+function ReportedTarget({ report: { target, targetType, openReports } }: { report: Report }) {
   if (!target) return <p className="entry-meta">신고된 내용을 찾을 수 없습니다.</p>;
   return (
     <section className="form-box" aria-label="신고된 내용">
       {target.title ? <h3>{target.title}</h3> : null}
       <p className="entry-body">{target.excerpt}</p>
       <p className="entry-meta">
-        <span>작성자 {target.authorMemberId ? <Link to={`/admin/members/${target.authorMemberId}`}>{target.authorNickname ?? "회원"}</Link> : "비회원"}</span>
-        <span>{target.visible ? "공개 중" : "이미 내려감"}</span>
+        <span>{targetType === "MEMBER" ? "회원" : "작성자"} {target.authorMemberId ? <Link to={`/admin/members/${target.authorMemberId}`}>{target.authorNickname ?? "회원"}</Link> : "비회원"}</span>
+        {targetType === "MEMBER" ? null : <span>{target.visible ? "공개 중" : "이미 내려감"}</span>}
         <span>처리 안 된 신고 {openReports}건</span>
       </p>
     </section>

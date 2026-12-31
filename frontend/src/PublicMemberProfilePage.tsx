@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ApiError, memberApi, publicationApi, type PublicMember, type PublicMemberComment, type PublicMemberPublication, type PublicMemberReaction, type Relationship } from "./api/client";
+import { ApiError, memberApi, publicationApi, type ActivityItem, type PublicMember, type PublicMemberComment, type PublicMemberPublication, type PublicMemberReaction, type Relationship } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs, type DataRow } from "./components/BoardPage";
 import PageState from "./components/PageState";
 import PetList from "./components/PetList";
+import { ReportForm } from "./components/ReportForm";
 import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { KINDS, STATUSES } from "./MyActivityPage";
 import { formatListTime } from "./utils/date";
 
-type ActivityTab = "posts" | "comments" | "reactions";
-const ACTIVITY_TABS = [["posts", "작성글"], ["comments", "댓글"], ["reactions", "추천"]] as const;
-type Activity = PublicMemberPublication[] | PublicMemberComment[] | PublicMemberReaction[];
+type ActivityTab = "posts" | "trades" | "comments" | "reactions";
+const ACTIVITY_TABS = [["posts", "작성글"], ["trades", "거래·입양·모임"], ["comments", "댓글"], ["reactions", "추천"]] as const;
+type Activity = PublicMemberPublication[] | ActivityItem[] | PublicMemberComment[] | PublicMemberReaction[];
 
 export default function PublicMemberProfilePage() {
   const { memberId = "" } = useParams();
@@ -23,10 +25,13 @@ export default function PublicMemberProfilePage() {
   const [tab, setTab] = useState<ActivityTab>("posts");
   // Posts are the default tab, so load them alongside the profile; other tabs wait until the profile says they are public.
   // A known guest only gets 401 here, so skip the early request; "loading" must count as visible or signing in would load twice.
-  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? authStatus !== "anonymous" : tab === "comments" ? profile?.showPublicComments ?? false : profile?.showPublicReactions ?? false;
-  const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
+  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? authStatus !== "anonymous" : tab === "trades" ? profile?.showPublicPosts ?? false : tab === "comments" ? profile?.showPublicComments ?? false : profile?.showPublicReactions ?? false;
+  const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "trades" ? memberApi.publicPosts(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
   const { data: relationship, retry: reloadRelationship } = useAbortableRequest<Relationship | null>((signal) => viewer?.role === "MEMBER" && viewer.id !== memberId ? publicationApi.relationship(memberId, signal) : Promise.resolve(null), [viewer?.id, viewer?.role, memberId]);
   const [saving, setSaving] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportMessage, setReportMessage] = useState<string | null>(null);
+  useEffect(() => { setReporting(false); setReportMessage(null); }, [memberId]);
   const error = profileError instanceof ApiError && profileError.status === 401 ? "로그인이 필요합니다." : profileError instanceof ApiError && profileError.status === 404 ? "존재하지 않는 회원입니다." : profileError ? "프로필을 불러오지 못했습니다." : null;
   useEffect(() => {
     if (profileError instanceof ApiError && profileError.status === 401) navigate(`/login?next=/members/${encodeURIComponent(memberId)}`, { replace: true });
@@ -45,8 +50,9 @@ export default function PublicMemberProfilePage() {
   const time = (value: string) => <time dateTime={value}>{formatListTime(value)}</time>;
   const rows: DataRow[] = !activity || !tabVisible ? []
     : tab === "posts" ? (activity as PublicMemberPublication[]).map((item) => ({ key: item.id, href: `/posts/${item.id}`, title: item.title, cells: [time(item.createdAt)] }))
+      : tab === "trades" ? (activity as ActivityItem[]).map((item) => ({ key: item.id, href: item.targetPath, lead: KINDS[item.kind], title: item.title, cells: [STATUSES[item.status] ?? item.status, time(item.createdAt)] }))
       : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `${item.path}#comments`, title: item.body, cells: [time(item.createdAt)] }))
-        : (activity as PublicMemberReaction[]).map((item) => ({ key: `${item.publicationId}-${item.createdAt}`, href: `/posts/${item.publicationId}`, title: "추천한 글 보기", cells: [time(item.createdAt)] }));
+        : (activity as PublicMemberReaction[]).map((item) => ({ key: `${item.publicationId}-${item.createdAt}`, href: `/posts/${item.publicationId}`, title: item.title, cells: [time(item.createdAt)] }));
   return (
     <BoardPage>
       <BoardHeading title={`${profile.nickname}님의 프로필`} note={profile.bio || "아직 소개가 없습니다."}>
@@ -54,9 +60,12 @@ export default function PublicMemberProfilePage() {
           <div className="post-actions">
             <button className="button button-primary" type="button" disabled={saving} aria-pressed={relationship.following} onClick={() => void toggle("following")}>{relationship.following ? "팔로우 취소" : "팔로우"}</button>
             <button className="button button-soft" type="button" disabled={saving} aria-pressed={relationship.blocking} onClick={() => void toggle("blocking")}>{relationship.blocking ? "차단 해제" : "차단"}</button>
+            <button className="button button-soft" type="button" aria-expanded={reporting} onClick={() => setReporting((current) => !current)}>신고</button>
           </div>
         ) : null}
       </BoardHeading>
+      {reportMessage ? <p className="action-notice start" role="status">{reportMessage}</p> : null}
+      {reporting && relationship && !ownProfile ? <ReportForm heading={<h2>회원 신고</h2>} targetType="MEMBER" targetId={memberId} targetName="회원" onMessage={setReportMessage} onClose={() => setReporting(false)} /> : null}
       <section>
         <SectionHeading title="반려동물" />
         {profile.showPublicPets ? <PetList pets={profile.pets} /> : <p className="list-state">비공개</p>}
@@ -64,7 +73,7 @@ export default function PublicMemberProfilePage() {
       <section aria-label="회원 활동" aria-busy={activityLoading}>
         <ListTabs label="활동 종류" tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
         <ListState loading={tabVisible && activityLoading} loadingText="불러오는 중..." empty={!tabVisible ? "비공개" : rows.length ? null : "공개 활동 없음"}>
-          <DataRows label="회원 활동 목록" title={tab === "comments" ? "댓글" : "제목"} columns={[{ label: "시간", width: "64px", number: true }]} rows={rows} />
+          <DataRows label="회원 활동 목록" title={tab === "comments" ? "댓글" : "제목"} lead={tab === "trades" ? { label: "게시판", width: "64px" } : undefined} columns={[...(tab === "trades" ? [{ label: "상태", width: "96px" }] : []), { label: "시간", width: "64px", number: true }]} rows={rows} />
         </ListState>
       </section>
     </BoardPage>

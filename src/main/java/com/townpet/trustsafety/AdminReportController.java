@@ -104,6 +104,17 @@ class AdminReportController {
                           comment.authorMemberId(),
                           comment.path() + "#comments",
                           "ACTIVE".equals(comment.lifecycle())));
+      case "MEMBER" ->
+          members
+              .findPublicProfile(id)
+              .map(
+                  member ->
+                      target(
+                          member.nickname(),
+                          member.bio() == null ? "" : member.bio(),
+                          id,
+                          "/admin/members/" + id,
+                          true));
       case "PUBLICATION" ->
           publications
               .find(id)
@@ -163,7 +174,7 @@ class AdminReportController {
       int openReports,
       @Nullable Target target) {}
 
-  /** Only a comment has no title. Only a comment or a sighting says where it is. */
+  /** Only a comment has no title. Only a comment, a sighting or a member says where it is. */
   record Target(
       @Nullable String title,
       String excerpt,

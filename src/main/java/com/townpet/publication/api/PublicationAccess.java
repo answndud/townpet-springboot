@@ -2,6 +2,7 @@ package com.townpet.publication.api;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -12,6 +13,9 @@ public interface PublicationAccess {
 
   /** Returns which of the given publications are active, using at most one query. */
   Set<UUID> findActiveIds(Collection<UUID> publicationIds);
+
+  /** The titles of those publications the viewer may read, by id. */
+  Map<UUID, String> findVisibleTitles(Collection<UUID> publicationIds, UUID viewerMemberId);
 
   /** Finds an active publication, whether it was written by a member or a guest. */
   Optional<ActivePublication> findActive(UUID publicationId);

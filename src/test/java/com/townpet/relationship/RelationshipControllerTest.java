@@ -71,6 +71,37 @@ class RelationshipControllerTest {
   }
 
   @Test
+  void aMemberListsAndUndoesFollowsAndBlocks() throws Exception {
+    Cookie viewer = login("demo-member-1@townpet.local");
+    UUID followed = memberId(login("demo-member-2@townpet.local"));
+    UUID blocked = memberId(login("demo-member-3@townpet.local"));
+    set(viewer, followed, true, false);
+    set(viewer, blocked, false, true);
+
+    list(viewer, false)
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].memberId").value(followed.toString()))
+        .andExpect(jsonPath("$.items[0].nickname").isNotEmpty());
+    list(viewer, true).andExpect(jsonPath("$.items[0].memberId").value(blocked.toString()));
+
+    // A block outlives the other account, and must still be undone.
+    jdbc.update("UPDATE member_account SET deleted_at = now() WHERE id = ?", blocked);
+    try {
+      set(viewer, blocked, false, false);
+    } finally {
+      jdbc.update("UPDATE member_account SET deleted_at = NULL WHERE id = ?", blocked);
+    }
+    list(viewer, true).andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  private org.springframework.test.web.servlet.ResultActions list(Cookie viewer, boolean blocked)
+      throws Exception {
+    return mockMvc
+        .perform(get("/api/v1/members/me/relationships").param("blocked", "" + blocked).cookie(viewer))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void concurrentFollowRequestsStayUniqueAndPrincipalStateIsIsolated() throws Exception {
     Cookie viewer = login("demo-member-1@townpet.local");
     Cookie target = login("demo-member-2@townpet.local");

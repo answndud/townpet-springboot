@@ -184,6 +184,24 @@ class OwnPostEditingTest {
   }
 
   @Test
+  void aProfileShowsTradesAdoptionsAndGatheringsUnlessPostsArePrivate() throws Exception {
+    String adoption = create("/api/v1/adoptions", adoption("입양", ""));
+    create("/api/v1/hospital-reviews", review(4, ""));
+    String path = "/api/v1/members/" + author + "/activity";
+    send(guest, get(path), "")
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].targetPath").value("/adoptions/" + adoption));
+    send(guest, get("/api/v1/adoptions/" + adoption), "")
+        .andExpect(jsonPath("$.authorNickname").value(nickname(author)));
+    jdbc.update("INSERT INTO member_profile (member_id, show_public_posts) VALUES (?, false)", author);
+    send(guest, get(path), "").andExpect(jsonPath("$").isEmpty());
+  }
+
+  private String nickname(UUID member) {
+    return jdbc.queryForObject("SELECT nickname FROM member_account WHERE id = ?", String.class, member);
+  }
+
+  @Test
   void anAdoptionPostIsEditedAndFinished() throws Exception {
     String id = create("/api/v1/adoptions", adoption("제목", ""));
     String path = "/api/v1/adoptions/" + id;

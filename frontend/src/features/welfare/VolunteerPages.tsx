@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, volunteerApi, type VolunteerOpportunity } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import ContentComments from "../../components/ContentComments";
 import FormPage, { BoardForm } from "../../components/FormPage";
@@ -104,7 +105,7 @@ export function VolunteerDetailPage() {
   return (
     <BoardPage>
       <article className="post" aria-busy={loading}>
-        <PostHeader board={{ label: "봉사", href: "/volunteer" }} title={item.title} meta={<span>{item.organization}</span>} />
+        <PostHeader board={{ label: "봉사", href: "/volunteer" }} title={item.title} meta={<><AuthorName id={item.publisherMemberId} nickname={item.authorNickname} /><span>{item.organization}</span></>} />
         <FactList facts={[["상태", <VolunteerState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location], ["정원", `${item.capacity}명`]]} />
         <div className="post-body">{item.description}</div>
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}

@@ -36,7 +36,8 @@ class RelationshipService {
 
   @Transactional
   RelationshipState set(UUID viewerId, UUID targetId, boolean followActive, boolean blockActive) {
-    requireTarget(targetId);
+    // Undoing also works for a member who has deleted the account.
+    if (followActive || blockActive) requireTarget(targetId);
     if (viewerId.equals(targetId)) throw new RelationshipSelfTargetException();
     mutationLock.acquire(viewerId, targetId);
     var follow = follows.findByFollowerMemberIdAndFollowedMemberId(viewerId, targetId);

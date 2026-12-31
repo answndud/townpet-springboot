@@ -2,6 +2,7 @@ package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -11,6 +12,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -30,10 +32,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/adoptions")
 public class AdoptionController {
   private final PostingGuard guard;
+  private final MemberDirectory members;
   private final AdoptionService adoptions;
 
-  AdoptionController(AdoptionService adoptions, PostingGuard guard) {
+  AdoptionController(
+      AdoptionService adoptions, MemberDirectory members, PostingGuard guard) {
     this.guard = guard;
+    this.members = members;
     this.adoptions = adoptions;
   }
 
@@ -41,14 +46,14 @@ public class AdoptionController {
   List<Response> list(@RequestParam(defaultValue = "20") int limit) {
     if (limit < 1 || limit > 50)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
-    return adoptions.list(limit).stream().map(AdoptionController::response).toList();
+    return responses(adoptions.list(limit));
   }
 
   @GetMapping("/{id}")
   Response get(@PathVariable UUID id) {
     return adoptions
         .find(id)
-        .map(AdoptionController::response)
+        .map(this::withAuthor)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -58,7 +63,7 @@ public class AdoptionController {
   Response create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest request) {
     guard.post(currentMemberId, request.title(), request.description(), request.breed());
-    return response(
+    return withAuthor(
         adoptions.create(
             currentMemberId,
             request.title(),
@@ -75,7 +80,7 @@ public class AdoptionController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest request) {
     guard.edit(currentMemberId, request.title(), request.description(), request.breed());
-    return response(
+    return withAuthor(
         adoptions.update(
             currentMemberId,
             id,
@@ -92,11 +97,21 @@ public class AdoptionController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID id,
       @Valid @RequestBody StatusRequest request) {
-    return response(
+    return withAuthor(
         adoptions.changeStatus(currentMemberId, id, request.version(), request.status()));
   }
 
-  private static Response response(AdoptionService.Listing item) {
+  private Response withAuthor(AdoptionService.Listing item) {
+    return response(item, members.nicknames(List.of(item.publisherMemberId())));
+  }
+
+  private List<Response> responses(List<AdoptionService.Listing> found) {
+    Map<UUID, String> nicknames =
+        members.nicknames(found.stream().map(AdoptionService.Listing::publisherMemberId).distinct().toList());
+    return found.stream().map(item -> response(item, nicknames)).toList();
+  }
+
+  private static Response response(AdoptionService.Listing item, Map<UUID, String> nicknames) {
     return new Response(
         item.id(),
         item.publisherMemberId(),
@@ -108,7 +123,8 @@ public class AdoptionController {
         item.status(),
         item.createdAt(),
         item.updatedAt(),
-        item.version());
+        item.version(),
+        nicknames.getOrDefault(item.publisherMemberId(), "회원"));
   }
 
   record CreateRequest(
@@ -140,5 +156,6 @@ public class AdoptionController {
       String status,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      String authorNickname) {}
 }

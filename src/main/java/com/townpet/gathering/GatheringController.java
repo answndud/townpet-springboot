@@ -29,12 +29,12 @@ class GatheringController {
 
   @GetMapping
   List<Response> list() {
-    return service.list().stream().map(GatheringController::response).toList();
+    return responses(service.list());
   }
 
   @GetMapping("/{id}")
   Response get(@PathVariable UUID id, @CurrentMember(required = false) @Nullable UUID currentMemberId) {
-    return response(service.get(id, currentMemberId));
+    return withAuthor(service.get(id, currentMemberId));
   }
 
   @PostMapping
@@ -43,7 +43,7 @@ class GatheringController {
   Response create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
     guard.post(currentMemberId, r.title(), r.description(), r.location());
-    return response(
+    return withAuthor(
         service.create(
             currentMemberId,
             r.title(),
@@ -60,7 +60,7 @@ class GatheringController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest r) {
     guard.edit(currentMemberId, r.title(), r.description(), r.location());
-    return response(
+    return withAuthor(
         service.update(
             id,
             currentMemberId,
@@ -86,29 +86,39 @@ class GatheringController {
   @MemberOnly
   Response join(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
     guard.respond(currentMemberId);
-    return response(service.join(id, currentMemberId));
+    return withAuthor(service.join(id, currentMemberId));
   }
 
   @DeleteMapping("/{id}/participants/me")
   @MemberOnly
   Response leave(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
-    return response(service.leave(id, currentMemberId));
+    return withAuthor(service.leave(id, currentMemberId));
   }
 
   @DeleteMapping("/{id}/participants/{memberId}")
   @MemberOnly
   Response removeParticipant(
       @CurrentMember UUID currentMemberId, @PathVariable UUID id, @PathVariable UUID memberId) {
-    return response(service.removeParticipant(id, currentMemberId, memberId));
+    return withAuthor(service.removeParticipant(id, currentMemberId, memberId));
   }
 
   @PatchMapping("/{id}/cancel")
   @MemberOnly
   Response cancel(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
-    return response(service.cancel(id, currentMemberId));
+    return withAuthor(service.cancel(id, currentMemberId));
   }
 
-  private static Response response(GatheringService.GatheringView g) {
+  private Response withAuthor(GatheringService.GatheringView g) {
+    return response(g, members.nicknames(List.of(g.hostMemberId())));
+  }
+
+  private List<Response> responses(List<GatheringService.GatheringView> found) {
+    Map<UUID, String> nicknames =
+        members.nicknames(found.stream().map(GatheringService.GatheringView::hostMemberId).distinct().toList());
+    return found.stream().map(g -> response(g, nicknames)).toList();
+  }
+
+  private static Response response(GatheringService.GatheringView g, Map<UUID, String> nicknames) {
     return new Response(
         g.id(),
         g.hostMemberId(),
@@ -120,7 +130,8 @@ class GatheringController {
         g.participantCount(),
         g.status(),
         g.joined(),
-        g.version());
+        g.version(),
+        nicknames.getOrDefault(g.hostMemberId(), "회원"));
   }
 
   record CreateRequest(
@@ -151,5 +162,6 @@ class GatheringController {
       int participantCount,
       GatheringStatus status,
       boolean joined,
-      long version) {}
+      long version,
+      String authorNickname) {}
 }

@@ -8,6 +8,7 @@ import com.townpet.relationship.api.BlockDirectory;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -94,14 +95,16 @@ class PublicMemberActivityController {
     if (!members.isPublicReactions(memberId)) return List.of();
     List<ReactionEntity> recent =
         reactions.findTop100ByAuthorMemberIdOrderByCreatedAtDescIdDesc(memberId);
-    Set<UUID> activeIds =
-        publications.findActiveIds(recent.stream().map(ReactionEntity::getPublicationId).toList());
+    Map<UUID, String> titles =
+        publications.findVisibleTitles(
+            recent.stream().map(ReactionEntity::getPublicationId).toList(), currentMemberId);
     return recent.stream()
-        .filter(reaction -> activeIds.contains(reaction.getPublicationId()))
+        .filter(reaction -> titles.containsKey(reaction.getPublicationId()))
         .map(
             reaction ->
                 new ReactionResponse(
                     reaction.getPublicationId(),
+                    titles.getOrDefault(reaction.getPublicationId(), ""),
                     reaction.getType().name(),
                     reaction.getCreatedAt()))
         .toList();
@@ -116,5 +119,5 @@ class PublicMemberActivityController {
   record CommentResponse(
       UUID id, @Nullable UUID publicationId, String path, String body, Instant createdAt) {}
 
-  record ReactionResponse(UUID publicationId, String type, Instant createdAt) {}
+  record ReactionResponse(UUID publicationId, String title, String type, Instant createdAt) {}
 }

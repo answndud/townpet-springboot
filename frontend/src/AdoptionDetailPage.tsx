@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { adoptionApi, ApiError, type AdoptionListing } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
+import AuthorName from "./components/AuthorName";
 import BoardPage, { FactList, PostHeader } from "./components/BoardPage";
 import ContentComments from "./components/ContentComments";
 import PostTools from "./components/PostTools";
@@ -45,7 +46,7 @@ export default function AdoptionDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "입양", href: "/boards/adoption" }} title={item.title} meta={<><strong>회원</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
+        <PostHeader board={{ label: "입양", href: "/boards/adoption" }} title={item.title} meta={<><AuthorName id={item.publisherMemberId} nickname={item.authorNickname} /><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></>} />
         <FactList facts={[
           ["상태", <strong className={item.status === "OPEN" ? "state-label" : "state-label ended"}>{STATUS_LABELS[item.status] ?? item.status}</strong>],
           ["동물", speciesLabels[item.species.toUpperCase()] ?? item.species],

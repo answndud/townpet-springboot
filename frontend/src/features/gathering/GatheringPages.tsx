@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, gatheringApi, type Gathering } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import FormPage, { BoardForm } from "../../components/FormPage";
 import { SectionHeading } from "../../components/PostRows";
@@ -67,7 +68,7 @@ export function GatheringDetailPage() {
   return (
     <BoardPage>
       <article className="post">
-        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={item.title} meta={<span>{item.participantCount}/{item.capacity}명 참여</span>} />
+        <PostHeader board={{ label: "모임", href: "/gatherings" }} title={item.title} meta={<><AuthorName id={item.hostMemberId} nickname={item.authorNickname} /><span>{item.participantCount}/{item.capacity}명 참여</span></>} />
         <FactList facts={[["상태", <GatheringState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location]]} />
         <div className="post-body">{item.description}</div>
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
