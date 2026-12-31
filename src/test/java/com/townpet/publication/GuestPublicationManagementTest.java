@@ -1,10 +1,12 @@
 package com.townpet.publication;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -76,6 +78,36 @@ class GuestPublicationManagementTest {
         member);
     send(edit(post.toString(), "any-password", 0), "198.51.100.51", 403);
     send(remove(post.toString(), "any-password", 0), "198.51.100.51", 403);
+  }
+
+  @Test
+  void aPostStaysOnTheBoardItWasWrittenForAfterAnEdit() throws Exception {
+    String id =
+        JsonPath.read(
+            send(
+                post("/api/guest/posts")
+                    .content(
+                        "{\"password\":\"my-password-1\",\"title\":\"강아지 질문\",\"body\":\"본문\","
+                            + "\"type\":\"QA_QUESTION\",\"animalInterestCode\":\"DOG\","
+                            + "\"animalCommunityCodes\":[\"DOG\"]}"),
+                "198.51.100.61",
+                201),
+            "$.id");
+    assertOnDogQuestions(id);
+
+    send(edit(id, "my-password-1", 0), "198.51.100.61", 200);
+    assertOnDogQuestions(id);
+    mockMvc
+        .perform(get("/api/v1/publications/" + id))
+        .andExpect(jsonPath("$.animalInterestCode").value("DOG"))
+        .andExpect(jsonPath("$.type").value("QA_QUESTION"));
+  }
+
+  private void assertOnDogQuestions(String id) throws Exception {
+    mockMvc
+        .perform(get("/api/v1/communities/dog/feed").param("board", "questions"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[*].id", hasItem(id)));
   }
 
   private String write(String password, String address) throws Exception {

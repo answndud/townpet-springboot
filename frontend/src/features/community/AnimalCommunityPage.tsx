@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { apiFetch, commonBoardApi, communityApi, type Breed, type FeedItem } from "../../api/client";
-import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, ListState } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import CursorPagination from "../../components/CursorPagination";
 import PageState from "../../components/PageState";
 import { PostRows } from "../../components/PostRows";
+import WriteLink from "../../components/WriteLink";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useCursorPagination } from "../../hooks/useCursorPagination";
 import { ANIMAL_BOARD_GROUPS } from "../member/AnimalBoardCatalog";
@@ -53,11 +53,11 @@ function writePath(mode: "animal" | "common", animalCode: string, board: string)
     all: "/posts/new",
     adoption: "/adoptions/new",
     "lost-found": "/lost-found/new",
-    "hospital-reviews": "/hospital-reviews",
+    "hospital-reviews": "/hospital-reviews/new",
     gatherings: "/gatherings/new",
     marketplace: "/marketplace/new",
     care: "/care/new",
-    volunteer: "/volunteer",
+    volunteer: "/volunteer/new",
   };
   return paths[board] ?? "/posts/new";
 }
@@ -74,7 +74,6 @@ export default function AnimalCommunityPage() {
 }
 
 function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
-  const { member } = useAuth();
   const { animalCode: rawAnimalCode = "all", boardCode: rawBoardCode = "all" } = useParams();
   const animalCode = mode === "animal" ? normalizeAnimalCode(rawAnimalCode) : "ALL";
   const boardTabs = mode === "animal" ? ANIMAL_BOARD_TABS : COMMON_BOARD_TABS;
@@ -109,6 +108,7 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
   const title = mode === "animal"
     ? animalCode === "ALL" ? "전체 동물 게시판" : `${animalLabel(animalCode)} 게시판`
     : boardCode === "all" ? "공통게시판" : `${tabLabel} 게시판`;
+  const writeTo = writePath(mode, animalCode, boardCode);
   const siblings = mode === "animal" ? siblingBoards(animalCode) : [];
   const tabHref = (code: string) => mode === "common" ? `/boards/${code}` : `${animalPath}${code === "all" ? "" : `/${code}`}${popularView ? "?view=popular" : ""}`;
 
@@ -124,7 +124,7 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
   return (
     <BoardPage>
       <BoardHeading title={title}>
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to={writePath(mode, animalCode, boardCode)}>글쓰기</Link> : null}
+        <WriteLink to={writeTo} guestTo={writeTo.startsWith("/posts/new") ? `/guest${writeTo}` : undefined}>글쓰기</WriteLink>
       </BoardHeading>
       {siblings.length > 1 ? (
         <nav className="sibling-boards" aria-label="비슷한 동물 게시판">

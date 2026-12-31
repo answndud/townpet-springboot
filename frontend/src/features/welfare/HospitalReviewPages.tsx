@@ -8,6 +8,7 @@ import BoardSearch from "../../components/BoardSearch";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import PostTools from "../../components/PostTools";
+import WriteLink from "../../components/WriteLink";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
 import { useDraft } from "../../hooks/useDraft";
@@ -20,13 +21,12 @@ function Rating({ value }: { value: number }) {
 }
 
 export function HospitalReviewListPage() {
-  const { member } = useAuth();
   const [query, setQuery] = useState("");
   const { items: reviews, error, loading, retry, more } = useLoadMore<HospitalReview>((cursor, signal) => hospitalReviewApi.list({ hospital: query, cursor }, signal), [query]);
   return (
     <BoardPage>
       <BoardHeading title="동물병원 후기" note="직접 다녀온 병원의 진료와 응대를 적는 게시판입니다.">
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/hospital-reviews/new">후기 쓰기</Link> : null}
+        <WriteLink to="/hospital-reviews/new" guestLabel="로그인하고 후기 쓰기">후기 쓰기</WriteLink>
       </BoardHeading>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="병원 후기를 불러오는 중..." error={error ? "병원 후기를 불러오지 못했습니다." : null} onRetry={retry} empty={reviews.length ? null : query ? "검색 결과가 없습니다. 다른 병원 이름으로 찾아보세요." : "아직 후기가 없습니다."}>

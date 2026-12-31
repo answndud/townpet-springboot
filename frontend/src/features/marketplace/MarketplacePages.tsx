@@ -17,6 +17,7 @@ import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { PublicationAttachments } from "../publication/components/PublicationAttachments";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
+import WriteLink from "../../components/WriteLink";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
@@ -54,7 +55,6 @@ export function MarketplaceListPage() {
   const kind = kindParam in KIND_LABELS ? kindParam as MarketplaceListingKind : "";
   const query = params.get("q") ?? "";
   const searchField = searchFieldOf(params.get("searchField"));
-  const { member } = useAuth();
   const { items: listings, error: requestError, loading, retry, more } = useLoadMore<MarketplaceListing>((cursor, signal) => marketplaceApi.list({ kind: kind || undefined, limit: 30, q: query, searchField: searchField === "ALL" ? "" : searchField, cursor }, signal), [kind, query, searchField]);
 
   function change(changes: Record<string, string>) {
@@ -68,7 +68,7 @@ export function MarketplaceListPage() {
   return (
     <BoardPage>
       <BoardHeading title="동네 거래" note="이웃끼리 반려용품을 사고팔거나 나누는 게시판입니다.">
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/marketplace/new">물품 등록</Link> : null}
+        <WriteLink to="/marketplace/new">물품 등록</WriteLink>
       </BoardHeading>
       <section aria-busy={loading}>
         <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>

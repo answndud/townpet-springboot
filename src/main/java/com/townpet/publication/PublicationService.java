@@ -58,35 +58,38 @@ class PublicationService implements PublicationModeration {
     if (!members.exists(memberId)) {
       throw new PublicationPolicyException("Member does not exist");
     }
-    List<String> normalizedCommunityCodes = normalizeAnimalCommunityCodes(animalCommunityCodes);
-    String normalizedAnimalInterestCode = normalizeAnimalInterestCode(animalInterestCode);
-    if (animalCommunityCodes != null) {
-      if (normalizedAnimalInterestCode != null
-          && !normalizedCommunityCodes.contains(normalizedAnimalInterestCode)) {
-        throw new PublicationPolicyException("Animal community codes are inconsistent");
-      }
-      if (normalizedAnimalInterestCode == null && !normalizedCommunityCodes.isEmpty()) {
-        normalizedAnimalInterestCode = normalizedCommunityCodes.getFirst();
-      }
-    }
-    PublicationEntity publication =
-        publications.save(
-            new PublicationEntity(
-                memberId,
-                type == null ? PublicationType.FREE_BOARD : type,
-                normalizedAnimalInterestCode,
-                title.trim(),
-                body.trim(),
-                Instant.now(clock)));
-    communityTags.replace(
-        "PUBLICATION",
-        publication.getId(),
-        animalCommunityCodes == null
-            ? (normalizedAnimalInterestCode == null
-                ? Set.of()
-                : Set.of(normalizedAnimalInterestCode))
-            : normalizedCommunityCodes);
+    Boards boards = boards(animalInterestCode, animalCommunityCodes);
+    return saveNew(
+        new PublicationEntity(
+            memberId,
+            type == null ? PublicationType.FREE_BOARD : type,
+            boards.animalInterestCode(),
+            title.trim(),
+            body.trim(),
+            Instant.now(clock)),
+        boards);
+  }
+
+  private PublicationEntity saveNew(PublicationEntity post, Boards boards) {
+    PublicationEntity publication = publications.save(post);
+    communityTags.replace("PUBLICATION", publication.getId(), boards.communityCodes());
     return publication;
+  }
+
+  /** The animal boards a new post appears on. */
+  private record Boards(@Nullable String animalInterestCode, Collection<String> communityCodes) {}
+
+  private static Boards boards(
+      @Nullable String animalInterestCode, @Nullable Collection<String> animalCommunityCodes) {
+    String animal = normalizeAnimalInterestCode(animalInterestCode);
+    if (animalCommunityCodes == null) {
+      return new Boards(animal, animal == null ? Set.of() : Set.of(animal));
+    }
+    List<String> codes = normalizeAnimalCommunityCodes(animalCommunityCodes);
+    if (animal != null && !codes.contains(animal)) {
+      throw new PublicationPolicyException("Animal community codes are inconsistent");
+    }
+    return new Boards(animal == null && !codes.isEmpty() ? codes.getFirst() : animal, codes);
   }
 
   @Transactional(readOnly = true)
@@ -102,10 +105,24 @@ class PublicationService implements PublicationModeration {
 
   /** Every guest post has its own password, so it can be managed from any browser. */
   @Transactional
-  PublicationEntity createGuest(String password, String title, String body) {
+  PublicationEntity createGuest(
+      String password,
+      @Nullable PublicationType type,
+      @Nullable String animalInterestCode,
+      String title,
+      String body,
+      @Nullable Collection<String> animalCommunityCodes) {
+    Boards boards = boards(animalInterestCode, animalCommunityCodes);
     GuestDirectory.GuestIdentity guest = guests.createAuthor(password);
-    return publications.save(
-        PublicationEntity.forGuest(guest.internalId(), title, body, Instant.now(clock)));
+    return saveNew(
+        PublicationEntity.forGuest(
+            guest.internalId(),
+            type == null ? PublicationType.FREE_BOARD : type,
+            boards.animalInterestCode(),
+            title,
+            body,
+            Instant.now(clock)),
+        boards);
   }
 
   @Transactional
@@ -113,7 +130,8 @@ class PublicationService implements PublicationModeration {
       String password, UUID publicationId, long expectedVersion, String title, String body) {
     PublicationEntity publication = requireGuestPost(publicationId, password);
     requireCurrentVersion(publication, expectedVersion);
-    publication.edit(null, title.trim(), body.trim(), Instant.now(clock));
+    publication.edit(
+        publication.getAnimalInterestCode(), title.trim(), body.trim(), Instant.now(clock));
     return publications.saveAndFlush(publication);
   }
 

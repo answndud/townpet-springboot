@@ -10,6 +10,7 @@ import OwnApplication from "../../components/OwnApplication";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
+import WriteLink from "../../components/WriteLink";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
@@ -42,12 +43,11 @@ function CareState({ item }: { item: CareRequest }) {
 }
 
 export function CareListPage() {
-  const { member } = useAuth();
   const { items: requests, error: requestError, loading, retry, more } = useLoadMore<CareRequest>((cursor, signal) => careApi.list({ cursor }, signal), []);
   return (
     <BoardPage>
       <BoardHeading title="돌봄 요청" note="집을 비우는 동안 돌봐 줄 이웃을 찾는 게시판입니다.">
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/care/new">요청 등록</Link> : null}
+        <WriteLink to="/care/new">요청 등록</WriteLink>
       </BoardHeading>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : "열린 돌봄 요청이 없습니다."}>

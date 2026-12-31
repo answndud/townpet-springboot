@@ -86,7 +86,7 @@ class DeletedPublicationModerationTest {
         publications
             .save(
                 PublicationEntity.forGuest(
-                    guest, "광고", "본문", Instant.parse("2026-02-03T04:05:06Z")))
+                    guest, PublicationType.FREE_BOARD, null, "광고", "본문", Instant.parse("2026-02-03T04:05:06Z")))
             .getId();
 
     setVisible(id, false);

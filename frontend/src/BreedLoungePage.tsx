@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, apiFetch, catalogApi, normalizeFeedPage, type Breed, type FeedPage } from "./api/client";
-import { useAuth } from "./auth/AuthContext";
 import BoardPage, { BoardHeading, ListState } from "./components/BoardPage";
 import PageState from "./components/PageState";
 import { PostRows } from "./components/PostRows";
+import WriteLink from "./components/WriteLink";
 
 export default function BreedLoungePage() {
   const { breedCode = "" } = useParams();
   const [breed, setBreed] = useState<Breed | null>(null);
   const [feed, setFeed] = useState<FeedPage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { member } = useAuth();
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
@@ -26,10 +25,11 @@ export default function BreedLoungePage() {
   }, [breedCode]);
   if (error) return <PageState message={error}><Link className="button button-soft" to="/">전체 글</Link></PageState>;
   if (!breed || !feed) return <PageState loading message="품종 정보를 불러오는 중..." />;
+  const writePath = `/posts/new?animal=${breed.species.toLowerCase()}`;
   return (
     <BoardPage>
       <BoardHeading title={`${breed.name} 게시판`} note={breed.description}>
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/posts/new">글쓰기</Link> : null}
+        <WriteLink to={writePath} guestTo={`/guest${writePath}`}>글쓰기</WriteLink>
       </BoardHeading>
       <section className="ruled-list">
         <ListState loading={false} empty={feed.items.length ? null : "아직 이 품종이 나온 글이 없습니다."}>

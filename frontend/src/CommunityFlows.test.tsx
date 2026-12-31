@@ -22,7 +22,7 @@ describe("Animal community journeys", () => {
     render(<MemoryRouter initialEntries={["/boards/all"]}><App /></MemoryRouter>);
 
     expect(await screen.findByRole("link", { name: "동네 산책 코스" })).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "글쓰기" })).toHaveAttribute("href", "/posts/new");
+    expect(await within(screen.getByRole("main")).findByRole("link", { name: "글쓰기" })).toHaveAttribute("href", "/guest/posts/new");
     expect(screen.getByRole("link", { name: "동네 산책 코스" }).closest("li")).toHaveTextContent("추천 3");
   });
 

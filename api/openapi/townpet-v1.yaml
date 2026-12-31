@@ -458,6 +458,12 @@ paths:
                 password: { type: string, minLength: 8, maxLength: 72 }
                 title: { type: string, maxLength: 120 }
                 body: { type: string, maxLength: 20000 }
+                type: { $ref: "#/components/schemas/PublicationType" }
+                animalInterestCode: { type: [string, "null"], maxLength: 40 }
+                animalCommunityCodes:
+                  type: [array, "null"]
+                  maxItems: 12
+                  items: { type: string, maxLength: 40 }
       responses:
         "201":
           description: Created.

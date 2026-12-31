@@ -1,12 +1,12 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostAnimalKind, type LostFoundAlert, type LostFoundAlertKind } from "../../api/client";
-import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
+import WriteLink from "../../components/WriteLink";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
@@ -25,7 +25,6 @@ export function LostFoundListPage() {
   const [animal, setAnimal] = useState<LostAnimalKind | "">("");
   const [submitted, setSubmitted] = useState({ region: "", radius: "5000", animal: "" as LostAnimalKind | "" });
   const [query, setQuery] = useState("");
-  const { member } = useAuth();
   const area = SEARCH_REGIONS.find((item) => item.label === submitted.region);
   const { items: alerts, error: requestError, loading, retry, more } = useLoadMore<LostFoundAlert>((cursor, signal) =>
     lostFoundApi.list({ kind: kind || undefined, animalKind: submitted.animal || undefined, q: query, latitude: area?.latitude, longitude: area?.longitude, radiusMeters: area ? Number(submitted.radius) : undefined, limit: 30, cursor }, signal),
@@ -34,7 +33,7 @@ export function LostFoundListPage() {
   return (
     <BoardPage>
       <BoardHeading title="찾습니다" note="잃어버린 동물과 보호 중인 동물을 알리는 게시판입니다.">
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/lost-found/new">글 올리기</Link> : null}
+        <WriteLink to="/lost-found/new">글 올리기</WriteLink>
       </BoardHeading>
       <form className="filter-form" aria-label="동물과 동네로 찾기" onSubmit={(event) => { event.preventDefault(); setSubmitted({ region, radius, animal }); }}>
         <label>동물<select value={animal} onChange={(event) => setAnimal(event.target.value as LostAnimalKind | "")}><option value="">모든 동물</option>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>

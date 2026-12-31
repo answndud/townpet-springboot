@@ -1,14 +1,19 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, guestApi, postingRulesApi, type PostingSwitches } from "../../api/client";
 import FormPage, { BoardForm } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { postingError, WRITING_OFF } from "../../utils/postingError";
 import { useDraft } from "../../hooks/useDraft";
+import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
+import BoardTypeField, { boardInput, initialBoardType } from "./BoardTypeField";
 
 export default function GuestPublicationCreatePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [type, setType] = useState(() => initialBoardType(searchParams));
+  const [animalCommunityCodes, setAnimalCommunityCodes] = useState(() => initialAnimalCommunityCodes(searchParams));
   const [password, setPassword] = useState("");
   const [text, setText, clearDraft] = useDraft("post", { title: "", body: "" });
   const { title, body } = text;
@@ -22,7 +27,7 @@ export default function GuestPublicationCreatePage() {
     setSubmitting(true);
     setError(null);
     try {
-      const publication = await guestApi.createPublication({ password, title: title.trim(), body: body.trim() });
+      const publication = await guestApi.createPublication({ password, title: title.trim(), body: body.trim(), ...boardInput(type, animalCommunityCodes) });
       clearDraft();
       navigate(`/posts/${publication.id}/guest`);
     } catch (requestError) {
@@ -36,11 +41,13 @@ export default function GuestPublicationCreatePage() {
   }
 
   if (writing?.posts === false && writing.memberWriting === false) return <PageState title="비회원 글쓰기" message={WRITING_OFF} />;
-  if (writing?.posts === false) return <PageState message="지금은 비회원 글을 받지 않습니다. 로그인하면 글을 쓸 수 있습니다."><Link className="button button-primary" to="/login?next=/posts/new">로그인</Link></PageState>;
+  if (writing?.posts === false) return <PageState message="지금은 비회원 글을 받지 않습니다. 로그인하면 글을 쓸 수 있습니다."><Link className="button button-primary" to={`/login?next=${encodeURIComponent(`/posts/new${searchParams.size ? `?${searchParams}` : ""}`)}`}>로그인</Link></PageState>;
 
   return (
     <FormPage title="비회원 글쓰기" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="비회원으로 등록" pendingLabel="등록 중..." pending={submitting} disabled={password.length < 8 || !title.trim() || !body.trim()}>
+        <BoardTypeField value={type} onChange={setType} />
+        <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />
         <label>제목<input maxLength={120} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>
         <label>본문<textarea rows={12} maxLength={20000} value={body} onChange={(event) => setText({ ...text, body: event.target.value })} /></label>
         <label>글 관리 비밀번호<input aria-label="글 관리 비밀번호" type="password" minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><span className="field-help">8자 이상. 나중에 글을 고치거나 지울 때 필요합니다.</span></label>

@@ -80,11 +80,18 @@ class PublicationEntity {
     this.updatedAt = createdAt;
   }
 
-  static PublicationEntity forGuest(UUID guestAuthorId, String title, String body, Instant now) {
+  static PublicationEntity forGuest(
+      UUID guestAuthorId,
+      PublicationType type,
+      @Nullable String animalInterestCode,
+      String title,
+      String body,
+      Instant now) {
     PublicationEntity publication = new PublicationEntity();
     publication.id = UuidV7.randomUuid();
     publication.guestAuthorId = guestAuthorId;
-    publication.type = PublicationType.FREE_BOARD;
+    publication.type = type;
+    publication.animalInterestCode = animalInterestCode;
     publication.title = title.trim();
     publication.body = body.trim();
     publication.lifecycle = PublicationLifecycle.ACTIVE;

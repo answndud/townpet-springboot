@@ -1068,7 +1068,7 @@ export const mediaApi = {
 };
 
 export const guestApi = {
-  createPublication(input: { password: string; title: string; body: string }) {
+  createPublication(input: { password: string; title: string; body: string; type?: Publication["type"]; animalInterestCode?: string; animalCommunityCodes?: string[] }) {
     return mutate<{ id: string }>("/api/guest/posts", {
       method: "POST",
       headers: jsonHeaders,

@@ -9,6 +9,7 @@ import { SectionHeading } from "../../components/PostRows";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
+import WriteLink from "../../components/WriteLink";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
@@ -29,12 +30,11 @@ function GatheringState({ item }: { item: Gathering }) {
 }
 
 export function GatheringListPage() {
-  const { member } = useAuth();
   const { items: gatherings, error: requestError, loading, retry, more } = useLoadMore<Gathering>((cursor, signal) => gatheringApi.list({ cursor }, signal), []);
   return (
     <BoardPage>
       <BoardHeading title="동네 모임" note="산책이나 정보 나눔처럼 직접 만나는 모임입니다.">
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/gatherings/new">모임 만들기</Link> : null}
+        <WriteLink to="/gatherings/new">모임 만들기</WriteLink>
       </BoardHeading>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : "예정된 모임이 없습니다."}>

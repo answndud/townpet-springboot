@@ -16,6 +16,7 @@ import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from 
 import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
 import { setDynamicSeo } from "../../utils/seo";
 import OwnApplication from "../../components/OwnApplication";
+import WriteLink from "../../components/WriteLink";
 import VolunteerApplications from "./VolunteerApplications";
 
 function volunteerState(item: VolunteerOpportunity) {
@@ -30,7 +31,6 @@ function VolunteerState({ item }: { item: VolunteerOpportunity }) {
 }
 
 export function VolunteerListPage() {
-  const { member } = useAuth();
   const [search] = useSearchParams();
   const { items: opportunities, error, loading, retry, more } = useLoadMore<VolunteerOpportunity>((cursor, signal) => volunteerApi.list({ cursor }, signal), []);
   // Notifications sent before each post had a page of its own.
@@ -39,7 +39,7 @@ export function VolunteerListPage() {
   return (
     <BoardPage>
       <BoardHeading title="봉사 기회" note="보호소와 단체에서 함께할 사람을 찾습니다.">
-        {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/volunteer/new">봉사 기회 등록</Link> : null}
+        <WriteLink to="/volunteer/new">봉사 기회 등록</WriteLink>
       </BoardHeading>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="봉사 기회를 불러오는 중..." error={error ? "봉사 기회를 불러오지 못했습니다." : null} onRetry={retry} empty={opportunities.length ? null : "예정된 봉사 기회가 없습니다."}>

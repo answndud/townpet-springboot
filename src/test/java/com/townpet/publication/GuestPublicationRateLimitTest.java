@@ -17,15 +17,19 @@ class GuestPublicationRateLimitTest {
     PublicationService publications = mock(PublicationService.class);
     when(publications.createGuest(
             org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.isNull(),
+            org.mockito.ArgumentMatchers.isNull(),
             org.mockito.ArgumentMatchers.anyString(),
-            org.mockito.ArgumentMatchers.anyString()))
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.isNull()))
         .thenReturn(mock(PublicationEntity.class));
     GuestPublicationController controller =
         new GuestPublicationController(
             publications, new RequestRateLimiter(), new ClientAddress(""), mock(PostingGuard.class));
     MockHttpServletRequest request = request("198.51.100.10");
     GuestPublicationController.CreateRequest body =
-        new GuestPublicationController.CreateRequest("guest-password", "title", "body");
+        new GuestPublicationController.CreateRequest(
+            "guest-password", "title", "body", null, null, null);
 
     for (int index = 0; index < 10; index++) {
       controller.create(body, request);

@@ -36,7 +36,7 @@ class PublicationServiceClockTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     PublicationEntity created =
-        serviceAt(CREATED).createGuest("password-123", "제목", "본문");
+        serviceAt(CREATED).createGuest("password-123", null, null, "제목", "본문", null);
     assertEquals(CREATED, created.getCreatedAt());
     assertEquals(CREATED, created.getUpdatedAt());
 

@@ -1,5 +1,6 @@
 package com.townpet.publication;
 
+import com.townpet.catalog.api.ValidAnimalCommunityCodes;
 import com.townpet.common.ClientAddress;
 import com.townpet.common.MemberOrAnonymousOnly;
 import com.townpet.common.RequestRateLimiter;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -51,7 +53,13 @@ class GuestPublicationController {
     guard.guestPost(request.title(), request.body());
     requireCapacity(httpRequest, "guest-post-create", 10);
     return response(
-        publications.createGuest(request.password(), request.title(), request.body()));
+        publications.createGuest(
+            request.password(),
+            request.type(),
+            request.animalInterestCode(),
+            request.title(),
+            request.body(),
+            request.animalCommunityCodes()));
   }
 
   @PatchMapping("/{publicationId}")
@@ -103,7 +111,11 @@ class GuestPublicationController {
   record CreateRequest(
       @NotBlank @Size(min = 8, max = 72) String password,
       @NotBlank @Size(max = 120) String title,
-      @NotBlank @Size(max = 20000) String body) {}
+      @NotBlank @Size(max = 20000) String body,
+      @Nullable PublicationType type,
+      @Nullable @Size(max = 40) String animalInterestCode,
+      @Nullable @Size(max = 12) @ValidAnimalCommunityCodes
+          Collection<@Size(max = 40) String> animalCommunityCodes) {}
 
   record EditRequest(
       @NotBlank @Size(min = 8, max = 72) String password,
