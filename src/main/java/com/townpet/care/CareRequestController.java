@@ -7,6 +7,7 @@ import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/care/requests")
 class CareRequestController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final BlockDirectory blocks;
   private final MemberDirectory members;
@@ -26,7 +28,9 @@ class CareRequestController {
   private final Neighborhoods neighborhoods;
 
   CareRequestController(
-      CareRequestService requests, MemberDirectory members, PostingGuard guard, BlockDirectory blocks, Neighborhoods neighborhoods) {
+      CareRequestService requests, MemberDirectory members, PostingGuard guard, BlockDirectory blocks, Neighborhoods neighborhoods,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.guard = guard;
@@ -46,7 +50,10 @@ class CareRequestController {
   }
 
   @GetMapping("/{id}")
-  Response get(@PathVariable UUID id) {
+  Response get(@PathVariable UUID id, @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (postBlocks.hides("CARE_REQUEST", id, viewer)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return requests
         .get(id)
         .map(this::withAuthor)
@@ -99,7 +106,7 @@ class CareRequestController {
         request.endsAt(),
         request.rewardHint(),
         request.neighborhoodId());
-    return get(id);
+    return get(id, null);
   }
 
   @PatchMapping("/{id}/cancel")
@@ -109,7 +116,7 @@ class CareRequestController {
       @PathVariable UUID id,
       @Valid @RequestBody VersionRequest request) {
     requests.cancel(currentMemberId, id, request.version());
-    return get(id);
+    return get(id, null);
   }
 
   private Response withAuthor(CareRequestEntity r) {

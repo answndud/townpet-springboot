@@ -6,6 +6,7 @@ import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -20,13 +21,16 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/hospital-reviews")
 @Validated
 class HospitalReviewController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final HospitalReviewService service;
 
   HospitalReviewController(
-      HospitalReviewService s, MemberDirectory members, PostingGuard guard, BlockDirectory blocks) {
+      HospitalReviewService s, MemberDirectory members, PostingGuard guard, BlockDirectory blocks,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.blocks = blocks;
     this.guard = guard;
     this.members = members;
@@ -45,7 +49,10 @@ class HospitalReviewController {
   }
 
   @GetMapping("/{id}")
-  Response get(@PathVariable UUID id) {
+  Response get(@PathVariable UUID id, @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (postBlocks.hides("HOSPITAL_REVIEW", id, viewer)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return service
         .find(id)
         .map(this::withAuthor)

@@ -6,6 +6,7 @@ import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -18,12 +19,15 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/volunteer")
 class VolunteerController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final VolunteerService service;
 
-  VolunteerController(VolunteerService s, MemberDirectory members, PostingGuard guard, BlockDirectory blocks) {
+  VolunteerController(VolunteerService s, MemberDirectory members, PostingGuard guard, BlockDirectory blocks,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.blocks = blocks;
     this.members = members;
     this.guard = guard;
@@ -41,7 +45,10 @@ class VolunteerController {
   }
 
   @GetMapping("/{id}")
-  Response get(@PathVariable UUID id) {
+  Response get(@PathVariable UUID id, @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (postBlocks.hides("VOLUNTEER", id, viewer)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return service
         .find(id)
         .map(this::withAuthor)

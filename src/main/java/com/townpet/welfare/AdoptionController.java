@@ -6,6 +6,7 @@ import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -34,13 +35,16 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/adoptions")
 public class AdoptionController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final AdoptionService adoptions;
 
   AdoptionController(
-      AdoptionService adoptions, MemberDirectory members, PostingGuard guard, BlockDirectory blocks) {
+      AdoptionService adoptions, MemberDirectory members, PostingGuard guard, BlockDirectory blocks,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.blocks = blocks;
     this.guard = guard;
     this.members = members;
@@ -58,7 +62,10 @@ public class AdoptionController {
   }
 
   @GetMapping("/{id}")
-  Response get(@PathVariable UUID id) {
+  Response get(@PathVariable UUID id, @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (postBlocks.hides("ADOPTION", id, viewer)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return adoptions
         .find(id)
         .map(this::withAuthor)

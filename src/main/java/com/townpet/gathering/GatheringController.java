@@ -7,6 +7,7 @@ import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -16,17 +17,21 @@ import org.springframework.http.*;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/gatherings")
 class GatheringController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final GatheringService service;
   private final Neighborhoods neighborhoods;
 
-  GatheringController(GatheringService service, MemberDirectory members, PostingGuard guard, BlockDirectory blocks, Neighborhoods neighborhoods) {
+  GatheringController(GatheringService service, MemberDirectory members, PostingGuard guard, BlockDirectory blocks, Neighborhoods neighborhoods,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.members = members;
@@ -47,6 +52,9 @@ class GatheringController {
 
   @GetMapping("/{id}")
   Response get(@PathVariable UUID id, @CurrentMember(required = false) @Nullable UUID currentMemberId) {
+    if (postBlocks.hides("GATHERING", id, currentMemberId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return withAuthor(service.get(id, currentMemberId));
   }
 

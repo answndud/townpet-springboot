@@ -5,6 +5,7 @@ import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -32,6 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/lost-found")
 class LostFoundSightingController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final MemberDirectory members;
   private final Neighborhoods neighborhoods;
@@ -40,7 +42,9 @@ class LostFoundSightingController {
 
   LostFoundSightingController(
       LostFoundSightingService sightings, LostFoundExactLocationService exactLocations, PostingGuard guard,
-      MemberDirectory members, Neighborhoods neighborhoods) {
+      MemberDirectory members, Neighborhoods neighborhoods,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.neighborhoods = neighborhoods;
     this.members = members;
     this.guard = guard;
@@ -74,7 +78,11 @@ class LostFoundSightingController {
   @GetMapping("/alerts/{alertId}/sightings")
   List<SightingResponse> list(
       @PathVariable UUID alertId,
-      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int limit) {
+      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int limit,
+      @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (postBlocks.hides("LOST_FOUND", alertId, viewer)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     if (limit < 1 || limit > 50) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
     }
@@ -82,9 +90,11 @@ class LostFoundSightingController {
   }
 
   @GetMapping("/sightings/{sightingId}")
-  SightingResponse get(@PathVariable UUID sightingId) {
+  SightingResponse get(
+      @PathVariable UUID sightingId, @CurrentMember(required = false) @Nullable UUID viewer) {
     return sightings
         .find(sightingId)
+        .filter(sighting -> !postBlocks.hides("LOST_FOUND", sighting.alertId(), viewer))
         .map(this::toResponse)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }

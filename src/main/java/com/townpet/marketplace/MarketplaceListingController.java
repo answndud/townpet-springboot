@@ -8,6 +8,7 @@ import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -35,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/marketplace/listings")
 class MarketplaceListingController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final MarketplaceListingService listings;
   private final PostPictures pictures;
@@ -48,7 +50,9 @@ class MarketplaceListingController {
       MemberDirectory members,
       PostingGuard guard,
       BlockDirectory blocks,
-      Neighborhoods neighborhoods) {
+      Neighborhoods neighborhoods,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.members = members;
@@ -124,6 +128,9 @@ class MarketplaceListingController {
   ListingResponse get(
       @PathVariable UUID listingId,
       @CurrentMember(required = false) @Nullable UUID currentMemberId) {
+    if (postBlocks.hides("MARKETPLACE", listingId, currentMemberId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return listings
         .find(listingId, currentMemberId)
         .map(listing -> toResponse(listing))

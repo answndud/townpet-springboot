@@ -8,6 +8,7 @@ import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.relationship.api.BlockDirectory;
+import com.townpet.relationship.api.PostBlocks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -36,6 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/lost-found/alerts")
 class LostFoundAlertController {
+  private final PostBlocks postBlocks;
   private final PostingGuard guard;
   private final LostFoundAlertService alerts;
   private final MemberDirectory members;
@@ -49,7 +51,9 @@ class LostFoundAlertController {
       PostPictures pictures,
       PostingGuard guard,
       BlockDirectory blocks,
-      Neighborhoods neighborhoods) {
+      Neighborhoods neighborhoods,
+      PostBlocks postBlocks) {
+    this.postBlocks = postBlocks;
     this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.pictures = pictures;
@@ -144,7 +148,11 @@ class LostFoundAlertController {
   }
 
   @GetMapping("/{alertId}")
-  AlertResponse get(@PathVariable UUID alertId) {
+  AlertResponse get(
+      @PathVariable UUID alertId, @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (postBlocks.hides("LOST_FOUND", alertId, viewer)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
     return alerts
         .find(alertId)
         .map(
