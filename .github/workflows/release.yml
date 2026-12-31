@@ -122,11 +122,15 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH/deploy/compose' '$DEPLOY_PATH/migration/fixtures'"
+          ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH/deploy/compose/init/portfolio' '$DEPLOY_PATH/migration/fixtures'"
           scp migration/fixtures/community-presentation.sql \
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/migration/fixtures/"
           scp deploy/compose/netcup.yml deploy/compose/edge.yml deploy/compose/Caddyfile.netcup \
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/compose/"
+          # Only a new database reads these. An old copy lacks an account that a backup names, and
+          # the backup cannot be restored then.
+          scp deploy/compose/init/portfolio/* \
+            "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/compose/init/portfolio/"
           scp deploy/nginx.conf.template \
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/"
           scp deploy/deploy-netcup.sh deploy/grant-runtime-db-role.sh deploy/backup-portfolio.sh deploy/restore-portfolio.sh deploy/encrypt-backup.sh deploy/prune-portfolio-backups.sh deploy/nightly-backup.sh deploy/workload-budget-check.sh deploy/edge.env.example scripts/validate-edge-env.sh scripts/validate-portfolio-env.sh \
