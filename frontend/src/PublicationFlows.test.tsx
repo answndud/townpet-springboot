@@ -305,6 +305,29 @@ describe("Publication journeys", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/relationship"))).toBe(false);
   });
 
+  it("lets a guest delete their post from its own page and says when the password is missing", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (init?.method === "DELETE") { sent.push([path, JSON.parse(String(init.body))]); return Promise.resolve(response(undefined)); }
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}/comments`)) return Promise.resolve(response({ items: [] }));
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}`)) return Promise.resolve(response({ ...publication(), authorId: null }));
+      return Promise.resolve(response({}, 401));
+    }));
+    render(<MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "비회원 삭제" }));
+    fireEvent.click(screen.getByRole("button", { name: "삭제" }));
+    expect(await screen.findByText(/관리 비밀번호를 8자 이상/)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    fireEvent.change(screen.getByLabelText("관리 비밀번호"), { target: { value: "guest-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "삭제" }));
+    await waitFor(() => expect(sent).toEqual([[`/api/guest/posts/${PUBLICATION_ID}`, { password: "guest-password", version: 0 }]]));
+  });
+
   describe("comments of a signed-in member", () => {
     const ME = "00000000-0000-4000-8000-000000000202";
     const comment = (id: string, body: string, more: object = {}) => ({ id, publicationId: PUBLICATION_ID, authorId: ME, authorNickname: "나", authorType: "MEMBER", parentCommentId: null, body, lifecycle: "ACTIVE", createdAt: "2026-08-10T09:00:00Z", updatedAt: "2026-08-10T09:00:00Z", version: 0, ...more });

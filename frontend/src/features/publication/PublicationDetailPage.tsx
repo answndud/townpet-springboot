@@ -58,10 +58,14 @@ function SameBoardPosts({ publication }: { publication: Publication }) {
 function guestMutationError(requestError: unknown, fallback: string) {
   const status = requestError instanceof ApiError ? requestError.status : null;
   if (status === 401) return "글 관리 비밀번호가 일치하지 않습니다.";
+  // The server also needs the cookie that this browser got when the post was written.
+  if (status === 403 || (status === 400 && requestError instanceof ApiError && requestError.problem.code === "BAD_REQUEST")) return "이 글을 쓴 브라우저에서만 고치거나 지울 수 있습니다.";
   if (status === 429) return "요청 횟수 초과 · 잠시 후 재시도";
   if (status === 409) return "다른 곳에서 게시글이 변경되었습니다.";
   return postingError(requestError, fallback);
 }
+
+const GUEST_PASSWORD_NEEDED = "글을 쓸 때 정한 관리 비밀번호를 8자 이상 넣어 주세요.";
 
 export default function PublicationDetailPage() {
   const { publicationId = "" } = useParams();
@@ -77,7 +81,7 @@ export default function PublicationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [guestManagePassword, setGuestManagePassword] = useState("");
-  const [guestEditing, setGuestEditing] = useState(false);
+  const [guestMode, setGuestMode] = useState<"edit" | "delete" | null>(null);
   const [guestTitle, setGuestTitle] = useState("");
   const [guestBody, setGuestBody] = useState("");
   const [reaction, setReaction] = useState<Reaction>({ active: false, count: 0 });
@@ -111,6 +115,7 @@ export default function PublicationDetailPage() {
     const controller = new AbortController();
     setPublication(null);
     setError(null);
+    setGuestMode(null);
     setReaction({ active: false, count: 0 });
     setReactionLoading(true);
     setRelationship({ following: false, blocking: false });
@@ -268,21 +273,30 @@ export default function PublicationDetailPage() {
 
   async function updateGuestPublication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!publication || guestManagePassword.length < 8 || !guestTitle.trim() || !guestBody.trim()) return;
+    if (!publication) return;
+    if (guestManagePassword.length < 8) { setMutationError(GUEST_PASSWORD_NEEDED); return; }
+    if (!guestTitle.trim() || !guestBody.trim()) { setMutationError("제목과 본문을 모두 적어 주세요."); return; }
     try {
       const updated = await guestApi.updatePublication(publication.id, {
         password: guestManagePassword, title: guestTitle.trim(), body: guestBody.trim(), version: publication.version,
       });
       setPublication((current) => current ? { ...current, title: updated.title, body: updated.body, version: updated.version } : current);
-      setGuestEditing(false);
+      setGuestMode(null);
       setMutationError("비회원 게시글을 수정했습니다.");
     } catch (requestError) {
       setMutationError(guestMutationError(requestError, "비회원 게시글을 수정하지 못했습니다."));
     }
   }
 
-  async function deleteGuestPublication() {
-    if (!publication || guestManagePassword.length < 8 || !window.confirm("비회원 게시글을 삭제할까요?")) return;
+  function openGuestMode(mode: "edit" | "delete") {
+    setMutationError(null);
+    setGuestMode((current) => current === mode ? null : mode);
+  }
+
+  async function deleteGuestPublication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (guestManagePassword.length < 8) { setMutationError(GUEST_PASSWORD_NEEDED); return; }
+    if (!publication || !window.confirm("비회원 게시글을 삭제할까요?")) return;
     try {
       await guestApi.deletePublication(publication.id, { password: guestManagePassword, version: publication.version });
       navigate("/", { replace: true });
@@ -329,6 +343,7 @@ export default function PublicationDetailPage() {
   }
 
   const board = publicationBoard(publication);
+  const guestPost = !publication.authorId;
   return (
     <main className="page board-layout">
       <div className="board-main">
@@ -345,12 +360,12 @@ export default function PublicationDetailPage() {
             <span>댓글 {commentList.comments.length}{commentList.nextCursor ? "+" : ""}</span>
           </p>
         </header>
-        {guestEditing ? (
-          <form className="board-form guest-edit" onSubmit={updateGuestPublication}>
+        {guestMode === "edit" ? (
+          <form className="board-form guest-edit" noValidate onSubmit={updateGuestPublication}>
             <label>관리 비밀번호<input type="password" minLength={8} value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} /></label>
             <label>제목<input value={guestTitle} onChange={(event) => setGuestTitle(event.target.value)} /></label>
             <label>본문<textarea rows={10} value={guestBody} onChange={(event) => setGuestBody(event.target.value)} /></label>
-            <button className="button button-primary" type="submit" disabled={guestManagePassword.length < 8}>수정 저장</button>
+            <button className="button button-primary" type="submit">수정 저장</button>
           </form>
         ) : <div className="post-body">{publication.body}</div>}
         <PublicationAttachments id={publication.id} />
@@ -420,13 +435,19 @@ export default function PublicationDetailPage() {
             </>
           ) : null}
           {moderatorViewer ? <button className="danger" type="button" disabled={deleting} onClick={removeAsModerator}>{deleting ? "삭제 중..." : "운영자 삭제"}</button> : null}
-          {guestView && !moderatorViewer ? (
+          {guestPost && !moderatorViewer ? (
             <>
-              <button type="button" onClick={() => setGuestEditing((current) => !current)}>{guestEditing ? "수정 취소" : "비회원 수정"}</button>
-              <button className="danger" type="button" onClick={() => void deleteGuestPublication()}>비회원 삭제</button>
+              <button type="button" aria-expanded={guestMode === "edit"} onClick={() => openGuestMode("edit")}>{guestMode === "edit" ? "수정 취소" : "비회원 수정"}</button>
+              <button className="danger" type="button" aria-expanded={guestMode === "delete"} onClick={() => openGuestMode("delete")}>비회원 삭제</button>
             </>
           ) : null}
         </div>
+        {guestMode === "delete" ? (
+          <form className="form-box board-form" noValidate onSubmit={(event) => void deleteGuestPublication(event)}>
+            <label>관리 비밀번호<input type="password" autoFocus value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} /></label>
+            <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">삭제</button><button className="button button-soft" type="button" onClick={() => setGuestMode(null)}>취소</button></div>
+          </form>
+        ) : null}
         {mutationError ? <p className="action-notice" role="alert">{mutationError}</p> : null}
         {reportOpen ? (
           <ReportForm
