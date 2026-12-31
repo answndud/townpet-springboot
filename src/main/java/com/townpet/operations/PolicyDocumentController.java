@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,11 +41,12 @@ class PolicyDocumentController {
   Published published(@PathVariable String key) {
     return jdbc
         .query(
-            "SELECT title, body, published_at FROM policy_document WHERE policy_key = ?",
+            "SELECT title, body, version, published_at FROM policy_document WHERE policy_key = ?",
             (rs, row) ->
                 new Published(
                     rs.getString("title"),
                     rs.getString("body"),
+                    rs.getInt("version"),
                     instant(rs.getTimestamp("published_at"))),
             key)
         .stream()
@@ -90,18 +92,29 @@ class PolicyDocumentController {
     return draft(request.key());
   }
 
+  /** Keeps every published text, because members agreed to it. */
   @PostMapping("/api/admin/policies/{key}/publish")
+  @Transactional
   @PreAuthorize("hasRole('MODERATOR')")
   Draft publish(@PathVariable String key) {
     int count =
         jdbc.update(
-            "UPDATE policy_document SET title = draft_title, body = draft_body, published_at = ?"
-                + " WHERE policy_key = ? AND position(? in draft_title || draft_body) = 0",
+            "UPDATE policy_document SET title = draft_title, body = draft_body, published_at = ?,"
+                + " version = version + 1 WHERE policy_key = ?"
+                + " AND position(? in draft_title || draft_body) = 0"
+                + " AND (title <> draft_title OR body <> draft_body)",
             Timestamp.from(Instant.now(clock)),
             key,
             OPEN_VALUE);
     Draft draft = draft(key);
-    if (count == 0) throw new PolicyNotReadyException();
+    if (!draft.published()) throw new PolicyNotReadyException();
+    if (count > 0) {
+      jdbc.update(
+          "INSERT INTO policy_version (policy_key, version, title, body, published_at)"
+              + " SELECT policy_key, version, title, body, published_at FROM policy_document"
+              + " WHERE policy_key = ?",
+          key);
+    }
     return draft;
   }
 
@@ -115,7 +128,7 @@ class PolicyDocumentController {
       @NotBlank @Size(max = 160) String title,
       @NotBlank @Size(max = 20000) String body) {}
 
-  record Published(String title, String body, @Nullable Instant publishedAt) {}
+  record Published(String title, String body, int version, @Nullable Instant publishedAt) {}
 
   /** {@code published} says whether readers see this very text. */
   record Draft(

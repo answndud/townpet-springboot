@@ -141,7 +141,7 @@ class PostingGuardTest {
                   .with(csrf())
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
-                      "{\"email\":\"late@example.com\",\"password\":\"Harbor-lamp-27\",\"nickname\":\"늦은사람\",\"agreed\":true}"))
+                      "{\"email\":\"late@example.com\",\"password\":\"Harbor-lamp-27\",\"nickname\":\"늦은사람\",\"agreed\":true,\"termsVersion\":1,\"privacyVersion\":1}"))
           .andExpect(status().isForbidden())
           .andExpect(jsonPath("$.code").value("SIGN_UP_OFF"));
     } finally {

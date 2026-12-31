@@ -51,6 +51,10 @@ class AccountDeletionTest {
         UUID.randomUUID(),
         UUID.randomUUID(),
         leaver);
+    jdbc.update(
+        "INSERT INTO member_policy_consent (member_id, policy_key, version, agreed_at)"
+            + " VALUES (?, 'TERMS', 1, now())",
+        leaver);
     follow(leaver, other);
     follow(other, leaver);
     block(leaver, member("blocked", false));
@@ -98,6 +102,7 @@ class AccountDeletionTest {
     assertThat(count("member_account WHERE email = 'leaver@example.com'")).isZero();
     assertThat(count("identity_credential WHERE member_id = '" + leaver + "'")).isZero();
     assertThat(count("member_profile WHERE member_id = '" + leaver + "'")).isZero();
+    assertThat(count("member_policy_consent WHERE member_id = '" + leaver + "'")).isZero();
     assertThat(count("member_pet WHERE member_id = '" + leaver + "'")).isZero();
     assertThat(count("notification WHERE recipient_member_id = '" + leaver + "'")).isZero();
     assertThat(
@@ -119,7 +124,7 @@ class AccountDeletionTest {
 
     send(
             "/api/v1/auth/registrations",
-            "{\"email\":\"leaver@example.com\",\"password\":\"%s\",\"nickname\":\"leaver\",\"agreed\":true}"
+            "{\"email\":\"leaver@example.com\",\"password\":\"%s\",\"nickname\":\"leaver\",\"agreed\":true,\"termsVersion\":1,\"privacyVersion\":1}"
                 .formatted(PASSWORD))
         .andExpect(status().isAccepted());
     assertThat(count("member_account WHERE email = 'leaver@example.com'")).isOne();

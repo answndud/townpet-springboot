@@ -570,7 +570,7 @@ components:
         token: { type: string }
     RegistrationRequest:
       type: object
-      required: [email, password, nickname, agreed]
+      required: [email, password, nickname, agreed, termsVersion, privacyVersion]
       properties:
         email: { type: string, format: email, maxLength: 320 }
         password: { type: string, minLength: 10, maxLength: 72 }
@@ -578,6 +578,11 @@ components:
         agreed:
           type: boolean
           description: Must be true. Covers the terms, the privacy policy and being 14 or older.
+        termsVersion:
+          type: integer
+          minimum: 1
+          description: The version shown to the person. 409 POLICY_CHANGED when a newer one is public.
+        privacyVersion: { type: integer, minimum: 1 }
     AccountDeletionRequest:
       type: object
       required: [password]

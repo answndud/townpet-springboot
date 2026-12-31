@@ -2,11 +2,13 @@ package com.townpet.identity;
 
 import com.townpet.common.ClientAddress;
 import com.townpet.common.RequestRateLimiter;
+import com.townpet.operations.api.PolicyConsents;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.Locale;
@@ -44,7 +46,12 @@ class RegistrationController {
         request.email().trim().toLowerCase(Locale.ROOT),
         5,
         Duration.ofHours(1));
-    registrations.register(address, request.email(), request.password(), request.nickname());
+    registrations.register(
+        address,
+        request.email(),
+        request.password(),
+        request.nickname(),
+        new PolicyConsents.Versions(request.termsVersion(), request.privacyVersion()));
     return ResponseEntity.accepted().build();
   }
 
@@ -52,5 +59,7 @@ class RegistrationController {
       @NotBlank @Email @Size(max = 320) String email,
       @NotBlank @Size(min = 10, max = 72) String password,
       @NotBlank @Size(max = 40) String nickname,
-      @AssertTrue boolean agreed) {}
+      @AssertTrue boolean agreed,
+      @Positive int termsVersion,
+      @Positive int privacyVersion) {}
 }

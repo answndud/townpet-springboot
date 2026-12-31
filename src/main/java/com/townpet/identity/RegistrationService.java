@@ -5,6 +5,7 @@ import com.townpet.common.RequestRateLimiter;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.MemberRegistration;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.operations.api.PolicyConsents;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
@@ -38,6 +39,7 @@ class RegistrationService {
   private final PostingGuard guard;
   private final MailDeliveryLog mails;
   private final RequestRateLimiter rateLimiter;
+  private final PolicyConsents consents;
   private final Clock clock;
 
   RegistrationService(
@@ -48,7 +50,9 @@ class RegistrationService {
       PostingGuard guard,
       MailDeliveryLog mails,
       RequestRateLimiter rateLimiter,
+      PolicyConsents consents,
       Clock clock) {
+    this.consents = consents;
     this.mails = mails;
     this.rateLimiter = rateLimiter;
     this.guard = guard;
@@ -64,8 +68,14 @@ class RegistrationService {
    * gets the same outcome, so the response never tells who is a member.
    */
   @Transactional
-  void register(String clientAddress, String rawEmail, String password, String rawNickname) {
+  void register(
+      String clientAddress,
+      String rawEmail,
+      String password,
+      String rawNickname,
+      PolicyConsents.Versions agreed) {
     guard.requireSignUp();
+    consents.requireCurrent(agreed);
     mails.requireRoomForSignUp();
     // Rolled back with a sign-up that is refused below, for example for a taken nickname.
     if (!rateLimiter.acquire(
@@ -87,6 +97,7 @@ class RegistrationService {
       UUID memberId = UuidV7.randomUuid();
       members.create(memberId, email, nickname, now);
       credentials.saveAndFlush(new CredentialEntity(memberId, email, passwordHash));
+      consents.record(memberId, agreed, now);
       verifications.issueForRegistration(memberId, email, now);
       return;
     }
@@ -96,6 +107,7 @@ class RegistrationService {
     // Whoever signed up first may not own the address, so the latest sign-up replaces it.
     if (credentials.replaceUnverifiedPassword(memberId, passwordHash) == 0) return;
     members.rename(memberId, nickname);
+    consents.record(memberId, agreed, now);
     verifications.issueForRegistration(memberId, existing.getEmail(), now);
   }
 

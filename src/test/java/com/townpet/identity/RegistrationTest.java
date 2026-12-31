@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,12 +26,20 @@ class RegistrationTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired LocalAccountTokenCapture accountTokens;
   private static int addresses;
+  private int privacyVersion = 1;
   private String address = "";
 
   /** Sign-ups are counted per address. */
   @BeforeEach
   void comeFromAnotherAddress() {
     address = "198.51.100." + ++addresses;
+  }
+
+  @AfterEach
+  void showTheFirstPrivacyPolicyAgain() {
+    jdbc.update(
+        "UPDATE policy_document d SET version = 1, body = v.body FROM policy_version v"
+            + " WHERE d.policy_key = 'PRIVACY' AND v.policy_key = 'PRIVACY' AND v.version = 1");
   }
 
   @Test
@@ -137,6 +147,51 @@ class RegistrationTest {
         .isZero();
   }
 
+  @Test
+  void aSignUpKeepsWhichTextsWereAgreedToAndTheLatestAttemptCounts() throws Exception {
+    privacyVersion = 2;
+    register("consent@example.com", PASSWORD, "동의한이")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("POLICY_CHANGED"));
+    assertThat(consents("consent@example.com")).isEmpty();
+
+    privacyVersion = 1;
+    register("consent@example.com", PASSWORD, "동의한이").andExpect(status().isAccepted());
+    assertThat(consents("consent@example.com")).containsExactly("PRIVACY 1", "TERMS 1");
+
+    publishNewPrivacyPolicy();
+    register("consent@example.com", PASSWORD, "동의한이").andExpect(status().isConflict());
+    privacyVersion = 2;
+    register("consent@example.com", PASSWORD, "동의한이").andExpect(status().isAccepted());
+    assertThat(consents("consent@example.com")).containsExactly("PRIVACY 2", "TERMS 1");
+    confirm(token("consent@example.com")).andExpect(status().isNoContent());
+
+    // Someone else signing up with the address does not change what its owner agreed to.
+    jdbc.update("UPDATE member_policy_consent SET agreed_at = '2026-01-01T00:00:00Z'");
+    register("consent@example.com", OTHER_PASSWORD, "다른이").andExpect(status().isAccepted());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM member_policy_consent WHERE agreed_at = '2026-01-01T00:00:00Z'",
+                Integer.class))
+        .isEqualTo(jdbc.queryForObject("SELECT count(*) FROM member_policy_consent", Integer.class));
+  }
+
+  private void publishNewPrivacyPolicy() {
+    jdbc.update(
+        "INSERT INTO policy_version (policy_key, version, title, body)"
+            + " SELECT policy_key, 2, title, 'new' FROM policy_document WHERE policy_key = 'PRIVACY'");
+    jdbc.update(
+        "UPDATE policy_document SET version = 2, body = 'new' WHERE policy_key = 'PRIVACY'");
+  }
+
+  private List<String> consents(String email) {
+    return jdbc.queryForList(
+        "SELECT c.policy_key || ' ' || c.version FROM member_policy_consent c"
+            + " JOIN member_account m ON m.id = c.member_id WHERE m.email = ? ORDER BY 1",
+        String.class,
+        email);
+  }
+
   private ResultActions register(String email, String password, String nickname) throws Exception {
     return register(email, password, nickname, true);
   }
@@ -145,8 +200,10 @@ class RegistrationTest {
       throws Exception {
     return send(
         "/api/v1/auth/registrations",
-        "{\"email\":\"%s\",\"password\":\"%s\",\"nickname\":\"%s\",\"agreed\":%s}"
-            .formatted(email, password, nickname, agreed));
+        "{\"email\":\"%s\",\"password\":\"%s\",\"nickname\":\"%s\",\"agreed\":%s,"
+            .formatted(email, password, nickname, agreed)
+            + "\"termsVersion\":1,\"privacyVersion\":%d}"
+            .formatted(privacyVersion));
   }
 
   private ResultActions login(String email, String password) throws Exception {

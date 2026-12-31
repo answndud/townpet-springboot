@@ -189,7 +189,7 @@ export type Gathering = { id: string; hostMemberId: string; title: string; descr
 export type AdoptionListing = { id: string; publisherMemberId: string; neighborhoodId: string | null; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string; updatedAt: string; version: number; authorNickname?: string };
 export type TrustReportReason = "SPAM" | "ABUSE" | "PRIVACY" | "ILLEGAL" | "OTHER";
 export type Notification = { id: string; type: string; title: string; body: string; targetPath: string | null; readAt: string | null; createdAt: string };
-export type PublishedPolicy = { title: string; body: string; publishedAt: string | null };
+export type PublishedPolicy = { title: string; body: string; version: number; publishedAt: string | null };
 /** What moderators edit. "published" says whether readers see this very text. */
 export type PolicyDraft = { key: string; title: string; body: string; updatedAt: string; publishedAt: string | null; published: boolean };
 
@@ -557,7 +557,7 @@ export const authApi = {
     clearDrafts();
     notifyAuthChange();
   },
-  register(input: { email: string; password: string; nickname: string; agreed: boolean }) {
+  register(input: { email: string; password: string; nickname: string; agreed: boolean; termsVersion: number; privacyVersion: number }) {
     return mutate<void>("/api/v1/auth/registrations", {
       method: "POST",
       headers: jsonHeaders,

@@ -28,15 +28,17 @@ describe("Credentials journeys", () => {
   });
 
   it("signs up and points a taken nickname out", async () => {
-    let taken = true;
+    let refusal: string | null = "NICKNAME_TAKEN";
+    let version = 1;
     const bodies: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({}, 401));
       if (path.endsWith("/api/v1/auth/registrations")) {
         bodies.push(JSON.parse(String(init?.body)));
-        return Promise.resolve(taken ? response({ code: "NICKNAME_TAKEN" }, 409) : response(undefined, 202));
+        return Promise.resolve(refusal ? response({ code: refusal }, 409) : response(undefined, 202));
       }
+      if (path.includes("/api/v1/policies/")) return Promise.resolve(response({ title: "문서", body: "본문", version, publishedAt: null }));
       return Promise.resolve(response({}));
     }));
     document.cookie = "XSRF-TOKEN=test-token; path=/";
@@ -55,10 +57,17 @@ describe("Credentials journeys", () => {
     fireEvent.click(submit);
     expect(await screen.findByText(/이미 쓰고 있는 닉네임/)).toBeInTheDocument();
 
-    taken = false;
+    refusal = "POLICY_CHANGED";
+    version = 2;
+    fireEvent.click(submit);
+    expect(await screen.findByText(/새 내용을 확인하고 다시 동의해/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+
+    refusal = null;
+    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(submit);
     expect(await screen.findByRole("heading", { name: "인증 메일을 확인해 주세요" })).toBeInTheDocument();
-    expect(bodies[1]).toEqual({ email: "new@example.com", password: "Harbor-lamp-27", nickname: "초코네", agreed: true });
+    expect(bodies[2]).toEqual({ email: "new@example.com", password: "Harbor-lamp-27", nickname: "초코네", agreed: true, termsVersion: 2, privacyVersion: 2 });
   });
 
   it("does not redirect a successful login back to the credentials route", async () => {

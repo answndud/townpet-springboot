@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
-import { ApiError, authApi, postingRulesApi } from "./api/client";
+import { ApiError, authApi, policyApi, postingRulesApi } from "./api/client";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { missingField } from "./utils/missingField";
 import { NICKNAME, NICKNAME_RULE, nicknameError } from "./utils/nickname";
@@ -15,6 +15,7 @@ function failureMessage(error: unknown) {
   if (error instanceof ApiError) {
     const nicknameMessage = nicknameError(error);
     if (nicknameMessage) return nicknameMessage;
+    if (error.problem.code === "POLICY_CHANGED") return "방금 약관이나 개인정보 처리방침이 바뀌었습니다. 새 내용을 확인하고 다시 동의해 주세요.";
     if (error.problem.code === "SIGN_UP_OFF") return SIGN_UP_OFF;
     if (error.problem.code === "SIGN_UP_LIMIT") return "이 인터넷 연결에서 한 시간에 가입할 수 있는 5번을 모두 썼습니다. 한 시간 뒤에 다시 시도해 주세요.";
     if (error.problem.code === "SIGN_UP_MAIL_LIMIT") return "오늘 보낼 수 있는 인증 메일을 거의 다 보냈습니다. 내일 다시 가입해 주세요.";
@@ -33,6 +34,9 @@ export default function SignUpPage() {
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The server records these versions, so they have to be the ones this page linked to.
+  const { data: policies, error: policiesError, retry: reloadPolicies } = useAbortableRequest(
+    (signal) => Promise.all([policyApi.get("TERMS", signal), policyApi.get("PRIVACY", signal)]), []);
   const { data: rules } = useAbortableRequest((signal) => postingRulesApi.get(signal), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -44,12 +48,20 @@ export default function SignUpPage() {
     if (!PASSWORD.test(password)) return setError(PASSWORD_ERROR);
     if (password !== passwordConfirm) return setError("비밀번호가 서로 다릅니다.");
     if (!agreed) return setError("이용약관과 개인정보 처리방침에 동의해 주세요.");
+    if (!policies) {
+      if (policiesError) reloadPolicies();
+      return setError("약관을 불러오고 있습니다. 잠시 후 다시 눌러 주세요.");
+    }
     setSubmitting(true);
     setError(null);
     try {
-      await authApi.register({ email: email.trim(), password, nickname: name, agreed });
+      await authApi.register({ email: email.trim(), password, nickname: name, agreed, termsVersion: policies[0].version, privacyVersion: policies[1].version });
       setSentTo(email.trim());
     } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.problem.code === "POLICY_CHANGED") {
+        setAgreed(false);
+        reloadPolicies();
+      }
       setError(failureMessage(requestError));
     } finally {
       setSubmitting(false);
