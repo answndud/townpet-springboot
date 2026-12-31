@@ -50,9 +50,9 @@ export default function BoardNav() {
   return (
     <div className="board-nav-band">
       <nav ref={nav} className="board-nav" aria-label="게시판">
-        {BOARD_LINKS.stories.map(render)}
+        {BOARD_LINKS.main.map(render)}
         <span className="board-nav-divider" aria-hidden="true" />
-        {BOARD_LINKS.local.map(render)}
+        {BOARD_LINKS.otherAnimals.map(render)}
       </nav>
     </div>
   );

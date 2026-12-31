@@ -55,14 +55,14 @@ const animal = (code: string): BoardLink => ({
   covers: siblingBoards(code).map(animalBoardPath),
 });
 
-export const BOARD_LINKS: { stories: BoardLink[]; local: BoardLink[] } = {
-  stories: [
+/** The boards most people look for come first, so that a phone shows them without scrolling; the other animals follow. */
+export const BOARD_LINKS: { main: BoardLink[]; otherAnimals: BoardLink[] } = {
+  main: [
     { label: "전체", href: "/" },
     { label: "인기", href: "/?view=popular", covers: ["/best"] },
     { label: "찾습니다", href: "/lost-found", covers: ["/boards/lost-found"] },
-    ...["DOG", "CAT", "BIRD", "REPTILE", "SMALL_ANIMAL", "AQUARIUM_FISH", "ARTHROPOD_INSECT"].map(animal),
-  ],
-  local: [
+    animal("DOG"),
+    animal("CAT"),
     { label: "거래", href: "/marketplace" },
     { label: "모임", href: "/gatherings", covers: ["/boards/gatherings"] },
     { label: "돌봄", href: "/care", covers: ["/boards/care"] },
@@ -72,4 +72,5 @@ export const BOARD_LINKS: { stories: BoardLink[]; local: BoardLink[] } = {
     { label: "가이드", href: "/guides" },
     { label: "동네", href: "/campaigns/neighborhood-map", covers: ["/towns"] },
   ],
+  otherAnimals: ["BIRD", "REPTILE", "SMALL_ANIMAL", "AQUARIUM_FISH", "ARTHROPOD_INSECT"].map(animal),
 };

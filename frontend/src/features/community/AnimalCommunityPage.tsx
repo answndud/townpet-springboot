@@ -20,10 +20,10 @@ const ANIMAL_BOARD_TABS = [
   ["product-reviews", "용품 후기"],
 ] as const;
 
-const COMMON_BOARD_TABS = [
+const COMMON_BOARDS = [
   ["all", "전체"],
   ["adoption", "입양"],
-  ["lost-found", "분실·목격"],
+  ["lost-found", "찾습니다"],
   ["hospital-reviews", "병원 후기"],
   ["gatherings", "모임"],
   ["marketplace", "거래"],
@@ -76,7 +76,7 @@ export default function AnimalCommunityPage() {
 function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
   const { animalCode: rawAnimalCode = "all", boardCode: rawBoardCode = "all" } = useParams();
   const animalCode = mode === "animal" ? normalizeAnimalCode(rawAnimalCode) : "ALL";
-  const boardTabs = mode === "animal" ? ANIMAL_BOARD_TABS : COMMON_BOARD_TABS;
+  const boardTabs = mode === "animal" ? ANIMAL_BOARD_TABS : COMMON_BOARDS;
   const boardCode = boardTabs.some(([code]) => code === rawBoardCode) ? rawBoardCode : null;
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
@@ -110,7 +110,7 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
     : boardCode === "all" ? "공통게시판" : `${tabLabel} 게시판`;
   const writeTo = writePath(mode, animalCode, boardCode);
   const siblings = mode === "animal" ? siblingBoards(animalCode) : [];
-  const tabHref = (code: string) => mode === "common" ? `/boards/${code}` : `${animalPath}${code === "all" ? "" : `/${code}`}${popularView ? "?view=popular" : ""}`;
+  const tabHref = (code: string) => `${animalPath}${code === "all" ? "" : `/${code}`}${popularView ? "?view=popular" : ""}`;
 
   function change(changes: Record<string, string>) {
     const next = new URLSearchParams(searchParams);
@@ -136,14 +136,15 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
           {ownBreeds.map((breed) => <Link key={breed.code} to={`/lounges/breeds/${breed.code}`}>{breed.name}</Link>)}
         </nav>
       ) : null}
-      <section aria-busy={feed.loading}>
-        <div className="list-toolbar">
-          <nav aria-label={`${title} 메뉴`}>
-            {boardTabs.map(([code, label]) => <Link key={code} to={tabHref(code)} aria-current={code === boardCode ? "page" : undefined}>{label}</Link>)}
-          </nav>
-          {mode === "animal" ? <button className="toolbar-end" type="button" aria-pressed={popularView} onClick={() => change({ view: popularView ? "" : "popular" })}>인기글</button> : null}
-          {mode === "common" && DOMAIN_BOARDS.has(boardCode) ? <Link className="toolbar-end" to={`/${boardCode}`}>자세히 찾기</Link> : null}
-        </div>
+      <section className={mode === "common" && !DOMAIN_BOARDS.has(boardCode) ? "ruled-list" : undefined} aria-busy={feed.loading}>
+        {mode === "animal" ? (
+          <div className="list-toolbar">
+            <nav aria-label={`${title} 메뉴`}>
+              {boardTabs.map(([code, label]) => <Link key={code} to={tabHref(code)} aria-current={code === boardCode ? "page" : undefined}>{label}</Link>)}
+            </nav>
+            <button className="toolbar-end" type="button" aria-pressed={popularView} onClick={() => change({ view: popularView ? "" : "popular" })}>인기글</button>
+          </div>
+        ) : DOMAIN_BOARDS.has(boardCode) ? <div className="list-toolbar"><Link className="toolbar-end" to={`/${boardCode}`}>자세히 찾기</Link></div> : null}
         <ListState loading={feed.loading} loadingText="게시글을 불러오는 중..." error={feed.error} onRetry={() => setRetryVersion((current) => current + 1)}
           empty={feed.items.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : popularView ? "아직 인기글이 없습니다." : "아직 글이 없습니다. 첫 글을 남겨보세요."}>
           <PostRows items={feed.items} label={`${title} ${tabLabel} 게시글 목록`} lead={mode === "animal" && animalCode !== "ALL" ? { label: "분류", text: (item) => TYPE_LABELS[item.type] ?? "소식" } : undefined} />
