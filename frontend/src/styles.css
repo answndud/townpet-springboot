@@ -204,6 +204,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .fact-list dt { flex:none; width:88px; color:var(--muted-text); }
 .fact-list dd { margin:0; }
 .fact-list .alert-state { font-size:15px; }
+:is(.fact-list,.data-rows) + .section-heading { margin-top:32px; }
 .form-box { border:1px solid var(--surface-border); border-radius:var(--radius); background:var(--surface-muted); padding:16px; }
 .sighting-form { display:grid; gap:16px; }
 .publication-comment-form { display:grid; gap:8px; }
