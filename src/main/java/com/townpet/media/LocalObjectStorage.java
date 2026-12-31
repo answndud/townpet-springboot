@@ -35,7 +35,8 @@ class LocalObjectStorage implements ObjectStoragePort {
             content.length,
             sha256(content),
             MediaContentSniffer.detect(content),
-            MediaImageDimensions.inspect(contentType, content).orElse(null)));
+            MediaImageDimensions.inspect(contentType, content).orElse(null),
+            contentType.startsWith("image/") && PhotoLocation.isIn(content)));
   }
 
   void put(String objectKey, String contentType, byte[] content) {

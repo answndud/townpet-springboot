@@ -29,9 +29,10 @@ record StoredObject(
     long byteSize,
     String checksumSha256,
     String detectedContentType,
-    @Nullable MediaImageDimensions.ImageDimensions imageDimensions) {
+    @Nullable MediaImageDimensions.ImageDimensions imageDimensions,
+    boolean showsLocation) {
   StoredObject(
       String contentType, long byteSize, String checksumSha256, String detectedContentType) {
-    this(contentType, byteSize, checksumSha256, detectedContentType, null);
+    this(contentType, byteSize, checksumSha256, detectedContentType, null, false);
   }
 }

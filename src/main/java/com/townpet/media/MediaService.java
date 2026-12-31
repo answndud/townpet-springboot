@@ -146,6 +146,7 @@ class MediaService implements MediaOperations {
       storage.delete(asset.getObjectKey());
       throw new MediaObjectMismatchException();
     }
+    requireNoLocation(asset, stored);
     return asset;
   }
 
@@ -170,8 +171,16 @@ class MediaService implements MediaOperations {
       storage.delete(asset.getObjectKey());
       throw new MediaObjectMismatchException();
     }
+    requireNoLocation(asset, object);
     asset.finalizeUpload(checksumSha256, Instant.now(clock));
     return assets.saveAndFlush(asset);
+  }
+
+  /** Attachments are public, so a photo must not tell where it was taken. */
+  private void requireNoLocation(UploadAssetEntity asset, StoredObject object) {
+    if (!object.showsLocation()) return;
+    storage.delete(asset.getObjectKey());
+    throw new MediaPhotoLocationException();
   }
 
   @Override
@@ -351,6 +360,12 @@ final class MediaObjectNotFoundException extends DomainProblemException {
 final class MediaObjectMismatchException extends DomainProblemException {
   MediaObjectMismatchException() {
     super(HttpStatus.UNPROCESSABLE_ENTITY, "MEDIA_OBJECT_MISMATCH");
+  }
+}
+
+final class MediaPhotoLocationException extends DomainProblemException {
+  MediaPhotoLocationException() {
+    super(HttpStatus.UNPROCESSABLE_ENTITY, "MEDIA_PHOTO_LOCATION");
   }
 }
 

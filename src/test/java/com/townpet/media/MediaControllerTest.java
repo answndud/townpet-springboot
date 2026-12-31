@@ -116,6 +116,32 @@ class MediaControllerTest {
   }
 
   @Test
+  void aPhotoThatTellsWhereItWasTakenIsRefusedAndDeleted() throws Exception {
+    Cookie member = login("demo-member-1@townpet.local");
+    byte[] xmp = "<exif:GPSLatitude>37,33N".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    byte[] photo = java.util.Arrays.copyOf(JPEG_BYTES, JPEG_BYTES.length + xmp.length);
+    System.arraycopy(xmp, 0, photo, JPEG_BYTES.length, xmp.length);
+    String assetId = createUpload(member);
+    jdbc.update(
+        "UPDATE upload_asset SET checksum_sha256 = ?, byte_size = ? WHERE id = ?",
+        checksum(photo),
+        photo.length,
+        UUID.fromString(assetId));
+    storage.put(objectKey(assetId), "image/jpeg", photo);
+
+    mockMvc
+        .perform(
+            post("/api/v1/media/uploads/{assetId}/finalize", assetId)
+                .cookie(member)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"checksumSha256\":\"" + checksum(photo) + "\"}"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("MEDIA_PHOTO_LOCATION"));
+    org.assertj.core.api.Assertions.assertThat(storage.inspect(objectKey(assetId))).isEmpty();
+  }
+
+  @Test
   void aPdfOpensThroughAnAddressThatDoesNotExpire() throws Exception {
     Cookie author = login("demo-member-1@townpet.local");
     Cookie blocked = login("demo-member-2@townpet.local");

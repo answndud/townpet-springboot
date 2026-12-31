@@ -40,7 +40,8 @@ class FileObjectStorage implements ObjectStoragePort {
               content.length,
               sha256(content),
               MediaContentSniffer.detect(content),
-              MediaImageDimensions.inspect(contentType, content).orElse(null)));
+              MediaImageDimensions.inspect(contentType, content).orElse(null),
+              contentType.startsWith("image/") && PhotoLocation.isIn(content)));
     } catch (IOException exception) {
       return Optional.empty();
     }
