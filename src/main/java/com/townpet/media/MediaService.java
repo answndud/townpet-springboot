@@ -286,15 +286,18 @@ class MediaService implements MediaOperations {
             Timestamp.from(dayStart));
     Long storedBytes =
         jdbc.queryForObject(
-            "SELECT COALESCE(SUM(byte_size), 0) FROM upload_asset "
-                + "WHERE owner_member_id = ? AND status <> 'ABANDONED'",
+            // A deleted post can be restored, so its files stay, but they no longer count.
+            "SELECT COALESCE(SUM(a.byte_size), 0) FROM upload_asset a"
+                + " WHERE a.owner_member_id = ? AND a.status <> 'ABANDONED'"
+                + " AND NOT EXISTS (SELECT 1 FROM publication p"
+                + " WHERE p.id = a.publication_id AND p.lifecycle = 'DELETED')",
             Long.class,
             ownerMemberId);
     if (uploadsToday != null && uploadsToday >= MAX_UPLOADS_PER_UTC_DAY) {
-      throw new MediaQuotaExceededException();
+      throw new MediaQuotaExceededException("MEDIA_DAILY_LIMIT");
     }
     if (storedBytes != null && storedBytes > MAX_STORED_BYTES_PER_MEMBER - byteSize) {
-      throw new MediaQuotaExceededException();
+      throw new MediaQuotaExceededException("MEDIA_STORAGE_LIMIT");
     }
   }
 }
@@ -317,7 +320,12 @@ final class MediaUploadTooLargeException extends DomainProblemException {
   }
 }
 
-final class MediaQuotaExceededException extends RuntimeException {}
+final class MediaQuotaExceededException extends DomainProblemException {
+  /** The code says which of the two limits it was, so that the member knows what to do. */
+  MediaQuotaExceededException(String code) {
+    super(HttpStatus.TOO_MANY_REQUESTS, code);
+  }
+}
 
 final class MediaAttachmentLimitException extends DomainProblemException {
   MediaAttachmentLimitException() {

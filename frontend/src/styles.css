@@ -175,6 +175,10 @@ li.post-row:hover { background:var(--surface-muted); }
 .photo-list img,.photo-list span { display:grid; place-items:center; width:88px; height:88px; border:1px solid var(--row-border); object-fit:cover; }
 .post-attachments { display:grid; gap:12px; margin:0; padding:0 0 24px; list-style:none; }
 .post-attachments img { display:block; max-width:100%; height:auto; }
+.post-attachments button { display:block; max-width:100%; border:0; background:none; padding:0; cursor:zoom-in; }
+.photo-viewer { width:100vw; height:100dvh; max-width:none; max-height:none; border:0; background:rgb(0 0 0 / .88); padding:0; cursor:zoom-out; }
+.photo-viewer img { width:100%; height:100%; object-fit:contain; }
+.photo-viewer .button { position:absolute; top:12px; right:12px; }
 .post-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
 .post-actions-start { justify-content:flex-start; }
 .post-actions .button { min-height:44px; }

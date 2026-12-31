@@ -52,7 +52,7 @@ class MediaController {
               request.byteSize()));
     } catch (MediaQuotaExceededException exception) {
       metrics.counter("townpet.security.media_quota.rejections").increment();
-      throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Media quota exceeded");
+      throw exception;
     }
   }
 

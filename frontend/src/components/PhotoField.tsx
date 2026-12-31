@@ -1,14 +1,42 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { mediaApi, publicationApi, type PostTarget, type PublicationAttachment } from "../api/client";
+import { ApiError, mediaApi, publicationApi, type PostTarget, type PublicationAttachment } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { withoutPhotoMetadata } from "../utils/image";
 
 const LIMIT = 5;
 const NONE: PublicationAttachment[] = [];
 
+const MAX_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif"];
+
+export class PhotoError extends Error {}
+
+const ready = new WeakMap<File, Promise<File>>();
+
+/** The file as it will be sent. Its size counts after shrinking, because phone photos are larger. */
+function prepare(original: File): Promise<File> {
+  let prepared = ready.get(original);
+  if (!prepared) {
+    prepared = withoutPhotoMetadata(original).catch(() => { throw new PhotoError(`‘${original.name}’은(는) 열 수 없는 사진입니다. 다른 파일을 골라 주세요.`); }).then((file) => {
+      if (file.size > MAX_BYTES) throw new PhotoError(`‘${original.name}’은(는) 10MB를 넘어 올릴 수 없습니다.`);
+      return file;
+    });
+    ready.set(original, prepared);
+  }
+  return prepared;
+}
+
+function uploadError(error: unknown): string {
+  if (error instanceof PhotoError) return error.message;
+  const code = error instanceof ApiError ? error.problem.code : null;
+  if (code === "MEDIA_DAILY_LIMIT") return "하루에 올릴 수 있는 50장을 모두 올렸습니다. 매일 오전 9시부터 다시 올릴 수 있습니다.";
+  if (code === "MEDIA_STORAGE_LIMIT") return "회원 한 명이 올릴 수 있는 100MB를 넘었습니다. 전에 쓴 글에서 사진을 빼거나 글을 지우면 다시 올릴 수 있습니다.";
+  return "사진을 저장하지 못했습니다. 다시 저장해 주세요.";
+}
+
 async function upload(original: File, target: PostTarget) {
-  const file = await withoutPhotoMetadata(original);
+  const file = await prepare(original);
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   const checksum = Array.from(new Uint8Array(digest), (item) => item.toString(16).padStart(2, "0")).join("");
   const asset = await mediaApi.create({ checksumSha256: checksum, contentType: file.type, byteSize: file.size });
@@ -16,8 +44,6 @@ async function upload(original: File, target: PostTarget) {
   await mediaApi.finalize(asset.id, checksum);
   await mediaApi.attach(asset.id, target);
 }
-
-export class PhotoError extends Error {}
 
 /** The photos chosen in a form. They are sent by save(), because a new post has no id before. */
 export function usePhotos(target?: PostTarget) {
@@ -40,9 +66,9 @@ export function usePhotos(target?: PostTarget) {
         await upload(file, post);
         setFiles((current) => current.filter((item) => item !== file));
       }
-    } catch {
+    } catch (error) {
       if (id) retry();
-      throw new PhotoError("사진을 저장하지 못했습니다. 다시 저장해 주세요.");
+      throw new PhotoError(uploadError(error));
     }
   }
 
@@ -51,12 +77,13 @@ export function usePhotos(target?: PostTarget) {
     try {
       await save(post);
       navigate(path);
-    } catch {
-      navigate(`${path}/edit`, { replace: true, state: { photosFailed: true } });
+    } catch (error) {
+      navigate(`${path}/edit`, { replace: true, state: { photosFailed: uploadError(error) } });
     }
   }
 
-  return { files, setFiles, saved, remove: (assetId: string) => setRemoved((current) => [...current, assetId]), failed: error ? "올린 사진을 불러오지 못했습니다." : (location.state as { photosFailed?: boolean } | null)?.photosFailed ? "글은 등록했지만 사진을 모두 올리지 못했습니다. 빠진 사진을 다시 올려 주세요." : null, save, finish };
+  const photosFailed = (location.state as { photosFailed?: string } | null)?.photosFailed;
+  return { files, setFiles, saved, remove: (assetId: string) => setRemoved((current) => [...current, assetId]), failed: error ? "올린 사진을 불러오지 못했습니다." : photosFailed ? `글은 등록했지만 사진을 모두 올리지 못했습니다. ${photosFailed}` : null, save, finish };
 }
 
 function Preview({ file }: { file: File }) {
@@ -70,21 +97,32 @@ function Preview({ file }: { file: File }) {
 }
 
 export default function PhotoField({ photos, documents = false }: { photos: ReturnType<typeof usePhotos>; documents?: boolean }) {
-  const [message, setMessage] = useState<string | null>(null);
+  const [messages, setMessages] = useState<string[]>([]);
   const { files, setFiles, saved, remove, failed } = photos;
   const what = documents ? "사진이나 PDF" : "사진";
 
   function add(chosen: File[]) {
     const room = LIMIT - saved.length - files.length;
-    setMessage(chosen.length > room ? `${what}은 ${LIMIT}개까지 올릴 수 있습니다.` : null);
-    setFiles((current) => [...current, ...chosen.slice(0, Math.max(0, room))]);
+    const allowed = chosen.filter((file) => IMAGE_TYPES.includes(file.type) || (documents && file.type === "application/pdf"));
+    const taken = allowed.slice(0, Math.max(0, room));
+    setMessages([
+      ...chosen.filter((file) => !allowed.includes(file)).map((file) => `‘${file.name}’은(는) 올릴 수 없는 형식입니다. JPEG, PNG, GIF${documents ? ", PDF" : ""}만 됩니다.`),
+      ...(allowed.length > taken.length ? [`${what}은 ${LIMIT}개까지 올릴 수 있습니다.`] : []),
+    ]);
+    setFiles((current) => [...current, ...taken]);
+    for (const file of taken) {
+      prepare(file).catch((error: PhotoError) => {
+        setFiles((current) => current.filter((item) => item !== file));
+        setMessages((current) => [...current, error.message]);
+      });
+    }
   }
 
   return (
     <div className="photo-field">
       <label>{what} (선택)<input type="file" multiple accept={`image/jpeg,image/png,image/gif${documents ? ",application/pdf" : ""}`} disabled={saved.length + files.length >= LIMIT} onChange={(event) => { add([...(event.target.files ?? [])]); event.target.value = ""; }} /></label>
       <span className="field-help">{LIMIT}개까지, 하나에 10MB까지 올릴 수 있습니다. 첫 사진이 목록에 보입니다. 촬영 위치는 지워집니다.</span>
-      {message ? <p className="field-help" role="status">{message}</p> : null}
+      {messages.length ? <div className="form-error" role="alert">{messages.map((message) => <p key={message}>{message}</p>)}</div> : null}
       {failed ? <p className="form-error" role="alert">{failed}</p> : null}
       {saved.length + files.length ? (
         <ul className="photo-list" aria-label="올릴 사진">

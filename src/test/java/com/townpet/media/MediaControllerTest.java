@@ -197,6 +197,43 @@ class MediaControllerTest {
   }
 
   @Test
+  void photosOfADeletedPostNoLongerFillTheStorage() throws Exception {
+    Cookie member = login("demo-member-3@townpet.local");
+    UUID owner =
+        jdbc.queryForObject(
+            "SELECT member_id FROM identity_credential WHERE email = 'demo-member-3@townpet.local'",
+            UUID.class);
+    UUID post = UUID.fromString(createPublication(member));
+    jdbc.update(
+        "INSERT INTO upload_asset (id, owner_member_id, object_key, checksum_sha256, content_type,"
+            + " byte_size, status, publication_id, expires_at, created_at, updated_at)"
+            + " SELECT gen_random_uuid(), ?, 'uploads/full/' || n, ?, 'image/png', 10485760,"
+            + " 'ATTACHED', ?, now(), now(), now() FROM generate_series(1, 10) n",
+        owner,
+        CHECKSUM,
+        post);
+    requestUpload(member)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("MEDIA_STORAGE_LIMIT"));
+
+    jdbc.update("UPDATE publication SET lifecycle = 'DELETED' WHERE id = ?", post);
+    requestUpload(member).andExpect(status().isOk());
+  }
+
+  private org.springframework.test.web.servlet.ResultActions requestUpload(Cookie member)
+      throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/media/uploads")
+            .cookie(member)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"checksumSha256\":\""
+                    + CHECKSUM
+                    + "\",\"contentType\":\"image/png\",\"byteSize\":68}"));
+  }
+
+  @Test
   void uploadCreationIsLimitedPerMemberPerUtcDay() throws Exception {
     Cookie author = login("demo-member-1@townpet.local");
 
@@ -216,7 +253,8 @@ class MediaControllerTest {
                         + "\",\"contentType\":\"image/jpeg\",\"byteSize\":"
                         + JPEG_BYTES.length
                         + "}"))
-        .andExpect(status().isTooManyRequests());
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("MEDIA_DAILY_LIMIT"));
   }
 
   @Test
