@@ -3,12 +3,15 @@ package com.townpet.discovery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.townpet.identity.MfaTestSupport;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -24,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** Compares the counter-backed popular lists with an aggregate over the likes themselves. */
 @PostgresSpringTest
@@ -31,6 +35,9 @@ class PopularFeedLikeCountTest {
   private static final UUID VIEWER = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID BLOCKED = UUID.fromString("00000000-0000-4000-8000-000000000202");
   private static final int LIKERS = 40;
+  private static final String DOG =
+      " AND EXISTS (SELECT 1 FROM content_animal_community c WHERE c.content_id = p.id "
+          + "AND c.animal_code = 'DOG')";
   private static final String RECOUNT =
       "(SELECT publication_id, count(*) AS n FROM engagement_reaction WHERE type = 'LIKE' "
           + "GROUP BY publication_id) r";
@@ -75,6 +82,50 @@ class PopularFeedLikeCountTest {
   void everyPageMatchesAFullRecount() throws Exception {
     assertListsMatchRecount(null);
     assertThat(pages("/api/v1/discovery/popular", null, 3)).isNotEmpty();
+  }
+
+  @Test
+  void aModeratorSetsTheThresholdOfOneBoardWithoutChangingTheOthers() throws Exception {
+    Cookie moderator =
+        MfaTestSupport.completeEnrollment(mockMvc, login("demo-moderator@townpet.local"));
+    try {
+      change(moderator, "{\"DOG\":5}").andExpect(status().isOk());
+      assertThat(pages("/api/v1/communities/dog/feed?sort=POPULAR", null, 50))
+          .isEqualTo(recount(5, DOG))
+          .isNotEqualTo(recount(20, DOG));
+      assertThat(pages("/api/v1/discovery/popular", null, 50)).isEqualTo(recount(20, ""));
+      assertThat(pages("/api/v1/communities/all/feed?sort=POPULAR", null, 50))
+          .isEqualTo(recount(20, ""));
+
+      change(moderator, "{\"ALL\":10}")
+          .andExpect(jsonPath("$.items[0].board").value("ALL"))
+          .andExpect(jsonPath("$.items[0].minLikes").value(10))
+          .andExpect(jsonPath("$.items[1].board").value("DOG"))
+          .andExpect(jsonPath("$.items[1].minLikes").value(5));
+      assertThat(pages("/api/v1/discovery/popular", null, 50)).isEqualTo(recount(10, ""));
+
+      for (String wrong :
+          List.of("{\"DOG\":0}", "{\"DOG\":1001}", "{\"DOG\":null}", "{\"CAR\":3}")) {
+        change(moderator, wrong).andExpect(status().isBadRequest());
+      }
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT reason FROM moderation_action WHERE target_type = 'POPULAR_THRESHOLD'"
+                      + " ORDER BY created_at",
+                  String.class))
+          .containsExactly("강아지 추천 20개 → 5개", "전체 추천 20개 → 10개");
+    } finally {
+      change(moderator, "{\"DOG\":20,\"ALL\":20}").andExpect(status().isOk());
+    }
+  }
+
+  private ResultActions change(Cookie moderator, String minLikes) throws Exception {
+    return mockMvc.perform(
+        patch("/api/admin/popular-thresholds")
+            .cookie(moderator)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"minLikes\":" + minLikes + "}"));
   }
 
   @Test
@@ -154,17 +205,15 @@ class PopularFeedLikeCountTest {
   private void assertListsMatchRecount(@Nullable Cookie viewer) throws Exception {
     assertCountersMatchRecount();
     String hidden = viewer == null ? "" : " AND p.author_member_id <> '" + BLOCKED + "'";
-    String dog =
-        " AND EXISTS (SELECT 1 FROM content_animal_community c WHERE c.content_id = p.id "
-            + "AND c.animal_code = 'DOG')";
+    String dog = DOG;
     for (int limit : new int[] {1, 3, 50}) {
       assertThat(pages("/api/v1/discovery/popular", viewer, limit)).isEqualTo(recount(20, hidden));
       assertThat(pages("/api/v1/discovery/popular?query=WALK", viewer, limit))
           .isEqualTo(recount(20, hidden + " AND p.body = 'walk'"));
       assertThat(pages("/api/v1/communities/all/feed?sort=POPULAR", viewer, limit))
-          .isEqualTo(recount(10, hidden));
+          .isEqualTo(recount(20, hidden));
       assertThat(pages("/api/v1/communities/dog/feed?sort=POPULAR", viewer, limit))
-          .isEqualTo(recount(10, hidden + dog));
+          .isEqualTo(recount(20, hidden + dog));
       assertThat(
               pages(
                   "/api/v1/communities/dog/feed?sort=POPULAR&board=questions"
@@ -173,7 +222,7 @@ class PopularFeedLikeCountTest {
                   limit))
           .isEqualTo(
               recount(
-                  10,
+                  20,
                   hidden
                       + dog
                       + " AND p.type = 'QA_QUESTION' AND p.created_at >= '2026-08-09 15:00Z'"
@@ -265,6 +314,10 @@ class PopularFeedLikeCountTest {
   }
 
   private Cookie login() throws Exception {
+    return login("demo-member-1@townpet.local");
+  }
+
+  private Cookie login(String email) throws Exception {
     return Objects.requireNonNull(
         mockMvc
             .perform(
@@ -272,7 +325,7 @@ class PopularFeedLikeCountTest {
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
-                        "{\"email\":\"demo-member-1@townpet.local\","
+                        "{\"email\":\"" + email + "\","
                             + "\"password\":\"townpet-demo-123!\"}"))
             .andExpect(status().isCreated())
             .andReturn()

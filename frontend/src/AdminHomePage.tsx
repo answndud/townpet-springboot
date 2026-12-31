@@ -65,7 +65,7 @@ export default function AdminHomePage() {
       <nav className="admin-menu" aria-label="운영 기능">
         <section><h2>신고·검토</h2><Link to="/admin/recent">새 글·댓글</Link><Link to="/admin/reports">신고 큐</Link><Link to="/admin/hidden-posts">숨긴 글</Link><Link to="/admin/comments">댓글 운영 관리</Link><Link to="/admin/corrections">문의·정정</Link><Link to="/admin/members">회원 찾기</Link></section>
         <section><h2>기록·보안</h2><Link to="/admin/moderation-logs">운영 로그</Link><Link to="/admin/auth-audits">인증 감사</Link><Link to="/admin/mfa">운영자 인증</Link></section>
-        <section><h2>서비스 관리</h2><Link to="/admin/notices">공지</Link><Link to="/admin/guides">가이드</Link><Link to="/admin/neighborhoods">동네</Link><Link to="/admin/breeds">품종 카탈로그</Link><Link to="/admin/personalization">개인화 설정</Link><Link to="/admin/posting-rules">글쓰기 제한</Link><Link to="/admin/policies">정책 문서</Link></section>
+        <section><h2>서비스 관리</h2><Link to="/admin/notices">공지</Link><Link to="/admin/guides">가이드</Link><Link to="/admin/neighborhoods">동네</Link><Link to="/admin/breeds">품종 카탈로그</Link><Link to="/admin/personalization">인기글 설정</Link><Link to="/admin/posting-rules">글쓰기 제한</Link><Link to="/admin/policies">정책 문서</Link></section>
       </nav>
       <section>
         <SectionHeading title="미디어 업로드 정리" />

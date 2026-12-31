@@ -1,6 +1,7 @@
 package com.townpet.discovery;
 
 import com.townpet.common.PageCursor;
+import com.townpet.publication.api.PopularThresholds;
 import com.townpet.publication.api.PublicationFeed;
 import com.townpet.relationship.api.BlockDirectory;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 class CommunityFeed {
-  private static final long COMMUNITY_POPULAR_MIN_RECOMMENDATIONS = 10L;
   // Popular lists hold publications only, so they join the table instead of the feed views. The
   // planner cannot push a join on the id into the views' UNION ALL and reads every publication.
   private static final Table<?> PUBLICATION = DSL.table(DSL.name("publication")).as("p");
@@ -59,16 +59,15 @@ class CommunityFeed {
   private static final Field<OffsetDateTime> LIKE_COUNT_CREATED_AT =
       DSL.field(DSL.name("l", "publication_created_at"), OffsetDateTime.class);
   private static final Field<Long> LIKE_COUNT = DSL.field(DSL.name("l", "like_count"), Long.class);
-  // Inlined so that the planner can match the partial index on this threshold.
-  private static final Condition IS_COMMUNITY_POPULAR =
-      LIKE_COUNT.ge(DSL.inline(COMMUNITY_POPULAR_MIN_RECOMMENDATIONS));
 
   private final DSLContext query;
   private final BlockDirectory blocks;
+  private final PopularThresholds thresholds;
 
-  CommunityFeed(DSLContext query, BlockDirectory blocks) {
+  CommunityFeed(DSLContext query, BlockDirectory blocks, PopularThresholds thresholds) {
     this.query = query;
     this.blocks = blocks;
+    this.thresholds = thresholds;
   }
 
   @Transactional(readOnly = true)
@@ -270,6 +269,7 @@ class CommunityFeed {
       @Nullable Instant to,
       @Nullable Set<String> itemTypes) {
     return popular(
+        PopularThresholds.ALL,
         LIKE_COUNTS.join(PUBLICATION).on(POST_ID.eq(LIKE_COUNT_PUBLICATION_ID)),
         POST_ANIMAL_INTEREST_CODE,
         viewerMemberId,
@@ -299,6 +299,7 @@ class CommunityFeed {
       throw new IllegalArgumentException("Animal community is required");
     }
     return popular(
+        animalCode,
         LIKE_COUNTS
             .join(PUBLICATION)
             .on(POST_ID.eq(LIKE_COUNT_PUBLICATION_ID))
@@ -321,6 +322,7 @@ class CommunityFeed {
   }
 
   private Page popular(
+      String board,
       Table<?> source,
       Field<String> animalCode,
       @Nullable UUID viewerMemberId,
@@ -335,7 +337,9 @@ class CommunityFeed {
     validatePopularRequest(limit, searchQuery, searchField);
     validateDateRange(from, to);
     PageCursor cursor = encodedCursor == null ? null : PageCursor.decode(encodedCursor);
-    Condition condition = POST_LIFECYCLE.eq("ACTIVE").and(IS_COMMUNITY_POPULAR);
+    // Inlined so that the planner can match a partial index of V071.
+    Condition condition =
+        POST_LIFECYCLE.eq("ACTIVE").and(LIKE_COUNT.ge(DSL.inline(thresholds.of(board))));
     if (from != null)
       condition = condition.and(LIKE_COUNT_CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
     if (to != null)

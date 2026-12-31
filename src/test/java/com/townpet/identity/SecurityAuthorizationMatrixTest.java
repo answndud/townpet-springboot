@@ -261,6 +261,14 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             FORBIDDEN,
             ALLOWED),
+        row("GET", "/api/admin/popular-thresholds", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row(
+            "PATCH",
+            "/api/admin/popular-thresholds",
+            "{\"minLikes\":{\"DOG\":20}}",
+            UNAUTHENTICATED,
+            FORBIDDEN,
+            ALLOWED),
         row("GET", "/api/admin/moderation/content", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row(
             "PATCH",

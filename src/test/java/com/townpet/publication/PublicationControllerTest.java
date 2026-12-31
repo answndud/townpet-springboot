@@ -572,21 +572,21 @@ class PublicationControllerTest {
   }
 
   @Test
-  void animalPopularFeedRequiresTenRecommendationsAndKeepsNewestFirstOrder() throws Exception {
+  void animalPopularFeedRequiresTwentyRecommendationsAndKeepsNewestFirstOrder() throws Exception {
     UUID newerEligibleId = UUID.fromString("00000000-0000-4000-8000-000000000312");
     UUID olderEligibleId = UUID.fromString("00000000-0000-4000-8000-000000000313");
     UUID belowThresholdId = UUID.fromString("00000000-0000-4000-8000-000000000314");
     insertPublication(newerEligibleId, "강아지 최신 인기글", "ACTIVE", "2026-08-10T10:12:00Z");
     insertPublication(olderEligibleId, "강아지 이전 인기글", "ACTIVE", "2026-08-10T10:11:00Z");
-    insertPublication(belowThresholdId, "강아지 추천 9개", "ACTIVE", "2026-08-10T10:13:00Z");
+    insertPublication(belowThresholdId, "강아지 추천 19개", "ACTIVE", "2026-08-10T10:13:00Z");
     for (UUID publicationId : new UUID[] {newerEligibleId, olderEligibleId, belowThresholdId}) {
       jdbc.update(
           "INSERT INTO content_animal_community (content_kind, content_id, animal_code) VALUES ('PUBLICATION', ?, 'DOG')",
           publicationId);
     }
-    insertReactions(newerEligibleId, 10);
-    insertReactions(olderEligibleId, 11);
-    insertReactions(belowThresholdId, 9);
+    insertReactions(newerEligibleId, 20);
+    insertReactions(olderEligibleId, 21);
+    insertReactions(belowThresholdId, 19);
 
     mockMvc
         .perform(
@@ -596,9 +596,9 @@ class PublicationControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(2))
         .andExpect(jsonPath("$.items[0].id").value(newerEligibleId.toString()))
-        .andExpect(jsonPath("$.items[0].recommendationCount").value(10))
+        .andExpect(jsonPath("$.items[0].recommendationCount").value(20))
         .andExpect(jsonPath("$.items[1].id").value(olderEligibleId.toString()))
-        .andExpect(jsonPath("$.items[1].recommendationCount").value(11))
+        .andExpect(jsonPath("$.items[1].recommendationCount").value(21))
         .andExpect(jsonPath("$.page.hasNext").value(false));
   }
 

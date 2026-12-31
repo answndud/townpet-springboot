@@ -173,8 +173,8 @@ SELECT 'PUBLICATION', id, animal_code FROM breed_post
 ON CONFLICT DO NOTHING;
 
 -- Seed visible popular/HOT examples for the local feed. All 48 animal posts
--- receive LIKEs: 8 posts reach the HOT threshold of 20, a few more the community
--- threshold of 10, and each has more views than LIKEs.
+-- receive LIKEs: 8 posts reach the default popular threshold of 20, 12 more have
+-- 10 or more, and each has more views than LIKEs.
 DO $$
 DECLARE
   hot_post_no INTEGER;

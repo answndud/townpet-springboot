@@ -31,7 +31,6 @@ public class PublicationFeed {
   /** Lists carry only the start of a body; searches still match all of it. */
   public static final int LIST_BODY_LENGTH = 200;
 
-  private static final long HOT_MIN_RECOMMENDATIONS = 20L;
   private static final Table<?> PUBLICATION = table(name("publication")).as("p");
   private static final Field<UUID> ID = field(name("p", "id"), UUID.class);
   private static final Field<UUID> AUTHOR_ID = field(name("p", "author_member_id"), UUID.class);
@@ -57,10 +56,12 @@ public class PublicationFeed {
 
   private final DSLContext query;
   private final BlockDirectory blocks;
+  private final PopularThresholds thresholds;
 
-  PublicationFeed(DSLContext query, BlockDirectory blocks) {
+  PublicationFeed(DSLContext query, BlockDirectory blocks, PopularThresholds thresholds) {
     this.query = query;
     this.blocks = blocks;
+    this.thresholds = thresholds;
   }
 
   @Transactional(readOnly = true)
@@ -109,10 +110,10 @@ public class PublicationFeed {
       throw new IllegalArgumentException("Invalid feed search field");
     }
     PageCursor cursor = encodedCursor == null ? null : PageCursor.decode(encodedCursor);
-    // Inlined so that the planner can match the partial index on this threshold.
+    // Inlined so that the planner can match a partial index of V071.
     Condition condition =
         popularCondition(searchQuery, searchField)
-            .and(LIKE_COUNT.ge(inline(HOT_MIN_RECOMMENDATIONS)));
+            .and(LIKE_COUNT.ge(inline(thresholds.of(PopularThresholds.ALL))));
     if (viewerMemberId != null) condition = condition.and(visibleTo(viewerMemberId));
     if (cursor != null) {
       condition =

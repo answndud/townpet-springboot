@@ -327,6 +327,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .form-buttons .button { min-width:88px; min-height:44px; }
 .form-box > h2 + .board-form { margin-top:16px; }
 .inline-form { display:grid; gap:16px; }
+.threshold-fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:16px; }
 .guest-edit { padding:16px 0; }
 .action-notice.start { padding:0; color:var(--brand-strong); font-size:15px; text-align:left; }
 .action-notice a { text-decoration:underline; text-underline-offset:3px; }
