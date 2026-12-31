@@ -189,7 +189,9 @@ export type Gathering = { id: string; hostMemberId: string; title: string; descr
 export type AdoptionListing = { id: string; publisherMemberId: string; neighborhoodId: string | null; title: string; description: string; species: string; breed: string | null; status: string; createdAt: string; updatedAt: string; version: number; authorNickname?: string };
 export type TrustReportReason = "SPAM" | "ABUSE" | "PRIVACY" | "ILLEGAL" | "OTHER";
 export type Notification = { id: string; type: string; title: string; body: string; targetPath: string | null; readAt: string | null; createdAt: string };
-export type PolicyDocument = { key: string; title: string; body: string; updatedAt: string };
+export type PublishedPolicy = { title: string; body: string; publishedAt: string | null };
+/** What moderators edit. "published" says whether readers see this very text. */
+export type PolicyDraft = { key: string; title: string; body: string; updatedAt: string; publishedAt: string | null; published: boolean };
 
 export type CreatePublicationInput = {
   title: string;
@@ -786,9 +788,14 @@ export const postingRulesApi = {
   get(signal?: AbortSignal) { return apiFetch<PostingSwitches>("/api/v1/posting-rules", { signal }); },
 };
 
+export const policyApi = {
+  get(key: string, signal?: AbortSignal) { return apiFetch<PublishedPolicy>(`/api/v1/policies/${key}`, { signal }); },
+};
+
 export const adminPolicyApi = {
-  get(key: string, signal?: AbortSignal) { return apiFetch<PolicyDocument>(`/api/admin/policies?key=${encodeURIComponent(key)}`, { signal }); },
-  update(input: { key: string; title: string; body: string }) { return mutate<PolicyDocument>("/api/admin/policies", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  get(key: string, signal?: AbortSignal) { return apiFetch<PolicyDraft>(`/api/admin/policies?key=${encodeURIComponent(key)}`, { signal }); },
+  update(input: { key: string; title: string; body: string }) { return mutate<PolicyDraft>("/api/admin/policies", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  publish(key: string) { return mutate<PolicyDraft>(`/api/admin/policies/${encodeURIComponent(key)}/publish`, { method: "POST" }); },
 };
 
 /** Tells the header that its unread count is out of date. */

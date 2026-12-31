@@ -1,62 +1,134 @@
 package com.townpet.operations;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.DomainProblemException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+/** Moderators edit a draft. Readers see the text that was published last. */
 @RestController
-@RequestMapping("/api/admin/policies")
-@PreAuthorize("hasRole('MODERATOR')")
 class PolicyDocumentController {
-  private final JdbcTemplate jdbc;
+  /** Marks a value in a draft that nobody has decided yet. */
+  static final String OPEN_VALUE = "[확인 필요";
 
-  PolicyDocumentController(JdbcTemplate jdbc) {
+  private final JdbcTemplate jdbc;
+  private final Clock clock;
+
+  PolicyDocumentController(JdbcTemplate jdbc, Clock clock) {
     this.jdbc = jdbc;
+    this.clock = clock;
   }
 
-  @GetMapping
-  Response get(@RequestParam(defaultValue = "TERMS") String key) {
+  @GetMapping("/api/v1/policies/{key}")
+  Published published(@PathVariable String key) {
     return jdbc
         .query(
-            "SELECT policy_key,title,body,updated_at FROM policy_document WHERE policy_key = ?",
+            "SELECT title, body, published_at FROM policy_document WHERE policy_key = ?",
             (rs, row) ->
-                new Response(
-                    rs.getString("policy_key"),
+                new Published(
                     rs.getString("title"),
                     rs.getString("body"),
-                    rs.getTimestamp("updated_at").toInstant()),
+                    instant(rs.getTimestamp("published_at"))),
             key)
         .stream()
         .findFirst()
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
-  @PutMapping
-  Response update(
-      @CurrentMember UUID currentMemberId, @Valid @RequestBody UpdateRequest request) {
+  @GetMapping("/api/admin/policies")
+  @PreAuthorize("hasRole('MODERATOR')")
+  Draft draft(@RequestParam(defaultValue = "TERMS") String key) {
+    return jdbc
+        .query(
+            "SELECT policy_key, draft_title, draft_body, updated_at, published_at,"
+                + " draft_title = title AND draft_body = body AS published"
+                + " FROM policy_document WHERE policy_key = ?",
+            (rs, row) ->
+                new Draft(
+                    rs.getString("policy_key"),
+                    rs.getString("draft_title"),
+                    rs.getString("draft_body"),
+                    rs.getTimestamp("updated_at").toInstant(),
+                    instant(rs.getTimestamp("published_at")),
+                    rs.getBoolean("published")),
+            key)
+        .stream()
+        .findFirst()
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  }
+
+  @PutMapping("/api/admin/policies")
+  @PreAuthorize("hasRole('MODERATOR')")
+  Draft save(@CurrentMember UUID currentMemberId, @Valid @RequestBody SaveRequest request) {
     int count =
         jdbc.update(
-            "UPDATE policy_document SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE policy_key = ?",
+            "UPDATE policy_document SET draft_title = ?, draft_body = ?, updated_at = ?,"
+                + " updated_by = ? WHERE policy_key = ?",
             request.title(),
             request.body(),
+            Timestamp.from(Instant.now(clock)),
             currentMemberId,
             request.key());
     if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    return get(request.key());
+    return draft(request.key());
   }
 
-  record UpdateRequest(
+  @PostMapping("/api/admin/policies/{key}/publish")
+  @PreAuthorize("hasRole('MODERATOR')")
+  Draft publish(@PathVariable String key) {
+    int count =
+        jdbc.update(
+            "UPDATE policy_document SET title = draft_title, body = draft_body, published_at = ?"
+                + " WHERE policy_key = ? AND position(? in draft_title || draft_body) = 0",
+            Timestamp.from(Instant.now(clock)),
+            key,
+            OPEN_VALUE);
+    Draft draft = draft(key);
+    if (count == 0) throw new PolicyNotReadyException();
+    return draft;
+  }
+
+  @Nullable
+  private static Instant instant(@Nullable Timestamp time) {
+    return time == null ? null : time.toInstant();
+  }
+
+  record SaveRequest(
       @NotBlank @Size(max = 40) String key,
       @NotBlank @Size(max = 160) String title,
       @NotBlank @Size(max = 20000) String body) {}
 
-  record Response(String key, String title, String body, Instant updatedAt) {}
+  record Published(String title, String body, @Nullable Instant publishedAt) {}
+
+  /** {@code published} says whether readers see this very text. */
+  record Draft(
+      String key,
+      String title,
+      String body,
+      Instant updatedAt,
+      @Nullable Instant publishedAt,
+      boolean published) {}
+}
+
+final class PolicyNotReadyException extends DomainProblemException {
+  PolicyNotReadyException() {
+    super(HttpStatus.CONFLICT, "POLICY_NOT_READY");
+  }
 }

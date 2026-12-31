@@ -71,6 +71,7 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/sitemap-posts.xml", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/posting-rules", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/example-members", ALLOWED, ALLOWED, ALLOWED),
+        row("GET", "/api/v1/policies/TERMS", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/notices", ALLOWED, ALLOWED, ALLOWED),
         // Public writes: sign-in, telemetry and guest flows.
         row("POST", "/api/v1/auth/sessions", ALLOWED, ALLOWED, ALLOWED),
@@ -252,6 +253,8 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             FORBIDDEN,
             ALLOWED),
+        row("GET", "/api/admin/policies", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("POST", "/api/admin/policies/TERMS/publish", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/notices", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/posting-rules", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row(

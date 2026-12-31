@@ -367,8 +367,10 @@ li.post-row:hover { background:var(--surface-muted); }
 .link-rows { display:grid; gap:0; border-top:1px solid var(--row-border); }
 .link-rows a { min-height:46px; border-bottom:1px solid var(--row-border); font-size:15px; }
 .link-rows a:hover,.admin-menu a:hover { background:var(--surface-muted); color:var(--brand-strong); }
-.legal-page > p { max-width:680px; font-size:16px; line-height:1.75; }
-.legal-page > h2 { margin-bottom:-12px; }
+.policy-text { max-width:680px; font-size:16px; line-height:1.75; overflow-wrap:anywhere; }
+.policy-text p { margin:0 0 12px; white-space:pre-line; }
+.policy-text h2 { margin:28px 0 8px; }
+.policy-text ul { display:grid; gap:4px; margin:0 0 12px; padding-left:20px; }
 .page-state { display:grid; align-content:start; gap:12px; padding-top:48px; }
 .page-state > p { color:var(--text-soft); font-size:15px; }
 .auth-page { max-width:448px; padding-top:48px; }
