@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { lostFoundApi, publicationApi, type FeedItem, type LostFoundAlert, type PopularFeedItem, type PopularFeedPage } from "./api/client";
+import { lostFoundApi, publicationApi, type FeedItem, type PopularFeedItem, type PopularFeedPage } from "./api/client";
 import BoardSidebar from "./components/BoardSidebar";
 import CursorPagination from "./components/CursorPagination";
 import { PopularRows, PostRows, SectionHeading } from "./components/PostRows";
@@ -26,9 +26,9 @@ type SearchField = (typeof SEARCH_FIELD_TABS)[number][0];
 /** What the front page shows above the newest posts. */
 function HomeHighlights() {
   const popular = useAbortableRequest<PopularFeedPage>((signal) => publicationApi.popular({ limit: 10, signal }), []);
-  const lost = useAbortableRequest<LostFoundAlert[]>((signal) => lostFoundApi.list({ limit: 3, signal }), []);
+  const lost = useAbortableRequest((signal) => lostFoundApi.list({ limit: 3 }, signal), []);
   const popularItems = popular.data?.items ?? [];
-  const alerts = Array.isArray(lost.data) ? lost.data : [];
+  const alerts = lost.data?.items ?? [];
   return (
     <>
       {popular.loading || popular.error || popularItems.length ? (

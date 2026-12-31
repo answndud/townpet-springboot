@@ -44,7 +44,7 @@ test("volunteer opportunities load publicly with a clear login action", async ({
       capacity: 8,
       status: "OPEN",
   };
-  await page.route("**/api/v1/volunteer", route => route.fulfill({ json: [opportunity] }));
+  await page.route("**/api/v1/volunteer?*", route => route.fulfill({ json: { items: [opportunity], nextCursor: null } }));
   await page.route(`**/api/v1/volunteer/${opportunity.id}`, route => route.fulfill({ json: opportunity }));
 
   await page.goto("/volunteer");

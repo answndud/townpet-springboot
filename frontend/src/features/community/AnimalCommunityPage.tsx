@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { commonBoardApi, communityApi, type FeedItem } from "../../api/client";
+import { apiFetch, commonBoardApi, communityApi, type Breed, type FeedItem } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, ListState } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
 import CursorPagination from "../../components/CursorPagination";
 import PageState from "../../components/PageState";
 import { PostRows } from "../../components/PostRows";
+import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useCursorPagination } from "../../hooks/useCursorPagination";
 import { ANIMAL_BOARD_GROUPS } from "../member/AnimalBoardCatalog";
 import { TYPE_LABELS, animalBoardPath, animalLabel, siblingBoards } from "./boards";
@@ -95,6 +96,10 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
       : communityApi.feed((animalCode ?? "ALL").toLowerCase(), boardCode ?? "all", { query, searchField, cursor, signal, sort: popularView ? "POPULAR" : "LATEST" }),
   });
 
+  const hasBreeds = mode === "animal" && (animalCode === "DOG" || animalCode === "CAT");
+  const { data: breeds } = useAbortableRequest<Breed[]>((signal) => hasBreeds ? apiFetch("/api/v1/catalog/breeds", { signal }) : Promise.resolve([]), [hasBreeds]);
+  const ownBreeds = Array.isArray(breeds) ? breeds.filter((breed) => breed.species === animalCode) : [];
+
   if (!animalCode || !boardCode) {
     return <PageState title="페이지를 찾을 수 없습니다" message="없는 게시판 주소입니다."><Link className="button button-soft" to={mode === "common" ? "/boards/all" : "/animals/all"}>게시판 목록</Link></PageState>;
   }
@@ -124,6 +129,11 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
       {siblings.length > 1 ? (
         <nav className="sibling-boards" aria-label="비슷한 동물 게시판">
           {siblings.map((code) => <Link key={code} to={animalBoardPath(code)} aria-current={code === animalCode ? "page" : undefined}>{animalLabel(code)}</Link>)}
+        </nav>
+      ) : null}
+      {ownBreeds.length ? (
+        <nav className="sibling-boards" aria-label="품종 게시판">
+          {ownBreeds.map((breed) => <Link key={breed.code} to={`/lounges/breeds/${breed.code}`}>{breed.name}</Link>)}
         </nav>
       ) : null}
       <section aria-busy={feed.loading}>

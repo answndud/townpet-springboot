@@ -1,12 +1,16 @@
 package com.townpet.marketplace;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.ItemPage;
+import com.townpet.common.ListFilter;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -71,31 +75,35 @@ class MarketplaceListingService {
   }
 
   @Transactional(readOnly = true)
-  List<ListingView> listAvailable(Optional<MarketplaceListingKind> kind, int limit) {
-    return listAvailable(kind, limit, "", "ALL");
-  }
-
-  @Transactional(readOnly = true)
-  List<ListingView> listAvailable(Optional<MarketplaceListingKind> kind, int limit, String query, String searchField) {
-    String searchColumn = switch (searchField) {
-      case "TITLE" -> "title";
-      case "BODY" -> "description";
-      default -> "title || ' ' || description";
-    };
-    String queryClause = query.isBlank() ? "" : " AND position(lower(?) in lower(" + searchColumn + ")) > 0";
-    String kindClause = kind.isPresent() ? " AND kind = ?" : "";
+  ItemPage<ListingView> listAvailable(
+      Optional<MarketplaceListingKind> kind,
+      String query,
+      String searchField,
+      Set<UUID> blocked,
+      @Nullable String cursor,
+      int limit) {
+    PageCursor.requireLimit(limit, 50);
+    ListFilter filter =
+        new ListFilter("hidden_at IS NULL AND status = 'AVAILABLE'")
+            .without("owner_member_id", blocked);
+    kind.ifPresent(value -> filter.and("kind = ?", value.name()));
+    if (!query.isBlank()) {
+      String searched =
+          switch (searchField) {
+            case "TITLE" -> "title";
+            case "BODY" -> "description";
+            default -> "title || ' ' || description";
+          };
+      filter.and("position(lower(?) in lower(" + searched + ")) > 0", query);
+    }
     String sql =
         "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-            + "created_at, updated_at, version FROM market_listing "
-            + "WHERE hidden_at IS NULL AND status = 'AVAILABLE'"
-            + kindClause
-            + queryClause
-            + " ORDER BY created_at DESC, id DESC LIMIT ?";
-    List<Object> args = new java.util.ArrayList<>();
-    kind.ifPresent(value -> args.add(value.name()));
-    if (!query.isBlank()) args.add(query);
-    args.add(limit);
-    return jdbc.query(sql, (rs, rowNum) -> map(rs), args.toArray());
+            + "created_at, updated_at, version FROM market_listing"
+            + filter.newestFirst("created_at", cursor, limit);
+    return ItemPage.of(
+        jdbc.query(sql, (rs, rowNum) -> map(rs), filter.values()),
+        limit,
+        item -> new PageCursor(item.createdAt(), item.id()));
   }
 
   @Transactional

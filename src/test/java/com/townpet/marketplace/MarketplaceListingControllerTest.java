@@ -78,14 +78,14 @@ class MarketplaceListingControllerTest {
     mockMvc
         .perform(get("/api/v1/marketplace/listings").param("kind", "SELL").param("limit", "10"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].id").value(id));
+        .andExpect(jsonPath("$.items[0].id").value(id));
 
     mockMvc.perform(get("/api/v1/marketplace/listings").param("q", "Dog").param("searchField", "TITLE"))
-        .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(id));
     mockMvc.perform(get("/api/v1/marketplace/listings").param("q", "Dog").param("searchField", "BODY"))
-        .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
     mockMvc.perform(get("/api/v1/marketplace/listings").param("q", "%"))
-        .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
     mockMvc.perform(get("/api/v1/marketplace/listings").param("searchField", "INVALID"))
         .andExpect(status().isBadRequest());
 
@@ -184,7 +184,7 @@ class MarketplaceListingControllerTest {
     mockMvc.perform(get("/marketplace/{id}", id)).andExpect(status().isOk());
     mockMvc
         .perform(get("/api/v1/marketplace/listings").param("q", "Cat tower"))
-        .andExpect(jsonPath("$").isEmpty());
+        .andExpect(jsonPath("$.items").isEmpty());
 
     changeStatus(owner, id, "AVAILABLE", 1);
     expectReadable(id, "AVAILABLE", owner);

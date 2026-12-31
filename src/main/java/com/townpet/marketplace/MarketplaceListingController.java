@@ -1,10 +1,12 @@
 package com.townpet.marketplace;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
 import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.relationship.api.BlockDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -14,6 +16,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,12 +37,15 @@ class MarketplaceListingController {
   private final MarketplaceListingService listings;
   private final PostPictures pictures;
   private final MemberDirectory members;
+  private final BlockDirectory blocks;
 
   MarketplaceListingController(
       MarketplaceListingService listings,
       PostPictures pictures,
       MemberDirectory members,
-      PostingGuard guard) {
+      PostingGuard guard,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     this.members = members;
     this.pictures = pictures;
     this.guard = guard;
@@ -66,30 +73,37 @@ class MarketplaceListingController {
   }
 
   @GetMapping
-  List<ListingResponse> list(
-      @org.springframework.web.bind.annotation.RequestParam(required = false)
-          MarketplaceListingKind kind,
-      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int limit,
-      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String q,
-      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "ALL") String searchField) {
-    if (limit < 1 || limit > 50) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
-    }
-    if (q.length() > 120 || !java.util.Set.of("ALL", "TITLE", "BODY").contains(searchField)) {
+  ItemPage<ListingResponse> list(
+      @RequestParam(required = false) @Nullable MarketplaceListingKind kind,
+      @RequestParam(defaultValue = "20") int limit,
+      @RequestParam(defaultValue = "") String q,
+      @RequestParam(defaultValue = "ALL") String searchField,
+      @RequestParam(required = false) @Nullable String cursor,
+      @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (q.length() > 120 || !Set.of("ALL", "TITLE", "BODY").contains(searchField)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid search filter");
     }
-    List<MarketplaceListingService.ListingView> available =
-        listings.listAvailable(Optional.ofNullable(kind), limit, q.trim(), searchField);
+    return listings
+        .listAvailable(
+            Optional.ofNullable(kind),
+            q.trim(),
+            searchField,
+            viewer == null ? Set.of() : blocks.blockedMemberIds(viewer),
+            cursor,
+            limit)
+        .convert(this::responses);
+  }
+
+  private List<ListingResponse> responses(List<MarketplaceListingService.ListingView> found) {
     Map<UUID, String> images =
-        pictures.addresses(
-            available.stream().map(MarketplaceListingService.ListingView::id).toList());
+        pictures.addresses(found.stream().map(MarketplaceListingService.ListingView::id).toList());
     Map<UUID, String> nicknames =
         members.nicknames(
-            available.stream()
+            found.stream()
                 .map(MarketplaceListingService.ListingView::ownerMemberId)
                 .distinct()
                 .toList());
-    return available.stream()
+    return found.stream()
         .map(listing -> toResponse(listing, images.get(listing.id()), nicknames))
         .toList();
   }

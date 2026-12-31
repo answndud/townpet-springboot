@@ -13,7 +13,7 @@ import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import LostFoundRows, { AlertState } from "./LostFoundRows";
+import LostFoundRows, { animalKindLabel, AlertState } from "./LostFoundRows";
 import SightingForm from "./SightingForm";
 import SightingItem from "./SightingItem";
 import { approximateArea } from "./regions";
@@ -35,7 +35,7 @@ export default function LostFoundDetailPage() {
   const { data, error: requestError, loading, retry } = useAbortableRequest<Detail>((signal) =>
     Promise.all([lostFoundApi.detail(alertId, signal), lostFoundApi.sightings(alertId, 50, signal)])
       .then(([alert, sightings]) => ({ alert, sightings })), [alertId]);
-  const { data: others } = useAbortableRequest<LostFoundAlert[]>((signal) => lostFoundApi.list({ limit: 6, signal }), [alertId]);
+  const { data: others } = useAbortableRequest((signal) => lostFoundApi.list({ limit: 6 }, signal), [alertId]);
   const [changing, setChanging] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -84,7 +84,7 @@ export default function LostFoundDetailPage() {
   const example = examples.has(alert.reporterMemberId);
   const reportable = active && !example && member?.role !== "MODERATOR";
   const sightings = data?.sightings ?? [];
-  const otherAlerts = (Array.isArray(others) ? others : []).filter((item) => item.id !== alert.id).slice(0, 5);
+  const otherAlerts = (others?.items ?? []).filter((item) => item.id !== alert.id).slice(0, 5);
 
   return (
     <main className="page board-layout">
@@ -97,6 +97,7 @@ export default function LostFoundDetailPage() {
           </header>
           <dl className="fact-list">
             <div><dt>상태</dt><dd><AlertState alert={alert} /></dd></div>
+            <div><dt>동물</dt><dd>{animalKindLabel(alert.animalKind)}</dd></div>
             <div><dt>{alert.kind === "LOST" ? "마지막 장소" : "발견 장소"}</dt><dd>{approximateArea(alert.approximateLocation)}</dd></div>
             <div><dt>{alert.kind === "LOST" ? "마지막 시각" : "발견 시각"}</dt><dd>{formatDateTimeLong(alert.lastSeenAt)}</dd></div>
           </dl>

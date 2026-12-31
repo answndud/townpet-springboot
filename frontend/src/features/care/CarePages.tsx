@@ -12,6 +12,7 @@ import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
@@ -42,8 +43,7 @@ function CareState({ item }: { item: CareRequest }) {
 
 export function CareListPage() {
   const { member } = useAuth();
-  const { data: items, error: requestError, loading, retry } = useAbortableRequest<CareRequest[]>((signal) => careApi.list(signal), []);
-  const requests = items ?? [];
+  const { items: requests, error: requestError, loading, retry, more } = useLoadMore<CareRequest>((cursor, signal) => careApi.list({ cursor }, signal), []);
   return (
     <BoardPage>
       <BoardHeading title="돌봄 요청" note="집을 비우는 동안 돌봐 줄 이웃을 찾는 게시판입니다.">
@@ -54,6 +54,7 @@ export function CareListPage() {
           <DataRows label="돌봄 요청 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "시작", width: "148px" }, { label: "장소", width: "112px" }, { label: "사례", width: "104px" }]}
             rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
         </ListState>
+        {more}
       </section>
     </BoardPage>
   );

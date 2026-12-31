@@ -34,7 +34,7 @@ class CareControllerTest {
   void volunteerListIsPublicButCreatingAnOpportunityRequiresMemberAuthentication() throws Exception {
     mockMvc.perform(get("/api/v1/volunteer"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$").isArray());
+        .andExpect(jsonPath("$.items").isArray());
 
     mockMvc.perform(
             post("/api/v1/volunteer")

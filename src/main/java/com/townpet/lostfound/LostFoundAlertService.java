@@ -1,13 +1,16 @@
 package com.townpet.lostfound;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.ItemPage;
+import com.townpet.common.ListFilter;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,6 +38,7 @@ class LostFoundAlertService {
   AlertView create(
       UUID reporterMemberId,
       LostFoundAlertKind kind,
+      @Nullable AnimalKind animalKind,
       String title,
       String description,
       Instant lastSeenAt,
@@ -44,11 +48,12 @@ class LostFoundAlertService {
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO lost_found_alert "
-            + "(id, reporter_member_id, kind, title, description, last_seen_at, approx_location) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)",
+            + "(id, reporter_member_id, kind, animal_kind, title, description, last_seen_at, approx_location) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)",
         id,
         reporterMemberId,
         kind.name(),
+        (animalKind == null ? AnimalKind.OTHER : animalKind).name(),
         title.trim(),
         description.trim(),
         Timestamp.from(lastSeenAt),
@@ -66,71 +71,65 @@ class LostFoundAlertService {
   Optional<AlertView> find(UUID id) {
     return jdbc
         .query(
-            "SELECT id, reporter_member_id, kind, status, title, description, last_seen_at, "
+            "SELECT id, reporter_member_id, kind, animal_kind, status, title, description, last_seen_at, "
                 + "ST_Y(approx_location::geometry) AS latitude, "
                 + "ST_X(approx_location::geometry) AS longitude, created_at, updated_at, version, "
                 + "resolution_outcome, close_reason "
                 + "FROM lost_found_alert WHERE id = ? AND hidden_at IS NULL",
-            (rs, rowNum) ->
-                new AlertView(
-                    rs.getObject("id", UUID.class),
-                    rs.getObject("reporter_member_id", UUID.class),
-                    LostFoundAlertKind.valueOf(rs.getString("kind")),
-                    LostFoundAlertStatus.valueOf(rs.getString("status")),
-                    rs.getString("title"),
-                    rs.getString("description"),
-                    rs.getTimestamp("last_seen_at").toInstant(),
-                    rs.getDouble("latitude"),
-                    rs.getDouble("longitude"),
-                    rs.getTimestamp("created_at").toInstant(),
-                    rs.getTimestamp("updated_at").toInstant(),
-                    rs.getLong("version"),
-                    rs.getString("resolution_outcome"),
-                    rs.getString("close_reason")),
+            (rs, rowNum) -> mapAlert(rs),
             id)
         .stream()
         .findFirst();
   }
 
+  /** A place with a radius limits the list to alerts near it. */
+  record Area(double latitude, double longitude, int radiusMeters) {}
+
   @Transactional(readOnly = true)
-  List<AlertView> listActive(
-      Optional<LostFoundAlertKind> kind,
-      int limit,
-      Optional<Double> latitude,
-      Optional<Double> longitude,
-      Optional<Integer> radiusMeters) {
-    String kindClause = kind.isPresent() ? " AND kind = ?" : "";
-    String radiusClause =
-        radiusMeters.isPresent()
-            ? " AND ST_DWithin(approx_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)"
-            : "";
+  ItemPage<AlertView> listActive(
+      @Nullable LostFoundAlertKind kind,
+      @Nullable AnimalKind animalKind,
+      String query,
+      @Nullable Area area,
+      Set<UUID> blocked,
+      @Nullable String cursor,
+      int limit) {
+    PageCursor.requireLimit(limit, 50);
+    ListFilter filter =
+        new ListFilter("hidden_at IS NULL AND status = 'ACTIVE'")
+            .without("reporter_member_id", blocked);
+    if (kind != null) filter.and("kind = ?", kind.name());
+    if (animalKind != null) filter.and("animal_kind = ?", animalKind.name());
+    if (!query.isBlank())
+      filter.and("position(lower(?) in lower(title || ' ' || description)) > 0", query);
+    if (area != null)
+      filter.and(
+          "ST_DWithin(approx_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)",
+          area.longitude(),
+          area.latitude(),
+          area.radiusMeters());
     String sql =
-        "SELECT id, reporter_member_id, kind, status, title, description, last_seen_at, "
+        "SELECT id, reporter_member_id, kind, animal_kind, status, title, description, last_seen_at, "
             + "ST_Y(approx_location::geometry) AS latitude, "
             + "ST_X(approx_location::geometry) AS longitude, created_at, updated_at, version, "
-            + "resolution_outcome, close_reason "
-            + "FROM lost_found_alert WHERE hidden_at IS NULL AND status = 'ACTIVE'"
-            + kindClause
-            + radiusClause
-            + " ORDER BY last_seen_at DESC, id DESC LIMIT ?";
-    java.util.List<Object> values = new java.util.ArrayList<>();
-    kind.ifPresent(value -> values.add(value.name()));
-    if (radiusMeters.isPresent()) {
-      values.add(longitude.orElseThrow());
-      values.add(latitude.orElseThrow());
-      values.add(radiusMeters.get());
-    }
-    values.add(limit);
-    Object[] args = values.toArray();
-    return jdbc.query(sql, (rs, rowNum) -> mapAlert(rs), args);
+            + "resolution_outcome, close_reason FROM lost_found_alert"
+            + filter.newestFirst("last_seen_at", cursor, limit);
+    return ItemPage.of(
+        jdbc.query(sql, (rs, rowNum) -> mapAlert(rs), filter.values()),
+        limit,
+        item -> new PageCursor(item.lastSeenAt(), item.id()));
   }
 
-  /** A null point keeps the place: the exact one was never stored, so the author cannot resend it. */
+  /**
+   * A null point keeps the place: the exact one was never stored, so the author cannot resend it. A
+   * null animal kind keeps that too.
+   */
   @Transactional
   AlertView update(
       UUID ownerMemberId,
       UUID alertId,
       long version,
+      @Nullable AnimalKind animalKind,
       String title,
       String description,
       Instant lastSeenAt,
@@ -143,10 +142,11 @@ class LostFoundAlertService {
     }
     int updated =
         jdbc.update(
-            "UPDATE lost_found_alert SET title = ?, description = ?, last_seen_at = ?, "
+            "UPDATE lost_found_alert SET animal_kind = ?, title = ?, description = ?, last_seen_at = ?, "
                 + "approx_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
                 + "updated_at = CURRENT_TIMESTAMP, version = version + 1 "
                 + "WHERE id = ? AND version = ? AND status = 'ACTIVE'",
+            (animalKind == null ? current.animalKind() : animalKind).name(),
             title.trim(),
             description.trim(),
             Timestamp.from(lastSeenAt),
@@ -221,6 +221,7 @@ class LostFoundAlertService {
         rs.getObject("id", UUID.class),
         rs.getObject("reporter_member_id", UUID.class),
         LostFoundAlertKind.valueOf(rs.getString("kind")),
+        AnimalKind.valueOf(rs.getString("animal_kind")),
         LostFoundAlertStatus.valueOf(rs.getString("status")),
         rs.getString("title"),
         rs.getString("description"),
@@ -243,6 +244,7 @@ class LostFoundAlertService {
       UUID id,
       UUID reporterMemberId,
       LostFoundAlertKind kind,
+      AnimalKind animalKind,
       LostFoundAlertStatus status,
       String title,
       String description,

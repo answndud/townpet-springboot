@@ -1,6 +1,8 @@
 package com.townpet.gathering;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.ItemPage;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
@@ -9,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -17,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class GatheringService {
+  // An id that no row has, for a query that needs one.
+  private static final UUID NOBODY = new UUID(0, 0);
   private final GatheringRepository gatherings;
   private final GatheringParticipantRepository participants;
   private final ApplicationEventPublisher events;
@@ -37,15 +42,33 @@ class GatheringService {
   }
 
   @Transactional(readOnly = true)
-  List<GatheringView> list() {
-    List<GatheringEntity> result = gatherings.findTop100ByStatusAndHiddenAtIsNullAndStartsAtAfterOrderByStartsAtAscIdAsc(
-        GatheringStatus.ACTIVE, Instant.now(clock));
+  ItemPage<GatheringView> list(Set<UUID> blocked, @Nullable String cursor, int limit) {
+    PageCursor.requireLimit(limit, 100);
+    Instant now = Instant.now(clock);
+    PageCursor from =
+        cursor == null || cursor.isBlank()
+            ? new PageCursor(now, NOBODY)
+            : PageCursor.decode(cursor);
+    return ItemPage.of(
+            gatherings.findUpcoming(
+                GatheringStatus.ACTIVE,
+                now,
+                from.createdAt(),
+                from.id(),
+                blocked.isEmpty() ? Set.of(NOBODY) : blocked,
+                Limit.of(limit + 1)),
+            limit,
+            item -> new PageCursor(item.getStartsAt(), item.getId()))
+        .convert(this::views);
+  }
+
+  private List<GatheringView> views(List<GatheringEntity> found) {
     Map<UUID, Integer> counts = new HashMap<>();
-    if (!result.isEmpty()) {
-      participants.countByGatheringIdIn(result.stream().map(GatheringEntity::getId).toList())
+    if (!found.isEmpty()) {
+      participants.countByGatheringIdIn(found.stream().map(GatheringEntity::getId).toList())
           .forEach(row -> counts.put(row.getGatheringId(), Math.toIntExact(row.getParticipantCount())));
     }
-    return result.stream()
+    return found.stream()
         .map(gathering -> view(gathering, null, counts.getOrDefault(gathering.getId(), 0)))
         .toList();
   }

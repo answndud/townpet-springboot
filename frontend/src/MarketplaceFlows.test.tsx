@@ -49,7 +49,7 @@ describe("Marketplace journeys", () => {
     expect(await screen.findByText("거래 목록을 불러오는 중...")).toBeInTheDocument();
     expect(screen.queryByText("0개")).not.toBeInTheDocument();
 
-    resolveListings(response([listing]));
+    resolveListings(response({ items: [listing], nextCursor: null }));
     expect(within(await screen.findByRole("list", { name: "거래 목록" })).getByRole("link", { name: "강아지 이동장" })).toBeInTheDocument();
     expect(screen.getByText("1개")).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe("Marketplace journeys", () => {
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const path = String(input);
       if (path.includes("/api/v1/marketplace/listings?") && !init?.method) {
-        return Promise.resolve(response([listing]));
+        return Promise.resolve(response({ items: [listing], nextCursor: null }));
       }
       if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf" }));
       if (path.endsWith("/api/v1/marketplace/listings") && init?.method === "POST") {

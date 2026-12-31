@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
-import type { LostFoundAlert } from "../../api/client";
+import type { LostAnimalKind, LostFoundAlert } from "../../api/client";
 import { RowPhoto } from "../../components/PostRows";
 import { formatListTime } from "../../utils/date";
+
+export const ANIMAL_KINDS = [["DOG", "강아지"], ["CAT", "고양이"], ["BIRD", "새"], ["OTHER", "그 밖의 동물"]] as const;
+
+export function animalKindLabel(kind?: LostAnimalKind) {
+  return ANIMAL_KINDS.find(([code]) => code === kind)?.[1] ?? "그 밖의 동물";
+}
 
 export function alertState(alert: Pick<LostFoundAlert, "kind" | "status">) {
   if (alert.status === "RESOLVED") return "해결";

@@ -9,6 +9,7 @@ import FormPage, { BoardForm } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import PostTools from "../../components/PostTools";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useLoadMore } from "../../hooks/useLoadMore";
 import { useDraft } from "../../hooks/useDraft";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
@@ -31,8 +32,7 @@ function VolunteerState({ item }: { item: VolunteerOpportunity }) {
 export function VolunteerListPage() {
   const { member } = useAuth();
   const [search] = useSearchParams();
-  const { data, error, loading, retry } = useAbortableRequest<VolunteerOpportunity[]>((signal) => volunteerApi.list(signal), []);
-  const opportunities = data ?? [];
+  const { items: opportunities, error, loading, retry, more } = useLoadMore<VolunteerOpportunity>((cursor, signal) => volunteerApi.list({ cursor }, signal), []);
   // Notifications sent before each post had a page of its own.
   const commented = search.get("comments");
   if (commented) return <Navigate to={`/volunteer/${encodeURIComponent(commented)}`} replace />;
@@ -46,6 +46,7 @@ export function VolunteerListPage() {
           <DataRows label="봉사 기회 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "정원", width: "52px", number: true }]}
             rows={opportunities.map((item) => ({ key: item.id, href: `/volunteer/${item.id}`, lead: <VolunteerState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.capacity}명`] }))} />
         </ListState>
+        {more}
       </section>
     </BoardPage>
   );

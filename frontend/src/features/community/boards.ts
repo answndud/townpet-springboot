@@ -70,5 +70,6 @@ export const BOARD_LINKS: { stories: BoardLink[]; local: BoardLink[] } = {
     { label: "병원 후기", href: "/hospital-reviews", covers: ["/boards/hospital-reviews"] },
     { label: "봉사", href: "/volunteer", covers: ["/boards/volunteer"] },
     { label: "가이드", href: "/guides" },
+    { label: "동네", href: "/campaigns/neighborhood-map", covers: ["/towns"] },
   ],
 };

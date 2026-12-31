@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,8 +28,11 @@ class GroupBuyCompatibilityController {
   }
 
   @GetMapping
-  List<MarketplaceListingController.ListingResponse> list() {
-    return listings.list(MarketplaceListingKind.GROUP_BUY, 50, "", "ALL");
+  List<MarketplaceListingController.ListingResponse> list(
+      @CurrentMember(required = false) @Nullable UUID currentMemberId) {
+    return listings
+        .list(MarketplaceListingKind.GROUP_BUY, 50, "", "ALL", null, currentMemberId)
+        .items();
   }
 
   @PostMapping

@@ -289,6 +289,10 @@ class CommunityFeedQueryEquivalenceIntegrationTest {
     return UUID.fromString("00000000-0000-4000-8000-00000000020" + (1 + index));
   }
 
+  // Half of the events have begun, which takes them out of the feed.
+  private static final String SOON =
+      "CASE WHEN i % 4 < 2 THEN at ELSE '2100-01-01T00:00:00Z'::timestamptz END";
+
   /** Ten minutes of rows: each source has four public and hidden rows in every minute. */
   private static void seed() throws SQLException {
     String common =
@@ -336,21 +340,24 @@ class CommunityFeedQueryEquivalenceIntegrationTest {
               + ") s");
       statement.execute(
           "INSERT INTO gathering (id, host_member_id, title, description, location, starts_at, "
-              + "capacity, status, created_at) SELECT id, author, title, body, 'Seoul', at, 5, "
-              + "(ARRAY['ACTIVE','CANCELLED'])[1 + i % 2], at FROM ("
+              + "capacity, status, created_at) SELECT id, author, title, body, 'Seoul', "
+              + SOON
+              + ", 5, (ARRAY['ACTIVE','CANCELLED'])[1 + i % 2], at FROM ("
               + common.formatted("gathering")
               + ") s");
       statement.execute(
           "INSERT INTO care_request (id, requester_member_id, title, description, location, "
               + "starts_at, ends_at, status, created_at, updated_at) SELECT id, author, title, body, "
-              + "'Seoul', at, at + interval '1 hour', (ARRAY['OPEN','MATCHED'])[1 + i % 2], at, at "
+              + "'Seoul', " + SOON + ", '2100-01-02T00:00:00Z', (ARRAY['OPEN','MATCHED'])[1 + i % 2], at, at "
               + "FROM ("
               + common.formatted("care")
               + ") s");
       statement.execute(
           "INSERT INTO volunteer_opportunity (id, publisher_member_id, title, description, "
               + "organization, location, starts_at, capacity, status, created_at, updated_at) "
-              + "SELECT id, author, title, body, 'TownPet', 'Seoul', at, 5, "
+              + "SELECT id, author, title, body, 'TownPet', 'Seoul', "
+              + SOON
+              + ", 5, "
               + "(ARRAY['OPEN','FULL','CLOSED'])[1 + i % 3], at, at FROM ("
               + common.formatted("volunteer")
               + ") s");

@@ -88,7 +88,7 @@ describe("Home feed journeys", () => {
     const session = new Promise<Response>((resolve) => { resolveSession = resolve; });
     const fetchMock = vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me")
       ? session
-      : Promise.resolve(feedPage(items)));
+      : Promise.resolve(feedPage(/\/(gatherings|listings|alerts)\?/.test(String(input)) ? [] : items)));
     vi.stubGlobal("fetch", fetchMock);
     render(<MemoryRouter initialEntries={[url]}><App /></MemoryRouter>);
     return {

@@ -9,6 +9,7 @@ import FormPage, { BoardForm } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import PostTools from "../../components/PostTools";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useLoadMore } from "../../hooks/useLoadMore";
 import { useDraft } from "../../hooks/useDraft";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { editingError, postingError } from "../../utils/postingError";
@@ -21,8 +22,7 @@ function Rating({ value }: { value: number }) {
 export function HospitalReviewListPage() {
   const { member } = useAuth();
   const [query, setQuery] = useState("");
-  const { data, error, loading, retry } = useAbortableRequest<HospitalReview[]>((signal) => hospitalReviewApi.list(query, signal), [query]);
-  const reviews = data ?? [];
+  const { items: reviews, error, loading, retry, more } = useLoadMore<HospitalReview>((cursor, signal) => hospitalReviewApi.list({ hospital: query, cursor }, signal), [query]);
   return (
     <BoardPage>
       <BoardHeading title="동물병원 후기" note="직접 다녀온 병원의 진료와 응대를 적는 게시판입니다.">
@@ -33,6 +33,7 @@ export function HospitalReviewListPage() {
           <DataRows label="병원 후기 목록" title="병원" lead={{ label: "평점", width: "88px" }} columns={[{ label: "주소", width: "200px" }, { label: "작성일", width: "76px" }]}
             rows={reviews.map((item) => ({ key: item.id, href: `/hospital-reviews/${item.id}`, lead: <Rating value={item.rating} />, title: item.hospitalName, cells: [item.address, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
+        {more}
         <BoardSearch label="동물병원 후기 검색" inputLabel="병원 검색" query={query} onSearch={setQuery} />
       </section>
     </BoardPage>

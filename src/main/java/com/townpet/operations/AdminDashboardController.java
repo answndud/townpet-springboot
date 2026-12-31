@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @PreAuthorize("hasRole('MODERATOR')")
 class AdminDashboardController {
+  // Not the public feed, which drops a gathering once it has begun.
+  private static final String NEW_POSTS =
+      "SELECT count(*) FROM moderated_item WHERE NOT hidden AND kind NOT IN ('COMMENT', 'SIGHTING')"
+          + " AND created_at >= ?";
   private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
   private final JdbcTemplate jdbc;
@@ -35,8 +39,8 @@ class AdminDashboardController {
     return new Dashboard(
         count("SELECT count(*) FROM member_account WHERE created_at >= ?", today),
         count("SELECT count(*) FROM member_account WHERE created_at >= ?", week),
-        count("SELECT count(*) FROM townpet_public_feed_item WHERE created_at >= ?", today),
-        count("SELECT count(*) FROM townpet_public_feed_item WHERE created_at >= ?", week),
+        count(NEW_POSTS, today),
+        count(NEW_POSTS, week),
         count("SELECT count(*) FROM trust_report WHERE status = 'OPEN'"),
         count("SELECT count(*) FROM correction_request WHERE status = 'OPEN'"),
         // A word that only one search used may say who searched it.

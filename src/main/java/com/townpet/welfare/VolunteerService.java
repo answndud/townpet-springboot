@@ -1,5 +1,8 @@
 package com.townpet.welfare;
 
+import com.townpet.common.ItemPage;
+import com.townpet.common.ListFilter;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
@@ -11,13 +14,13 @@ import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class VolunteerService {
-  private static final int PUBLIC_LIMIT = 100;
   private final Clock clock;
   private final JdbcTemplate jdbc;
   private final ApplicationEventPublisher events;
@@ -32,11 +35,19 @@ class VolunteerService {
   }
 
   @Transactional(readOnly = true)
-  List<Opportunity> list() {
-    return jdbc.query(
-        "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version FROM volunteer_opportunity WHERE hidden_at IS NULL AND status IN ('OPEN','FULL') AND starts_at > CURRENT_TIMESTAMP ORDER BY starts_at,id LIMIT ?",
-        (rs, n) -> map(rs),
-        PUBLIC_LIMIT);
+  ItemPage<Opportunity> list(Set<UUID> blocked, @Nullable String cursor, int limit) {
+    PageCursor.requireLimit(limit, 100);
+    ListFilter filter =
+        new ListFilter(
+                "hidden_at IS NULL AND status IN ('OPEN','FULL') AND starts_at > CURRENT_TIMESTAMP")
+            .without("publisher_member_id", blocked);
+    String sql =
+        "SELECT id,publisher_member_id,title,description,organization,location,starts_at,capacity,status,created_at,updated_at,version FROM volunteer_opportunity"
+            + filter.soonestFirst("starts_at", cursor, limit);
+    return ItemPage.of(
+        jdbc.query(sql, (rs, n) -> map(rs), filter.values()),
+        limit,
+        item -> new PageCursor(item.startsAt(), item.id()));
   }
 
   @Transactional(readOnly = true)

@@ -1,10 +1,12 @@
 package com.townpet.lostfound;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
 import com.townpet.media.api.PostPictures;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.relationship.api.BlockDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -15,15 +17,16 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,12 +38,15 @@ class LostFoundAlertController {
   private final LostFoundAlertService alerts;
   private final MemberDirectory members;
   private final PostPictures pictures;
+  private final BlockDirectory blocks;
 
   LostFoundAlertController(
       LostFoundAlertService alerts,
       MemberDirectory members,
       PostPictures pictures,
-      PostingGuard guard) {
+      PostingGuard guard,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     this.pictures = pictures;
     this.guard = guard;
     this.alerts = alerts;
@@ -58,6 +64,7 @@ class LostFoundAlertController {
         alerts.create(
             currentMemberId,
             request.kind(),
+            request.animalKind(),
             request.title(),
             request.description(),
             request.lastSeenAt(),
@@ -66,39 +73,49 @@ class LostFoundAlertController {
   }
 
   @GetMapping
-  List<AlertResponse> list(
-      @org.springframework.web.bind.annotation.RequestParam(required = false)
-          LostFoundAlertKind kind,
-      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int limit,
-      @org.springframework.web.bind.annotation.RequestParam(required = false) Double latitude,
-      @org.springframework.web.bind.annotation.RequestParam(required = false) Double longitude,
-      @org.springframework.web.bind.annotation.RequestParam(required = false)
-          Integer radiusMeters) {
-    if (limit < 1 || limit > 50) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
-    }
-    boolean anyRadius = latitude != null || longitude != null || radiusMeters != null;
-    boolean completeRadius = latitude != null && longitude != null && radiusMeters != null;
-    if (anyRadius && !completeRadius) {
+  ItemPage<AlertResponse> list(
+      @RequestParam(required = false) @Nullable LostFoundAlertKind kind,
+      @RequestParam(required = false) @Nullable AnimalKind animalKind,
+      @RequestParam(defaultValue = "") String q,
+      @RequestParam(required = false) @Nullable Double latitude,
+      @RequestParam(required = false) @Nullable Double longitude,
+      @RequestParam(required = false) @Nullable Integer radiusMeters,
+      @RequestParam(required = false) @Nullable String cursor,
+      @RequestParam(defaultValue = "20") int limit,
+      @CurrentMember(required = false) @Nullable UUID viewer) {
+    if (q.length() > 120)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid search filter");
+    return alerts
+        .listActive(
+            kind,
+            animalKind,
+            q.trim(),
+            area(latitude, longitude, radiusMeters),
+            viewer == null ? Set.of() : blocks.blockedMemberIds(viewer),
+            cursor,
+            limit)
+        .convert(this::responses);
+  }
+
+  private static LostFoundAlertService.@Nullable Area area(
+      @Nullable Double latitude, @Nullable Double longitude, @Nullable Integer radiusMeters) {
+    if (latitude == null && longitude == null && radiusMeters == null) return null;
+    if (latitude == null || longitude == null || radiusMeters == null) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "radius filter requires all parameters");
     }
-    if (completeRadius
-        && (latitude < -90
-            || latitude > 90
-            || longitude < -180
-            || longitude > 180
-            || radiusMeters < 1
-            || radiusMeters > 100_000)) {
+    if (latitude < -90
+        || latitude > 90
+        || longitude < -180
+        || longitude > 180
+        || radiusMeters < 1
+        || radiusMeters > 100_000) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid radius filter");
     }
-    List<LostFoundAlertService.AlertView> found =
-        alerts.listActive(
-            Optional.ofNullable(kind),
-            limit,
-            Optional.ofNullable(latitude),
-            Optional.ofNullable(longitude),
-            Optional.ofNullable(radiusMeters));
+    return new LostFoundAlertService.Area(latitude, longitude, radiusMeters);
+  }
+
+  private List<AlertResponse> responses(List<LostFoundAlertService.AlertView> found) {
     Map<UUID, String> images =
         pictures.addresses(found.stream().map(LostFoundAlertService.AlertView::id).toList());
     return found.stream()
@@ -133,6 +150,7 @@ class LostFoundAlertController {
             currentMemberId,
             alertId,
             request.version(),
+            request.animalKind(),
             request.title(),
             request.description(),
             request.lastSeenAt(),
@@ -167,6 +185,7 @@ class LostFoundAlertController {
         alert.reporterMemberId(),
         reporterNickname,
         alert.kind(),
+        alert.animalKind(),
         alert.status(),
         alert.title(),
         alert.description(),
@@ -182,6 +201,7 @@ class LostFoundAlertController {
 
   record CreateAlertRequest(
       @NotNull LostFoundAlertKind kind,
+      @Nullable AnimalKind animalKind,
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 5000) String description,
       @NotNull Instant lastSeenAt,
@@ -189,6 +209,7 @@ class LostFoundAlertController {
       @DecimalMin("-180.0") @DecimalMax("180.0") double longitude) {}
 
   record UpdateAlertRequest(
+      @Nullable AnimalKind animalKind,
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 5000) String description,
       @NotNull Instant lastSeenAt,
@@ -207,6 +228,7 @@ class LostFoundAlertController {
       UUID reporterMemberId,
       @Nullable String reporterNickname,
       LostFoundAlertKind kind,
+      AnimalKind animalKind,
       LostFoundAlertStatus status,
       String title,
       String description,

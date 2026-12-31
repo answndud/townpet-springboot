@@ -1,16 +1,19 @@
 package com.townpet.welfare;
 
+import com.townpet.common.ItemPage;
+import com.townpet.common.ListFilter;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class HospitalReviewService {
-  private static final int PUBLIC_LIMIT = 100;
   private final JdbcTemplate jdbc;
 
   HospitalReviewService(JdbcTemplate jdbc) {
@@ -18,21 +21,18 @@ class HospitalReviewService {
   }
 
   @Transactional(readOnly = true)
-  List<Review> list(String hospital) {
-    String clause = hospital == null ? "" : " AND hospital_name ILIKE ?";
-    Object[] args = hospital == null ? new Object[] {} : new Object[] {"%" + hospital + "%"};
-    return jdbc.query(
-        "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review WHERE hidden_at IS NULL"
-            + clause
-            + " ORDER BY created_at DESC,id DESC LIMIT ?",
-        (rs, n) -> map(rs),
-        appendLimit(args));
-  }
-
-  private static Object[] appendLimit(Object[] args) {
-    Object[] limited = java.util.Arrays.copyOf(args, args.length + 1);
-    limited[args.length] = PUBLIC_LIMIT;
-    return limited;
+  ItemPage<Review> list(
+      @Nullable String hospital, Set<UUID> blocked, @Nullable String cursor, int limit) {
+    PageCursor.requireLimit(limit, 100);
+    ListFilter filter = new ListFilter("hidden_at IS NULL").without("author_member_id", blocked);
+    if (hospital != null) filter.and("hospital_name ILIKE ?", "%" + hospital + "%");
+    String sql =
+        "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review"
+            + filter.newestFirst("created_at", cursor, limit);
+    return ItemPage.of(
+        jdbc.query(sql, (rs, n) -> map(rs), filter.values()),
+        limit,
+        item -> new PageCursor(item.createdAt(), item.id()));
   }
 
   @Transactional(readOnly = true)

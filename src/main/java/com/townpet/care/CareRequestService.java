@@ -1,5 +1,7 @@
 package com.townpet.care;
 
+import com.townpet.common.ItemPage;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.notification.api.NotificationEvent;
 import java.time.Clock;
@@ -7,11 +9,14 @@ import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class CareRequestService {
+  // An id that no row has, for a query that needs one.
+  private static final UUID NOBODY = new UUID(0, 0);
   private final CareRequestRepository requests;
   private final CareApplicationRepository applications;
   private final ApplicationEventPublisher events;
@@ -29,9 +34,23 @@ class CareRequestService {
   }
 
   @Transactional(readOnly = true)
-  List<CareRequestEntity> open() {
-    return requests.findTop100ByStatusAndHiddenAtIsNullAndStartsAtAfterOrderByStartsAtAscIdAsc(
-        CareRequestStatus.OPEN, Instant.now(clock));
+  ItemPage<CareRequestEntity> open(Set<UUID> blocked, @Nullable String cursor, int limit) {
+    PageCursor.requireLimit(limit, 100);
+    Instant now = Instant.now(clock);
+    PageCursor from =
+        cursor == null || cursor.isBlank()
+            ? new PageCursor(now, NOBODY)
+            : PageCursor.decode(cursor);
+    return ItemPage.of(
+        requests.findUpcoming(
+            CareRequestStatus.OPEN,
+            now,
+            from.createdAt(),
+            from.id(),
+            blocked.isEmpty() ? Set.of(NOBODY) : blocked,
+            Limit.of(limit + 1)),
+        limit,
+        item -> new PageCursor(item.getStartsAt(), item.getId()));
   }
 
   @Transactional(readOnly = true)

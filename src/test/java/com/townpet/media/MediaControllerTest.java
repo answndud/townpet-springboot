@@ -164,7 +164,7 @@ class MediaControllerTest {
     mockMvc
         .perform(get("/api/v1/marketplace/listings"))
         .andExpect(
-            jsonPath("$[?(@.id == '" + listing + "')].imageUrl").value(path + "/share-image"));
+            jsonPath("$.items[?(@.id == '" + listing + "')].imageUrl").value(path + "/share-image"));
     mockMvc
         .perform(get("/api/v1/discovery"))
         .andExpect(

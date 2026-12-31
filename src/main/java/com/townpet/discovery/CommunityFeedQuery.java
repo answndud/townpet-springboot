@@ -317,19 +317,19 @@ final class CommunityFeedQuery {
                 "s.created_at",
                 "'/gatherings/' || s.id::text",
                 "gathering",
-                "s.hidden_at IS NULL AND s.status = 'ACTIVE'"),
+                "s.hidden_at IS NULL AND s.status = 'ACTIVE' AND s.starts_at > CURRENT_TIMESTAMP"),
             listing(
                 "CARE_REQUEST",
                 "care_request",
                 "s.requester_member_id",
                 "'/care/' || s.id::text",
-                "s.hidden_at IS NULL AND s.status = 'OPEN'"),
+                "s.hidden_at IS NULL AND s.status = 'OPEN' AND s.starts_at > CURRENT_TIMESTAMP"),
             listing(
                 "VOLUNTEER",
                 "volunteer_opportunity",
                 "s.publisher_member_id",
                 "'/volunteer/' || s.id::text",
-                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'FULL')"),
+                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'FULL') AND s.starts_at > CURRENT_TIMESTAMP"),
             new Source(
                 "RESOURCE",
                 null,

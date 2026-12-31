@@ -58,8 +58,8 @@ class LostFoundAlertControllerTest {
     mockMvc
         .perform(get("/api/v1/lost-found/alerts").param("kind", "LOST").param("limit", "1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].id").value(id))
-        .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+        .andExpect(jsonPath("$.items[0].id").value(id))
+        .andExpect(jsonPath("$.items[0].status").value("ACTIVE"));
 
     mockMvc
         .perform(
@@ -68,7 +68,7 @@ class LostFoundAlertControllerTest {
                 .param("longitude", "126.91")
                 .param("radiusMeters", "1000"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].id").value(id));
+        .andExpect(jsonPath("$.items[0].id").value(id));
     mockMvc
         .perform(get("/api/v1/lost-found/alerts").param("latitude", "37.55"))
         .andExpect(status().isBadRequest());

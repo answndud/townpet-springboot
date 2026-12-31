@@ -11,6 +11,7 @@ import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 import { EXAMPLE_NOTICE, editingError, isExamplePost, postingError } from "../../utils/postingError";
@@ -29,8 +30,7 @@ function GatheringState({ item }: { item: Gathering }) {
 
 export function GatheringListPage() {
   const { member } = useAuth();
-  const { data: items, error: requestError, loading, retry } = useAbortableRequest<Gathering[]>((signal) => gatheringApi.list(signal), []);
-  const gatherings = items ?? [];
+  const { items: gatherings, error: requestError, loading, retry, more } = useLoadMore<Gathering>((cursor, signal) => gatheringApi.list({ cursor }, signal), []);
   return (
     <BoardPage>
       <BoardHeading title="동네 모임" note="산책이나 정보 나눔처럼 직접 만나는 모임입니다.">
@@ -41,6 +41,7 @@ export function GatheringListPage() {
           <DataRows label="모임 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "인원", width: "52px", number: true }]}
             rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
         </ListState>
+        {more}
       </section>
     </BoardPage>
   );

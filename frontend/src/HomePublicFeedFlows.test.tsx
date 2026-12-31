@@ -40,6 +40,7 @@ describe("Publication feed journeys", () => {
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ detail: "Unauthorized" }, 401));
+      if (/\/(gatherings|listings|alerts)\?/.test(path)) return Promise.resolve(response({ items: [] }));
       if (path.includes("/popular")) return Promise.resolve(response({ items: [], page: { nextCursor: null, hasNext: false } }));
       if (path.includes("cursor=next-page")) {
         return Promise.resolve(
@@ -78,6 +79,7 @@ describe("Publication feed journeys", () => {
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ detail: "Unauthorized" }, 401));
+      if (/\/(gatherings|listings|alerts)\?/.test(path)) return Promise.resolve(response({ items: [] }));
       if (path.includes("cursor=page-two")) {
         return Promise.resolve(response({ items: [publication("0198f342-13d7-7000-8000-000000000012", "두 번째 페이지")], page: { nextCursor: null, hasNext: false } }));
       }

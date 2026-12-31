@@ -19,6 +19,7 @@ import { PublicationAttachments } from "../publication/components/PublicationAtt
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 import { postingError } from "../../utils/postingError";
@@ -54,8 +55,7 @@ export function MarketplaceListPage() {
   const query = params.get("q") ?? "";
   const searchField = searchFieldOf(params.get("searchField"));
   const { member } = useAuth();
-  const { data: items, error: requestError, loading, retry } = useAbortableRequest<MarketplaceListing[]>((signal) => marketplaceApi.list(kind || undefined, 30, signal, { query, searchField }), [kind, query, searchField]);
-  const listings = items ?? [];
+  const { items: listings, error: requestError, loading, retry, more } = useLoadMore<MarketplaceListing>((cursor, signal) => marketplaceApi.list({ kind: kind || undefined, limit: 30, q: query, searchField: searchField === "ALL" ? "" : searchField, cursor }, signal), [kind, query, searchField]);
 
   function change(changes: Record<string, string>) {
     const next = new URLSearchParams(params);
@@ -71,11 +71,12 @@ export function MarketplaceListPage() {
         {member?.role !== "MODERATOR" ? <Link className="button button-primary" to="/marketplace/new">물품 등록</Link> : null}
       </BoardHeading>
       <section aria-busy={loading}>
-        <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개</span> : null}</ListTabs>
+        <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
         <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : "등록된 물품이 없습니다."}>
           <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
             rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
+        {more}
         <BoardSearch label="거래 물품 검색" inputLabel="거래 검색" query={query} field={searchField} onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
       </section>
     </BoardPage>

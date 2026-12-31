@@ -463,15 +463,15 @@ class PublicationControllerTest {
             + "VALUES (?, ?, '저녁 산책 모임', '천천히 함께 걸어요.', '망원나들목', ?, 8, 'ACTIVE', ?, 0)",
         UUID.fromString("00000000-0000-4000-8000-000000000335"),
         MEMBER_ID,
-        now.plusDays(1),
+        now.plusYears(100),
         now.minusMinutes(4));
     jdbc.update(
         "INSERT INTO care_request (id, requester_member_id, title, description, location, starts_at, ends_at, reward_hint, status, created_at, updated_at, version) "
             + "VALUES (?, ?, '주말 돌봄 요청', '사료와 물을 확인해 주세요.', '망원동', ?, ?, NULL, 'OPEN', ?, ?, 0)",
         UUID.fromString("00000000-0000-4000-8000-000000000336"),
         MEMBER_ID,
-        now.plusDays(2),
-        now.plusDays(2).plusHours(2),
+        now.plusYears(100),
+        now.plusYears(100).plusHours(2),
         now.minusMinutes(5),
         now.minusMinutes(5));
     jdbc.update(
@@ -479,7 +479,7 @@ class PublicationControllerTest {
             + "VALUES (?, ?, '보호소 산책 봉사', '동물 산책을 도와주세요.', 'TownPet 보호소', '마포구', ?, 10, 'OPEN', ?, ?, 0)",
         UUID.fromString("00000000-0000-4000-8000-000000000337"),
         MEMBER_ID,
-        now.plusDays(3),
+        now.plusYears(100),
         now.minusMinutes(6),
         now.minusMinutes(6));
     jdbc.update(

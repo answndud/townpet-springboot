@@ -1,9 +1,11 @@
 package com.townpet.welfare;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.relationship.api.BlockDirectory;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -13,6 +15,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -32,21 +35,26 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/adoptions")
 public class AdoptionController {
   private final PostingGuard guard;
+  private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final AdoptionService adoptions;
 
   AdoptionController(
-      AdoptionService adoptions, MemberDirectory members, PostingGuard guard) {
+      AdoptionService adoptions, MemberDirectory members, PostingGuard guard, BlockDirectory blocks) {
+    this.blocks = blocks;
     this.guard = guard;
     this.members = members;
     this.adoptions = adoptions;
   }
 
   @GetMapping
-  List<Response> list(@RequestParam(defaultValue = "20") int limit) {
-    if (limit < 1 || limit > 50)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
-    return responses(adoptions.list(limit));
+  ItemPage<Response> list(
+      @RequestParam(required = false) @Nullable String cursor,
+      @RequestParam(defaultValue = "20") int limit,
+      @CurrentMember(required = false) @Nullable UUID viewer) {
+    return adoptions
+        .list(viewer == null ? Set.of() : blocks.blockedMemberIds(viewer), cursor, limit)
+        .convert(this::responses);
   }
 
   @GetMapping("/{id}")

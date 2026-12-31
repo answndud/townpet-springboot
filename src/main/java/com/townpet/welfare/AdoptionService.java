@@ -1,10 +1,13 @@
 package com.townpet.welfare;
 
+import com.townpet.common.ItemPage;
+import com.townpet.common.ListFilter;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -82,11 +85,18 @@ public class AdoptionService {
   }
 
   @Transactional(readOnly = true)
-  public List<Listing> list(int limit) {
-    return jdbc.query(
-        "SELECT id, publisher_member_id, neighborhood_id, title, description, species, breed, status, created_at, updated_at, version FROM adoption_listing WHERE hidden_at IS NULL AND status IN ('OPEN', 'RESERVED') ORDER BY created_at DESC, id DESC LIMIT ?",
-        (rs, row) -> map(rs),
-        limit);
+  ItemPage<Listing> list(Set<UUID> blocked, @Nullable String cursor, int limit) {
+    PageCursor.requireLimit(limit, 50);
+    ListFilter filter =
+        new ListFilter("hidden_at IS NULL AND status IN ('OPEN', 'RESERVED')")
+            .without("publisher_member_id", blocked);
+    String sql =
+        "SELECT id, publisher_member_id, neighborhood_id, title, description, species, breed, status, created_at, updated_at, version FROM adoption_listing"
+            + filter.newestFirst("created_at", cursor, limit);
+    return ItemPage.of(
+        jdbc.query(sql, (rs, row) -> map(rs), filter.values()),
+        limit,
+        item -> new PageCursor(item.createdAt(), item.id()));
   }
 
   @Transactional(readOnly = true)

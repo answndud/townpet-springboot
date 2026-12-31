@@ -15,7 +15,7 @@ function open(address: string, signedIn: boolean) {
     if (path.endsWith("/applications")) return json([{ id: "a1", applicantMemberId: review.id, applicantNickname: "지원자", message: "갈게요", status: "PENDING", createdAt: past.createdAt }]);
     if (path.endsWith(past.id)) return json(past);
     if (path.endsWith(review.id)) return json(review);
-    if (path.endsWith("/api/v1/hospital-reviews")) return json([review]);
+    if (path.includes("/api/v1/hospital-reviews?")) return json({ items: [review], nextCursor: null });
     return json([]);
   }));
   render(<MemoryRouter initialEntries={[address]}><App /></MemoryRouter>);

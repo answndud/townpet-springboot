@@ -59,6 +59,7 @@ export type OnboardingInput = {
 };
 
 export type LostFoundAlertKind = "LOST" | "FOUND";
+export type LostAnimalKind = "DOG" | "CAT" | "BIRD" | "OTHER";
 export type LostFoundAlertStatus = "ACTIVE" | "RESOLVED" | "CLOSED";
 export type LostFoundLocation = { latitude: number; longitude: number };
 export type LostFoundAlert = {
@@ -66,6 +67,7 @@ export type LostFoundAlert = {
   reporterMemberId: string;
   reporterNickname?: string | null;
   kind: LostFoundAlertKind;
+  animalKind?: LostAnimalKind;
   status: LostFoundAlertStatus;
   title: string;
   description: string;
@@ -624,9 +626,7 @@ export const memberApi = {
     return apiFetch<ActivityItem[]>(`/api/v1/members/${encodeURIComponent(memberId)}/activity`, { signal });
   },
   myPosts(signal?: AbortSignal, cursor?: string | null, deleted = false) {
-    const query = `?deleted=${deleted}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
-    return apiFetch<{ items?: Publication[]; nextCursor?: string | null }>(`/api/v1/publications/mine${query}`, { signal })
-      .then((response) => ({ items: Array.isArray(response?.items) ? response.items : [], nextCursor: response?.nextCursor ?? null }));
+    return listPage<Publication>("/api/v1/publications/mine", { deleted: deleted || "", cursor }, signal);
   },
   bookmarks(signal?: AbortSignal) {
     return cachedGet<string[]>("member:bookmarks", "/api/v1/members/me/bookmarks", signal, 15_000);
@@ -665,6 +665,16 @@ export const catalogApi = {
   },
 };
 
+type PageRequest = { cursor?: string | null; limit?: number };
+
+/** Reads one page of a list; what was left empty is not sent. */
+function listPage<T>(path: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<{ items: T[]; nextCursor: string | null }> {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(input)) if (value || value === 0) search.set(key, String(value));
+  return apiFetch<{ items?: T[]; nextCursor?: string | null }>(`${path}?${search}`, { signal })
+    .then((page) => ({ items: Array.isArray(page?.items) ? page.items : [], nextCursor: page?.nextCursor ?? null }));
+}
+
 export const localResourceApi = {
   list(kind?: LocalResourceKind, query = "", signal?: AbortSignal) {
     const search = new URLSearchParams();
@@ -678,7 +688,7 @@ export const localResourceApi = {
 };
 
 export const gatheringApi = {
-  list(signal?: AbortSignal) { return apiFetch<Gathering[]>("/api/v1/gatherings", { signal }); },
+  list(input: PageRequest, signal?: AbortSignal) { return listPage<Gathering>("/api/v1/gatherings", input, signal); },
   detail(id: string, signal?: AbortSignal) { return apiFetch<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}`, { signal }); },
   create(input: { title: string; description: string; location: string; startsAt: string; capacity: number }) { return mutate<Gathering>("/api/v1/gatherings", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
   update(id: string, input: { title: string; description: string; location: string; startsAt: string; capacity: number; version: number }) { return mutate<Gathering>(`/api/v1/gatherings/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
@@ -1108,7 +1118,7 @@ export const guestApi = {
 };
 
 export const careApi = {
-  list(signal?: AbortSignal) { return apiFetch<CareRequest[]>("/api/v1/care/requests", { signal }); },
+  list(input: PageRequest, signal?: AbortSignal) { return listPage<CareRequest>("/api/v1/care/requests", input, signal); },
   detail(id: string, signal?: AbortSignal) { return apiFetch<CareRequest>(`/api/v1/care/requests/${encodeURIComponent(id)}`, { signal }); },
   applications(id: string, signal?: AbortSignal) { return apiFetch<CareApplication[]>(`/api/v1/care/requests/${encodeURIComponent(id)}/applications`, { signal }); },
   assignment(id: string, signal?: AbortSignal) { return apiFetch<CareAssignment>(`/api/v1/care/requests/${encodeURIComponent(id)}/assignment`, { signal }); },
@@ -1130,16 +1140,12 @@ export type ActivityItem = { id: string; kind: ContentKind; title: string; statu
 export const activityApi = {
   list(joined: boolean, signal?: AbortSignal, cursor?: string | null) { return apiFetch<{ items: ActivityItem[]; nextCursor: string | null }>(`/api/v1/members/me/activity?joined=${joined}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }); },
 };
-export const volunteerApi = { ownApplication(id: string, signal?: AbortSignal) { return apiFetch<VolunteerApplication | undefined>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/me`, { signal }); }, withdraw(id: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/me`, { method: "DELETE" }); }, applications(id: string, signal?: AbortSignal) { return apiFetch<VolunteerApplication[]>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { signal }); }, decide(id: string, applicationId: string, status: "ACCEPTED" | "DECLINED") { return mutate<VolunteerApplication>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/${encodeURIComponent(applicationId)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); }, list(signal?: AbortSignal) { return apiFetch<VolunteerOpportunity[]>("/api/v1/volunteer", { signal }); }, detail(id: string, signal?: AbortSignal) { return apiFetch<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { signal }); }, apply(id: string, message: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ message }) }); }, create(input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number }) { return mutate<VolunteerOpportunity>("/api/v1/volunteer", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number; version: number }) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, close(id: string, version: number) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}/close`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ version }) }); } };
-export const hospitalReviewApi = { list(query = "", signal?: AbortSignal) { const params = query ? `?hospital=${encodeURIComponent(query)}` : ""; return apiFetch<HospitalReview[]>(`/api/v1/hospital-reviews${params}`, { signal }); }, detail(id: string, signal?: AbortSignal) { return apiFetch<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { signal }); }, create(input: { hospitalName: string; address: string; rating: number; body: string }) { return mutate<HospitalReview>("/api/v1/hospital-reviews", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { hospitalName: string; address: string; rating: number; body: string; version: number }) { return mutate<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, remove(id: string) { return mutate<void>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "DELETE" }); } };
+export const volunteerApi = { ownApplication(id: string, signal?: AbortSignal) { return apiFetch<VolunteerApplication | undefined>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/me`, { signal }); }, withdraw(id: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/me`, { method: "DELETE" }); }, applications(id: string, signal?: AbortSignal) { return apiFetch<VolunteerApplication[]>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { signal }); }, decide(id: string, applicationId: string, status: "ACCEPTED" | "DECLINED") { return mutate<VolunteerApplication>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications/${encodeURIComponent(applicationId)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); }, list(input: PageRequest, signal?: AbortSignal) { return listPage<VolunteerOpportunity>("/api/v1/volunteer", input, signal); }, detail(id: string, signal?: AbortSignal) { return apiFetch<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { signal }); }, apply(id: string, message: string) { return mutate<void>(`/api/v1/volunteer/${encodeURIComponent(id)}/applications`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ message }) }); }, create(input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number }) { return mutate<VolunteerOpportunity>("/api/v1/volunteer", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { title: string; description: string; organization: string; location: string; startsAt: string; capacity: number; version: number }) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, close(id: string, version: number) { return mutate<VolunteerOpportunity>(`/api/v1/volunteer/${encodeURIComponent(id)}/close`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ version }) }); } };
+export const hospitalReviewApi = { list(input: PageRequest & { hospital?: string }, signal?: AbortSignal) { return listPage<HospitalReview>("/api/v1/hospital-reviews", input, signal); }, detail(id: string, signal?: AbortSignal) { return apiFetch<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { signal }); }, create(input: { hospitalName: string; address: string; rating: number; body: string }) { return mutate<HospitalReview>("/api/v1/hospital-reviews", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); }, update(id: string, input: { hospitalName: string; address: string; rating: number; body: string; version: number }) { return mutate<HospitalReview>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); }, remove(id: string) { return mutate<void>(`/api/v1/hospital-reviews/${encodeURIComponent(id)}`, { method: "DELETE" }); } };
 
 export const marketplaceApi = {
-  list(kind?: MarketplaceListingKind, limit = 20, signal?: AbortSignal, filter?: { query?: string; searchField?: string }) {
-    const search = new URLSearchParams({ limit: String(limit) });
-    if (kind) search.set("kind", kind);
-    if (filter?.query) search.set("q", filter.query);
-    if (filter?.searchField && filter.searchField !== "ALL") search.set("searchField", filter.searchField);
-    return apiFetch<MarketplaceListing[]>(`/api/v1/marketplace/listings?${search}`, { signal });
+  list(input: { kind?: MarketplaceListingKind; q?: string; searchField?: string; cursor?: string | null; limit?: number }, signal?: AbortSignal) {
+    return listPage<MarketplaceListing>("/api/v1/marketplace/listings", input, signal);
   },
   detail(listingId: string, signal?: AbortSignal) {
     return apiFetch<MarketplaceListing>(
@@ -1173,29 +1179,18 @@ export const marketplaceApi = {
 };
 
 export const lostFoundApi = {
-  list({ kind, latitude, longitude, radiusMeters, limit = 20, signal }: {
-    kind?: LostFoundAlertKind;
-    latitude?: number;
-    longitude?: number;
-    radiusMeters?: number;
-    limit?: number;
-    signal?: AbortSignal;
-  } = {}) {
-    const search = new URLSearchParams({ limit: String(limit) });
-    if (kind) search.set("kind", kind);
-    if (latitude !== undefined) search.set("latitude", String(latitude));
-    if (longitude !== undefined) search.set("longitude", String(longitude));
-    if (radiusMeters !== undefined) search.set("radiusMeters", String(radiusMeters));
-    return apiFetch<LostFoundAlert[]>(`/api/v1/lost-found/alerts?${search}`, { signal });
+  list(input: { kind?: LostFoundAlertKind; animalKind?: LostAnimalKind; q?: string; latitude?: number; longitude?: number; radiusMeters?: number; cursor?: string | null; limit?: number }, signal?: AbortSignal) {
+    return listPage<LostFoundAlert>("/api/v1/lost-found/alerts", input, signal);
   },
   detail(alertId: string, signal?: AbortSignal) {
     return apiFetch<LostFoundAlert>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}`, { signal });
   },
-  update(alertId: string, input: { title: string; description: string; lastSeenAt: string; latitude?: number; longitude?: number; version: number }) {
+  update(alertId: string, input: { animalKind: LostAnimalKind; title: string; description: string; lastSeenAt: string; latitude?: number; longitude?: number; version: number }) {
     return mutate<LostFoundAlert>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) });
   },
   create(input: {
     kind: LostFoundAlertKind;
+    animalKind: LostAnimalKind;
     title: string;
     description: string;
     lastSeenAt: string;

@@ -12,6 +12,7 @@ describe("Animal community journeys", () => {
       if (String(input).endsWith("/api/v1/members/me")) {
         return Promise.resolve(new Response(JSON.stringify({ detail: "Unauthorized" }), { status: 401 }));
       }
+      if (/\/(gatherings|listings|alerts)\?/.test(String(input))) return Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } }));
       return Promise.resolve(new Response(JSON.stringify({
         items: [{ id: "common-post", kind: "PUBLICATION", type: "FREE_BOARD", title: "동네 산책 코스", body: "내용", authorId: null, neighborhoodId: null, status: "ACTIVE", lifecycle: "ACTIVE", createdAt: "2026-08-12T08:00:00Z", updatedAt: "2026-08-12T08:00:00Z", version: 0, href: "/posts/common-post", recommendationCount: 3 }],
         page: { nextCursor: null, hasNext: false },
@@ -45,7 +46,7 @@ describe("Animal community journeys", () => {
   it("opens the canonical marketplace from its common-board alias", async () => {
     const fetchMock = vi.fn<typeof fetch>(input => String(input).endsWith("/api/v1/members/me")
       ? Promise.resolve(new Response(JSON.stringify({detail:"Unauthorized"}), {status:401}))
-      : Promise.resolve(new Response(JSON.stringify([{id:"market-post",title:"강아지 용품 거래",description:"판매 설명",kind:"SELL",status:"AVAILABLE",priceKrw:12000,createdAt:"2026-08-12T08:00:00Z",version:0}]), {status:200,headers:{"content-type":"application/json"}})));
+      : Promise.resolve(new Response(JSON.stringify({items:[{id:"market-post",title:"강아지 용품 거래",description:"판매 설명",kind:"SELL",status:"AVAILABLE",priceKrw:12000,createdAt:"2026-08-12T08:00:00Z",version:0}],nextCursor:null}), {status:200,headers:{"content-type":"application/json"}})));
     vi.stubGlobal("fetch",fetchMock);
     render(<MemoryRouter initialEntries={["/boards/marketplace?q=용품&searchField=TITLE"]}><App /></MemoryRouter>);
     expect(await screen.findByRole("heading",{name:"동네 거래"})).toBeInTheDocument();
