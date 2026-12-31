@@ -135,6 +135,10 @@ li.post-row:hover { background:var(--surface-muted); }
 .post-row-title > :first-child,.popular-title a,.lost-rows a,.board-sidebar li span { overflow:hidden; min-width:0; text-overflow:ellipsis; white-space:nowrap; }
 .post-row-title a { color:var(--text); font-size:15px; }
 .post-row-title a:visited,.popular-title a:visited { color:#5d6b78; }
+/* The whole row opens the post: the title's link reaches over it, and any other control in the row lies on top. */
+.post-row,.popular-rows li,.lost-rows li { position:relative; }
+.post-row-title > a::after,.popular-title a::after,.lost-rows a::after { position:absolute; inset:0; content:""; }
+.post-row :is(a,button,input):not(.post-row-title a) { position:relative; z-index:1; }
 .post-row-author { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .post-row .number { text-align:right; font-variant-numeric:tabular-nums; }
 .post-row .well-liked { color:var(--brand); font-weight:700; }
