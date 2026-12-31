@@ -1,5 +1,6 @@
 package com.townpet.lostfound;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
@@ -27,7 +28,7 @@ class LostFoundSightingService {
       """
       SELECT s.id, s.alert_id, s.reporter_member_id, s.seen_at, s.description,
              ST_Y(s.approx_location::geometry) AS latitude,
-             ST_X(s.approx_location::geometry) AS longitude, s.created_at, s.version
+             ST_X(s.approx_location::geometry) AS longitude, s.neighborhood_id, s.created_at, s.version
       FROM lost_found_sighting_report s JOIN lost_found_alert a ON a.id = s.alert_id
       WHERE a.hidden_at IS NULL AND s.hidden_at IS NULL AND s.deleted_at IS NULL
       """;
@@ -38,6 +39,7 @@ class LostFoundSightingService {
   private final ExampleMembers examples;
   private final BlockDirectory blocks;
   private final Clock clock;
+  private final Neighborhoods neighborhoods;
 
   LostFoundSightingService(
       JdbcTemplate jdbc,
@@ -45,7 +47,9 @@ class LostFoundSightingService {
       ApplicationEventPublisher events,
       ExampleMembers examples,
       Clock clock,
-      BlockDirectory blocks) {
+      BlockDirectory blocks,
+      Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.clock = clock;
     this.jdbc = jdbc;
@@ -60,14 +64,15 @@ class LostFoundSightingService {
       UUID alertId,
       Instant seenAt,
       String description,
-      double latitude,
-      double longitude,
+      Place place,
       Double exactLatitude,
       Double exactLongitude) {
     if ((exactLatitude == null) != (exactLongitude == null)) {
       throw new IllegalArgumentException("Exact latitude and longitude must be provided together");
     }
     alerts.requirePast(seenAt);
+    place.require();
+    neighborhoods.requireKnown(place.neighborhoodId());
     LostFoundAlertService.AlertView alert =
         alerts.find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
     if (blocks.isBlocked(reporterMemberId, alert.reporterMemberId())) {
@@ -80,9 +85,9 @@ class LostFoundSightingService {
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO lost_found_sighting_report "
-            + "(id, alert_id, reporter_member_id, seen_at, description, approx_location, "
-            + "exact_location, visibility) "
-            + "VALUES (?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
+            + "(id, alert_id, reporter_member_id, seen_at, description, neighborhood_id, "
+            + "approx_location, exact_location, visibility) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
             // ST_MakePoint is null for null input and, unlike "? IS NULL", gives the parameters a type.
             + "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)",
         id,
@@ -90,8 +95,9 @@ class LostFoundSightingService {
         reporterMemberId,
         Timestamp.from(seenAt),
         description.trim(),
-        LostFoundAlertService.approximate(longitude),
-        LostFoundAlertService.approximate(latitude),
+        place.neighborhoodId(),
+        place.publicLongitude(),
+        place.publicLatitude(),
         exactLongitude,
         exactLatitude,
         exactLatitude == null ? "PUBLIC_APPROXIMATE" : "OWNER_ONLY_EXACT");
@@ -107,7 +113,7 @@ class LostFoundSightingService {
     return find(id).orElseThrow();
   }
 
-  /** A null point keeps the place, the exact one included. */
+  /** An empty place keeps the stored one, the exact one included. */
   @Transactional
   SightingView update(
       UUID memberId,
@@ -115,9 +121,9 @@ class LostFoundSightingService {
       long version,
       Instant seenAt,
       String description,
-      @Nullable Double latitude,
-      @Nullable Double longitude) {
+      Place place) {
     alerts.requirePast(seenAt);
+    neighborhoods.requireKnown(place.neighborhoodId());
     SightingView current = requireOwn(memberId, id);
     if (alerts.find(current.alertId()).orElseThrow(LostFoundSightingNotFoundException::new).status()
         != LostFoundAlertStatus.ACTIVE) {
@@ -133,13 +139,14 @@ class LostFoundSightingService {
             id,
             version);
     if (updated != 1) throw new LostFoundAlertStateException();
-    if (latitude != null && longitude != null) {
+    if (!place.isEmpty()) {
       jdbc.update(
           "UPDATE lost_found_sighting_report SET"
-              + " approx_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,"
+              + " neighborhood_id = ?, approx_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,"
               + " exact_location = NULL, visibility = 'PUBLIC_APPROXIMATE' WHERE id = ?",
-          LostFoundAlertService.approximate(longitude),
-          LostFoundAlertService.approximate(latitude),
+          place.neighborhoodId(),
+          place.publicLongitude(),
+          place.publicLatitude(),
           id);
     }
     return find(id).orElseThrow();
@@ -186,8 +193,10 @@ class LostFoundSightingService {
         row.getObject("reporter_member_id", UUID.class),
         row.getTimestamp("seen_at").toInstant(),
         row.getString("description"),
-        row.getDouble("latitude"),
-        row.getDouble("longitude"),
+        new Place(
+            row.getObject("neighborhood_id", UUID.class),
+            row.getObject("latitude", Double.class),
+            row.getObject("longitude", Double.class)),
         row.getTimestamp("created_at").toInstant(),
         row.getLong("version"));
   }
@@ -198,8 +207,7 @@ class LostFoundSightingService {
       UUID reporterMemberId,
       Instant seenAt,
       String description,
-      double latitude,
-      double longitude,
+      Place place,
       Instant createdAt,
       long version) {}
 }

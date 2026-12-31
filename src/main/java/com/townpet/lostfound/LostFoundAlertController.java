@@ -1,5 +1,6 @@
 package com.townpet.lostfound;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
@@ -15,6 +16,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,13 +41,16 @@ class LostFoundAlertController {
   private final MemberDirectory members;
   private final PostPictures pictures;
   private final BlockDirectory blocks;
+  private final Neighborhoods neighborhoods;
 
   LostFoundAlertController(
       LostFoundAlertService alerts,
       MemberDirectory members,
       PostPictures pictures,
       PostingGuard guard,
-      BlockDirectory blocks) {
+      BlockDirectory blocks,
+      Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.pictures = pictures;
     this.guard = guard;
@@ -68,8 +73,7 @@ class LostFoundAlertController {
             request.title(),
             request.description(),
             request.lastSeenAt(),
-            request.latitude(),
-            request.longitude()));
+            new Place(request.neighborhoodId(), request.latitude(), request.longitude())));
   }
 
   @GetMapping
@@ -77,6 +81,7 @@ class LostFoundAlertController {
       @RequestParam(required = false) @Nullable LostFoundAlertKind kind,
       @RequestParam(required = false) @Nullable AnimalKind animalKind,
       @RequestParam(defaultValue = "") String q,
+      @RequestParam(required = false) @Nullable UUID neighborhoodId,
       @RequestParam(required = false) @Nullable Double latitude,
       @RequestParam(required = false) @Nullable Double longitude,
       @RequestParam(required = false) @Nullable Integer radiusMeters,
@@ -90,15 +95,25 @@ class LostFoundAlertController {
             kind,
             animalKind,
             q.trim(),
-            area(latitude, longitude, radiusMeters),
+            area(neighborhoodId, latitude, longitude, radiusMeters),
             viewer == null ? Set.of() : blocks.blockedMemberIds(viewer),
             cursor,
             limit)
         .convert(this::responses);
   }
 
-  private static LostFoundAlertService.@Nullable Area area(
-      @Nullable Double latitude, @Nullable Double longitude, @Nullable Integer radiusMeters) {
+  private LostFoundAlertService.@Nullable Area area(
+      @Nullable UUID neighborhoodId,
+      @Nullable Double latitude,
+      @Nullable Double longitude,
+      @Nullable Integer radiusMeters) {
+    if (neighborhoodId != null) {
+      if (latitude != null || longitude != null || radiusMeters == null || !allowed(radiusMeters))
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid radius filter");
+      Neighborhoods.Surroundings around = neighborhoods.around(neighborhoodId, radiusMeters);
+      return new LostFoundAlertService.Area(
+          around.ids(), around.latitude(), around.longitude(), radiusMeters);
+    }
     if (latitude == null && longitude == null && radiusMeters == null) return null;
     if (latitude == null || longitude == null || radiusMeters == null) {
       throw new ResponseStatusException(
@@ -108,18 +123,23 @@ class LostFoundAlertController {
         || latitude > 90
         || longitude < -180
         || longitude > 180
-        || radiusMeters < 1
-        || radiusMeters > 100_000) {
+        || !allowed(radiusMeters)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid radius filter");
     }
-    return new LostFoundAlertService.Area(latitude, longitude, radiusMeters);
+    return new LostFoundAlertService.Area(Set.of(), latitude, longitude, radiusMeters);
+  }
+
+  private static boolean allowed(int radiusMeters) {
+    return radiusMeters >= 1 && radiusMeters <= 100_000;
   }
 
   private List<AlertResponse> responses(List<LostFoundAlertService.AlertView> found) {
     Map<UUID, String> images =
         pictures.addresses(found.stream().map(LostFoundAlertService.AlertView::id).toList());
+    Map<UUID, String> places =
+        neighborhoods.names(found.stream().map(alert -> alert.place().neighborhoodId()).toList());
     return found.stream()
-        .map(alert -> toResponse(alert, null, images.get(alert.id())))
+        .map(alert -> toResponse(alert, null, images.get(alert.id()), places))
         .toList();
   }
 
@@ -134,7 +154,8 @@ class LostFoundAlertController {
                     members
                         .nicknames(List.of(alert.reporterMemberId()))
                         .get(alert.reporterMemberId()),
-                    null))
+                    null,
+                    placeNames(alert)))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -154,8 +175,7 @@ class LostFoundAlertController {
             request.title(),
             request.description(),
             request.lastSeenAt(),
-            request.latitude(),
-            request.longitude()));
+            new Place(request.neighborhoodId(), request.latitude(), request.longitude())));
   }
 
   @org.springframework.web.bind.annotation.PatchMapping("/{alertId}/status")
@@ -174,12 +194,20 @@ class LostFoundAlertController {
             request.reopenReason()));
   }
 
-  private static AlertResponse toResponse(LostFoundAlertService.AlertView alert) {
-    return toResponse(alert, null, null);
+  private Map<UUID, String> placeNames(LostFoundAlertService.AlertView alert) {
+    return neighborhoods.names(Collections.singletonList(alert.place().neighborhoodId()));
+  }
+
+  private AlertResponse toResponse(LostFoundAlertService.AlertView alert) {
+    return toResponse(alert, null, null, placeNames(alert));
   }
 
   private static AlertResponse toResponse(
-      LostFoundAlertService.AlertView alert, @Nullable String reporterNickname, @Nullable String imageUrl) {
+      LostFoundAlertService.AlertView alert,
+      @Nullable String reporterNickname,
+      @Nullable String imageUrl,
+      Map<UUID, String> places) {
+    UUID neighborhoodId = alert.place().neighborhoodId();
     return new AlertResponse(
         alert.id(),
         alert.reporterMemberId(),
@@ -190,7 +218,9 @@ class LostFoundAlertController {
         alert.title(),
         alert.description(),
         alert.lastSeenAt(),
-        new ApproximateLocation(alert.latitude(), alert.longitude()),
+        ApproximateLocation.of(alert.place()),
+        neighborhoodId,
+        neighborhoodId == null ? null : places.get(neighborhoodId),
         alert.resolutionOutcome(),
         alert.closeReason(),
         alert.createdAt(),
@@ -205,14 +235,16 @@ class LostFoundAlertController {
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 5000) String description,
       @NotNull Instant lastSeenAt,
-      @DecimalMin("-90.0") @DecimalMax("90.0") double latitude,
-      @DecimalMin("-180.0") @DecimalMax("180.0") double longitude) {}
+      @Nullable UUID neighborhoodId,
+      @Nullable @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
+      @Nullable @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude) {}
 
   record UpdateAlertRequest(
       @Nullable AnimalKind animalKind,
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 5000) String description,
       @NotNull Instant lastSeenAt,
+      @Nullable UUID neighborhoodId,
       @Nullable @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
       @Nullable @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
       @NotNull @Min(0) Long version) {}
@@ -233,13 +265,13 @@ class LostFoundAlertController {
       String title,
       String description,
       Instant lastSeenAt,
-      ApproximateLocation approximateLocation,
+      @Nullable ApproximateLocation approximateLocation,
+      @Nullable UUID neighborhoodId,
+      @Nullable String neighborhoodName,
       String resolutionOutcome,
       String closeReason,
       Instant createdAt,
       Instant updatedAt,
       long version,
       @Nullable String imageUrl) {}
-
-  record ApproximateLocation(double latitude, double longitude) {}
 }

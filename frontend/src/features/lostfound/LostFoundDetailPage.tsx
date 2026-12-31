@@ -16,7 +16,7 @@ import { setDynamicSeo } from "../../utils/seo";
 import LostFoundRows, { animalKindLabel, AlertState } from "./LostFoundRows";
 import SightingForm from "./SightingForm";
 import SightingItem from "./SightingItem";
-import { approximateArea } from "./regions";
+import { placeName } from "./regions";
 
 const STATUS_CHANGES = {
   ACTIVE: { status: "ACTIVE", reopenReason: "추가 목격 제보" },
@@ -98,7 +98,7 @@ export default function LostFoundDetailPage() {
           <dl className="fact-list">
             <div><dt>상태</dt><dd><AlertState alert={alert} /></dd></div>
             <div><dt>동물</dt><dd>{animalKindLabel(alert.animalKind)}</dd></div>
-            <div><dt>{alert.kind === "LOST" ? "마지막 장소" : "발견 장소"}</dt><dd>{approximateArea(alert.approximateLocation)}</dd></div>
+            <div><dt>{alert.kind === "LOST" ? "마지막 장소" : "발견 장소"}</dt><dd>{placeName(alert)}</dd></div>
             <div><dt>{alert.kind === "LOST" ? "마지막 시각" : "발견 시각"}</dt><dd>{formatDateTimeLong(alert.lastSeenAt)}</dd></div>
           </dl>
           <div className="post-body">{alert.description}</div>

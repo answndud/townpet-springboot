@@ -1,5 +1,6 @@
 package com.townpet.lostfound;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.ItemPage;
 import com.townpet.common.ListFilter;
@@ -12,6 +13,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -23,8 +25,10 @@ class LostFoundAlertService {
   private static final Duration CLOCK_DIFFERENCE = Duration.ofMinutes(10);
   private final JdbcTemplate jdbc;
   private final Clock clock;
+  private final Neighborhoods neighborhoods;
 
-  LostFoundAlertService(JdbcTemplate jdbc, Clock clock) {
+  LostFoundAlertService(JdbcTemplate jdbc, Clock clock, Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.jdbc = jdbc;
     this.clock = clock;
   }
@@ -42,14 +46,17 @@ class LostFoundAlertService {
       String title,
       String description,
       Instant lastSeenAt,
-      double latitude,
-      double longitude) {
+      Place place) {
     requirePast(lastSeenAt);
+    place.require();
+    neighborhoods.requireKnown(place.neighborhoodId());
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO lost_found_alert "
-            + "(id, reporter_member_id, kind, animal_kind, title, description, last_seen_at, approx_location) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)",
+            + "(id, reporter_member_id, kind, animal_kind, title, description, last_seen_at, neighborhood_id, "
+            + "approx_location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "
+            // ST_MakePoint is null for null input.
+            + "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)",
         id,
         reporterMemberId,
         kind.name(),
@@ -57,14 +64,10 @@ class LostFoundAlertService {
         title.trim(),
         description.trim(),
         Timestamp.from(lastSeenAt),
-        approximate(longitude),
-        approximate(latitude));
+        place.neighborhoodId(),
+        place.publicLongitude(),
+        place.publicLatitude());
     return find(id).orElseThrow();
-  }
-
-  // Public locations are kept on a 0.0025 degree grid (about 250 m); V070 applies the same rounding.
-  static double approximate(double degrees) {
-    return Math.rint(degrees * 400) / 400;
   }
 
   @Transactional(readOnly = true)
@@ -73,7 +76,7 @@ class LostFoundAlertService {
         .query(
             "SELECT id, reporter_member_id, kind, animal_kind, status, title, description, last_seen_at, "
                 + "ST_Y(approx_location::geometry) AS latitude, "
-                + "ST_X(approx_location::geometry) AS longitude, created_at, updated_at, version, "
+                + "ST_X(approx_location::geometry) AS longitude, neighborhood_id, created_at, updated_at, version, "
                 + "resolution_outcome, close_reason "
                 + "FROM lost_found_alert WHERE id = ? AND hidden_at IS NULL",
             (rs, rowNum) -> mapAlert(rs),
@@ -82,8 +85,12 @@ class LostFoundAlertService {
         .findFirst();
   }
 
-  /** A place with a radius limits the list to alerts near it. */
-  record Area(double latitude, double longitude, int radiusMeters) {}
+  /** Limits the list to alerts near a point, or in one of the neighborhoods around it. */
+  record Area(
+      Set<UUID> neighborhoods,
+      @Nullable Double latitude,
+      @Nullable Double longitude,
+      int radiusMeters) {}
 
   @Transactional(readOnly = true)
   ItemPage<AlertView> listActive(
@@ -103,15 +110,11 @@ class LostFoundAlertService {
     if (!query.isBlank())
       filter.and("position(lower(?) in lower(title || ' ' || description)) > 0", query);
     if (area != null)
-      filter.and(
-          "ST_DWithin(approx_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)",
-          area.longitude(),
-          area.latitude(),
-          area.radiusMeters());
+      near(filter, area);
     String sql =
         "SELECT id, reporter_member_id, kind, animal_kind, status, title, description, last_seen_at, "
             + "ST_Y(approx_location::geometry) AS latitude, "
-            + "ST_X(approx_location::geometry) AS longitude, created_at, updated_at, version, "
+            + "ST_X(approx_location::geometry) AS longitude, neighborhood_id, created_at, updated_at, version, "
             + "resolution_outcome, close_reason FROM lost_found_alert"
             + filter.newestFirst("last_seen_at", cursor, limit);
     return ItemPage.of(
@@ -120,10 +123,31 @@ class LostFoundAlertService {
         item -> new PageCursor(item.lastSeenAt(), item.id()));
   }
 
-  /**
-   * A null point keeps the place: the exact one was never stored, so the author cannot resend it. A
-   * null animal kind keeps that too.
-   */
+  private static void near(ListFilter filter, Area area) {
+    // Only an alert without a point is judged by its neighborhood, whose middle may be far from it.
+    String inNeighborhood =
+        "(approx_location IS NULL AND neighborhood_id = ANY (CAST(? AS uuid[])))";
+    String ids =
+        area.neighborhoods().stream()
+            .map(UUID::toString)
+            .collect(Collectors.joining(",", "{", "}"));
+    Double latitude = area.latitude();
+    Double longitude = area.longitude();
+    if (latitude == null || longitude == null) {
+      filter.and(inNeighborhood, ids);
+      return;
+    }
+    filter.and(
+        "("
+            + inNeighborhood
+            + " OR ST_DWithin(approx_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?))",
+        ids,
+        longitude,
+        latitude,
+        area.radiusMeters());
+  }
+
+  /** An empty place and a null animal kind keep what was stored. */
   @Transactional
   AlertView update(
       UUID ownerMemberId,
@@ -133,25 +157,27 @@ class LostFoundAlertService {
       String title,
       String description,
       Instant lastSeenAt,
-      @Nullable Double latitude,
-      @Nullable Double longitude) {
+      Place chosen) {
     requirePast(lastSeenAt);
+    neighborhoods.requireKnown(chosen.neighborhoodId());
     AlertView current = find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
     if (!current.reporterMemberId().equals(ownerMemberId)) {
       throw new LostFoundAlertOwnershipException();
     }
+    Place place = chosen.isEmpty() ? current.place() : chosen;
     int updated =
         jdbc.update(
             "UPDATE lost_found_alert SET animal_kind = ?, title = ?, description = ?, last_seen_at = ?, "
-                + "approx_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
+                + "neighborhood_id = ?, approx_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, "
                 + "updated_at = CURRENT_TIMESTAMP, version = version + 1 "
                 + "WHERE id = ? AND version = ? AND status = 'ACTIVE'",
             (animalKind == null ? current.animalKind() : animalKind).name(),
             title.trim(),
             description.trim(),
             Timestamp.from(lastSeenAt),
-            approximate(longitude == null ? current.longitude() : longitude),
-            approximate(latitude == null ? current.latitude() : latitude),
+            place.neighborhoodId(),
+            place.publicLongitude(),
+            place.publicLatitude(),
             alertId,
             version);
     if (updated != 1) throw new LostFoundAlertStateException();
@@ -226,8 +252,10 @@ class LostFoundAlertService {
         rs.getString("title"),
         rs.getString("description"),
         rs.getTimestamp("last_seen_at").toInstant(),
-        rs.getDouble("latitude"),
-        rs.getDouble("longitude"),
+        new Place(
+            rs.getObject("neighborhood_id", UUID.class),
+            rs.getObject("latitude", Double.class),
+            rs.getObject("longitude", Double.class)),
         rs.getTimestamp("created_at").toInstant(),
         rs.getTimestamp("updated_at").toInstant(),
         rs.getLong("version"),
@@ -249,8 +277,7 @@ class LostFoundAlertService {
       String title,
       String description,
       Instant lastSeenAt,
-      double latitude,
-      double longitude,
+      Place place,
       Instant createdAt,
       Instant updatedAt,
       long version,

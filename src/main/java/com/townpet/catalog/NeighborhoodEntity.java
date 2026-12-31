@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 
 @Entity
 @Table(name = "neighborhood")
@@ -17,6 +18,11 @@ public class NeighborhoodEntity {
   @Column(nullable = false, length = 120)
   private String name;
 
+  /** Unknown for a neighborhood that a moderator added. */
+  @Nullable private Double latitude;
+
+  @Nullable private Double longitude;
+
   protected NeighborhoodEntity() {}
 
   public NeighborhoodEntity(UUID id, String slug, String name) {
@@ -27,6 +33,16 @@ public class NeighborhoodEntity {
 
   void rename(String name) {
     this.name = name;
+  }
+
+  @Nullable
+  Double getLatitude() {
+    return latitude;
+  }
+
+  @Nullable
+  Double getLongitude() {
+    return longitude;
   }
 
   public UUID getId() {

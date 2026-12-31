@@ -62,6 +62,8 @@ export type LostFoundAlertKind = "LOST" | "FOUND";
 export type LostAnimalKind = "DOG" | "CAT" | "BIRD" | "OTHER";
 export type LostFoundAlertStatus = "ACTIVE" | "RESOLVED" | "CLOSED";
 export type LostFoundLocation = { latitude: number; longitude: number };
+/** An edit without any of these keeps the place. */
+export type LostFoundPlace = { neighborhoodId?: string; latitude?: number; longitude?: number };
 export type LostFoundAlert = {
   id: string;
   reporterMemberId: string;
@@ -72,7 +74,10 @@ export type LostFoundAlert = {
   title: string;
   description: string;
   lastSeenAt: string;
-  approximateLocation: LostFoundLocation;
+  /** Null when only a neighborhood was named. */
+  approximateLocation: LostFoundLocation | null;
+  neighborhoodId?: string | null;
+  neighborhoodName?: string | null;
   resolutionOutcome: string | null;
   closeReason: string | null;
   createdAt: string;
@@ -87,7 +92,10 @@ export type LostFoundSighting = {
   reporterNickname?: string | null;
   seenAt: string;
   description: string;
-  approximateLocation: LostFoundLocation;
+  /** Null when only a neighborhood was named. */
+  approximateLocation: LostFoundLocation | null;
+  neighborhoodId?: string | null;
+  neighborhoodName?: string | null;
   createdAt: string;
   version: number;
 };
@@ -1171,13 +1179,13 @@ export const marketplaceApi = {
 };
 
 export const lostFoundApi = {
-  list(input: { kind?: LostFoundAlertKind; animalKind?: LostAnimalKind; q?: string; latitude?: number; longitude?: number; radiusMeters?: number; cursor?: string | null; limit?: number }, signal?: AbortSignal) {
+  list(input: { kind?: LostFoundAlertKind; animalKind?: LostAnimalKind; q?: string; neighborhoodId?: string; radiusMeters?: number; cursor?: string | null; limit?: number }, signal?: AbortSignal) {
     return listPage<LostFoundAlert>("/api/v1/lost-found/alerts", input, signal);
   },
   detail(alertId: string, signal?: AbortSignal) {
     return apiFetch<LostFoundAlert>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}`, { signal });
   },
-  update(alertId: string, input: { animalKind: LostAnimalKind; title: string; description: string; lastSeenAt: string; latitude?: number; longitude?: number; version: number }) {
+  update(alertId: string, input: { animalKind: LostAnimalKind; title: string; description: string; lastSeenAt: string; version: number } & LostFoundPlace) {
     return mutate<LostFoundAlert>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) });
   },
   create(input: {
@@ -1186,9 +1194,7 @@ export const lostFoundApi = {
     title: string;
     description: string;
     lastSeenAt: string;
-    latitude: number;
-    longitude: number;
-  }) {
+  } & LostFoundPlace) {
     return mutate<LostFoundAlert>("/api/v1/lost-found/alerts", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) });
   },
   changeStatus(alertId: string, input: { status: LostFoundAlertStatus; resolutionOutcome?: string; closeReason?: string; reopenReason?: string }) {
@@ -1197,10 +1203,10 @@ export const lostFoundApi = {
   sightings(alertId: string, limit = 20, signal?: AbortSignal) {
     return apiFetch<LostFoundSighting[]>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}/sightings?limit=${limit}`, { signal });
   },
-  createSighting(alertId: string, input: { seenAt: string; description: string; latitude: number; longitude: number; exactLatitude?: number; exactLongitude?: number }) {
+  createSighting(alertId: string, input: { seenAt: string; description: string } & LostFoundPlace) {
     return mutate<LostFoundSighting>(`/api/v1/lost-found/alerts/${encodeURIComponent(alertId)}/sightings`, { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) });
   },
-  updateSighting(sightingId: string, input: { seenAt: string; description: string; latitude?: number; longitude?: number; version: number }) {
+  updateSighting(sightingId: string, input: { seenAt: string; description: string; version: number } & LostFoundPlace) {
     return mutate<LostFoundSighting>(`/api/v1/lost-found/sightings/${encodeURIComponent(sightingId)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) });
   },
   deleteSighting(sightingId: string) {

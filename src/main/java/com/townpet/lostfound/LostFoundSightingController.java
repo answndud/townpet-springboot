@@ -1,5 +1,6 @@
 package com.townpet.lostfound;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import com.townpet.member.api.MemberDirectory;
@@ -33,12 +34,14 @@ import org.springframework.web.server.ResponseStatusException;
 class LostFoundSightingController {
   private final PostingGuard guard;
   private final MemberDirectory members;
+  private final Neighborhoods neighborhoods;
   private final LostFoundSightingService sightings;
   private final LostFoundExactLocationService exactLocations;
 
   LostFoundSightingController(
       LostFoundSightingService sightings, LostFoundExactLocationService exactLocations, PostingGuard guard,
-      MemberDirectory members) {
+      MemberDirectory members, Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.members = members;
     this.guard = guard;
     this.sightings = sightings;
@@ -60,8 +63,7 @@ class LostFoundSightingController {
               alertId,
               request.seenAt(),
               request.description(),
-              request.latitude(),
-              request.longitude(),
+              new Place(request.neighborhoodId(), request.latitude(), request.longitude()),
               request.exactLatitude(),
               request.exactLongitude()));
     } catch (IllegalArgumentException exception) {
@@ -101,8 +103,7 @@ class LostFoundSightingController {
             request.version(),
             request.seenAt(),
             request.description(),
-            request.latitude(),
-            request.longitude()));
+            new Place(request.neighborhoodId(), request.latitude(), request.longitude())));
   }
 
   @DeleteMapping("/sightings/{sightingId}")
@@ -136,13 +137,19 @@ class LostFoundSightingController {
                 .map(LostFoundSightingService.SightingView::reporterMemberId)
                 .distinct()
                 .toList());
+    Map<UUID, String> places =
+        neighborhoods.names(
+            found.stream().map(sighting -> sighting.place().neighborhoodId()).toList());
     return found.stream()
-        .map(sighting -> toResponse(sighting, nicknames.get(sighting.reporterMemberId())))
+        .map(sighting -> toResponse(sighting, nicknames.get(sighting.reporterMemberId()), places))
         .toList();
   }
 
   private static SightingResponse toResponse(
-      LostFoundSightingService.SightingView sighting, @Nullable String nickname) {
+      LostFoundSightingService.SightingView sighting,
+      @Nullable String nickname,
+      Map<UUID, String> places) {
+    UUID neighborhoodId = sighting.place().neighborhoodId();
     return new SightingResponse(
         sighting.id(),
         sighting.alertId(),
@@ -150,7 +157,9 @@ class LostFoundSightingController {
         nickname,
         sighting.seenAt(),
         sighting.description(),
-        new ApproximateLocation(sighting.latitude(), sighting.longitude()),
+        ApproximateLocation.of(sighting.place()),
+        neighborhoodId,
+        neighborhoodId == null ? null : places.get(neighborhoodId),
         sighting.createdAt(),
         sighting.version());
   }
@@ -158,15 +167,17 @@ class LostFoundSightingController {
   record CreateSightingRequest(
       @NotNull Instant seenAt,
       @NotBlank @Size(max = 2000) String description,
-      @DecimalMin("-90.0") @DecimalMax("90.0") double latitude,
-      @DecimalMin("-180.0") @DecimalMax("180.0") double longitude,
+      @Nullable UUID neighborhoodId,
+      @DecimalMin("-90.0") @DecimalMax("90.0") @Nullable Double latitude,
+      @DecimalMin("-180.0") @DecimalMax("180.0") @Nullable Double longitude,
       @DecimalMin("-90.0") @DecimalMax("90.0") Double exactLatitude,
       @DecimalMin("-180.0") @DecimalMax("180.0") Double exactLongitude) {}
 
-  /** Without a point the place stays as it is. */
+  /** Without a neighborhood and a point the place stays as it is. */
   record UpdateSightingRequest(
       @NotNull Instant seenAt,
       @NotBlank @Size(max = 2000) String description,
+      @Nullable UUID neighborhoodId,
       @DecimalMin("-90.0") @DecimalMax("90.0") @Nullable Double latitude,
       @DecimalMin("-180.0") @DecimalMax("180.0") @Nullable Double longitude,
       @NotNull @Min(0) Long version) {}
@@ -178,11 +189,11 @@ class LostFoundSightingController {
       @Nullable String reporterNickname,
       Instant seenAt,
       String description,
-      ApproximateLocation approximateLocation,
+      @Nullable ApproximateLocation approximateLocation,
+      @Nullable UUID neighborhoodId,
+      @Nullable String neighborhoodName,
       Instant createdAt,
       long version) {}
-
-  record ApproximateLocation(double latitude, double longitude) {}
 
   record ExactLocationResponse(UUID sightingId, double latitude, double longitude) {}
 }

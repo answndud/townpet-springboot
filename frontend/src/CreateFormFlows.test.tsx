@@ -14,7 +14,7 @@ const FORMS = [
   },
   {
     path: "/lost-found/new", api: "/api/v1/lost-found/alerts", submit: "글 올리기", status: 422,
-    fields: { "설명": "갈색 푸들", "마지막으로 본 동네": "합정동" },
+    fields: { "설명": "갈색 푸들", "마지막으로 본 동네": "세종시" },
     message: "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요.", next: `/lost-found/${ID}`,
   },
   {
@@ -45,13 +45,14 @@ it.each(FORMS)("$path keeps the text after a rejected write, then opens the resu
     if (path.endsWith("/api/v1/members/me")) return json({ id: ID, nickname: "회원", role: "MEMBER", pets: [] });
     if (path.endsWith("/api/v1/auth/csrf")) return json({ token: "csrf" });
     if (path.endsWith(form.api) && init?.method === "POST") return json(status < 400 ? { id: ID } : {}, status);
+    if (path.endsWith("/neighborhoods")) return json([{ id: ID, slug: "sejong", name: "세종시" }]);
     return json([]);
   }));
   render(<MemoryRouter initialEntries={[form.path]}><App /><Path /></MemoryRouter>);
 
   fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "적어 둔 제목" } });
   for (const [label, value] of Object.entries(form.fields)) {
-    const field = screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(label);
+    const field = await screen.findByLabelText<HTMLInputElement | HTMLSelectElement>(label, { selector: "input,select,textarea" });
     const option = field instanceof HTMLSelectElement ? [...field.options].find((item) => item.text === value) : undefined;
     fireEvent.change(field, { target: { value: option?.value ?? value } });
   }

@@ -6,7 +6,7 @@ import ModeratorRemoveButton from "../../components/ModeratorRemoveButton";
 import { ReportForm } from "../../components/ReportForm";
 import { formatDateTimeLong } from "../../utils/date";
 import SightingForm from "./SightingForm";
-import { approximateArea } from "./regions";
+import { placeName } from "./regions";
 
 /** The reporter edits or removes it, others report it, a moderator takes it down. */
 export default function SightingItem({ alert, sighting, onChanged }: { alert: LostFoundAlert; sighting: LostFoundSighting; onChanged: () => void }) {
@@ -37,7 +37,7 @@ export default function SightingItem({ alert, sighting, onChanged }: { alert: Lo
   return (
     <li id={anchor} ref={row}>
       <p className="comment-meta">
-        <strong>{approximateArea(sighting.approximateLocation)}</strong><span>{sighting.reporterNickname ?? "회원"}</span>
+        <strong>{placeName(sighting)}</strong><span>{sighting.reporterNickname ?? "회원"}</span>
         <time dateTime={sighting.seenAt}>{formatDateTimeLong(sighting.seenAt)}</time>
         {member?.role === "MEMBER" && member.id === alert.reporterMemberId ? <Link to={`/lost-found/sightings/${sighting.id}/exact`}>정확 위치 보기</Link> : null}
         {mine && alert.status === "ACTIVE" ? <button className="comment-action" type="button" aria-expanded={open === "edit"} onClick={() => toggle("edit")}>수정</button> : null}

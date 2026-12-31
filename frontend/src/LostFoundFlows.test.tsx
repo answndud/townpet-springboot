@@ -23,12 +23,14 @@ const alert = {
   version: 0,
 };
 
+const neighborhoods = [["busan-haeundaegu", "부산 해운대구"], ["seoul-mapogu", "서울 마포구"], ["seoul-jongnogu", "서울 종로구"]].map(([slug, name]) => ({ id: slug, slug, name }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("LostFound journeys", () => {
   it("searches a named region without requesting or exposing exact coordinates", async () => {
     const fetchMock = vi.fn<typeof fetch>(input => String(input).endsWith("/api/v1/members/me")
-      ? Promise.resolve(response({detail:"Unauthorized"},401)) : Promise.resolve(response(String(input).includes("/lost-found/") ? { items: [alert], nextCursor: String(input).includes("cursor=") ? null : "more" } : [])));
+      ? Promise.resolve(response({detail:"Unauthorized"},401)) : Promise.resolve(response(String(input).endsWith("/neighborhoods") ? neighborhoods : String(input).includes("/lost-found/") ? { items: [alert], nextCursor: String(input).includes("cursor=") ? null : "more" } : [])));
     vi.stubGlobal("fetch",fetchMock);
     render(<MemoryRouter initialEntries={["/lost-found"]}><App /></MemoryRouter>);
     expect(await screen.findByRole("link",{name:"Mango를 찾습니다"})).toBeInTheDocument();
@@ -36,10 +38,11 @@ describe("LostFound journeys", () => {
     fireEvent.click(await screen.findByRole("button",{name:"더 보기"}));
     await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith("/api/v1/lost-found/alerts?limit=30&cursor=more",expect.anything()));
     fireEvent.change(screen.getByRole("combobox",{name:"동물"}),{target:{value:"CAT"}});
-    fireEvent.change(screen.getByRole("combobox",{name:"동네 선택"}),{target:{value:"마포·서대문"}});
-    fireEvent.change(screen.getByRole("combobox",{name:"검색 거리"}),{target:{value:"2000"}});
+    fireEvent.change(await screen.findByRole("combobox",{name:"동네"}),{target:{value:"서울"}});
+    fireEvent.change(screen.getByRole("combobox",{name:"시·군·구"}),{target:{value:"seoul-mapogu"}});
+    fireEvent.change(screen.getByRole("combobox",{name:"검색 거리"}),{target:{value:"5000"}});
     fireEvent.click(screen.getByRole("button",{name:"찾기"}));
-    await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("animalKind=CAT&latitude=37.555&longitude=126.915&radiusMeters=2000"),expect.anything()));
+    await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("animalKind=CAT&neighborhoodId=seoul-mapogu&radiusMeters=5000"),expect.anything()));
   });
 
   const sighting = { id: "0198f342-13d7-7000-8000-000000000501", alertId: alert.id, reporterMemberId: "00000000-0000-4000-8000-000000000202", reporterNickname: "demo", version: 0, seenAt: "2026-08-10T10:00:00Z", description: "골목에서 걸어갔어요.", approximateLocation: { latitude: 37.555, longitude: 126.905 }, createdAt: "2026-08-10T10:05:00Z" };
@@ -49,6 +52,7 @@ describe("LostFound journeys", () => {
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return Promise.resolve(session);
+      if (path.endsWith("/neighborhoods")) return Promise.resolve(response(neighborhoods));
       if (path.includes("/sightings")) {
         if (init?.method === "POST") sent = true;
         return Promise.resolve(init?.method === "POST" ? response(sighting, 201) : response(sent ? [sighting] : []));
@@ -75,8 +79,8 @@ describe("LostFound journeys", () => {
     expect(await screen.findByText(sighting.description, { selector: "li p" })).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([input, init]) => String(input).includes("/sightings") && init?.method === "POST");
     const body = JSON.parse(String(post?.[1]?.body));
-    expect(Object.keys(body).sort()).toEqual(["description", "latitude", "longitude", "seenAt"]);
-    expect(body).toMatchObject({ latitude: 37.556, longitude: 126.905 });
+    expect(Object.keys(body).sort()).toEqual(["description", "latitude", "longitude", "neighborhoodId", "seenAt"]);
+    expect(body).toMatchObject({ neighborhoodId: "seoul-mapogu", latitude: 37.556, longitude: 126.905 });
 
     const item = within(document.getElementById(`sighting-${sighting.id}`)!);
     fireEvent.click(item.getByRole("button", { name: "수정" }));
@@ -107,6 +111,31 @@ describe("LostFound journeys", () => {
     expect(body).toMatchObject({ title: "망고를 찾습니다", version: alert.version });
     expect(body).not.toHaveProperty("latitude");
     expect(await screen.findByRole("link", { name: "수정" })).toBeInTheDocument();
+  });
+
+  it("takes any city or district for a new post without asking for numbers", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: alert.reporterMemberId, nickname: "demo", role: "MEMBER", pets: [] }));
+      if (path.endsWith("/neighborhoods")) return Promise.resolve(response(neighborhoods));
+      const posted = { ...alert, approximateLocation: null, neighborhoodName: "부산 해운대구" };
+      if (path.endsWith(alert.id) || init?.method === "POST") return Promise.resolve(response(posted, init?.method === "POST" ? 201 : 200));
+      return Promise.resolve(response(path.endsWith("/csrf") ? { headerName: "X-CSRF-TOKEN", parameterName: "_csrf", token: "test" } : []));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={["/lost-found/new"]}><App /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByRole("combobox", { name: "마지막으로 본 동네" }), { target: { value: "부산" } });
+    expect(screen.queryByLabelText("위도")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: alert.title } });
+    fireEvent.change(screen.getByLabelText("설명"), { target: { value: alert.description } });
+    fireEvent.click(screen.getByRole("button", { name: "글 올리기" }));
+
+    expect(await screen.findByText("부산 해운대구", { selector: "dd" })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith("/lost-found/alerts") && init?.method === "POST");
+    const body = JSON.parse(String(post?.[1]?.body));
+    expect(body).toMatchObject({ neighborhoodId: "busan-haeundaegu" });
+    expect(body).not.toHaveProperty("latitude");
   });
 
   it("sends a guest to log in before reporting and brings them back to the form", async () => {

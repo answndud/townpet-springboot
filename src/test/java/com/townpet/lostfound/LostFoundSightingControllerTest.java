@@ -142,6 +142,54 @@ class LostFoundSightingControllerTest {
   }
 
   @Test
+  void onlyTheAlertOwnerLearnsMoreThanTheNeighborhood() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    Cookie reporter = login("demo-member-2@townpet.local");
+    String alertId = createAlert(owner);
+    String mapo =
+        jdbc.queryForObject("SELECT id::text FROM neighborhood WHERE name = '서울 마포구'", String.class);
+    String place = "\"neighborhoodId\":\"" + mapo + "\"";
+    String sighting = "{\"seenAt\":\"2026-08-11T10:00:00Z\",\"description\":\"봤어요\",";
+    var create =
+        post("/api/v1/lost-found/alerts/{alertId}/sightings", alertId)
+            .cookie(reporter)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(sighting + place + ",\"exactLatitude\":37.5512,\"exactLongitude\":126.9123}");
+    String id =
+        com.jayway.jsonpath.JsonPath.read(
+            mockMvc
+                .perform(create)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+
+    mockMvc
+        .perform(get("/api/v1/lost-found/alerts/{alertId}/sightings", alertId))
+        .andExpect(jsonPath("$[0].neighborhoodName").value("서울 마포구"))
+        .andExpect(jsonPath("$[0].approximateLocation").doesNotExist())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("37.55"))));
+    String exact = "/api/v1/lost-found/sightings/{id}/exact-location";
+    mockMvc.perform(get(exact, id).cookie(reporter)).andExpect(status().isNotFound());
+    mockMvc.perform(get(exact, id).cookie(owner)).andExpect(status().isOk());
+
+    // A place chosen again replaces the exact one too.
+    mockMvc
+        .perform(
+            put("/api/v1/lost-found/sightings/{id}", id)
+                .cookie(reporter)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(sighting + place + ",\"version\":0}"))
+        .andExpect(status().isOk());
+    mockMvc.perform(get(exact, id).cookie(owner)).andExpect(status().isNotFound());
+  }
+
+  @Test
   void aTimeInTheFutureIsRefusedEverywhere() throws Exception {
     Cookie owner = login("demo-member-1@townpet.local");
     String alertId = createAlert(owner);

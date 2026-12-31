@@ -26,6 +26,29 @@ class NeighborhoodsImpl implements Neighborhoods {
   }
 
   @Override
+  public Surroundings around(UUID id, int radiusMeters) {
+    NeighborhoodEntity middle =
+        neighborhoods.findById(id).orElseThrow(UnknownNeighborhoodException::new);
+    Set<UUID> ids = new HashSet<>(Set.of(id));
+    for (NeighborhoodEntity other : neighborhoods.findAll())
+      if (meters(middle, other) <= radiusMeters) ids.add(other.getId());
+    return new Surroundings(ids, middle.getLatitude(), middle.getLongitude());
+  }
+
+  /** Korea is small enough to treat as flat. */
+  private static double meters(NeighborhoodEntity from, NeighborhoodEntity to) {
+    Double latitude = from.getLatitude();
+    Double longitude = from.getLongitude();
+    Double otherLatitude = to.getLatitude();
+    Double otherLongitude = to.getLongitude();
+    if (latitude == null || longitude == null || otherLatitude == null || otherLongitude == null)
+      return Double.POSITIVE_INFINITY;
+    return Math.hypot(
+        (otherLatitude - latitude) * 111_000,
+        (otherLongitude - longitude) * 111_000 * Math.cos(Math.toRadians(latitude)));
+  }
+
+  @Override
   public Map<UUID, String> names(Collection<? extends @Nullable UUID> ids) {
     Set<UUID> known = new HashSet<>();
     for (UUID id : ids) if (id != null) known.add(id);
