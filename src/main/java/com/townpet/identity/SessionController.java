@@ -52,6 +52,7 @@ public class SessionController {
   private final boolean secureCookies;
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
+  private final ModeratorSignInFailures failures;
   private final Duration sessionTimeout;
   private final MfaService mfa;
   private final Clock clock;
@@ -68,7 +69,9 @@ public class SessionController {
       @Value("${spring.session.timeout:30m}") Duration sessionTimeout,
       MfaService mfa,
       Clock clock,
-      PasswordEncoder passwords) {
+      PasswordEncoder passwords,
+      ModeratorSignInFailures failures) {
+    this.failures = failures;
     this.passwords = passwords;
     this.authenticationManager = authenticationManager;
     this.credentials = credentials;
@@ -114,6 +117,9 @@ public class SessionController {
           authenticationManager.authenticate(
               UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
     } catch (AuthenticationException exception) {
+      credentials
+          .findByEmailIgnoreCase(email)
+          .ifPresent(credential -> failures.record(credential, "LOGIN_FAILED"));
       rejectSuspended(email, request.password());
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
