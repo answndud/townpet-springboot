@@ -173,8 +173,8 @@ SELECT 'PUBLICATION', id, animal_code FROM breed_post
 ON CONFLICT DO NOTHING;
 
 -- Seed visible popular/HOT examples for the local feed. All 48 animal posts
--- receive 48 down to 1 LIKEs, so both thresholds have enough rows to exercise
--- scrolling and pagination while the boundary remains visible.
+-- receive LIKEs: 8 posts reach the HOT threshold of 20, a few more the community
+-- threshold of 10, and each has more views than LIKEs.
 DO $$
 DECLARE
   hot_post_no INTEGER;
@@ -185,7 +185,12 @@ DECLARE
 BEGIN
   FOR hot_post_no IN 1..48 LOOP
     publication_id := ('00000000-0000-4000-8000-' || lpad((200000000000 + hot_post_no)::TEXT, 12, '0'))::UUID;
-    recommendation_count := 49 - hot_post_no;
+    recommendation_count := CASE
+      WHEN hot_post_no % 6 = 1 THEN 28 - hot_post_no / 6
+      ELSE hot_post_no * 5 % 14
+    END;
+    INSERT INTO publication_metric (publication_id, view_count)
+    VALUES (publication_id, recommendation_count * 3 + 5 + hot_post_no % 7);
     FOR reaction_no IN 1..recommendation_count LOOP
       reaction_id := ('00000000-0000-4000-8000-' || lpad((500000000000 + ((hot_post_no - 1) * 48) + reaction_no)::TEXT, 12, '0'))::UUID;
       INSERT INTO engagement_reaction (id, publication_id, author_member_id, type, created_at)

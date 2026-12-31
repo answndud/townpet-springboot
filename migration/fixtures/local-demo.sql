@@ -59,6 +59,9 @@ VALUES
   ('00000000-0000-4000-8000-000000005101', '00000000-0000-4000-8000-000000003101', '00000000-0000-4000-8000-000000000202', 'LIKE', '2026-08-10T11:05:00+09:00'),
   ('00000000-0000-4000-8000-000000005102', '00000000-0000-4000-8000-000000003101', '00000000-0000-4000-8000-000000000203', 'LIKE', '2026-08-10T11:06:00+09:00');
 
+INSERT INTO publication_metric (publication_id, view_count)
+VALUES ('00000000-0000-4000-8000-000000003101', 9);
+
 INSERT INTO engagement_bookmark (id, publication_id, member_id, created_at)
 VALUES ('00000000-0000-4000-8000-000000004101', '00000000-0000-4000-8000-000000003101', '00000000-0000-4000-8000-000000000203', '2026-08-10T11:07:00+09:00');
 
@@ -86,18 +89,23 @@ VALUES
   ('00000000-0000-4000-8000-00000000e201', '00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000101', '차분한 성격의 믹스견 가족을 찾습니다', '사람과 산책을 좋아하는 어린 믹스견입니다. 예방접종 상담 후 신중하게 입양을 진행합니다.', 'DOG', '믹스', 'OPEN', '2026-08-06T10:00:00+09:00', '2026-08-06T10:00:00+09:00', 0),
   ('00000000-0000-4000-8000-00000000e202', '00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000102', '사람을 좋아하는 치즈태비 고양이', '실내 생활에 적응한 고양이입니다. 현재 건강 상태와 생활 습관을 상담할 수 있습니다.', 'CAT', '치즈태비', 'OPEN', '2026-08-05T10:00:00+09:00', '2026-08-05T10:00:00+09:00', 0);
 
+-- V022 made the same two gatherings once more; show only the ones below.
+UPDATE gathering SET hidden_at = CURRENT_TIMESTAMP
+WHERE id IN ('0198f342-13d7-7000-8000-000000000401', '0198f342-13d7-7000-8000-000000000402')
+  AND hidden_at IS NULL;
+
 INSERT INTO gathering (id, host_member_id, title, description, location, starts_at, capacity, status, created_at, version)
 VALUES
-  ('00000000-0000-4000-8000-00000000d201', '00000000-0000-4000-8000-000000000201', '망원 한강 저녁 산책 데모', '천천히 걷고 반려생활 팁을 나누는 소규모 산책입니다.', '망원나들목 앞', CURRENT_TIMESTAMP + INTERVAL '6 days', 8, 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '2 days', 0),
-  ('00000000-0000-4000-8000-00000000d202', '00000000-0000-4000-8000-000000000202', '초보 보호자 질문 모임 데모', '처음 반려동물과 사는 분들이 질문을 나누는 자리입니다.', '성수 커뮤니티룸', CURRENT_TIMESTAMP + INTERVAL '12 days', 12, 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '3 days', 0);
+  ('00000000-0000-4000-8000-00000000d201', '00000000-0000-4000-8000-000000000201', '망원 한강 저녁 산책', '천천히 걷고 반려생활 팁을 나누는 소규모 산책입니다.', '망원나들목 앞', CURRENT_TIMESTAMP + INTERVAL '6 days', 8, 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '2 days', 0),
+  ('00000000-0000-4000-8000-00000000d202', '00000000-0000-4000-8000-000000000202', '초보 보호자 질문 모임', '처음 반려동물과 사는 분들이 질문을 나누는 자리입니다.', '성수 커뮤니티룸', CURRENT_TIMESTAMP + INTERVAL '12 days', 12, 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '3 days', 0);
 
 INSERT INTO gathering_participant (id, gathering_id, member_id, joined_at)
 VALUES ('00000000-0000-4000-8000-00000000e101', '00000000-0000-4000-8000-00000000d201', '00000000-0000-4000-8000-000000000202', '2026-08-09T10:00:00+09:00');
 
 INSERT INTO volunteer_opportunity (id, publisher_member_id, title, description, organization, location, starts_at, capacity, status, created_at, updated_at, version)
 VALUES
-  ('00000000-0000-4000-8000-00000000f201', '00000000-0000-4000-8000-000000000204', '보호소 산책 봉사 데모', '주말 오전 보호소 동물의 산책을 돕습니다.', '마포 반려동물 보호소', '서울 마포구', CURRENT_TIMESTAMP + INTERVAL '8 days', 10, 'OPEN', CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '2 days', 0),
-  ('00000000-0000-4000-8000-00000000f202', '00000000-0000-4000-8000-000000000204', '입양 상담 안내 봉사 데모', '입양 행사 방문자에게 기본 절차와 준비물을 안내합니다.', '성동 입양센터', '서울 성동구', CURRENT_TIMESTAMP + INTERVAL '15 days', 6, 'OPEN', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days', 0);
+  ('00000000-0000-4000-8000-00000000f201', '00000000-0000-4000-8000-000000000204', '보호소 산책 봉사', '주말 오전 보호소 동물의 산책을 돕습니다.', '마포 반려동물 보호소', '서울 마포구', CURRENT_TIMESTAMP + INTERVAL '8 days', 10, 'OPEN', CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '2 days', 0),
+  ('00000000-0000-4000-8000-00000000f202', '00000000-0000-4000-8000-000000000204', '입양 상담 안내 봉사', '입양 행사 방문자에게 기본 절차와 준비물을 안내합니다.', '성동 입양센터', '서울 성동구', CURRENT_TIMESTAMP + INTERVAL '15 days', 6, 'OPEN', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days', 0);
 
 INSERT INTO volunteer_application (id, opportunity_id, applicant_member_id, message, created_at)
 VALUES ('00000000-0000-4000-8000-00000000f301', '00000000-0000-4000-8000-00000000f201', '00000000-0000-4000-8000-000000000203', '동물 산책 봉사 경험이 있어 일정에 맞춰 참여할 수 있습니다.', '2026-08-09T12:00:00+09:00');
@@ -109,8 +117,8 @@ VALUES
 
 INSERT INTO care_request (id, requester_member_id, title, description, location, starts_at, ends_at, reward_hint, status, created_at, updated_at, version)
 VALUES
-  ('00000000-0000-4000-8000-00000000f401', '00000000-0000-4000-8000-000000000201', '주말 고양이 돌봄 요청 데모', '주말 여행 동안 사료와 물을 확인해 주실 이웃을 찾습니다.', '서울 마포구 망원동', CURRENT_TIMESTAMP + INTERVAL '5 days', CURRENT_TIMESTAMP + INTERVAL '5 days 8 hours', '사례 협의', 'OPEN', CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '2 days', 0),
-  ('00000000-0000-4000-8000-00000000f402', '00000000-0000-4000-8000-000000000202', '저녁 산책 동행 매칭 데모', '퇴근 전 반려견 저녁 산책을 도와주실 분과 매칭된 요청입니다.', '서울 성동구 성수동', CURRENT_TIMESTAMP + INTERVAL '10 days', CURRENT_TIMESTAMP + INTERVAL '10 days 1 hour', '산책 후 간식 제공', 'MATCHED', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days', 1);
+  ('00000000-0000-4000-8000-00000000f401', '00000000-0000-4000-8000-000000000201', '주말 고양이 돌봄 요청', '주말 여행 동안 사료와 물을 확인해 주실 이웃을 찾습니다.', '서울 마포구 망원동', CURRENT_TIMESTAMP + INTERVAL '5 days', CURRENT_TIMESTAMP + INTERVAL '5 days 8 hours', '사례 협의', 'OPEN', CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '2 days', 0),
+  ('00000000-0000-4000-8000-00000000f402', '00000000-0000-4000-8000-000000000202', '저녁 산책 동행', '퇴근 전 반려견 저녁 산책을 도와주실 분과 매칭된 요청입니다.', '서울 성동구 성수동', CURRENT_TIMESTAMP + INTERVAL '10 days', CURRENT_TIMESTAMP + INTERVAL '10 days 1 hour', '산책 후 간식 제공', 'MATCHED', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days', 1);
 
 INSERT INTO care_application (id, request_id, applicant_member_id, message, status, created_at, updated_at, version)
 VALUES ('00000000-0000-4000-8000-00000000f501', '00000000-0000-4000-8000-00000000f401', '00000000-0000-4000-8000-000000000203', '반려동물 돌봄 경험이 있어 일정에 맞춰 방문할 수 있습니다.', 'PENDING', '2026-08-09T07:00:00+09:00', '2026-08-09T07:00:00+09:00', 0);
