@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25.0.5.1_2-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS build
+FROM eclipse-temurin:27.0.1.1_4-jdk@sha256:aa7488aba88894cbf34bd8f278353741e7382aaa8e53599a21b74dde45bf5351 AS build
 WORKDIR /workspace
 COPY . .
 RUN release_jar="$(find release-artifacts -maxdepth 1 -type f -name '*.jar' ! -name '*-plain.jar' -print -quit 2>/dev/null || true)"; \
@@ -8,7 +8,7 @@ RUN release_jar="$(find release-artifacts -maxdepth 1 -type f -name '*.jar' ! -n
       ./gradlew bootJar --no-daemon; \
     fi
 
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb
+FROM eclipse-temurin:26.0.2.1_1-jre-noble@sha256:adfd44c114916dc79fa9a24087fbac34252096edb9892d1c2d9d82db3f8947b3
 WORKDIR /app
 RUN apt-get update \
     && apt-get upgrade -y \
