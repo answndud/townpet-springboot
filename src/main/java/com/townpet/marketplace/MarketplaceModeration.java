@@ -1,11 +1,11 @@
 package com.townpet.marketplace;
 
-import com.townpet.common.ModeratedTable;
+import com.townpet.common.DeletableTable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
-class MarketplaceModeration extends ModeratedTable {
+class MarketplaceModeration extends DeletableTable {
   MarketplaceModeration(JdbcTemplate jdbc) {
     super(jdbc, "MARKETPLACE", "market_listing", "owner_member_id", "title", "description");
   }

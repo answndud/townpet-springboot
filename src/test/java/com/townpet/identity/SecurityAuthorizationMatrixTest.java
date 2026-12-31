@@ -100,6 +100,7 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row("DELETE", "/api/v1/contents/ADOPTION/" + MISSING_ID, UNAUTHENTICATED, ALLOWED, FORBIDDEN),
         row(
             "DELETE",
             "/api/v1/lost-found/sightings/" + MISSING_ID,

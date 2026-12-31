@@ -128,4 +128,28 @@ describe("Marketplace journeys", () => {
     const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/api/v1/trust-reports"));
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ targetType: "MARKETPLACE", targetId: listing.id, reason: "SPAM" });
   });
+
+  it("lets the owner delete a finished listing, and says why when the server refuses", async () => {
+    document.cookie = "XSRF-TOKEN=csrf; path=/";
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const removed: string[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (init?.method === "DELETE") {
+        removed.push(path);
+        return Promise.resolve(removed.length === 1 ? response({ code: "CONTENT_IN_PROGRESS" }, 409) : new Response(null, { status: 204 }));
+      }
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf" }));
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: listing.ownerMemberId, nickname: "나", role: "MEMBER", bio: null, neighborhoodId: null, pets: [], showPublicPosts: true, showPublicComments: true }));
+      if (path.endsWith(`/api/v1/marketplace/listings/${listing.id}`)) return Promise.resolve(response({ ...listing, status: "COMPLETED" }));
+      return Promise.resolve(response({ items: [], nextCursor: null }));
+    }));
+    render(<MemoryRouter initialEntries={[`/marketplace/${listing.id}`]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    expect(await screen.findByText(/먼저 취소하거나 완료한 뒤/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "삭제" }));
+    expect(await screen.findByRole("heading", { name: /거래/, level: 1 })).toBeInTheDocument();
+    expect(removed).toEqual(Array(2).fill(`/api/v1/contents/MARKETPLACE/${listing.id}`));
+  });
 });

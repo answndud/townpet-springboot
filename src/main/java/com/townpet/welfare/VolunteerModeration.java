@@ -1,13 +1,13 @@
 package com.townpet.welfare;
 
-import com.townpet.common.ModeratedTable;
+import com.townpet.common.DeletableTable;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
-class VolunteerModeration extends ModeratedTable {
+class VolunteerModeration extends DeletableTable {
   private final JdbcTemplate jdbc;
 
   VolunteerModeration(JdbcTemplate jdbc) {

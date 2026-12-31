@@ -49,6 +49,11 @@ public abstract class ModeratedTable implements ModeratedContent {
     return "TRUE";
   }
 
+  /** Tells what a moderator hid from what its author deleted, as a constant SQL condition. */
+  protected String hiddenByModeratorCondition() {
+    return "TRUE";
+  }
+
   /** Narrows which posts others than the author may open, as a constant SQL condition. */
   protected String publicCondition() {
     return "TRUE";
@@ -96,6 +101,8 @@ public abstract class ModeratedTable implements ModeratedContent {
     return jdbc.query(
         select
             + " WHERE hidden_at IS NOT NULL AND "
+            + hiddenByModeratorCondition()
+            + " AND "
             + existsCondition()
             + " ORDER BY hidden_at DESC, id DESC LIMIT ?",
         (row, index) -> item(row),
@@ -106,7 +113,10 @@ public abstract class ModeratedTable implements ModeratedContent {
   public boolean setHidden(UUID id, @Nullable Instant hiddenAt) {
     return hiddenAt == null
         ? jdbc.update(
-                "UPDATE " + table + " SET hidden_at = NULL WHERE id = ? AND hidden_at IS NOT NULL",
+                "UPDATE "
+                    + table
+                    + " SET hidden_at = NULL WHERE id = ? AND hidden_at IS NOT NULL AND "
+                    + hiddenByModeratorCondition(),
                 id)
             == 1
         : jdbc.update(
@@ -137,7 +147,12 @@ public abstract class ModeratedTable implements ModeratedContent {
     for (Instant time : hiddenAt) {
       shown +=
           jdbc.update(
-              "UPDATE " + table + " SET hidden_at = NULL WHERE " + author + " = ? AND hidden_at = ?",
+              "UPDATE "
+                  + table
+                  + " SET hidden_at = NULL WHERE "
+                  + author
+                  + " = ? AND hidden_at = ? AND "
+                  + hiddenByModeratorCondition(),
               member,
               Timestamp.from(time));
     }

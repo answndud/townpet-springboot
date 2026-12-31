@@ -65,7 +65,7 @@ export default function AccountDeletion() {
   if (activities.length) {
     return (
       <>
-        <p className="section-note" role="status">먼저 끝내야 할 일이 {activities.length}개 있습니다. 취소하거나 마감한 뒤 다시 확인해 주세요.</p>
+        <p className="section-note" role="status">먼저 끝내야 할 일이 {activities.length}개 있습니다. 취소하거나 마감하거나 지운 뒤 다시 확인해 주세요.</p>
         <nav className="link-rows" aria-label="먼저 끝내야 할 일">
           {activities.map((item) => <Link key={item.id} to={`${ACTIVITY[item.kind].path}/${item.id}`}>{ACTIVITY[item.kind].label}: {item.title}</Link>)}
         </nav>
@@ -80,7 +80,7 @@ export default function AccountDeletion() {
     <form className="board-form" onSubmit={submit}>
       <ul className="deletion-notes">
         <li>이메일, 비밀번호, 닉네임, 소개, 반려동물, 알림, 저장한 글, 팔로우가 지워집니다.</li>
-        <li>작성한 글과 댓글은 남고, 글쓴이는 ‘탈퇴한 회원’으로 바뀝니다. 지우고 싶은 글은 <Link to="/my-posts">내 작성글</Link>에서 먼저 지워 주세요.</li>
+        <li>작성한 글과 댓글은 남고, 글쓴이는 ‘탈퇴한 회원’으로 바뀝니다. 지우고 싶은 글은 <Link to="/my-posts">내가 쓴 글</Link>과 <Link to="/my-activity">거래·모임 등</Link>에서 먼저 지워 주세요.</li>
         <li>올린 입양·봉사 글은 마감되고, 봉사 신청과 돌봄 지원은 취소됩니다.</li>
       </ul>
       <label>

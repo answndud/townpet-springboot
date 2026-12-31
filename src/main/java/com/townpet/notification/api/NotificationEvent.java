@@ -31,6 +31,19 @@ public record NotificationEvent(
         null);
   }
 
+  /** For someone who had a plan with an author who deleted the post, so there is no page to open. */
+  public static NotificationEvent planDeleted(
+      UUID member, UUID author, String type, String title) {
+    return new NotificationEvent(
+        member,
+        UuidV7.randomUuid(),
+        author,
+        type,
+        "신청하거나 참여한 글이 삭제되었습니다",
+        "\"" + title + "\" · 글쓴이가 글을 지웠습니다. 약속이 있었다면 진행하지 마세요.",
+        null);
+  }
+
   /** For the author of a post or comment that the operators took down. */
   public static NotificationEvent takenDown(UUID author, String what, String title, String reason) {
     return fromOperators(
