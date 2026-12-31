@@ -9,7 +9,7 @@ const PRIVATE_ROUTE_PREFIXES = [
   "/campaigns/neighborhood-map",
 ];
 const SEARCH_PATHS = new Set(["/search", "/search/guest"]);
-const UTILITY_NOINDEX_PATHS = new Set(["/terms", "/privacy"]);
+const UTILITY_NOINDEX_PATHS = new Set(["/terms", "/privacy", "/rules"]);
 /** These boards list the same posts as the page of their own. */
 const DUPLICATE_BOARD = /^\/boards\/(lost-found|gatherings|marketplace|care|hospital-reviews|volunteer)\/?$/;
 const DEFAULT_DESCRIPTION = "강아지, 고양이, 새, 파충류 이야기와 동네 거래·모임·돌봄·분실 소식을 나누는 반려생활 커뮤니티입니다.";
@@ -55,6 +55,7 @@ export function applySeo(location: { pathname: string; search: string }) {
     ["/search", "검색"],
     ["/admin", "운영 콘솔"],
     ["/terms", "이용약관", "TownPet 이용약관"],
+    ["/rules", "운영 원칙", "TownPet 운영 원칙"],
     ["/privacy", "개인정보 처리방침", "TownPet 개인정보 처리방침"],
     ["/best", "인기 게시글", "추천을 많이 받은 반려생활 글을 모았습니다."],
     ["/boards/adoption", "입양 게시판", "가족을 기다리는 동물의 입양 글을 모은 게시판입니다."],

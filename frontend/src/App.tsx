@@ -205,6 +205,7 @@ function Footer() {
         <nav aria-label="서비스 안내">
           <Link to="/notices">공지</Link>
           <Link to="/contact">문의하기</Link>
+          <Link to="/rules">운영 원칙</Link>
           <Link to="/terms">이용약관</Link>
           <Link to="/privacy">개인정보처리방침</Link>
         </nav>
@@ -337,6 +338,7 @@ function AppShell() {
         <Route path="/notifications" element={<NotificationPage />} />
         <Route path="/privacy" element={<LegalPage />} />
         <Route path="/terms" element={<LegalPage />} />
+        <Route path="/rules" element={<LegalPage />} />
         <Route path="/my-posts" element={<MemberRoute><PersonalPostsPage /></MemberRoute>} />
         <Route path="/notices" element={<NoticeListPage />} />
         <Route path="/notices/:noticeId" element={<NoticeDetailPage />} />

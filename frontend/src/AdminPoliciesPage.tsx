@@ -46,7 +46,7 @@ export default function AdminPoliciesPage() {
 
   return (
     <AdminPage title="정책 관리" note="초안을 저장한 뒤 공개해야 방문자에게 보입니다." notice={notice}>
-      <ListTabs label="정책 종류" tabs={[["TERMS", "이용약관"], ["PRIVACY", "개인정보 처리방침"]]} value={key} onChange={(next) => { if (next === key) return; setKey(next); setTitle(""); setBody(""); setNotice(null); setActionError(null); }}>
+      <ListTabs label="정책 종류" tabs={[["TERMS", "이용약관"], ["PRIVACY", "개인정보 처리방침"], ["RULES", "운영 원칙"]]} value={key} onChange={(next) => { if (next === key) return; setKey(next); setTitle(""); setBody(""); setNotice(null); setActionError(null); }}>
         {item ? <span className="toolbar-note">{item.published ? "공개한 내용과 같음" : "공개하지 않은 초안"}, 저장 {formatDateTime(item.updatedAt)}</span> : null}
       </ListTabs>
       <ListState loading={loading} loadingText="정책을 불러오는 중..." error={requestError ? "정책을 불러오지 못했습니다." : null} onRetry={retry}>
@@ -58,7 +58,7 @@ export default function AdminPoliciesPage() {
         {openValues.length ? <div className="field-help"><p>공개하기 전에 채울 값:</p><ul>{openValues.map((value) => <li key={value}>{value}</li>)}</ul></div> : null}
         <div className="post-actions post-actions-start">
           <button className="button button-primary" type="button" disabled={pending || edited || !item || item.published || openValues.length > 0} onClick={publish}>공개하기</button>
-          <Link className="button button-soft" to={key === "TERMS" ? "/terms" : "/privacy"} target="_blank">공개된 화면 보기</Link>
+          <Link className="button button-soft" to={`/${key.toLowerCase()}`} target="_blank">공개된 화면 보기</Link>
         </div>
         {edited ? <p className="field-help">고친 내용을 저장한 뒤에 공개할 수 있습니다.</p> : null}
         <details><summary>미리 보기</summary><PolicyText body={body} /></details>

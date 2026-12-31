@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import AdminPoliciesPage from "./AdminPoliciesPage";
 import LegalPage from "./LegalPage";
+import LoginPage from "./LoginPage";
 
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
 
@@ -38,4 +39,26 @@ it("publishes a saved draft only when no value is left open", async () => {
 
   expect(await screen.findByText("공개했습니다.")).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([input, init]) => init?.method === "POST" && String(input).endsWith("/api/admin/policies/TERMS/publish"))).toBe(true);
+});
+
+it("leads from the operating rules to the inquiry form", async () => {
+  const fetchMock = vi.fn<typeof fetch>(() => json({ title: "운영 원칙", body: "## 신고하면\n\n- 확인합니다.", publishedAt: null }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<MemoryRouter initialEntries={["/rules"]}><LegalPage /></MemoryRouter>);
+
+  expect(await screen.findByRole("link", { name: "문의하기" })).toHaveAttribute("href", "/contact");
+  expect(String(fetchMock.mock.calls[0][0])).toBe("/api/v1/policies/RULES");
+});
+
+it("shows a suspended member the rules and how to object", async () => {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => String(input).endsWith("/csrf") ? json({ token: "csrf" })
+    : Promise.resolve(new Response(JSON.stringify({ status: 403, code: "ACCOUNT_SUSPENDED", suspendedUntil: null, suspensionReason: "도배" }), { status: 403, headers: { "content-type": "application/problem+json" } }))));
+  render(<MemoryRouter><LoginPage /></MemoryRouter>);
+  fireEvent.change(screen.getByTestId("login-email"), { target: { value: "a@example.com" } });
+  fireEvent.change(screen.getByTestId("login-password"), { target: { value: "wrong-password" } });
+  fireEvent.click(screen.getByTestId("login-submit"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("사유: 도배");
+  expect(screen.getByRole("link", { name: "운영 원칙" })).toHaveAttribute("href", "/rules");
+  expect(screen.getByRole("link", { name: "문의하기" })).toHaveAttribute("href", "/contact");
 });

@@ -123,6 +123,11 @@ class MemberSuspensionTest {
     }
     awaitNotification(member, "신고하신 내용을 확인했습니다");
     assertThat(notifications(member, "신고하신 내용을 확인했습니다")).isEqualTo(1);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT DISTINCT target_path FROM notification WHERE type = 'MODERATION'",
+                String.class))
+        .containsExactly("/rules");
   }
 
   @Test

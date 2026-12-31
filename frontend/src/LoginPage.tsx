@@ -24,12 +24,14 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [suspended, setSuspended] = useState(false);
   const [rejected, setRejected] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setRejected(false);
+    setSuspended(false);
     const missing = missingField(event.currentTarget);
     if (missing) { setError(missing); return; }
     setSubmitting(true);
@@ -45,6 +47,7 @@ export default function LoginPage() {
       }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.problem.code === "ACCOUNT_SUSPENDED") {
+        setSuspended(true);
         const { suspendedUntil, suspensionReason } = requestError.problem;
         setError(`이용이 정지된 계정입니다. 기간: ${suspendedUntil ? `${formatDateTimeLong(suspendedUntil)}까지` : "영구"}.${suspensionReason ? ` 사유: ${suspensionReason}` : ""}`);
         return;
@@ -123,6 +126,7 @@ export default function LoginPage() {
           <p role="alert" className="form-error" aria-live="polite">
             {error}
             {rejected ? <> <Link to={`/verify-email?email=${encodeURIComponent(email.trim())}`}>인증 메일 다시 받기</Link></> : null}
+            {suspended ? <> <Link to="/rules">운영 원칙</Link>을 확인하고, 동의하지 않으면 <Link to="/contact">문의하기</Link>로 알려 주세요.</> : null}
           </p>
         ) : null}
         <button

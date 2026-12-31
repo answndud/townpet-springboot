@@ -214,7 +214,7 @@ class MemberModerationController {
   }
 
   private void tell(UUID member, String title, String body) {
-    events.publishEvent(NotificationEvent.fromOperators(member, title, body, null));
+    events.publishEvent(NotificationEvent.fromOperators(member, title, body));
   }
 
   private List<Instant> bulkHideTimes(UUID member) {

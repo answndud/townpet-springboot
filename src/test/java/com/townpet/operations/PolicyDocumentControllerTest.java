@@ -19,12 +19,12 @@ class PolicyDocumentControllerTest {
   @Autowired JdbcTemplate jdbc;
 
   @ParameterizedTest
-  @ValueSource(strings = {"TERMS", "PRIVACY"})
+  @ValueSource(strings = {"TERMS", "PRIVACY", "RULES"})
   void theFirstDraftStaysPrivateWhileValuesAreOpen(String key) {
     assertThat(policies.draft(key).body()).contains(PolicyDocumentController.OPEN_VALUE);
     assertThatThrownBy(() -> policies.publish(key)).isInstanceOf(PolicyNotReadyException.class);
     assertThat(policies.published(key).body())
-        .startsWith("TownPet은")
+        .startsWith("TownPet")
         .doesNotContain(PolicyDocumentController.OPEN_VALUE);
   }
 

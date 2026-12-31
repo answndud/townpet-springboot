@@ -15,11 +15,14 @@ public record NotificationEvent(
     String title,
     String body,
     @Nullable String targetPath) {
-  /** Tells a member what the operators decided, without saying which operator. */
+  /**
+   * Tells a member what the operators decided, without saying which operator. It leads to the
+   * operating rules, which also say how to object.
+   */
   public static NotificationEvent fromOperators(
-      UUID recipient, String title, String body, @Nullable String targetPath) {
+      UUID recipient, String title, String body) {
     return new NotificationEvent(
-        recipient, UuidV7.randomUuid(), null, "MODERATION", title, body, targetPath);
+        recipient, UuidV7.randomUuid(), null, "MODERATION", title, body, "/rules");
   }
 
   /** For someone who had a plan with the author. The reason is between the author and the operators. */
@@ -27,8 +30,7 @@ public record NotificationEvent(
     return fromOperators(
         member,
         "참여한 글이 운영자에 의해 내려갔습니다",
-        "\"" + title + "\" · 약속이 있었다면 진행하지 마세요.",
-        null);
+        "\"" + title + "\" · 약속이 있었다면 진행하지 마세요.");
   }
 
   /** For someone who had a plan with an author who deleted the post, so there is no page to open. */
@@ -47,6 +49,6 @@ public record NotificationEvent(
   /** For the author of a post or comment that the operators took down. */
   public static NotificationEvent takenDown(UUID author, String what, String title, String reason) {
     return fromOperators(
-        author, what + " 숨겨졌습니다", "\"" + title + "\" · 사유: " + reason, null);
+        author, what + " 숨겨졌습니다", "\"" + title + "\" · 사유: " + reason);
   }
 }

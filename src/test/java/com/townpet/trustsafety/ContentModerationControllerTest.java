@@ -97,13 +97,13 @@ class ContentModerationControllerTest {
 
     setVisible(moderator(), gathering, false);
 
-    assertThat(SentNotifications.titles(jdbc, "demo-member-3@townpet.local", null))
+    assertThat(SentNotifications.titles(jdbc, "demo-member-3@townpet.local", "/rules"))
         .containsExactly("참여한 글이 운영자에 의해 내려갔습니다");
     assertThat(
             jdbc.queryForObject(
                 "SELECT n.body FROM notification n JOIN member_account m"
                     + " ON m.id = n.recipient_member_id"
-                    + " WHERE m.email = 'demo-member-3@townpet.local' AND n.target_path IS NULL",
+                    + " WHERE m.email = 'demo-member-3@townpet.local' AND n.target_path = '/rules'",
                 String.class))
         .contains("진행하지 마세요")
         .doesNotContain("광고");
