@@ -31,7 +31,7 @@ class GroupBuyCompatibilityController {
   List<MarketplaceListingController.ListingResponse> list(
       @CurrentMember(required = false) @Nullable UUID currentMemberId) {
     return listings
-        .list(MarketplaceListingKind.GROUP_BUY, 50, "", "ALL", null, currentMemberId)
+        .list(MarketplaceListingKind.GROUP_BUY, null, 50, "", "ALL", null, currentMemberId)
         .items();
   }
 
@@ -46,7 +46,8 @@ class GroupBuyCompatibilityController {
             MarketplaceListingKind.GROUP_BUY,
             request.title(),
             request.description(),
-            request.priceKrw()));
+            request.priceKrw(),
+            null));
   }
 
   record Request(

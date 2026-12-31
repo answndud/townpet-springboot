@@ -1,5 +1,6 @@
 package com.townpet.marketplace;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,13 +40,16 @@ class MarketplaceListingController {
   private final PostPictures pictures;
   private final MemberDirectory members;
   private final BlockDirectory blocks;
+  private final Neighborhoods neighborhoods;
 
   MarketplaceListingController(
       MarketplaceListingService listings,
       PostPictures pictures,
       MemberDirectory members,
       PostingGuard guard,
-      BlockDirectory blocks) {
+      BlockDirectory blocks,
+      Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.members = members;
     this.pictures = pictures;
@@ -59,6 +64,7 @@ class MarketplaceListingController {
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody CreateListingRequest request) {
     guard.post(currentMemberId, request.title(), request.description());
+    neighborhoods.requireKnown(request.neighborhoodId());
     try {
       return toResponse(
           listings.create(
@@ -66,7 +72,8 @@ class MarketplaceListingController {
               request.kind(),
               request.title(),
               request.description(),
-              request.priceKrw()));
+              request.priceKrw(),
+              request.neighborhoodId()));
     } catch (org.springframework.dao.DataIntegrityViolationException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid listing price policy");
     }
@@ -75,6 +82,7 @@ class MarketplaceListingController {
   @GetMapping
   ItemPage<ListingResponse> list(
       @RequestParam(required = false) @Nullable MarketplaceListingKind kind,
+      @RequestParam(required = false) @Nullable UUID neighborhoodId,
       @RequestParam(defaultValue = "20") int limit,
       @RequestParam(defaultValue = "") String q,
       @RequestParam(defaultValue = "ALL") String searchField,
@@ -86,6 +94,7 @@ class MarketplaceListingController {
     return listings
         .listAvailable(
             Optional.ofNullable(kind),
+            neighborhoodId,
             q.trim(),
             searchField,
             viewer == null ? Set.of() : blocks.blockedMemberIds(viewer),
@@ -103,8 +112,11 @@ class MarketplaceListingController {
                 .map(MarketplaceListingService.ListingView::ownerMemberId)
                 .distinct()
                 .toList());
+    Map<UUID, String> places =
+        neighborhoods.names(
+            found.stream().map(MarketplaceListingService.ListingView::neighborhoodId).toList());
     return found.stream()
-        .map(listing -> toResponse(listing, images.get(listing.id()), nicknames))
+        .map(listing -> toResponse(listing, images.get(listing.id()), nicknames, places))
         .toList();
   }
 
@@ -136,6 +148,7 @@ class MarketplaceListingController {
       @PathVariable UUID listingId,
       @Valid @RequestBody UpdateListingRequest request) {
     guard.edit(currentMemberId, request.title(), request.description());
+    neighborhoods.requireKnown(request.neighborhoodId());
     return toResponse(
         listings.update(
             currentMemberId,
@@ -143,18 +156,23 @@ class MarketplaceListingController {
             request.title(),
             request.description(),
             request.priceKrw(),
+            request.neighborhoodId(),
             request.version()));
   }
 
   private ListingResponse toResponse(MarketplaceListingService.ListingView listing) {
     return toResponse(
-        listing, null, members.nicknames(List.of(listing.ownerMemberId())));
+        listing,
+        null,
+        members.nicknames(List.of(listing.ownerMemberId())),
+        neighborhoods.names(Collections.singletonList(listing.neighborhoodId())));
   }
 
   private static ListingResponse toResponse(
       MarketplaceListingService.ListingView listing,
       @Nullable String imageUrl,
-      Map<UUID, String> nicknames) {
+      Map<UUID, String> nicknames,
+      Map<UUID, String> places) {
     return new ListingResponse(
         listing.id(),
         listing.ownerMemberId(),
@@ -167,14 +185,17 @@ class MarketplaceListingController {
         listing.updatedAt(),
         listing.version(),
         imageUrl,
-        nicknames.getOrDefault(listing.ownerMemberId(), "회원"));
+        nicknames.getOrDefault(listing.ownerMemberId(), "회원"),
+        listing.neighborhoodId(),
+        listing.neighborhoodId() == null ? null : places.get(listing.neighborhoodId()));
   }
 
   record CreateListingRequest(
       @NotNull MarketplaceListingKind kind,
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 5000) String description,
-      @Min(0) Long priceKrw) {}
+      @Min(0) Long priceKrw,
+      @Nullable UUID neighborhoodId) {}
 
   record ChangeStatusRequest(@NotNull MarketplaceListingStatus status, @Min(0) long version) {}
 
@@ -182,6 +203,7 @@ class MarketplaceListingController {
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 5000) String description,
       @Min(0) Long priceKrw,
+      @Nullable UUID neighborhoodId,
       @Min(0) long version) {}
 
   record ListingResponse(
@@ -196,5 +218,7 @@ class MarketplaceListingController {
       Instant updatedAt,
       long version,
       @Nullable String imageUrl,
-      String authorNickname) {}
+      String authorNickname,
+      @Nullable UUID neighborhoodId,
+      @Nullable String neighborhoodName) {}
 }

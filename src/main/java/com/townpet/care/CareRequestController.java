@@ -1,5 +1,6 @@
 package com.townpet.care;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
@@ -22,9 +23,11 @@ class CareRequestController {
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final CareRequestService requests;
+  private final Neighborhoods neighborhoods;
 
   CareRequestController(
-      CareRequestService requests, MemberDirectory members, PostingGuard guard, BlockDirectory blocks) {
+      CareRequestService requests, MemberDirectory members, PostingGuard guard, BlockDirectory blocks, Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.guard = guard;
     this.members = members;
@@ -33,11 +36,12 @@ class CareRequestController {
 
   @GetMapping
   ItemPage<Response> open(
+      @RequestParam(required = false) @Nullable UUID neighborhoodId,
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "30") int limit,
       @CurrentMember(required = false) @Nullable UUID viewer) {
     return requests
-        .open(viewer == null ? Set.of() : blocks.blockedMemberIds(viewer), cursor, limit)
+        .open(viewer == null ? Set.of() : blocks.blockedMemberIds(viewer), neighborhoodId, cursor, limit)
         .convert(this::responses);
   }
 
@@ -54,6 +58,7 @@ class CareRequestController {
   ResponseEntity<Response> create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest request) {
     guard.post(currentMemberId, request.title(), request.description(), request.location(), request.rewardHint());
+    neighborhoods.requireKnown(request.neighborhoodId());
     Response response =
         withAuthor(
             requests
@@ -64,7 +69,8 @@ class CareRequestController {
                     request.location(),
                     request.startsAt(),
                     request.endsAt(),
-                    request.rewardHint())
+                    request.rewardHint(),
+                    request.neighborhoodId())
                 .request());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
@@ -81,6 +87,7 @@ class CareRequestController {
         request.description(),
         request.location(),
         request.rewardHint());
+    neighborhoods.requireKnown(request.neighborhoodId());
     requests.update(
         currentMemberId,
         id,
@@ -90,7 +97,8 @@ class CareRequestController {
         request.location(),
         request.startsAt(),
         request.endsAt(),
-        request.rewardHint());
+        request.rewardHint(),
+        request.neighborhoodId());
     return get(id);
   }
 
@@ -105,16 +113,22 @@ class CareRequestController {
   }
 
   private Response withAuthor(CareRequestEntity r) {
-    return response(r, members.nicknames(List.of(r.getRequesterMemberId())));
+    return response(
+        r,
+        members.nicknames(List.of(r.getRequesterMemberId())),
+        neighborhoods.names(Collections.singletonList(r.getNeighborhoodId())));
   }
 
   private List<Response> responses(List<CareRequestEntity> found) {
     Map<UUID, String> nicknames =
         members.nicknames(found.stream().map(CareRequestEntity::getRequesterMemberId).distinct().toList());
-    return found.stream().map(r -> response(r, nicknames)).toList();
+    Map<UUID, String> places =
+        neighborhoods.names(found.stream().map(CareRequestEntity::getNeighborhoodId).toList());
+    return found.stream().map(r -> response(r, nicknames, places)).toList();
   }
 
-  private static Response response(CareRequestEntity r, Map<UUID, String> nicknames) {
+  private static Response response(CareRequestEntity r, Map<UUID, String> nicknames, Map<UUID, String> places) {
+    UUID neighborhoodId = r.getNeighborhoodId();
     return new Response(
         r.getId(),
         r.getRequesterMemberId(),
@@ -128,7 +142,9 @@ class CareRequestController {
         r.getCreatedAt(),
         r.getUpdatedAt(),
         r.getVersion(),
-        nicknames.getOrDefault(r.getRequesterMemberId(), "회원"));
+        nicknames.getOrDefault(r.getRequesterMemberId(), "회원"),
+        neighborhoodId,
+        neighborhoodId == null ? null : places.get(neighborhoodId));
   }
 
   record CreateRequest(
@@ -137,7 +153,8 @@ class CareRequestController {
       @NotBlank @Size(max = 200) String location,
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
-      @Size(max = 200) String rewardHint) {}
+      @Size(max = 200) String rewardHint,
+      @Nullable UUID neighborhoodId) {}
 
   record UpdateRequest(
       @NotBlank @Size(max = 120) String title,
@@ -146,6 +163,7 @@ class CareRequestController {
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
       @Size(max = 200) String rewardHint,
+      @Nullable UUID neighborhoodId,
       @NotNull @Min(0) Long version) {}
 
   record VersionRequest(@NotNull @Min(0) Long version) {}
@@ -163,5 +181,7 @@ class CareRequestController {
       Instant createdAt,
       Instant updatedAt,
       long version,
-      String authorNickname) {}
+      String authorNickname,
+      @Nullable UUID neighborhoodId,
+      @Nullable String neighborhoodName) {}
 }

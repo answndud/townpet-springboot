@@ -1,5 +1,6 @@
 package com.townpet.gathering;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
@@ -23,8 +24,10 @@ class GatheringController {
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final GatheringService service;
+  private final Neighborhoods neighborhoods;
 
-  GatheringController(GatheringService service, MemberDirectory members, PostingGuard guard, BlockDirectory blocks) {
+  GatheringController(GatheringService service, MemberDirectory members, PostingGuard guard, BlockDirectory blocks, Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.members = members;
     this.guard = guard;
@@ -33,11 +36,12 @@ class GatheringController {
 
   @GetMapping
   ItemPage<Response> list(
+      @RequestParam(required = false) @Nullable UUID neighborhoodId,
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "30") int limit,
       @CurrentMember(required = false) @Nullable UUID viewer) {
     return service
-        .list(viewer == null ? Set.of() : blocks.blockedMemberIds(viewer), cursor, limit)
+        .list(viewer == null ? Set.of() : blocks.blockedMemberIds(viewer), neighborhoodId, cursor, limit)
         .convert(this::responses);
   }
 
@@ -52,6 +56,7 @@ class GatheringController {
   Response create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest r) {
     guard.post(currentMemberId, r.title(), r.description(), r.location());
+    neighborhoods.requireKnown(r.neighborhoodId());
     return withAuthor(
         service.create(
             currentMemberId,
@@ -59,7 +64,8 @@ class GatheringController {
             r.description(),
             r.location(),
             r.startsAt(),
-            r.capacity()));
+            r.capacity(),
+            r.neighborhoodId()));
   }
 
   @PutMapping("/{id}")
@@ -69,6 +75,7 @@ class GatheringController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest r) {
     guard.edit(currentMemberId, r.title(), r.description(), r.location());
+    neighborhoods.requireKnown(r.neighborhoodId());
     return withAuthor(
         service.update(
             id,
@@ -78,7 +85,8 @@ class GatheringController {
             r.description(),
             r.location(),
             r.startsAt(),
-            r.capacity()));
+            r.capacity(),
+            r.neighborhoodId()));
   }
 
   @GetMapping("/{id}/participants")
@@ -118,16 +126,21 @@ class GatheringController {
   }
 
   private Response withAuthor(GatheringService.GatheringView g) {
-    return response(g, members.nicknames(List.of(g.hostMemberId())));
+    return response(
+        g,
+        members.nicknames(List.of(g.hostMemberId())),
+        neighborhoods.names(Collections.singletonList(g.neighborhoodId())));
   }
 
   private List<Response> responses(List<GatheringService.GatheringView> found) {
     Map<UUID, String> nicknames =
         members.nicknames(found.stream().map(GatheringService.GatheringView::hostMemberId).distinct().toList());
-    return found.stream().map(g -> response(g, nicknames)).toList();
+    Map<UUID, String> places =
+        neighborhoods.names(found.stream().map(GatheringService.GatheringView::neighborhoodId).toList());
+    return found.stream().map(g -> response(g, nicknames, places)).toList();
   }
 
-  private static Response response(GatheringService.GatheringView g, Map<UUID, String> nicknames) {
+  private static Response response(GatheringService.GatheringView g, Map<UUID, String> nicknames, Map<UUID, String> places) {
     return new Response(
         g.id(),
         g.hostMemberId(),
@@ -140,7 +153,9 @@ class GatheringController {
         g.status(),
         g.joined(),
         g.version(),
-        nicknames.getOrDefault(g.hostMemberId(), "회원"));
+        nicknames.getOrDefault(g.hostMemberId(), "회원"),
+        g.neighborhoodId(),
+        g.neighborhoodId() == null ? null : places.get(g.neighborhoodId()));
   }
 
   record CreateRequest(
@@ -148,7 +163,8 @@ class GatheringController {
       @NotBlank @Size(max = 5000) String description,
       @NotBlank @Size(max = 200) String location,
       @NotNull Instant startsAt,
-      @Min(2) @Max(100) int capacity) {}
+      @Min(2) @Max(100) int capacity,
+      @Nullable UUID neighborhoodId) {}
 
   record Participant(UUID memberId, String nickname) {}
 
@@ -158,6 +174,7 @@ class GatheringController {
       @NotBlank @Size(max = 200) String location,
       @NotNull Instant startsAt,
       @Min(2) @Max(100) int capacity,
+      @Nullable UUID neighborhoodId,
       @NotNull @Min(0) Long version) {}
 
   record Response(
@@ -172,5 +189,7 @@ class GatheringController {
       GatheringStatus status,
       boolean joined,
       long version,
-      String authorNickname) {}
+      String authorNickname,
+      @Nullable UUID neighborhoodId,
+      @Nullable String neighborhoodName) {}
 }

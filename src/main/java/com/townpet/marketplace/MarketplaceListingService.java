@@ -32,18 +32,20 @@ class MarketplaceListingService {
       MarketplaceListingKind kind,
       String title,
       String description,
-      Long priceKrw) {
+      Long priceKrw,
+      @Nullable UUID neighborhoodId) {
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO market_listing "
-            + "(id, owner_member_id, kind, title, description, price_krw) "
-            + "VALUES (?, ?, ?, ?, ?, ?)",
+            + "(id, owner_member_id, kind, title, description, price_krw, neighborhood_id) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?)",
         id,
         ownerMemberId,
         kind.name(),
         title.trim(),
         description.trim(),
-        priceKrw);
+        priceKrw,
+        neighborhoodId);
     return findAny(id);
   }
 
@@ -52,7 +54,7 @@ class MarketplaceListingService {
     return jdbc
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-                + "created_at, updated_at, version FROM market_listing "
+                + "created_at, updated_at, version, neighborhood_id FROM market_listing "
                 + "WHERE hidden_at IS NULL AND id = ? AND (status IN ('AVAILABLE', 'RESERVED') OR owner_member_id = ?)",
             (rs, rowNum) -> map(rs),
             id,
@@ -66,7 +68,7 @@ class MarketplaceListingService {
     return jdbc
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-                + "created_at, updated_at, version FROM market_listing WHERE id = ? AND hidden_at IS NULL",
+                + "created_at, updated_at, version, neighborhood_id FROM market_listing WHERE id = ? AND hidden_at IS NULL",
             (rs, rowNum) -> map(rs),
             id)
         .stream()
@@ -77,6 +79,7 @@ class MarketplaceListingService {
   @Transactional(readOnly = true)
   ItemPage<ListingView> listAvailable(
       Optional<MarketplaceListingKind> kind,
+      @Nullable UUID neighborhoodId,
       String query,
       String searchField,
       Set<UUID> blocked,
@@ -87,6 +90,7 @@ class MarketplaceListingService {
         new ListFilter("hidden_at IS NULL AND status = 'AVAILABLE'")
             .without("owner_member_id", blocked);
     kind.ifPresent(value -> filter.and("kind = ?", value.name()));
+    if (neighborhoodId != null) filter.and("neighborhood_id = ?", neighborhoodId);
     if (!query.isBlank()) {
       String searched =
           switch (searchField) {
@@ -98,7 +102,7 @@ class MarketplaceListingService {
     }
     String sql =
         "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-            + "created_at, updated_at, version FROM market_listing"
+            + "created_at, updated_at, version, neighborhood_id FROM market_listing"
             + filter.newestFirst("created_at", cursor, limit);
     return ItemPage.of(
         jdbc.query(sql, (rs, rowNum) -> map(rs), filter.values()),
@@ -143,6 +147,7 @@ class MarketplaceListingService {
       String title,
       String description,
       Long priceKrw,
+      @Nullable UUID neighborhoodId,
       long version) {
     ListingView current = findAny(listingId);
     if (!current.ownerMemberId().equals(ownerMemberId)) {
@@ -153,12 +158,13 @@ class MarketplaceListingService {
     }
     int updated =
         jdbc.update(
-            "UPDATE market_listing SET title = ?, description = ?, price_krw = ?, "
+            "UPDATE market_listing SET title = ?, description = ?, price_krw = ?, neighborhood_id = ?, "
                 + "updated_at = CURRENT_TIMESTAMP, version = version + 1 "
                 + "WHERE id = ? AND owner_member_id = ? AND status = 'AVAILABLE' AND version = ?",
             title.trim(),
             description.trim(),
             priceKrw,
+            neighborhoodId,
             listingId,
             ownerMemberId,
             version);
@@ -189,7 +195,8 @@ class MarketplaceListingService {
         rs.getObject("price_krw", Long.class),
         rs.getTimestamp("created_at").toInstant(),
         rs.getTimestamp("updated_at").toInstant(),
-        rs.getLong("version"));
+        rs.getLong("version"),
+        rs.getObject("neighborhood_id", UUID.class));
   }
 
   record ListingView(
@@ -202,7 +209,8 @@ class MarketplaceListingService {
       Long priceKrw,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      @Nullable UUID neighborhoodId) {}
 }
 
 final class MarketplaceListingNotFoundException extends DomainProblemException {

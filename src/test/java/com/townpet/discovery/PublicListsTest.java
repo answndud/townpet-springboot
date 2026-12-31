@@ -1,8 +1,11 @@
 package com.townpet.discovery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -15,8 +18,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** What the lists of every kind of post have in common. */
 @PostgresSpringTest
@@ -24,6 +30,10 @@ class PublicListsTest {
   private static final UUID READER = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID AUTHOR = UUID.fromString("00000000-0000-4000-8000-000000000202");
   private static final UUID BLOCKED = UUID.fromString("00000000-0000-4000-8000-000000000203");
+
+  // As JSON values.
+  private static final String MAPO = "\"00000000-0000-4000-8000-000000000101\"";
+  private static final String SEONGDONG = "\"00000000-0000-4000-8000-000000000102\"";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -51,6 +61,52 @@ class PublicListsTest {
 
     assertThat(ids(path, READER)).containsAll(open).doesNotHaveDuplicates().doesNotContain(blocked);
     assertThat(ids(path, null)).containsAll(open).contains(blocked);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "/api/v1/marketplace/listings | PATCH | \"kind\":\"SHARE\"",
+        "/api/v1/gatherings | PUT | \"location\":\"공원\",\"capacity\":5,\"startsAt\":\"2100-01-01T00:00:00Z\"",
+        "/api/v1/care/requests | PUT | \"location\":\"공원\",\"startsAt\":\"2100-01-01T00:00:00Z\",\"endsAt\":\"2100-01-02T00:00:00Z\""
+      })
+  void aNeighborhoodIsOptionalAndNarrowsTheList(String path, String method, String fields)
+      throws Exception {
+    String none = id(write("POST", path, fields, "null").andExpect(status().isCreated()));
+    String mapo = id(write("POST", path, fields, MAPO).andExpect(status().isCreated()));
+    String seongdong = id(write("POST", path, fields, SEONGDONG).andExpect(status().isCreated()));
+    write("POST", path, fields, "\"" + UUID.randomUUID() + "\"").andExpect(status().isBadRequest());
+
+    String inMapo = path + "?neighborhoodId=" + MAPO.replace("\"", "");
+    assertThat(ids(path, null)).contains(none, mapo, seongdong);
+    assertThat(ids(inMapo, null)).containsExactly(mapo);
+    mockMvc
+        .perform(get(path + "/" + mapo))
+        .andExpect(jsonPath("$.neighborhoodName").value("서울 마포구"));
+
+    write(method, path + "/" + none, "\"version\":0," + fields, MAPO).andExpect(status().isOk());
+    write(method, path + "/" + mapo, "\"version\":0," + fields, "null").andExpect(status().isOk());
+    assertThat(ids(inMapo, null)).containsExactly(none);
+  }
+
+  private ResultActions write(String method, String path, String fields, String neighborhood)
+      throws Exception {
+    // One member may post only so often, so the care requests come from another one.
+    UUID author = path.contains("/care/") ? READER : AUTHOR;
+    return mockMvc.perform(
+        request(HttpMethod.valueOf(method), path)
+            .with(user(author.toString()).roles("MEMBER"))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"title\":\"글 %s\",\"description\":\"설명\",\"neighborhoodId\":%s,%s}"
+                    .formatted(UUID.randomUUID(), neighborhood, fields)));
+  }
+
+  private static String id(ResultActions created) throws Exception {
+    return JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
   }
 
   @Test

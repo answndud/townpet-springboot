@@ -17,6 +17,8 @@ import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { PublicationAttachments } from "../publication/components/PublicationAttachments";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
+import MyNeighborhoodFilter, { useMyNeighborhoodFilter } from "../neighborhood/MyNeighborhoodFilter";
+import NeighborhoodField, { usePostNeighborhood } from "../neighborhood/NeighborhoodField";
 import WriteLink from "../../components/WriteLink";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -55,7 +57,8 @@ export function MarketplaceListPage() {
   const kind = kindParam in KIND_LABELS ? kindParam as MarketplaceListingKind : "";
   const query = params.get("q") ?? "";
   const searchField = searchFieldOf(params.get("searchField"));
-  const { items: listings, error: requestError, loading, retry, more } = useLoadMore<MarketplaceListing>((cursor, signal) => marketplaceApi.list({ kind: kind || undefined, limit: 30, q: query, searchField: searchField === "ALL" ? "" : searchField, cursor }, signal), [kind, query, searchField]);
+  const near = useMyNeighborhoodFilter();
+  const { items: listings, error: requestError, loading, retry, more } = useLoadMore<MarketplaceListing>((cursor, signal) => marketplaceApi.list({ kind: kind || undefined, neighborhoodId: near.neighborhoodId, limit: 30, q: query, searchField: searchField === "ALL" ? "" : searchField, cursor }, signal), [kind, query, searchField, near.neighborhoodId]);
 
   function change(changes: Record<string, string>) {
     const next = new URLSearchParams(params);
@@ -71,10 +74,10 @@ export function MarketplaceListPage() {
         <WriteLink to="/marketplace/new">물품 등록</WriteLink>
       </BoardHeading>
       <section aria-busy={loading}>
-        <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
-        <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : "등록된 물품이 없습니다."}>
-          <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
-            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [<ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
+        <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}><MyNeighborhoodFilter filter={near} />{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
+        <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : near.on ? "내 동네로 올린 물품이 없습니다." : "등록된 물품이 없습니다."}>
+          <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "동네", width: "112px" }, { label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
+            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [item.neighborhoodName, <ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
         {more}
         <BoardSearch label="거래 물품 검색" inputLabel="거래 검색" query={query} field={searchField} onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
@@ -116,7 +119,7 @@ export function MarketplaceDetailPage() {
     <BoardPage>
       <article className="post">
         <PostHeader board={{ label: "거래", href: "/marketplace" }} title={listing.title} meta={<><AuthorName id={listing.ownerMemberId} nickname={listing.authorNickname} /><time dateTime={listing.createdAt}>{formatDateTimeLong(listing.createdAt)}</time></>} />
-        <FactList facts={[["가격", <strong className="price">{formatPrice(listing.priceKrw)}</strong>], ["유형", KIND_LABELS[listing.kind]], ["상태", <ListingState status={listing.status} />]]} />
+        <FactList facts={[["가격", <strong className="price">{formatPrice(listing.priceKrw)}</strong>], ["유형", KIND_LABELS[listing.kind]], ...(listing.neighborhoodName ? [["동네", listing.neighborhoodName] as const] : []), ["상태", <ListingState status={listing.status} />]]} />
         <div className="post-body">{listing.description}</div>
         <PublicationAttachments kind="MARKETPLACE" id={listing.id} />
         {example ? <p className="post-note" role="note">예시로 올린 글은 실제로 거래할 수 없습니다.</p> : null}
@@ -147,6 +150,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
   const [error, setError] = useState<string | null>(null);
   const photos = usePhotos(edit ? { id: listingId, kind: "MARKETPLACE" } : undefined);
   const { data: loadedItem, error: loadError, loading } = useAbortableRequest<MarketplaceListing | null>((signal) => edit ? marketplaceApi.detail(listingId, signal) : Promise.resolve(null), [edit, listingId]);
+  const [neighborhoodId, setNeighborhoodId] = usePostNeighborhood(edit ? loadedItem?.neighborhoodId ?? null : undefined);
   useEffect(() => {
     if (!loadedItem) return;
     setKind(loadedItem.kind); setText({ title: loadedItem.title, description: loadedItem.description, price: loadedItem.priceKrw === null ? "" : String(loadedItem.priceKrw) }); setVersion(loadedItem.version);
@@ -158,9 +162,11 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
     const priceKrw = kind === "SHARE" ? null : Number(price);
     const invalidPrice = kind !== "SHARE" && (priceKrw === null || !Number.isInteger(priceKrw) || priceKrw < 0);
     if (!title.trim() || !description.trim() || invalidPrice) { setError("제목과 설명을 적고, 가격은 0원 이상의 숫자로 입력해 주세요."); return; }
+    // A province without a city is not a neighborhood yet.
+    if (!event.currentTarget.reportValidity()) return;
     setSubmitting(true); setError(null);
     try {
-      const input = { kind, title: title.trim(), description: description.trim(), priceKrw };
+      const input = { kind, title: title.trim(), description: description.trim(), priceKrw, neighborhoodId: neighborhoodId || null };
       if (edit) await photos.save({ id: listingId, kind: "MARKETPLACE" });
       const item = edit
         ? await marketplaceApi.update(listingId, { ...input, version })
@@ -180,6 +186,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
         <label>거래 유형<select value={kind} disabled={edit} onChange={(event) => setKind(event.target.value as MarketplaceListingKind)}>{KINDS.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>
         {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setText({ ...text, price: event.target.value })} /></label>}
+        <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>

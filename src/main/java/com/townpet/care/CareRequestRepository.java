@@ -16,6 +16,7 @@ interface CareRequestRepository extends JpaRepository<CareRequestEntity, UUID> {
       where r.status = :status and r.hiddenAt is null and r.startsAt > :now
         and (r.startsAt > :after or (r.startsAt = :after and r.id > :afterId))
         and r.requesterMemberId not in :blocked
+        and (:everywhere = true or r.neighborhoodId = :neighborhoodId)
       order by r.startsAt, r.id
       """)
   List<CareRequestEntity> findUpcoming(
@@ -24,6 +25,8 @@ interface CareRequestRepository extends JpaRepository<CareRequestEntity, UUID> {
       @Param("after") Instant after,
       @Param("afterId") UUID afterId,
       @Param("blocked") Collection<UUID> blocked,
+      @Param("everywhere") boolean everywhere,
+      @Param("neighborhoodId") UUID neighborhoodId,
       Limit limit);
 
   Optional<CareRequestEntity> findByIdAndHiddenAtIsNull(UUID id);

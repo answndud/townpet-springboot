@@ -43,6 +43,8 @@ class CareRequestEntity {
   @Column(nullable = false)
   private Instant updatedAt;
 
+  @Nullable private UUID neighborhoodId;
+
   // Written only by a moderator's direct update, so saving this entity cannot bring the post back.
   @Nullable
   @Column(insertable = false, updatable = false)
@@ -155,6 +157,15 @@ class CareRequestEntity {
 
   Instant getUpdatedAt() {
     return updatedAt;
+  }
+
+  @Nullable
+  UUID getNeighborhoodId() {
+    return neighborhoodId;
+  }
+
+  void setNeighborhoodId(@Nullable UUID neighborhoodId) {
+    this.neighborhoodId = neighborhoodId;
   }
 
   long getVersion() {

@@ -35,6 +35,8 @@ class GatheringEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
+  @Nullable private UUID neighborhoodId;
+
   // Written only by a moderator's direct update, so saving this entity cannot bring the post back.
   @Nullable
   @Column(insertable = false, updatable = false)
@@ -106,6 +108,15 @@ class GatheringEntity {
 
   GatheringStatus getStatus() {
     return status;
+  }
+
+  @Nullable
+  UUID getNeighborhoodId() {
+    return neighborhoodId;
+  }
+
+  void setNeighborhoodId(@Nullable UUID neighborhoodId) {
+    this.neighborhoodId = neighborhoodId;
   }
 
   long getVersion() {

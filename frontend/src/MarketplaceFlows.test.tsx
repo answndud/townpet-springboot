@@ -108,6 +108,44 @@ describe("Marketplace journeys", () => {
     expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/api/v1/auth/csrf"))).toHaveLength(0);
   });
 
+  it("narrows the list to the member's neighborhood and offers it for a new listing", async () => {
+    const neighborhoodId = "00000000-0000-4000-8000-000000000101";
+    const member = { id: "00000000-0000-4000-8000-000000000201", nickname: "demo-member-1", role: "MEMBER", bio: null, neighborhoodId, pets: [], showPublicPosts: true, showPublicComments: true, showPublicPets: true, showPublicReactions: true };
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response(member));
+      if (path.endsWith("/api/v1/catalog/neighborhoods")) return Promise.resolve(response([{ id: neighborhoodId, slug: "seoul-mapogu", name: "서울 마포구" }, { id: "other", slug: "seoul-jongnogu", name: "서울 종로구" }]));
+      if (path.includes(`neighborhoodId=${neighborhoodId}`)) return Promise.resolve(response({ items: [], nextCursor: null }));
+      if (path.includes("/api/v1/marketplace/listings?")) return Promise.resolve(response({ items: [listing], nextCursor: null }));
+      if (path.endsWith("/api/v1/marketplace/listings") && init?.method === "POST") return Promise.resolve(response(listing, 201));
+      if (path.includes("/api/v1/marketplace/listings/")) return Promise.resolve(response(listing));
+      return Promise.resolve(response({}));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    render(<MemoryRouter initialEntries={["/marketplace"]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "내 동네만" }));
+    expect(await screen.findByText("내 동네로 올린 물품이 없습니다.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "내 동네만" }));
+    expect(await screen.findByRole("list", { name: "거래 목록" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "물품 등록" }));
+    expect(await screen.findByRole("combobox", { name: "시·군·구" })).toHaveValue(neighborhoodId);
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "새 이동장" } });
+    fireEvent.change(screen.getByLabelText("설명"), { target: { value: "설명" } });
+    fireEvent.change(screen.getByLabelText("가격(원)"), { target: { value: "12000" } });
+    const posts = () => fetchMock.mock.calls.filter(([input, init]) => String(input).endsWith("/marketplace/listings") && init?.method === "POST");
+    // A province without a city is not sent as "no neighborhood".
+    fireEvent.change(screen.getByRole("combobox", { name: "시·군·구" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "등록" }));
+    expect(posts()).toHaveLength(0);
+    fireEvent.change(screen.getByRole("combobox", { name: "동네 (선택)" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "등록" }));
+    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String(posts()[0][1]?.body))).toMatchObject({ neighborhoodId: null });
+  });
+
   it("lets a member report someone else's listing with a reason", async () => {
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const path = String(input);

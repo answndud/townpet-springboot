@@ -34,7 +34,8 @@ class CareRequestService {
   }
 
   @Transactional(readOnly = true)
-  ItemPage<CareRequestEntity> open(Set<UUID> blocked, @Nullable String cursor, int limit) {
+  ItemPage<CareRequestEntity> open(
+      Set<UUID> blocked, @Nullable UUID neighborhoodId, @Nullable String cursor, int limit) {
     PageCursor.requireLimit(limit, 100);
     Instant now = Instant.now(clock);
     PageCursor from =
@@ -48,6 +49,8 @@ class CareRequestService {
             from.createdAt(),
             from.id(),
             blocked.isEmpty() ? Set.of(NOBODY) : blocked,
+            neighborhoodId == null,
+            neighborhoodId == null ? NOBODY : neighborhoodId,
             Limit.of(limit + 1)),
         limit,
         item -> new PageCursor(item.getStartsAt(), item.getId()));
@@ -66,21 +69,22 @@ class CareRequestService {
       String location,
       Instant startsAt,
       Instant endsAt,
-      String rewardHint) {
+      String rewardHint,
+      @Nullable UUID neighborhoodId) {
     if (!endsAt.isAfter(startsAt))
       throw new CareInvalidRequestException("endsAt must be after startsAt");
     CareRequestEntity request =
-        requests.saveAndFlush(
-            new CareRequestEntity(
-                memberId,
-                title,
-                description,
-                location,
-                startsAt,
-                endsAt,
-                rewardHint,
-                Instant.now(clock)));
-    return new CreateResult(request);
+        new CareRequestEntity(
+            memberId,
+            title,
+            description,
+            location,
+            startsAt,
+            endsAt,
+            rewardHint,
+            Instant.now(clock));
+    request.setNeighborhoodId(neighborhoodId);
+    return new CreateResult(requests.saveAndFlush(request));
   }
 
   /** Only while the request is open: once matched, the caregiver has agreed to these terms. */
@@ -94,7 +98,8 @@ class CareRequestService {
       String location,
       Instant startsAt,
       Instant endsAt,
-      @Nullable String rewardHint) {
+      @Nullable String rewardHint,
+      @Nullable UUID neighborhoodId) {
     CareRequestEntity request =
         requests
             .findForUpdateByIdAndStatusAndHiddenAtIsNull(id, CareRequestStatus.OPEN)
@@ -109,6 +114,7 @@ class CareRequestService {
             || !request.getEndsAt().equals(endsAt)
             || !request.getLocation().equals(location.trim());
     request.edit(title, description, location, startsAt, endsAt, rewardHint, now);
+    request.setNeighborhoodId(neighborhoodId);
     requests.saveAndFlush(request);
     if (moved) notifyPending(request, "돌봄 일시나 장소가 바뀌었습니다", "지원한 돌봄 요청의 바뀐 내용을 확인해 주세요.");
   }

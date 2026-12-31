@@ -10,6 +10,8 @@ import OwnApplication from "../../components/OwnApplication";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
 import { SectionHeading } from "../../components/PostRows";
+import { MyNeighborhoodToolbar, useMyNeighborhoodFilter } from "../neighborhood/MyNeighborhoodFilter";
+import NeighborhoodField, { usePostNeighborhood } from "../neighborhood/NeighborhoodField";
 import WriteLink from "../../components/WriteLink";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -43,14 +45,16 @@ function CareState({ item }: { item: CareRequest }) {
 }
 
 export function CareListPage() {
-  const { items: requests, error: requestError, loading, retry, more } = useLoadMore<CareRequest>((cursor, signal) => careApi.list({ cursor }, signal), []);
+  const near = useMyNeighborhoodFilter();
+  const { items: requests, error: requestError, loading, retry, more } = useLoadMore<CareRequest>((cursor, signal) => careApi.list({ cursor, neighborhoodId: near.neighborhoodId }, signal), [near.neighborhoodId]);
   return (
     <BoardPage>
       <BoardHeading title="돌봄 요청" note="집을 비우는 동안 돌봐 줄 이웃을 찾는 게시판입니다.">
         <WriteLink to="/care/new">요청 등록</WriteLink>
       </BoardHeading>
-      <section className="ruled-list" aria-busy={loading}>
-        <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : "열린 돌봄 요청이 없습니다."}>
+      <section className={near.available ? undefined : "ruled-list"} aria-busy={loading}>
+        <MyNeighborhoodToolbar filter={near} />
+        <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : near.on ? "내 동네로 올린 돌봄 요청이 없습니다." : "열린 돌봄 요청이 없습니다."}>
           <DataRows label="돌봄 요청 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "시작", width: "148px" }, { label: "장소", width: "112px" }, { label: "사례", width: "104px" }]}
             rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
         </ListState>
@@ -174,7 +178,7 @@ export function CareDetailPage() {
           ["상태", <CareState item={request} />],
           ["시작", <time dateTime={request.startsAt}>{formatDateTimeLong(request.startsAt)}</time>],
           ["종료", <time dateTime={request.endsAt}>{formatDateTimeLong(request.endsAt)}</time>],
-          ["장소", request.location],
+          ["장소", request.location], ...(request.neighborhoodName ? [["동네", request.neighborhoodName] as const] : []),
           ...(request.rewardHint ? [["사례", request.rewardHint] as const] : []),
         ]} />
         <div className="post-body">{request.description}</div>
@@ -253,9 +257,10 @@ export function CareEditPage() {
 export function CareFormPage({ item }: { item?: CareRequest }) {
   const navigate = useNavigate();
   const [form, setForm, clearDraft] = useDraft(item ? null : "care", item ? { title: item.title, description: item.description, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), endsAt: toDateTimeLocalValue(new Date(item.endsAt)), rewardHint: item.rewardHint ?? "" } : { title: "", description: "", location: "", startsAt: "", endsAt: "", rewardHint: "" });
+  const [neighborhoodId, setNeighborhoodId] = usePostNeighborhood(item ? item.neighborhoodId ?? null : undefined);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); navigate(`/care/${item.id}`); } else { await careApi.create(input); clearDraft(); navigate("/care"); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, neighborhoodId: neighborhoodId || null, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); navigate(`/care/${item.id}`); } else { await careApi.create(input); clearDraft(); navigate("/care"); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
   return (
     <MemberFormPage title={item ? "돌봄 요청 수정" : "돌봄 요청 작성"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
@@ -264,6 +269,7 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
           <label>시작 시각<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
           <label>종료 시각<input required type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
         </div>
+        <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
         <label>사례 (선택)<input placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
         <label>설명<textarea required rows={8} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>

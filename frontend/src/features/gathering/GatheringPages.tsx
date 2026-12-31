@@ -9,6 +9,8 @@ import { SectionHeading } from "../../components/PostRows";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
+import { MyNeighborhoodToolbar, useMyNeighborhoodFilter } from "../neighborhood/MyNeighborhoodFilter";
+import NeighborhoodField, { usePostNeighborhood } from "../neighborhood/NeighborhoodField";
 import WriteLink from "../../components/WriteLink";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -30,14 +32,16 @@ function GatheringState({ item }: { item: Gathering }) {
 }
 
 export function GatheringListPage() {
-  const { items: gatherings, error: requestError, loading, retry, more } = useLoadMore<Gathering>((cursor, signal) => gatheringApi.list({ cursor }, signal), []);
+  const near = useMyNeighborhoodFilter();
+  const { items: gatherings, error: requestError, loading, retry, more } = useLoadMore<Gathering>((cursor, signal) => gatheringApi.list({ cursor, neighborhoodId: near.neighborhoodId }, signal), [near.neighborhoodId]);
   return (
     <BoardPage>
       <BoardHeading title="동네 모임" note="산책이나 정보 나눔처럼 직접 만나는 모임입니다.">
         <WriteLink to="/gatherings/new">모임 만들기</WriteLink>
       </BoardHeading>
-      <section className="ruled-list" aria-busy={loading}>
-        <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : "예정된 모임이 없습니다."}>
+      <section className={near.available ? undefined : "ruled-list"} aria-busy={loading}>
+        <MyNeighborhoodToolbar filter={near} />
+        <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : near.on ? "내 동네로 올린 모임이 없습니다." : "예정된 모임이 없습니다."}>
           <DataRows label="모임 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "인원", width: "52px", number: true }]}
             rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
         </ListState>
@@ -70,7 +74,7 @@ export function GatheringDetailPage() {
     <BoardPage>
       <article className="post">
         <PostHeader board={{ label: "모임", href: "/gatherings" }} title={item.title} meta={<><AuthorName id={item.hostMemberId} nickname={item.authorNickname} /><span>{item.participantCount}/{item.capacity}명 참여</span></>} />
-        <FactList facts={[["상태", <GatheringState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location]]} />
+        <FactList facts={[["상태", <GatheringState item={item} />], ["일시", <time dateTime={item.startsAt}>{formatDateTimeLong(item.startsAt)}</time>], ["장소", item.location], ...(item.neighborhoodName ? [["동네", item.neighborhoodName] as const] : [])]} />
         <div className="post-body">{item.description}</div>
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
         {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
@@ -122,9 +126,10 @@ export function GatheringEditPage() {
 export function GatheringFormPage({ item }: { item?: Gathering }) {
   const navigate = useNavigate();
   const [form, setForm, clearDraft] = useDraft(item ? null : "gathering", item ? { title: item.title, description: item.description, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), capacity: String(item.capacity) } : { title: "", description: "", location: "", startsAt: "", capacity: "8" });
+  const [neighborhoodId, setNeighborhoodId] = usePostNeighborhood(item ? item.neighborhoodId ?? null : undefined);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }; const saved = item ? await gatheringApi.update(item.id, { ...input, version: item.version }) : await gatheringApi.create(input); clearDraft(); navigate(`/gatherings/${saved.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/gatherings/${item.id}/edit` : "/gatherings/new"}`); else if (item) setError(editingError(requestError, "모임을 고치지 못했습니다. 일시가 지금 이후인지 확인해 주세요.")); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, neighborhoodId: neighborhoodId || null, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }; const saved = item ? await gatheringApi.update(item.id, { ...input, version: item.version }) : await gatheringApi.create(input); clearDraft(); navigate(`/gatherings/${saved.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/gatherings/${item.id}/edit` : "/gatherings/new"}`); else if (item) setError(editingError(requestError, "모임을 고치지 못했습니다. 일시가 지금 이후인지 확인해 주세요.")); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
   return (
     <MemberFormPage title={item ? "모임 수정" : "모임 만들기"} note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/gatherings/${item.id}` : "/gatherings"} submitLabel={item ? "수정 저장" : "모임 만들기"} pendingLabel={item ? "저장 중..." : "만드는 중..."} pending={saving}>
@@ -133,6 +138,7 @@ export function GatheringFormPage({ item }: { item?: Gathering }) {
           <label>일시<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
           <label>정원<input required min="2" max="100" type="number" inputMode="numeric" value={form.capacity} onChange={(event) => setForm({ ...form, capacity: event.target.value })} /></label>
         </div>
+        <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required maxLength={200} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
         <label>설명<textarea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>

@@ -14,6 +14,7 @@ interface GatheringRepository extends JpaRepository<GatheringEntity, UUID> {
       where r.status = :status and r.hiddenAt is null and r.startsAt > :now
         and (r.startsAt > :after or (r.startsAt = :after and r.id > :afterId))
         and r.hostMemberId not in :blocked
+        and (:everywhere = true or r.neighborhoodId = :neighborhoodId)
       order by r.startsAt, r.id
       """)
   List<GatheringEntity> findUpcoming(
@@ -22,6 +23,8 @@ interface GatheringRepository extends JpaRepository<GatheringEntity, UUID> {
       @Param("after") Instant after,
       @Param("afterId") UUID afterId,
       @Param("blocked") Collection<UUID> blocked,
+      @Param("everywhere") boolean everywhere,
+      @Param("neighborhoodId") UUID neighborhoodId,
       Limit limit);
 
   Optional<GatheringEntity> findByIdAndHiddenAtIsNull(UUID id);

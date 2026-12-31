@@ -46,7 +46,8 @@ class GatheringService {
   }
 
   @Transactional(readOnly = true)
-  ItemPage<GatheringView> list(Set<UUID> blocked, @Nullable String cursor, int limit) {
+  ItemPage<GatheringView> list(
+      Set<UUID> blocked, @Nullable UUID neighborhoodId, @Nullable String cursor, int limit) {
     PageCursor.requireLimit(limit, 100);
     Instant now = Instant.now(clock);
     PageCursor from =
@@ -60,6 +61,8 @@ class GatheringService {
                 from.createdAt(),
                 from.id(),
                 blocked.isEmpty() ? Set.of(NOBODY) : blocked,
+                neighborhoodId == null,
+                neighborhoodId == null ? NOBODY : neighborhoodId,
                 Limit.of(limit + 1)),
             limit,
             item -> new PageCursor(item.getStartsAt(), item.getId()))
@@ -93,19 +96,20 @@ class GatheringService {
       String description,
       String location,
       Instant startsAt,
-      int capacity) {
+      int capacity,
+      @Nullable UUID neighborhoodId) {
     GatheringEntity gathering =
-        gatherings.save(
-            new GatheringEntity(
-                UuidV7.randomUuid(),
-                host,
-                title,
-                description,
-                location,
-                startsAt,
-                capacity,
-                Instant.now(clock)));
-    return view(gathering);
+        new GatheringEntity(
+            UuidV7.randomUuid(),
+            host,
+            title,
+            description,
+            location,
+            startsAt,
+            capacity,
+            Instant.now(clock));
+    gathering.setNeighborhoodId(neighborhoodId);
+    return view(gatherings.save(gathering));
   }
 
   @Transactional
@@ -117,7 +121,8 @@ class GatheringService {
       String description,
       String location,
       Instant startsAt,
-      int capacity) {
+      int capacity,
+      @Nullable UUID neighborhoodId) {
     GatheringEntity gathering =
         gatherings
             .findForUpdate(id)
@@ -136,6 +141,7 @@ class GatheringService {
     boolean moved =
         !gathering.getStartsAt().equals(startsAt) || !gathering.getLocation().equals(location);
     gathering.edit(title, description, location, startsAt, capacity);
+    gathering.setNeighborhoodId(neighborhoodId);
     gatherings.saveAndFlush(gathering);
     if (moved) notifyParticipants(gathering, "모임 일시나 장소가 바뀌었습니다", "참여한 모임의 바뀐 내용을 확인해 주세요.");
     return view(gathering, member);
@@ -277,7 +283,8 @@ class GatheringService {
         count,
         g.getStatus(),
         joined,
-        g.getVersion());
+        g.getVersion(),
+        g.getNeighborhoodId());
   }
 
   record GatheringView(
@@ -291,7 +298,8 @@ class GatheringService {
       int participantCount,
       GatheringStatus status,
       boolean joined,
-      long version) {}
+      long version,
+      @Nullable UUID neighborhoodId) {}
 }
 
 final class RemovedFromGatheringException extends DomainProblemException {
