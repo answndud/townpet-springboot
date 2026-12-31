@@ -36,5 +36,6 @@ updates:
     ignore:
       # Java stays on the long-term version that build.gradle.kts names.
       - { dependency-name: "eclipse-temurin", update-types: ["version-update:semver-major"] }
-      # Even nginx versions are the stable ones; 1.31 is not.
-      - { dependency-name: "nginx", versions: ["1.31.x"] }
+      # Every second nginx version is not a stable one, and Node goes up together with ci.yml.
+      - { dependency-name: "nginx", update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: "node", update-types: ["version-update:semver-major"] }
