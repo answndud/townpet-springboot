@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.townpet.support.PostgresSpringTest;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -110,16 +111,18 @@ class DeletedPublicationModerationTest {
   }
 
   /** Does what the member moderation endpoint does: changes the posts, then records the action. */
+  /** Takes the time from this JVM, as the service does: the clock of the database may lag. */
   private void bulk(boolean visible) {
     service.setAuthorContentVisibility(AUTHOR, visible);
     jdbc.update(
         "INSERT INTO moderation_action (id, actor_member_id, target_member_id, target_type,"
-            + " target_id, action) VALUES (?, ?, ?, 'MEMBER', ?, ?)",
+            + " target_id, action, created_at) VALUES (?, ?, ?, 'MEMBER', ?, ?, ?)",
         UUID.randomUUID(),
         MODERATOR,
         AUTHOR,
         AUTHOR,
-        visible ? "RESTORE_CONTENT" : "HIDE_CONTENT");
+        visible ? "RESTORE_CONTENT" : "HIDE_CONTENT",
+        Timestamp.from(Instant.now()));
   }
 
   private UUID newPublication() {
