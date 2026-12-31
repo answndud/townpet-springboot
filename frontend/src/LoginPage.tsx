@@ -118,6 +118,7 @@ export default function LoginPage() {
             Caps Lock이 켜져 있습니다.
           </p>
         ) : null}
+        <p className="field-help">14일 안에 다시 오면 로그인이 유지됩니다. 함께 쓰는 기기에서는 끝나고 로그아웃해 주세요.</p>
         {error ? (
           <p role="alert" className="form-error" aria-live="polite">
             {error}

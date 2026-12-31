@@ -5,6 +5,7 @@ import com.townpet.common.DomainProblemException;
 import com.townpet.common.RequestRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -31,6 +32,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +44,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class SessionController {
+  /** Counted from the last visit. Moderators keep the short default. */
+  private static final Duration MEMBER_SESSION = Duration.ofDays(14);
+
   private final AuthenticationManager authenticationManager;
   private final CredentialRepository credentials;
   private final boolean secureCookies;
@@ -119,11 +124,15 @@ public class SessionController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     UUID memberId = credential.getMemberId();
     String role = credential.getRole();
-    httpRequest
-        .getSession(true)
-        .setAttribute(
-            MfaService.SESSION_VERIFIED_ATTRIBUTE,
-            "MODERATOR".equals(role) ? Boolean.FALSE : Boolean.TRUE);
+    boolean moderator = "MODERATOR".equals(role);
+    Duration lifetime = moderator ? sessionTimeout : MEMBER_SESSION;
+    HttpSession session = httpRequest.getSession(true);
+    session.setAttribute(MfaService.SESSION_VERIFIED_ATTRIBUTE, !moderator);
+    session.setMaxInactiveInterval((int) lifetime.toSeconds());
+    // Spring Session then writes a cookie that outlives the browser window; the server ends it.
+    if (!moderator) {
+      httpRequest.setAttribute(SpringSessionRememberMeServices.REMEMBER_ME_LOGIN_ATTR, true);
+    }
     httpRequest.changeSessionId();
     SecurityContext context = SecurityContextHolder.createEmptyContext();
     context.setAuthentication(authentication);
@@ -144,10 +153,10 @@ public class SessionController {
         .body(
             new SessionResponse(
                 memberId,
-                Instant.now(clock).plus(sessionTimeout),
+                Instant.now(clock).plus(lifetime),
                 role,
-                "MODERATOR".equals(role),
-                "MODERATOR".equals(role) && mfa.isEnabled(memberId)));
+                moderator,
+                moderator && mfa.isEnabled(memberId)));
   }
 
   /** Only someone who knows the password learns that the account is suspended, and why. */
