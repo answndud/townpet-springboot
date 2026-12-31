@@ -379,9 +379,16 @@ jobs:
         run: |
           set -euo pipefail
           trap 'docker rm -f townpet-web-smoke >/dev/null 2>&1 || true' EXIT
+          image="ghcr.io/$GITHUB_REPOSITORY_OWNER/townpet-web@$WEB_DIGEST"
+          # The registry may answer "not found" for a while after a push.
+          for attempt in $(seq 1 18); do
+            if docker pull -q "$image"; then break; fi
+            if [ "$attempt" = 18 ]; then exit 1; fi
+            sleep 10
+          done
           docker run -d --name townpet-web-smoke \
             -e TOWNPET_DOMAIN=townpet.example.com -e TOWNPET_MEDIA_DOMAIN=media.townpet.example.com \
-            "ghcr.io/$GITHUB_REPOSITORY_OWNER/townpet-web@$WEB_DIGEST"
+            "$image"
           for attempt in $(seq 1 15); do
             if docker exec townpet-web-smoke wget -qO- http://127.0.0.1/index.html >/dev/null 2>&1; then break; fi
             if [ "$attempt" = 15 ]; then docker logs townpet-web-smoke; exit 1; fi
