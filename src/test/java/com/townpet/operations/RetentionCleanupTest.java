@@ -220,6 +220,59 @@ class RetentionCleanupTest {
   }
 
   @Test
+  void statisticsGoAfterAYear() {
+    for (int days : new int[] {366, 364}) {
+      jdbc.update(
+          "INSERT INTO acquisition_event (id, event_name, route, created_at)"
+              + " VALUES (gen_random_uuid(), 'kept-a-year', '/', now() - ? * interval '1 day')",
+          days);
+      jdbc.update(
+          "INSERT INTO web_vital_metric (id, metric_name, metric_value, route, observed_at)"
+              + " VALUES (gen_random_uuid(), 'LCP', 1, '/', now() - ? * interval '1 day')",
+          days);
+    }
+
+    cleanup.deleteExpired();
+
+    assertThat(count("acquisition_event WHERE event_name = 'kept-a-year'")).isOne();
+    assertThat(count("web_vital_metric")).isOne();
+  }
+
+  @Test
+  void aFileThatNoPostHasGoesADayAfterItsUploadEnded() {
+    UUID post = publication("ACTIVE", 400);
+    photo("publication_id", null, post);
+    jdbc.update(
+        "UPDATE upload_asset SET expires_at = now() - interval '400 days' WHERE publication_id = ?",
+        post);
+    UUID uploading = unusedFile("UPLOADING", 25);
+    UUID ready = unusedFile("READY", 25);
+    UUID recent = unusedFile("READY", 23);
+
+    cleanup.deleteExpired();
+
+    assertThat(count("upload_asset WHERE id = ?", uploading)).isZero();
+    assertThat(count("upload_asset WHERE id = ?", ready)).isZero();
+    assertThat(count("upload_asset WHERE id = ?", recent)).isOne();
+    assertThat(count("upload_asset WHERE publication_id = ?", post)).isOne();
+  }
+
+  private UUID unusedFile(String status, int hoursAgo) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO upload_asset (id, owner_member_id, object_key, checksum_sha256, content_type,"
+            + " byte_size, status, expires_at, created_at, updated_at)"
+            + " VALUES (?, ?, ?, ?, 'image/png', 10, ?, now() - ? * interval '1 hour', now(), now())",
+        id,
+        member,
+        "uploads/" + id,
+        "0".repeat(64),
+        status,
+        hoursAgo);
+    return id;
+  }
+
+  @Test
   void aBrokenPageIsForgottenAfterThirtyDays() {
     UUID old = UUID.randomUUID();
     UUID recent = UUID.randomUUID();
@@ -264,8 +317,8 @@ class RetentionCleanupTest {
     assertThat(count("correction_request WHERE id = ?", waiting)).isOne();
   }
 
-  private int count(String from, UUID id) {
-    Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM " + from, Integer.class, id);
+  private int count(String from, Object... values) {
+    Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM " + from, Integer.class, values);
     return found == null ? 0 : found;
   }
 

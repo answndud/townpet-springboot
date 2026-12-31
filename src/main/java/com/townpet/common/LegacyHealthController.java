@@ -1,7 +1,6 @@
 package com.townpet.common;
 
 import java.util.Map;
-import com.townpet.common.web.MaintenanceMode;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;

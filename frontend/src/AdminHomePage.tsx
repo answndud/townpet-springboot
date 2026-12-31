@@ -89,7 +89,7 @@ export default function AdminHomePage() {
       </nav>
       <section>
         <SectionHeading title="미디어 업로드 정리" />
-        <p className="section-note">글에 붙지 않은 채 기한이 지난 업로드 파일을 지웁니다.</p>
+        <p className="section-note">글에 붙지 않은 업로드 파일은 하루쯤 지나면 자동으로 지워집니다. 바로 지우고 싶을 때만 쓰세요.</p>
         <div className="post-actions post-actions-start">
           <button className="button button-soft" disabled={Boolean(pending)} type="button" onClick={() => void cleanup(true)}>{pending === "inspect" ? "점검 중..." : "만료 업로드 점검"}</button>
           <button className="button button-danger" disabled={Boolean(pending)} type="button" onClick={() => void cleanup(false)}>{pending === "cleanup" ? "삭제 중..." : "만료 업로드 삭제"}</button>

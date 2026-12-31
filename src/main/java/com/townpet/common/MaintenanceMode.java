@@ -1,4 +1,4 @@
-package com.townpet.common.web;
+package com.townpet.common;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

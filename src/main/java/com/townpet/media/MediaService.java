@@ -188,8 +188,8 @@ class MediaService implements MediaOperations {
   @Transactional(readOnly = true)
   public CleanupReport inspectExpiredUploads(Instant now) {
     List<UploadAssetEntity> expired =
-        assets.findTop500ByStatusAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
-            MediaAssetStatus.UPLOADING, now);
+        assets.findTop500ByStatusNotAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
+            MediaAssetStatus.ATTACHED, now);
     return new CleanupReport(
         expired.size(), expired.stream().mapToLong(UploadAssetEntity::getByteSize).sum(), 0, now);
   }
@@ -198,8 +198,8 @@ class MediaService implements MediaOperations {
   @Transactional
   public CleanupReport cleanupExpiredUploads(Instant now) {
     List<UploadAssetEntity> expired =
-        assets.findTop500ByStatusAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
-            MediaAssetStatus.UPLOADING, now);
+        assets.readTop500ByStatusNotAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
+            MediaAssetStatus.ATTACHED, now);
     expired.forEach(asset -> storage.delete(asset.getObjectKey()));
     assets.deleteAll(expired);
     return new CleanupReport(

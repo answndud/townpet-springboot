@@ -1,5 +1,6 @@
 package com.townpet.operations;
 
+import com.townpet.common.MaintenanceMode;
 import com.townpet.media.api.MediaOperations;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -39,6 +40,12 @@ class RetentionCleanup {
 
   static final Duration CLIENT_ERRORS = Duration.ofDays(30);
 
+  /** Visits, the sites they came from and how fast pages open; nobody can be told from them. */
+  static final Duration STATISTICS = Duration.ofDays(365);
+
+  /** Counted from the end of the hour that a member has for the upload. */
+  static final Duration UNUSED_FILES = Duration.ofDays(1);
+
   static final String ERASED = "삭제된 글입니다.";
 
   private static final Logger log = LoggerFactory.getLogger(RetentionCleanup.class);
@@ -62,23 +69,39 @@ class RetentionCleanup {
 
   private final NamedParameterJdbcTemplate jdbc;
   private final MediaOperations media;
+  private final MaintenanceMode maintenance;
   private final TransactionTemplate transaction;
   private final Clock clock;
 
   RetentionCleanup(
       NamedParameterJdbcTemplate jdbc,
       MediaOperations media,
+      MaintenanceMode maintenance,
       TransactionTemplate transaction,
       Clock clock) {
     this.jdbc = jdbc;
     this.media = media;
+    this.maintenance = maintenance;
     this.transaction = transaction;
     this.clock = clock;
   }
 
   @Scheduled(initialDelayString = "PT5M", fixedDelayString = "PT6H")
   void deleteExpired() {
-    MapSqlParameterSource times = times(Instant.now(clock));
+    // A backup copies the database and the files one after the other, so nothing may go in between.
+    if (!maintenance.tryEnterWrite()) {
+      log.info("event=scheduled_job job=retention_cleanup outcome=skipped reason=maintenance");
+      return;
+    }
+    try {
+      deleteExpired(Instant.now(clock));
+    } finally {
+      maintenance.leaveWrite();
+    }
+  }
+
+  private void deleteExpired(Instant now) {
+    MapSqlParameterSource times = times(now);
     run("publications", () -> publications(times));
     EMPTIED_POSTS.forEach((table, more) -> run(table, () -> emptiedPosts(table, more, times)));
     run("hospital_reviews", () -> hospitalReviews(times));
@@ -89,6 +112,14 @@ class RetentionCleanup {
     run(
         "client_errors",
         () -> jdbc.update("DELETE FROM client_error WHERE created_at < :broken", times));
+    run(
+        "statistics",
+        () ->
+            jdbc.update("DELETE FROM acquisition_event WHERE created_at < :counted", times)
+                + jdbc.update("DELETE FROM web_vital_metric WHERE observed_at < :counted", times));
+    run(
+        "unused_files",
+        () -> media.cleanupExpiredUploads(now.minus(UNUSED_FILES)).deletedCount());
     // Last, because the steps above ask when an operator took something down.
     run("records", () -> records(times));
   }
@@ -102,6 +133,7 @@ class RetentionCleanup {
         .addValue("viewed", Timestamp.from(now.minus(EXACT_LOCATION_VIEWS)))
         .addValue("notified", Timestamp.from(now.minus(NOTIFICATIONS)))
         .addValue("broken", Timestamp.from(now.minus(CLIENT_ERRORS)))
+        .addValue("counted", Timestamp.from(now.minus(STATISTICS)))
         .addValue("sent", Timestamp.from(now.minus(SENT_EVENTS)))
         .addValue("erased", ERASED);
   }

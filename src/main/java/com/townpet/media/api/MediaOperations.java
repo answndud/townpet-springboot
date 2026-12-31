@@ -6,6 +6,7 @@ import java.util.UUID;
 
 /** Operational media lifecycle actions exposed to the operations module. */
 public interface MediaOperations {
+  /** Files whose time to upload ended before this and that no post has. */
   CleanupReport inspectExpiredUploads(Instant now);
 
   CleanupReport cleanupExpiredUploads(Instant now);

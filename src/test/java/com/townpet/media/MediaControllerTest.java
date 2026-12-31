@@ -28,6 +28,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @PostgresSpringTest
 class MediaControllerTest {
@@ -38,6 +42,7 @@ class MediaControllerTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired LocalObjectStorage storage;
   @Autowired MediaService media;
+  @Autowired PlatformTransactionManager transactions;
 
   @BeforeEach
   void resetState() {
@@ -456,6 +461,39 @@ class MediaControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.candidateCount").value(1))
         .andExpect(jsonPath("$.deletedCount").value(1));
+    org.assertj.core.api.Assertions.assertThat(storage.inspect(key)).isEmpty();
+  }
+
+  @Test
+  void aPhotoBeingAttachedIsNotDeleted() throws Exception {
+    String assetId = createUpload(login("demo-member-1@townpet.local"));
+    String key = objectKey(assetId);
+    storage.put(key, "image/jpeg", JPEG_BYTES);
+    jdbc.update(
+        "UPDATE upload_asset SET status = 'READY', expires_at = now() - interval '1 minute'"
+            + " WHERE id = ?",
+        UUID.fromString(assetId));
+
+    int deleted =
+        java.util.Objects.requireNonNull(
+            new TransactionTemplate(transactions)
+                .execute(
+                    status -> {
+                      // The row that attaching writes, before that is committed.
+                      jdbc.update(
+                          "UPDATE upload_asset SET version = version + 1 WHERE id = ?",
+                          UUID.fromString(assetId));
+                      return CompletableFuture.supplyAsync(
+                              () -> media.cleanupExpiredUploads(Instant.now()).deletedCount())
+                          .orTimeout(20, TimeUnit.SECONDS)
+                          .join();
+                    }));
+
+    org.assertj.core.api.Assertions.assertThat(deleted).isZero();
+    org.assertj.core.api.Assertions.assertThat(storage.inspect(key)).isPresent();
+    org.assertj.core.api.Assertions.assertThat(
+            media.cleanupExpiredUploads(Instant.now()).deletedCount())
+        .isEqualTo(1);
     org.assertj.core.api.Assertions.assertThat(storage.inspect(key)).isEmpty();
   }
 
