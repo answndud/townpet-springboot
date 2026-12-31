@@ -309,7 +309,7 @@ function AppShell() {
       <div id="main-content" tabIndex={-1}>
       <PinnedNotices />
       <Suspense fallback={<PageState loading message="화면을 준비하는 중..." />}>
-        <ErrorBoundary>
+        <ErrorBoundary resetKey={location.key}>
           <RoutePerformanceProbe path={routeKey} startedAt={routeStartRef.current.startedAt} />
           <Routes>
         <Route path="/" element={<HomeFeedPage />} />
