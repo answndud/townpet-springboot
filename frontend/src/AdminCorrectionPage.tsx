@@ -32,8 +32,10 @@ export default function AdminCorrectionPage() {
             {items.map((item) => (
               <Entry key={item.id} title={item.title} state={<ReviewState status={item.status} />}
                 meta={<><span>{item.kind === "INQUIRY" ? "문의" : "정정"}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.memberId ? <Link to={`/admin/members/${item.memberId}`}>{item.memberNickname ?? "회원"}</Link> : <span>비회원</span>}</>}
-                actions={item.status === "OPEN" ? <><button className="button button-primary" type="button" disabled={pending} onClick={() => void handle(item.id, "REVIEWED")}>처리 완료</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void handle(item.id, "REJECTED")}>반영 안 함</button></> : undefined}
-                below={item.answer ? <Answer text={item.answer} /> : item.status === "OPEN" && item.memberId ? <label className="inquiry-answer">답변 (선택)<textarea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswers((current) => ({ ...current, [item.id]: event.target.value }))} /></label> : undefined}>{item.body}</Entry>
+                below={item.answer ? <Answer text={item.answer} /> : item.status === "OPEN" ? <>
+                  {item.memberId ? <label className="inquiry-reply">답변 (선택)<textarea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswers((current) => ({ ...current, [item.id]: event.target.value }))} /></label> : null}
+                  <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void handle(item.id, "REVIEWED")}>처리 완료</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void handle(item.id, "REJECTED")}>반영 안 함</button></div>
+                </> : undefined}>{item.body}</Entry>
             ))}
           </ul>
         </ListState>
