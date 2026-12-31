@@ -42,6 +42,10 @@ fi
 (cd "$BACKUP_ROOT" && sha256sum -c manifest.sha256)
 
 phase=postgres_restore
+# The PostGIS image puts these two into a new database. TownPet does not use them, and they stop
+# pg_restore from replacing postgis.
+docker exec "$POSTGRES_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "DROP EXTENSION IF EXISTS postgis_tiger_geocoder, postgis_topology"
 docker exec -i "$POSTGRES_CONTAINER" pg_restore \
   --clean --if-exists --no-owner --exit-on-error \
   -U "$POSTGRES_USER" -d "$POSTGRES_DB" < "$BACKUP_ROOT/postgres.dump"

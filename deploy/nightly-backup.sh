@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Backs up the database and the photos, removes old backups and checks the free space.
-# townpet-backup.timer runs it every night; see deploy/systemd.
+# The crontab of the deploy user runs it every night at 04:30 in Korea, 03:30 in summer
+# (the server uses Central European time):
+# 30 20 * * * cd /opt/townpet && deploy/nightly-backup.sh >> /opt/backups/townpet-nightly.log 2>&1
 set -Eeuo pipefail
 
 COMPOSE_ENV_FILE="${COMPOSE_ENV_FILE:-/opt/townpet/secrets/portfolio.env}"
