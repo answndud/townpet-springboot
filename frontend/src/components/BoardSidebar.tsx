@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { gatheringApi, marketplaceApi, type MarketplaceListing } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -10,8 +11,8 @@ function price(listing: MarketplaceListing) {
   return listing.priceKrw == null ? "" : `${listing.priceKrw.toLocaleString("ko-KR")}원`;
 }
 
-/** Side content is extra: a part that cannot be loaded, or that repeats the list on the page, is left out. */
-export default function BoardSidebar() {
+/** Side content is extra: a part that cannot be loaded, or that repeats the list on the page, is left out. `lead` comes first. */
+export default function BoardSidebar({ lead }: { lead?: ReactNode }) {
   const { status } = useAuth();
   const { pathname } = useLocation();
   const onGatherings = pathname === "/gatherings";
@@ -28,6 +29,7 @@ export default function BoardSidebar() {
           <p>로그인하지 않아도 글을 읽고 쓸 수 있어요. <Link to="/signup">회원가입</Link></p>
         </section>
       ) : null}
+      {lead}
       {upcoming.length ? (
         <section>
           <SectionHeading title="다가오는 모임" href="/gatherings" />

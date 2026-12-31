@@ -1,9 +1,9 @@
-import { useSearchParams } from "react-router-dom";
-import { lostFoundApi, publicationApi, type FeedItem, type PopularFeedItem, type PopularFeedPage } from "./api/client";
+import { Link, useSearchParams } from "react-router-dom";
+import { lostFoundApi, publicationApi, type FeedItem, type LostFoundAlert, type PopularFeedItem, type PopularFeedPage } from "./api/client";
 import BoardSidebar from "./components/BoardSidebar";
 import CursorPagination from "./components/CursorPagination";
 import { PopularRows, PostRows, SectionHeading } from "./components/PostRows";
-import LostFoundRows from "./features/lostfound/LostFoundRows";
+import LostFoundRows, { AlertState } from "./features/lostfound/LostFoundRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { useCursorPagination } from "./hooks/useCursorPagination";
 
@@ -24,11 +24,9 @@ const SEARCH_FIELD_TABS = [
 type SearchField = (typeof SEARCH_FIELD_TABS)[number][0];
 
 /** What the front page shows above the newest posts. */
-function HomeHighlights() {
+function HomeHighlights({ alerts }: { alerts: LostFoundAlert[] }) {
   const popular = useAbortableRequest<PopularFeedPage>((signal) => publicationApi.popular({ limit: 10, signal }), []);
-  const lost = useAbortableRequest((signal) => lostFoundApi.list({ limit: 3 }, signal), []);
   const popularItems = popular.data?.items ?? [];
-  const alerts = lost.data?.items ?? [];
   return (
     <>
       {popular.loading || popular.error || popularItems.length ? (
@@ -38,9 +36,9 @@ function HomeHighlights() {
         </section>
       ) : null}
       {alerts.length ? (
-        <section>
+        <section className="home-lost-narrow">
           <SectionHeading title="찾습니다" href="/lost-found" />
-          <LostFoundRows alerts={alerts} />
+          <LostFoundRows alerts={alerts.slice(0, 1)} />
         </section>
       ) : null}
     </>
@@ -81,11 +79,13 @@ export default function HomeFeedPage() {
 
   const title = query ? `‘${query}’ 검색 결과` : popularView ? "인기글" : "전체 글";
   const showHighlights = !popularView && !query && page === 1;
+  const lost = useAbortableRequest((signal) => showHighlights ? lostFoundApi.list({ limit: 3 }, signal) : Promise.resolve(null), [showHighlights]);
+  const alerts = (showHighlights && lost.data?.items) || [];
   return (
     <main className="page board-layout home-page">
       <div className="board-main">
         <h1 className={query || popularView ? undefined : "visually-hidden"}>{title}</h1>
-        {showHighlights ? <HomeHighlights /> : null}
+        {showHighlights ? <HomeHighlights alerts={alerts} /> : null}
         <section aria-busy={feed.loading}>
           {popularView ? null : (
             <div className="list-toolbar">
@@ -108,7 +108,12 @@ export default function HomeFeedPage() {
           }} /> : null}
         </section>
       </div>
-      <BoardSidebar />
+      <BoardSidebar lead={alerts.length ? (
+        <section className="home-lost-wide">
+          <SectionHeading title="찾습니다" href="/lost-found" />
+          <ul>{alerts.map((alert) => <li key={alert.id}><Link to={`/lost-found/${alert.id}`}><span>{alert.title}</span><AlertState alert={alert} /></Link></li>)}</ul>
+        </section>
+      ) : null} />
     </main>
   );
 }

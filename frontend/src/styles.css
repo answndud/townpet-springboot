@@ -148,6 +148,8 @@ li.post-row:hover { background:var(--surface-muted); }
 .popular-meta { display:flex; flex:none; gap:12px; color:var(--muted-text); font-size:14px; }
 .lost-rows li { display:flex; min-height:40px; align-items:center; gap:12px; border-bottom:1px solid var(--row-border); padding:4px 8px; }
 .lost-rows a { flex:1; font-size:15px; }
+/* The front page has its lost animals in the side column, or, where that column moves to the end, one above the newest posts. */
+.home-lost-narrow { display:none; }
 .lost-rows time { flex:none; color:var(--muted-text); font-size:14px; }
 .alert-state { flex:none; color:var(--brand); font-size:14px; font-weight:700; }
 .alert-state.searching { color:var(--searching); }
@@ -395,6 +397,8 @@ nav.auth-form { margin-top:12px; }
 
 @media (max-width:1000px) {
   .board-layout { grid-template-columns:minmax(0,1fr); }
+  .home-lost-narrow { display:block; }
+  .home-lost-wide { display:none; }
   .login-box { display:none; }
 }
 @media (max-width:760px) {
@@ -417,7 +421,7 @@ nav.auth-form { margin-top:12px; }
   .popular-title a,.lost-rows a { font-size:16px; }
   .popular-meta time { display:none; }
   /* The newest posts should not be a long scroll away. */
-  .popular-rows.two-columns li:nth-child(n+6) { display:none; }
+  .popular-rows.two-columns li:nth-child(n+4) { display:none; }
   .lost-rows li { min-height:44px; padding-inline:0; }
   .post-row { display:flex; flex-wrap:wrap; gap:0 8px; padding:8px 0; font-size:13px; }
   .post-row-head { display:none; }
