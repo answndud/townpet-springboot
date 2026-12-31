@@ -6,12 +6,13 @@ import { ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
-type Filters = { publicationId: string; authorType: string; lifecycle: string; from: string; until: string };
+type Filters = { text: string; publicationId: string; authorType: string; lifecycle: string; from: string; until: string };
 
-const emptyFilters: Filters = { publicationId: "", authorType: "", lifecycle: "", from: "", until: "" };
+const emptyFilters: Filters = { text: "", publicationId: "", authorType: "", lifecycle: "", from: "", until: "" };
 
 function listUrl(filters: Filters) {
   const search = new URLSearchParams({ limit: "50" });
+  if (filters.text.trim()) search.set("q", filters.text.trim());
   if (filters.publicationId.trim()) search.set("publicationId", filters.publicationId.trim());
   if (filters.authorType) search.set("authorType", filters.authorType);
   if (filters.lifecycle) search.set("lifecycle", filters.lifecycle);
@@ -61,6 +62,7 @@ export default function AdminCommentModerationPage() {
   return (
     <AdminPage title="댓글 운영 관리" error={actionError} notice={notice}>
       <form className="filter-form" aria-label="댓글 찾기" onSubmit={applyFilters}>
+        <label className="filter-wide">댓글 내용이나 작성자 닉네임<input type="search" maxLength={80} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} /></label>
         <label className="filter-wide">글 ID<input value={draft.publicationId} onChange={(event) => setDraft({ ...draft, publicationId: event.target.value })} inputMode="text" /></label>
         <label>작성자 유형<select value={draft.authorType} onChange={(event) => setDraft({ ...draft, authorType: event.target.value })}><option value="">전체</option><option value="MEMBER">회원</option><option value="GUEST">비회원</option></select></label>
         <label>상태<select value={draft.lifecycle} onChange={(event) => setDraft({ ...draft, lifecycle: event.target.value })}><option value="">전체</option><option value="ACTIVE">공개</option><option value="DELETED">작성자 삭제</option><option value="MODERATOR_DELETED">운영자 삭제</option></select></label>
@@ -80,7 +82,7 @@ export default function AdminCommentModerationPage() {
               <li key={comment.id}>
                 <p className="entry-meta">
                   <strong className={comment.lifecycle === "ACTIVE" ? "state-label" : "state-label ended"}>{comment.lifecycle === "ACTIVE" ? "공개" : comment.lifecycle === "DELETED" ? "작성자 삭제" : "운영자 삭제"}</strong>
-                  <span>{comment.authorType === "GUEST" ? "비회원" : "회원"} {comment.parentCommentId ? "답글" : "댓글"}</span>
+                  <span>{comment.authorMemberId ? <Link to={`/admin/members/${comment.authorMemberId}`}>{comment.authorNickname ?? "회원"}</Link> : "비회원"} {comment.parentCommentId ? "답글" : "댓글"}</span>
                   <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>
                   <Link to={`${comment.path}#comments`}>게시글 보기</Link>
                 </p>

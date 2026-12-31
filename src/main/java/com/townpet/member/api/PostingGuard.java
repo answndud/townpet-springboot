@@ -74,6 +74,11 @@ public class PostingGuard {
     checkText(true, texts);
   }
 
+  /** For a text with rules of its own, such as a nickname. */
+  public boolean hasBannedWord(String text) {
+    return rules.hasBannedWord(text);
+  }
+
   private void checkText(boolean limitLinks, @Nullable String... texts) {
     long links = 0;
     for (String text : texts) {

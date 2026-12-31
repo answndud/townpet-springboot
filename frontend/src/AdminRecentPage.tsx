@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { adminModerationApi, apiFetch, type ContentKind } from "./api/client";
+import AdminPage, { targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import { ListState, ListTabs } from "./components/BoardPage";
+import { useLoadMore } from "./hooks/useLoadMore";
+import { formatDateTime } from "./utils/date";
+
+type Item = { kind: "PUBLICATION" | "COMMENT" | ContentKind; id: string; authorMemberId: string | null; authorNickname: string | null; title: string; path: string; createdAt: string };
+const TABS = [["ALL", "전체"], ["POSTS", "글"], ["COMMENTS", "댓글"]] as const;
+
+function takeDown(item: Item, reason: string): Promise<unknown> {
+  if (item.kind === "COMMENT") return adminModerationApi.moderateComment(item.id, "DELETE", reason);
+  if (item.kind === "PUBLICATION") return adminModerationApi.setPublicationVisibility(item.id, false, reason);
+  return adminModerationApi.setContentVisibility(item.kind, item.id, false, reason);
+}
+
+export default function AdminRecentPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const show = TABS.find(([value]) => value === searchParams.get("show"))?.[0] ?? "ALL";
+  const { items, error: requestError, loading, retry, more } = useLoadMore<Item>((cursor, signal) => apiFetch(`/api/admin/recent?show=${show}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }), [show]);
+  useModeratorRedirect(requestError);
+  const [gone, setGone] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [progress, setProgress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const shown = items.filter((item) => !gone.includes(item.id));
+
+  async function takeDownSelected() {
+    const chosen = shown.filter((item) => selected.includes(item.id));
+    if (!chosen.length || !reason.trim() || progress || !window.confirm(`선택한 ${chosen.length}개를 내릴까요?`)) return;
+    setError(null); setNotice(null);
+    const done: string[] = [];
+    // One after another: each one is recorded and its author is told, as when it is done by hand.
+    for (const [index, item] of chosen.entries()) {
+      setProgress(`${index + 1}/${chosen.length} 처리 중...`);
+      try { await takeDown(item, reason.trim()); done.push(item.id); } catch { /* It stays selected. */ }
+    }
+    setGone((current) => [...current, ...done]);
+    setSelected((current) => current.filter((id) => !done.includes(id)));
+    if (done.length) setNotice(`${done.length}개를 내렸습니다.`);
+    if (done.length < chosen.length) setError(`${chosen.length - done.length}개를 내리지 못했습니다. 이미 지워졌을 수 있으니 새로고침해서 확인해 주세요.`);
+    setProgress(null);
+  }
+
+  return (
+    <AdminPage title="새 글·댓글" note="모든 게시판에 올라온 글과 댓글입니다. 내린 글은 숨긴 글에서, 댓글은 댓글 운영 관리에서 되돌릴 수 있습니다." error={error} notice={notice}>
+      <ListTabs label="종류" tabs={TABS} value={show} onChange={(next) => { setSelected([]); setNotice(null); setError(null); setSearchParams(next === "ALL" ? {} : { show: next }); }} />
+      <section aria-busy={loading}>
+        <ListState loading={loading} error={requestError ? "글과 댓글을 불러오지 못했습니다." : null} onRetry={retry} empty={shown.length ? null : "보이는 글과 댓글이 없습니다."}>
+          <div className="bulk-actions">
+            <label><input type="checkbox" checked={shown.every((item) => selected.includes(item.id))} onChange={(event) => setSelected(event.target.checked ? shown.map((item) => item.id) : [])} />모두 선택 ({selected.length}/{shown.length})</label>
+            <input className="bulk-reason" aria-label="내리는 사유" placeholder="사유 (작성자에게 보입니다)" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+            <button className="button button-danger" type="button" disabled={!selected.length || !reason.trim() || Boolean(progress)} onClick={() => void takeDownSelected()}>{progress ?? "선택한 것 내리기"}</button>
+          </div>
+          <ul className="recent-rows" aria-label="새 글과 댓글">
+            {shown.map((item) => (
+              <li key={item.id}>
+                <input type="checkbox" aria-label={`${item.title} 선택`} checked={selected.includes(item.id)} onChange={() => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} />
+                <span className="recent-kind">{targetLabel(item.kind)}</span>
+                <Link className="recent-title" to={item.path}>{item.title}</Link>
+                <span className="recent-author">{item.authorMemberId ? <Link to={`/admin/members/${item.authorMemberId}`}>{item.authorNickname ?? "회원"}</Link> : "비회원"}</span>
+                <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
+              </li>
+            ))}
+          </ul>
+        </ListState>
+        {more}
+      </section>
+    </AdminPage>
+  );
+}

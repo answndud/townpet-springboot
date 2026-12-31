@@ -216,6 +216,8 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
+        row("GET", "/api/admin/recent", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/moderation-logs", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/comments", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/auth-audits", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/moderation/posts", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

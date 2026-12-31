@@ -3,12 +3,14 @@ package com.townpet.member;
 import com.townpet.catalog.api.AnimalInterestCatalog;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -25,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/members")
 public class MemberController {
+  private final PostingGuard guard;
   private final MemberRepository members;
   private final MemberProfileRepository profiles;
   private final MemberPetRepository pets;
@@ -32,7 +35,9 @@ public class MemberController {
 
   public MemberController(
       MemberRepository members, MemberProfileRepository profiles, MemberPetRepository pets,
-      Clock clock) {
+      Clock clock,
+      PostingGuard guard) {
+    this.guard = guard;
     this.members = members;
     this.profiles = profiles;
     this.pets = pets;
@@ -92,9 +97,14 @@ public class MemberController {
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody ProfileUpdateRequest request) {
     MemberEntity member = findMember(currentMemberId);
+    Optional<MemberProfileEntity> saved = profiles.findByMemberId(member.getId());
+    // A word banned later must not keep the member from changing the other settings.
+    if (request.bio() != null
+        && !request.bio().equals(saved.map(MemberProfileEntity::getBio).orElse(null))) {
+      guard.edit(currentMemberId, request.bio());
+    }
     MemberProfileEntity profile =
-        profiles
-            .findByMemberId(member.getId())
+        saved
             .map(
                 existing -> {
                   applyVisibility(existing, request);

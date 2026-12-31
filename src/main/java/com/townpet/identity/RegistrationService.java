@@ -3,6 +3,7 @@ package com.townpet.identity;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.MemberRegistration;
+import com.townpet.member.api.PostingGuard;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,6 +32,7 @@ class RegistrationService {
   private final MemberRegistration members;
   private final EmailVerificationService verifications;
   private final PasswordEncoder passwords;
+  private final PostingGuard guard;
   private final Clock clock;
 
   RegistrationService(
@@ -38,7 +40,9 @@ class RegistrationService {
       MemberRegistration members,
       EmailVerificationService verifications,
       PasswordEncoder passwords,
+      PostingGuard guard,
       Clock clock) {
+    this.guard = guard;
     this.credentials = credentials;
     this.members = members;
     this.verifications = verifications;
@@ -93,10 +97,11 @@ class RegistrationService {
     return nickname;
   }
 
-  private static void requireAllowedNickname(String nickname) {
+  private void requireAllowedNickname(String nickname) {
     String lowerCase = nickname.toLowerCase(Locale.ROOT);
     if (!NICKNAME.matcher(nickname).matches()
-        || RESERVED_NICKNAME_PARTS.stream().anyMatch(lowerCase::contains)) {
+        || RESERVED_NICKNAME_PARTS.stream().anyMatch(lowerCase::contains)
+        || guard.hasBannedWord(nickname)) {
       throw new NicknameNotAllowedException();
     }
   }

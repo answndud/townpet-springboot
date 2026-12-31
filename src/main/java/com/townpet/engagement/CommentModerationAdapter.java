@@ -1,8 +1,12 @@
 package com.townpet.engagement;
 
 import com.townpet.engagement.api.CommentModeration;
+import com.townpet.member.api.MemberDirectory;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import jakarta.persistence.EntityManager;
@@ -16,9 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class CommentModerationAdapter implements CommentModeration {
   private final CommentRepository comments;
+  private final MemberDirectory members;
   private final EntityManager entityManager;
 
-  CommentModerationAdapter(CommentRepository comments, EntityManager entityManager) {
+  CommentModerationAdapter(
+      CommentRepository comments, MemberDirectory members, EntityManager entityManager) {
+    this.members = members;
     this.comments = comments;
     this.entityManager = entityManager;
   }
@@ -26,6 +33,7 @@ class CommentModerationAdapter implements CommentModeration {
   @Override
   @Transactional(readOnly = true)
   public List<CommentView> search(
+      @Nullable String text,
       @Nullable UUID postId,
       @Nullable String authorType,
       @Nullable String lifecycle,
@@ -37,6 +45,16 @@ class CommentModerationAdapter implements CommentModeration {
     var query = builder.createQuery(CommentEntity.class);
     Root<CommentEntity> comment = query.from(CommentEntity.class);
     var predicates = new ArrayList<Predicate>();
+    if (text != null && !text.isBlank()) {
+      String part = text.trim();
+      String pattern = "%" + part.toLowerCase(Locale.ROOT).replaceAll("([\\\\%_])", "\\\\$1") + "%";
+      Predicate inBody = builder.like(builder.lower(comment.get("body")), pattern, '\\');
+      List<UUID> authors = members.findIdsByNickname(part);
+      predicates.add(
+          authors.isEmpty()
+              ? inBody
+              : builder.or(inBody, comment.get("authorMemberId").in(authors)));
+    }
     if (postId != null) {
       predicates.add(
           builder.or(
@@ -62,19 +80,22 @@ class CommentModerationAdapter implements CommentModeration {
         .where(predicates.toArray(Predicate[]::new))
         .orderBy(
             builder.desc(comment.get("createdAt")), builder.desc(comment.get("id")));
-    return entityManager
-        .createQuery(query)
-        .setMaxResults(Math.clamp(limit, 1, 100))
-        .getResultList()
-        .stream()
-        .map(CommentModerationAdapter::view)
-        .toList();
+    List<CommentEntity> found =
+        entityManager.createQuery(query).setMaxResults(Math.clamp(limit, 1, 100)).getResultList();
+    Map<UUID, String> nicknames =
+        members.nicknames(
+            found.stream()
+                .map(CommentEntity::getAuthorMemberId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+    return found.stream().map(item -> view(item, nicknames)).toList();
   }
 
   @Override
   @Transactional(readOnly = true)
   public Optional<CommentView> find(UUID commentId) {
-    return comments.findById(commentId).map(CommentModerationAdapter::view);
+    return comments.findById(commentId).map(this::view);
   }
 
   @Override
@@ -109,14 +130,21 @@ class CommentModerationAdapter implements CommentModeration {
     return comments.findByIdAndLifecycle(commentId, CommentLifecycle.ACTIVE).isPresent();
   }
 
-  private static CommentView view(CommentEntity comment) {
+  private CommentView view(CommentEntity comment) {
+    UUID author = comment.getAuthorMemberId();
+    return view(comment, author == null ? Map.of() : members.nicknames(List.of(author)));
+  }
+
+  private static CommentView view(CommentEntity comment, Map<UUID, String> nicknames) {
+    UUID author = comment.getAuthorMemberId();
     return new CommentView(
         comment.getId(),
         comment.getPublicationId(),
         comment.getTarget().path(),
         comment.getParentCommentId(),
         comment.getGuestAuthorId() == null ? "MEMBER" : "GUEST",
-        comment.getAuthorMemberId(),
+        author,
+        author == null ? null : nicknames.get(author),
         comment.getLifecycle().name(),
         comment.getBody(),
         comment.getCreatedAt(),

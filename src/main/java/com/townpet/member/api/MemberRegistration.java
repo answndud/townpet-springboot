@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Creates member accounts for sign-up. Call it inside the transaction that adds the credential. */
 @Component
@@ -72,5 +74,26 @@ public class MemberRegistration {
   /** For a sign-up that has not been verified yet, so it does not count as a change. */
   public void rename(UUID memberId, String nickname) {
     jdbc.update("UPDATE member_account SET nickname = ? WHERE id = ?", nickname, memberId);
+  }
+
+  /** Gives a neutral name. The member may choose another one without waiting. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void resetNickname(UUID memberId) {
+    lock();
+    String nickname;
+    do {
+      nickname = "회원_" + UUID.randomUUID().toString().substring(0, 8);
+    } while (isNicknameTaken(nickname));
+    jdbc.update(
+        "UPDATE member_account SET nickname = ?, nickname_changed_at = NULL WHERE id = ?",
+        nickname,
+        memberId);
+  }
+
+  public void resetBio(UUID memberId, Instant now) {
+    jdbc.update(
+        "UPDATE member_profile SET bio = NULL, updated_at = ? WHERE member_id = ?",
+        Timestamp.from(now),
+        memberId);
   }
 }

@@ -101,6 +101,27 @@ class TrustReportReviewTest {
   }
 
   @Test
+  void commentsAreFoundByTheirTextOrAuthor() throws Exception {
+    Cookie author = login("demo-member-2@townpet.local");
+    String post = create("/api/v1/publications", author, "{\"title\":\"글\",\"body\":\"본문\"}");
+    String comment =
+        create("/api/v1/publications/" + post + "/comments", author, "{\"body\":\"할인 100% 상담\"}");
+    String nickname =
+        jdbc.queryForObject(
+            "SELECT nickname FROM member_account WHERE id = '00000000-0000-4000-8000-000000000202'",
+            String.class);
+    for (String text : new String[] {"100% 상", Objects.requireNonNull(nickname)}) {
+      mockMvc
+          .perform(get("/api/admin/comments").param("q", text).cookie(moderator()))
+          .andExpect(jsonPath("$[0].id").value(comment))
+          .andExpect(jsonPath("$[0].authorNickname").value(nickname));
+    }
+    mockMvc
+        .perform(get("/api/admin/comments").param("q", "100_ 상").cookie(moderator()))
+        .andExpect(jsonPath("$").isEmpty());
+  }
+
+  @Test
   void aMemberIsReportedByOthersButNotByThemselves() throws Exception {
     Cookie reporter = login("demo-member-1@townpet.local");
     report(reporter, "00000000-0000-4000-8000-000000000201").andExpect(status().isBadRequest());

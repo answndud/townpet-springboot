@@ -1,5 +1,6 @@
 package com.townpet.member.api;
 
+import com.townpet.member.MemberEntity;
 import com.townpet.member.MemberPetRepository;
 import com.townpet.member.MemberProfileEntity;
 import com.townpet.member.MemberProfileRepository;
@@ -65,6 +66,15 @@ public class MemberDirectory {
     if (memberIds.isEmpty()) return Map.of();
     return members.findAllById(memberIds).stream()
         .collect(Collectors.toMap(member -> member.getId(), member -> member.getNickname()));
+  }
+
+  /** Members whose nickname contains the text, at most 200 of them. */
+  public List<UUID> findIdsByNickname(String text) {
+    return members
+        .findTop200ByNicknameContainingIgnoreCaseOrderByCreatedAtDesc(text)
+        .stream()
+        .map(MemberEntity::getId)
+        .toList();
   }
 
   public Optional<PublicProfile> findPublicProfile(UUID memberId) {

@@ -5,9 +5,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.townpet.identity.MfaTestSupport;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
@@ -62,14 +64,14 @@ class MemberSuspensionTest {
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not("ACCOUNT_SUSPENDED")))
         .andExpect(jsonPath("$.suspensionReason").doesNotExist());
-    search("", true).andExpect(jsonPath("$[0].id").value(member.toString()));
+    search("", true).andExpect(jsonPath("$.items[0].id").value(member.toString()));
 
     jdbc.update(
         "UPDATE identity_credential SET suspended_until = now() - interval '1 second'"
             + " WHERE member_id = ?",
         member);
     login(EMAIL, PASSWORD).andExpect(status().isCreated());
-    search("", true).andExpect(jsonPath("$").isEmpty());
+    search("", true).andExpect(jsonPath("$.items").isEmpty());
     act("lift-sanction", "").andExpect(status().isConflict());
 
     act("sanction", "").andExpect(status().isOk());
@@ -102,8 +104,8 @@ class MemberSuspensionTest {
         .andExpect(jsonPath("$.member.email").value(EMAIL))
         .andExpect(jsonPath("$.posts[?(@.id == '" + hiddenBefore + "')].hidden").value(true))
         .andExpect(jsonPath("$.actions[0].action").value("WARN"));
-    search("DEMO-member-1@", false).andExpect(jsonPath("$[0].id").value(member.toString()));
-    search("%", false).andExpect(jsonPath("$").isEmpty());
+    search("DEMO-member-1@", false).andExpect(jsonPath("$.items[0].id").value(member.toString()));
+    search("%", false).andExpect(jsonPath("$.items").isEmpty());
   }
 
   @Test
@@ -121,6 +123,105 @@ class MemberSuspensionTest {
     }
     awaitNotification(member, "신고하신 내용을 확인했습니다");
     assertThat(notifications(member, "신고하신 내용을 확인했습니다")).isEqualTo(1);
+  }
+
+  @Test
+  void theNewestPostsAndCommentsShowUntilTakenDownAndTheLogNamesThem() throws Exception {
+    UUID gathering = gathering("광고 모임");
+    String shown = "$.items[?(@.id == '" + gathering + "')]";
+    asModerator(get("/api/admin/recent?show=POSTS"), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(shown + ".kind").value("GATHERING"))
+        .andExpect(jsonPath(shown + ".authorNickname").isNotEmpty());
+    asModerator(get("/api/admin/recent?show=COMMENTS"), "")
+        .andExpect(jsonPath(shown).isEmpty());
+    asModerator(
+            patch("/api/admin/moderation/content/GATHERING/{id}/visibility", gathering),
+            "{\"visible\":false,\"reason\":\"광고\"}")
+        .andExpect(status().isOk());
+    asModerator(get("/api/admin/recent"), "").andExpect(jsonPath(shown).isEmpty());
+
+    String first =
+        asModerator(get("/api/admin/moderation-logs?limit=1"), "")
+            .andExpect(jsonPath("$.items[0].targetTitle").value("광고 모임"))
+            .andExpect(jsonPath("$.items[0].actorNickname").isNotEmpty())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    act("warn", "").andExpect(status().isOk());
+    act("warn", "").andExpect(status().isOk());
+    String second =
+        asModerator(get("/api/admin/moderation-logs?limit=1"), "")
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    asModerator(
+            get("/api/admin/moderation-logs?limit=1&cursor=" + JsonPath.read(second, "$.nextCursor")),
+            "")
+        .andExpect(jsonPath("$.items[0].action").value("WARN"));
+    assertThat(first).isNotEqualTo(second);
+  }
+
+  @Test
+  void anOperatorResetsANicknameAndBannedWordsApplyToNamesAndIntroductions() throws Exception {
+    String before =
+        jdbc.queryForObject(
+            "SELECT nickname FROM member_account WHERE id = ?", String.class, member);
+    jdbc.update("INSERT INTO banned_word (word) VALUES ('나쁜말')");
+    try {
+      act("reset-nickname", "").andExpect(status().isOk());
+      awaitNotification(member, "운영자가 닉네임을 바꿨습니다");
+      Cookie session = login(EMAIL, PASSWORD).andReturn().getResponse().getCookie("SESSION");
+      asMember(session, put("/api/v1/members/me/nickname"), "{\"nickname\":\"나쁜_말\"}")
+          .andExpect(jsonPath("$.code").value("NICKNAME_NOT_ALLOWED"));
+      asMember(session, put("/api/v1/members/me/profile"), "{\"bio\":\"나쁜 말\"}")
+          .andExpect(jsonPath("$.code").value("BANNED_WORD"));
+      asMember(session, put("/api/v1/members/me/profile"), "{\"bio\":\"안녕하세요\"}")
+          .andExpect(status().isOk());
+      act("reset-bio", "").andExpect(status().isOk());
+      asMember(session, get("/api/v1/members/me"), "")
+          .andExpect(jsonPath("$.bio").isEmpty())
+          .andExpect(jsonPath("$.nickname").value(org.hamcrest.Matchers.startsWith("회원_")));
+    } finally {
+      jdbc.update("DELETE FROM banned_word WHERE word = '나쁜말'");
+      jdbc.update("UPDATE member_account SET nickname = ? WHERE id = ?", before, member);
+    }
+  }
+
+  @Test
+  void whatAWithdrawnMemberLeftCanStillBeTakenDown() throws Exception {
+    UUID left = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO member_account (id, email, nickname, deleted_at) VALUES (?, ?, '탈퇴한 회원', now())",
+        left,
+        "deleted-" + left + "@deleted.invalid");
+    UUID gathering = gathering("남은 모임");
+    jdbc.update("UPDATE gathering SET host_member_id = ? WHERE id = ?", left, gathering);
+
+    asModerator(get("/api/admin/members/{id}", left), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.member.email").isEmpty())
+        .andExpect(jsonPath("$.member.deletedAt").isNotEmpty())
+        .andExpect(jsonPath("$.posts[0].id").value(gathering.toString()));
+    asModerator(
+            post("/api/admin/moderation/users/hide-content"),
+            "{\"memberId\":\"" + left + "\",\"reason\":\"광고\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.affectedPublications").value(1));
+    asModerator(
+            post("/api/admin/moderation/users/hide-content"),
+            "{\"memberId\":\"" + UUID.randomUUID() + "\",\"reason\":\"광고\"}")
+        .andExpect(status().isNotFound());
+  }
+
+  private ResultActions asMember(Cookie session, MockHttpServletRequestBuilder request, String body)
+      throws Exception {
+    return mockMvc.perform(
+        request
+            .cookie(session)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
   }
 
   private ResultActions act(String action, String more) throws Exception {

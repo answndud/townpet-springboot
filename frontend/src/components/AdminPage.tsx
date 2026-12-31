@@ -31,7 +31,7 @@ const TARGETS: Record<string, string> = {
 };
 const ACTIONS: Record<string, string> = {
   HIDE: "숨김", HIDE_DELETED: "삭제된 글 숨김", MAKE_VISIBLE: "다시 공개", COMMENT_DELETED: "삭제", COMMENT_RESTORED: "복구",
-  HIDE_CONTENT: "콘텐츠 숨김", RESTORE_CONTENT: "콘텐츠 복구", SANCTION: "영구 정지", LIFT_SANCTION: "정지 해제", WARN: "경고",
+  HIDE_CONTENT: "콘텐츠 숨김", RESTORE_CONTENT: "콘텐츠 복구", SANCTION: "영구 정지", LIFT_SANCTION: "정지 해제", WARN: "경고", RESET_NICKNAME: "닉네임 초기화", RESET_BIO: "소개 초기화",
 };
 export const actionLabel = (action: string) => ACTIONS[action] ?? action.replace(/^SUSPEND_(\d+)_DAYS$/, "$1일 정지");
 export const targetLabel = (type: string) => TARGETS[type] ?? type;

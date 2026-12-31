@@ -2,6 +2,7 @@ package com.townpet.identity;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ModeratedContent;
+import com.townpet.member.api.MemberRegistration;
 import com.townpet.notification.api.NotificationEvent;
 import com.townpet.publication.api.PublicationModeration;
 import jakarta.validation.Valid;
@@ -33,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 @PreAuthorize("hasRole('MODERATOR')")
 class MemberModerationController {
   private final CredentialRepository credentials;
+  private final MemberRegistration members;
   private final JdbcTemplate jdbc;
   private final PublicationModeration publications;
   private final SessionRevocationService sessionRevocation;
@@ -42,12 +44,14 @@ class MemberModerationController {
 
   MemberModerationController(
       CredentialRepository credentials,
+      MemberRegistration members,
       JdbcTemplate jdbc,
       PublicationModeration publications,
       SessionRevocationService sessionRevocation,
       List<ModeratedContent> contents,
       ApplicationEventPublisher events,
       Clock clock) {
+    this.members = members;
     this.contents = contents;
     this.events = events;
     this.clock = clock;
@@ -63,10 +67,14 @@ class MemberModerationController {
       @RequestBody @Valid MemberRequest request,
       @CurrentMember UUID currentMemberId,
       jakarta.servlet.http.HttpServletRequest http) {
-    CredentialEntity credential =
-        credentials
-            .findByMemberId(request.memberId())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    // A member who deleted the account has no credential left, but may have left posts.
+    boolean known =
+        Boolean.TRUE.equals(
+            jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM member_account WHERE id = ?)",
+                Boolean.class,
+                request.memberId()));
+    if (!known) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     if (request.memberId().equals(currentMemberId)) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot target self");
     }
@@ -89,10 +97,12 @@ class MemberModerationController {
       }
     }
     recordAction(currentMemberId, request.memberId(), action, request.reason(), now);
-    if (!restore && affected > 0) {
+    if (!restore
+        && affected > 0
+        && credentials.findByMemberId(request.memberId()).isPresent()) {
       tell(request.memberId(), "올린 글이 모두 숨겨졌습니다", "사유: " + request.reason());
     }
-    return new Response(credential.getMemberId(), action, affected);
+    return new Response(request.memberId(), action, affected);
   }
 
   @PostMapping("/sanction")
@@ -165,6 +175,33 @@ class MemberModerationController {
         "운영자가 경고했습니다",
         "사유: " + request.reason() + " 계속되면 이용이 정지될 수 있습니다.");
     return new Response(credential.getMemberId(), "WARN", 0);
+  }
+
+  /** For a name or an introduction that breaks the rules; the member may choose another at once. */
+  @PostMapping({"/reset-nickname", "/reset-bio"})
+  @Transactional
+  Response resetProfile(
+      @RequestBody @Valid MemberRequest request,
+      @CurrentMember UUID currentMemberId,
+      jakarta.servlet.http.HttpServletRequest http) {
+    CredentialEntity credential =
+        credentials
+            .findByMemberId(request.memberId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if ("MODERATOR".equals(credential.getRole())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Moderator cannot be reset");
+    }
+    boolean nickname = http.getRequestURI().endsWith("reset-nickname");
+    Instant now = Instant.now(clock);
+    if (nickname) members.resetNickname(request.memberId());
+    else members.resetBio(request.memberId(), now);
+    String action = nickname ? "RESET_NICKNAME" : "RESET_BIO";
+    recordAction(currentMemberId, request.memberId(), action, request.reason(), now);
+    tell(
+        request.memberId(),
+        nickname ? "운영자가 닉네임을 바꿨습니다" : "운영자가 소개를 지웠습니다",
+        "사유: " + request.reason() + " 내 프로필에서 다시 정할 수 있습니다.");
+    return new Response(request.memberId(), action, 0);
   }
 
   private void tellInvolved(ModeratedContent content, UUID id) {

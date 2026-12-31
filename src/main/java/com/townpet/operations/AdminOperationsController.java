@@ -1,6 +1,7 @@
 package com.townpet.operations;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.notification.api.NotificationEvent;
@@ -8,8 +9,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -126,20 +130,49 @@ class AdminOperationsController {
   }
 
   @GetMapping("/moderation-logs")
-  List<ModerationLogResponse> moderationLogs() {
-    return jdbc.query(
-        "SELECT id, actor_member_id, target_member_id, target_type, target_id, action, reason, created_at "
-            + "FROM moderation_action ORDER BY created_at DESC LIMIT 100",
-        (rs, row) ->
-            new ModerationLogResponse(
-                rs.getObject("id", UUID.class),
-                rs.getObject("actor_member_id", UUID.class),
-                rs.getObject("target_member_id", UUID.class),
-                rs.getString("target_type"),
-                rs.getObject("target_id", UUID.class),
-                rs.getString("action"),
-                rs.getString("reason"),
-                rs.getTimestamp("created_at").toInstant()));
+  ModerationLogPage moderationLogs(
+      @RequestParam(required = false) @Nullable String cursor,
+      @RequestParam(defaultValue = "50") int limit) {
+    PageCursor.requireLimit(limit, 100);
+    String sql =
+        """
+        SELECT m.id, m.actor_member_id, actor.nickname AS actor_nickname,
+               m.target_member_id, target.nickname AS target_nickname, m.target_type,
+               (SELECT i.title FROM moderated_item i
+                 WHERE i.kind = m.target_type AND i.id = m.target_id) AS target_title,
+               m.action, m.reason, m.created_at
+          FROM moderation_action m
+          JOIN member_account actor ON actor.id = m.actor_member_id
+          LEFT JOIN member_account target ON target.id = m.target_member_id
+        """;
+    List<Object> arguments = new ArrayList<>();
+    if (cursor != null && !cursor.isBlank()) {
+      PageCursor position = PageCursor.decode(cursor);
+      sql += " WHERE (m.created_at, m.id) < (?, ?)";
+      arguments.add(Timestamp.from(position.createdAt()));
+      arguments.add(position.id());
+    }
+    arguments.add(limit + 1);
+    List<ModerationLogResponse> found =
+        jdbc.query(
+            sql + " ORDER BY m.created_at DESC, m.id DESC LIMIT ?",
+            (rs, row) ->
+                new ModerationLogResponse(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("actor_member_id", UUID.class),
+                    rs.getString("actor_nickname"),
+                    rs.getObject("target_member_id", UUID.class),
+                    rs.getString("target_nickname"),
+                    rs.getString("target_type"),
+                    rs.getString("target_title"),
+                    rs.getString("action"),
+                    rs.getString("reason"),
+                    rs.getTimestamp("created_at").toInstant()),
+            arguments.toArray());
+    if (found.size() <= limit) return new ModerationLogPage(found, null);
+    List<ModerationLogResponse> page = found.subList(0, limit);
+    return new ModerationLogPage(
+        page, new PageCursor(page.getLast().createdAt(), page.getLast().id()).encode());
   }
 
   record HandleRequest(
@@ -157,13 +190,17 @@ class AdminOperationsController {
       @Nullable String answer,
       Instant createdAt) {}
 
+  record ModerationLogPage(List<ModerationLogResponse> items, @Nullable String nextCursor) {}
+
   record ModerationLogResponse(
       UUID id,
       UUID actorMemberId,
-      UUID targetMemberId,
+      String actorNickname,
+      @Nullable UUID targetMemberId,
+      @Nullable String targetNickname,
       String targetType,
-      UUID targetId,
+      @Nullable String targetTitle,
       String action,
-      String reason,
+      @Nullable String reason,
       Instant createdAt) {}
 }

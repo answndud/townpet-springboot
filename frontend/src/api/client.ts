@@ -702,7 +702,7 @@ export const trustApi = {
   report(input: { targetType: string; targetId: string; reason: TrustReportReason; detail?: string }) { return mutate("/api/v1/trust-reports", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
 };
 
-export type AdminMember = { id: string; nickname: string; email: string; role: "MEMBER" | "MODERATOR"; joinedAt: string; suspended: boolean; suspendedUntil: string | null; suspensionReason: string | null };
+export type AdminMember = { id: string; nickname: string; email: string | null; role: "MEMBER" | "MODERATOR"; joinedAt: string; deletedAt: string | null; suspended: boolean; suspendedUntil: string | null; suspensionReason: string | null };
 export type AdminMemberDetail = {
   member: AdminMember;
   posts: Array<{ kind: string; id: string; title: string; path: string; hidden: boolean; createdAt: string }>;
@@ -711,11 +711,11 @@ export type AdminMemberDetail = {
 };
 export const adminMemberApi = {
   /** A POST, so that an email address stays out of the access log. */
-  search(query: string, suspendedOnly: boolean, signal?: AbortSignal) { return mutate<AdminMember[]>("/api/admin/members/search", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, suspendedOnly }), signal }); },
+  search(query: string, suspendedOnly: boolean, cursor: string | null, signal?: AbortSignal) { return mutate<{ items: AdminMember[]; nextCursor: string | null }>("/api/admin/members/search", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, suspendedOnly, cursor }), signal }); },
   get(id: string, signal?: AbortSignal) { return apiFetch<AdminMemberDetail>(`/api/admin/members/${encodeURIComponent(id)}`, { signal }); },
 };
 
-export type MemberAction = "warn" | "sanction" | "lift-sanction" | "hide-content" | "restore-content";
+export type MemberAction = "warn" | "sanction" | "lift-sanction" | "hide-content" | "restore-content" | "reset-nickname" | "reset-bio";
 export const adminModerationApi = {
   reviewReport(id: string, status: "REVIEWED" | "REJECTED") { return mutate(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
   async setPublicationVisibility(id: string, visible: boolean, reason: string) {
@@ -747,6 +747,8 @@ export type AdminComment = {
   path: string;
   parentCommentId: string | null;
   authorType: "MEMBER" | "GUEST";
+  authorMemberId: string | null;
+  authorNickname: string | null;
   lifecycle: "ACTIVE" | "DELETED" | "MODERATOR_DELETED";
   body: string;
   createdAt: string;

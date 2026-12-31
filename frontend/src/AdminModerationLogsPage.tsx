@@ -1,15 +1,15 @@
+import { Link } from "react-router-dom";
 import { apiFetch } from "./api/client";
 import AdminPage, { actionLabel, targetLabel, useModeratorRedirect } from "./components/AdminPage";
 import { Entry, ListState } from "./components/BoardPage";
-import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { useLoadMore } from "./hooks/useLoadMore";
 import { formatDateTime } from "./utils/date";
 
-type Log = { id: string; actorMemberId: string; targetMemberId: string | null; targetType: string; targetId: string | null; action: string; reason: string | null; createdAt: string };
+type Log = { id: string; actorNickname: string; targetMemberId: string | null; targetNickname: string | null; targetType: string; targetTitle: string | null; action: string; reason: string | null; createdAt: string };
 
 export default function AdminModerationLogsPage() {
-  const { data, error, loading, retry } = useAbortableRequest<Log[]>((signal) => apiFetch<Log[]>("/api/admin/moderation-logs", { signal }), []);
+  const { items, error, loading, retry, more } = useLoadMore<Log>((cursor, signal) => apiFetch(`/api/admin/moderation-logs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }), []);
   useModeratorRedirect(error);
-  const items = data ?? [];
   return (
     <AdminPage title="운영 로그">
       <section className="ruled-list" aria-busy={loading}>
@@ -17,12 +17,13 @@ export default function AdminModerationLogsPage() {
           <ul className="entry-list" aria-label="운영 로그 목록">
             {items.map((item) => (
               <Entry key={item.id} title={`${targetLabel(item.targetType)} ${actionLabel(item.action)}`}
-                meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time><span className="entry-id">대상 {item.targetId ?? item.targetMemberId ?? "없음"}</span><span className="entry-id">운영자 {item.actorMemberId}</span></>}>
+                meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.targetTitle ? <span className="log-title">{item.targetTitle}</span> : null}{item.targetMemberId ? <Link to={`/admin/members/${item.targetMemberId}`}>{item.targetNickname ?? "회원"}</Link> : null}<span>운영자 {item.actorNickname}</span></>}>
                 {item.reason ?? "사유 없음"}
               </Entry>
             ))}
           </ul>
         </ListState>
+        {more}
       </section>
     </AdminPage>
   );

@@ -136,4 +136,21 @@ describe("Admin moderation", () => {
     expect(await screen.findByText("운영자 답변")).toBeInTheDocument();
     expect(sent("/corrections/one")).toEqual({ status: "REVIEWED", answer: "고쳤습니다" });
   });
+
+  it("takes down several new posts and comments and keeps the ones that failed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const row = (id: string, kind: string) => ({ id, kind, authorMemberId: null, authorNickname: null, title: `새 글 ${id}`, path: "/posts/x", createdAt: "2026-12-30T08:00:00Z" });
+    open("/admin/recent", (path, init) => {
+      if (path.includes("/api/admin/recent")) return { items: [row("one", "GATHERING"), row("two", "COMMENT"), row("three", "PUBLICATION")], nextCursor: null };
+      if (init?.method === "PATCH" || init?.method === "POST") return path.includes("/posts/three/") ? undefined : {};
+      return [];
+    });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /모두 선택/ }));
+    fireEvent.change(screen.getByLabelText("내리는 사유"), { target: { value: "광고" } });
+    fireEvent.click(screen.getByRole("button", { name: "선택한 것 내리기" }));
+    expect(await screen.findByText("2개를 내렸습니다.")).toBeInTheDocument();
+    expect(screen.queryByText("새 글 one")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "새 글 three 선택" })).toBeChecked();
+    vi.restoreAllMocks();
+  });
 });

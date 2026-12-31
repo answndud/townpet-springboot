@@ -20,6 +20,7 @@ const UnsubscribePage = lazy(() => import("./UnsubscribePage"));
 const ProfilePage = lazy(() => import("./ProfilePage"));
 const NotificationPage = lazy(() => import("./NotificationPage"));
 const AdminPoliciesPage = lazy(() => import("./AdminPoliciesPage"));
+const AdminRecentPage = lazy(() => import("./AdminRecentPage"));
 const AdminReportsPage = lazy(() => import("./AdminReportsPage"));
 const AdminCommentModerationPage = lazy(() => import("./AdminCommentModerationPage"));
 const AdminPostingRulesPage = lazy(() => import("./AdminPostingRulesPage"));
@@ -370,6 +371,7 @@ function AppShell() {
         <Route path="/lounges/breeds/:breedCode" element={<BreedLoungePage />} />
         <Route path="/admin/reports" element={<ModeratorRoute><AdminReportsPage /></ModeratorRoute>} />
         <Route path="/admin/reports/:reportId" element={<ModeratorRoute><AdminReportsPage /></ModeratorRoute>} />
+        <Route path="/admin/recent" element={<ModeratorRoute><AdminRecentPage /></ModeratorRoute>} />
         <Route path="/admin/comments" element={<ModeratorRoute><AdminCommentModerationPage /></ModeratorRoute>} />
         <Route path="/admin/posting-rules" element={<ModeratorRoute><AdminPostingRulesPage /></ModeratorRoute>} />
         <Route path="/admin/hidden-posts" element={<ModeratorRoute><AdminHiddenPostsPage /></ModeratorRoute>} />

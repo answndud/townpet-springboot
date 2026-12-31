@@ -72,7 +72,9 @@ export default function OnboardingPage() {
       setSaved(true);
     } catch (requestError) {
       setError(
-        requestError instanceof ApiError && requestError.status === 400
+        requestError instanceof ApiError && ["BANNED_WORD", "TOO_MANY_LINKS"].includes(requestError.problem.code ?? "")
+          ? "소개에 쓸 수 없는 단어나 링크가 있습니다. 소개를 고쳐 주세요."
+          : requestError instanceof ApiError && requestError.status === 400
           ? "반려동물 이름을 확인해 주세요."
           : "설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );

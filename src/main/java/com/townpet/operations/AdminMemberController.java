@@ -1,5 +1,6 @@
 package com.townpet.operations;
 
+import com.townpet.common.PageCursor;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.sql.ResultSet;
@@ -7,6 +8,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -28,39 +30,15 @@ import org.springframework.web.server.ResponseStatusException;
 class AdminMemberController {
   private static final int LIMIT = 50;
 
+  /** A member who deleted the account has no credential, but may have left posts. */
   private static final String MEMBER =
       """
-      SELECT a.id, a.nickname, c.email, c.role, a.created_at,
-             NOT c.enabled AND (c.suspended_until IS NULL OR c.suspended_until > ?) AS suspended,
+      SELECT a.id, a.nickname, c.email, COALESCE(c.role, 'MEMBER') AS role, a.created_at,
+             a.deleted_at,
+             COALESCE(NOT c.enabled AND (c.suspended_until IS NULL OR c.suspended_until > ?), FALSE)
+                 AS suspended,
              c.suspended_until, c.suspension_reason
-      FROM member_account a JOIN identity_credential c ON c.member_id = a.id
-      """;
-
-  /** Everything the member wrote, also what is hidden or deleted. */
-  private static final String POSTS =
-      """
-      WITH posts AS (
-        SELECT 'PUBLICATION' AS kind, id, title, created_at, lifecycle <> 'ACTIVE' AS hidden,
-               '/posts/' || id AS path FROM publication WHERE author_member_id = ?
-        UNION ALL SELECT 'MARKETPLACE', id, title, created_at, hidden_at IS NOT NULL,
-               '/marketplace/' || id FROM market_listing WHERE owner_member_id = ?
-        UNION ALL SELECT 'ADOPTION', id, title, created_at, hidden_at IS NOT NULL,
-               '/adoptions/' || id FROM adoption_listing WHERE publisher_member_id = ?
-        UNION ALL SELECT 'LOST_FOUND', id, title, created_at, hidden_at IS NOT NULL,
-               '/lost-found/' || id FROM lost_found_alert WHERE reporter_member_id = ?
-        UNION ALL SELECT 'GATHERING', id, title, created_at, hidden_at IS NOT NULL,
-               '/gatherings/' || id FROM gathering WHERE host_member_id = ?
-        UNION ALL SELECT 'CARE_REQUEST', id, title, created_at, hidden_at IS NOT NULL,
-               '/care/' || id FROM care_request WHERE requester_member_id = ?
-        UNION ALL SELECT 'VOLUNTEER', id, title, created_at, hidden_at IS NOT NULL,
-               '/volunteer/' || id FROM volunteer_opportunity WHERE publisher_member_id = ?
-        UNION ALL SELECT 'HOSPITAL_REVIEW', id, hospital_name, created_at, hidden_at IS NOT NULL,
-               '/hospital-reviews/' || id FROM hospital_review WHERE author_member_id = ?
-        UNION ALL SELECT 'SIGHTING', id, LEFT(description, 100), created_at,
-               hidden_at IS NOT NULL OR deleted_at IS NOT NULL,
-               '/lost-found/' || alert_id || '#sighting-' || id
-               FROM lost_found_sighting_report WHERE reporter_member_id = ?
-      )
+      FROM member_account a LEFT JOIN identity_credential c ON c.member_id = a.id
       """;
 
   private final JdbcTemplate jdbc;
@@ -73,24 +51,32 @@ class AdminMemberController {
 
   /** A POST, because an email address in the URL would end up in the access log. */
   @PostMapping("/search")
-  List<Member> search(@Valid @RequestBody SearchRequest request) {
-    String text = request.query().trim().replaceAll("([\\\\%_])", "\\\\$1");
+  MemberPage search(@Valid @RequestBody SearchRequest request) {
+    String text = "%" + request.query().trim().replaceAll("([\\\\%_])", "\\\\$1") + "%";
     Timestamp now = Timestamp.from(Instant.now(clock));
-    return jdbc.query(
-        MEMBER
-            + " WHERE (a.nickname ILIKE ? OR c.email::text ILIKE ?)"
-            + (request.suspendedOnly()
-                ? " AND c.role = 'MEMBER' AND NOT c.enabled"
-                    + " AND (c.suspended_until IS NULL OR c.suspended_until > ?)"
-                    + " ORDER BY c.suspended_until NULLS LAST, a.id"
-                : " AND ?::timestamptz IS NOT NULL ORDER BY a.created_at DESC, a.id DESC")
-            + " LIMIT "
-            + LIMIT,
-        (row, index) -> member(row),
-        now,
-        "%" + text + "%",
-        "%" + text + "%",
-        now);
+    String sql = MEMBER + " WHERE (a.nickname ILIKE ? OR c.email::text ILIKE ?)";
+    List<Object> arguments = new ArrayList<>(List.of(now, text, text));
+    if (request.suspendedOnly()) {
+      sql +=
+          " AND c.role = 'MEMBER' AND NOT c.enabled"
+              + " AND (c.suspended_until IS NULL OR c.suspended_until > ?)";
+      arguments.add(now);
+    }
+    if (request.cursor() != null && !request.cursor().isBlank()) {
+      PageCursor position = PageCursor.decode(request.cursor());
+      sql += " AND (a.created_at, a.id) < (?, ?)";
+      arguments.add(Timestamp.from(position.createdAt()));
+      arguments.add(position.id());
+    }
+    List<Member> found =
+        jdbc.query(
+            sql + " ORDER BY a.created_at DESC, a.id DESC LIMIT " + (LIMIT + 1),
+            (row, index) -> member(row),
+            arguments.toArray());
+    if (found.size() <= LIMIT) return new MemberPage(found, null);
+    List<Member> page = found.subList(0, LIMIT);
+    return new MemberPage(
+        page, new PageCursor(page.getLast().joinedAt(), page.getLast().id()).encode());
   }
 
   @GetMapping("/{id}")
@@ -107,7 +93,10 @@ class AdminMemberController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     List<Post> posts =
         jdbc.query(
-            POSTS + " SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT " + LIMIT,
+            "SELECT kind, id, title, path, hidden, created_at FROM moderated_item"
+                + " WHERE author_id = ? AND kind <> 'COMMENT'"
+                + " ORDER BY created_at DESC, id DESC LIMIT "
+                + LIMIT,
             (row, index) ->
                 new Post(
                     row.getString("kind"),
@@ -116,15 +105,12 @@ class AdminMemberController {
                     row.getString("path"),
                     row.getBoolean("hidden"),
                     row.getTimestamp("created_at").toInstant()),
-            id, id, id, id, id, id, id, id, id);
+            id);
     List<Report> reports =
         jdbc.query(
-            POSTS
-                + " SELECT r.id, r.target_type, r.reason, r.status, r.created_at"
-                + " FROM trust_report r WHERE EXISTS (SELECT 1 FROM posts p"
-                + " WHERE p.kind = r.target_type AND p.id = r.target_id)"
-                + " OR (r.target_type = 'COMMENT' AND r.target_id IN"
-                + " (SELECT c.id FROM engagement_comment c WHERE c.author_member_id = ?))"
+            "SELECT r.id, r.target_type, r.reason, r.status, r.created_at"
+                + " FROM trust_report r WHERE EXISTS (SELECT 1 FROM moderated_item i"
+                + " WHERE i.author_id = ? AND i.kind = r.target_type AND i.id = r.target_id)"
                 + " OR (r.target_type = 'MEMBER' AND r.target_id = ?)"
                 + " ORDER BY r.created_at DESC, r.id DESC LIMIT "
                 + LIMIT,
@@ -135,7 +121,7 @@ class AdminMemberController {
                     row.getString("reason"),
                     row.getString("status"),
                     row.getTimestamp("created_at").toInstant()),
-            id, id, id, id, id, id, id, id, id, id, id);
+            id, id);
     List<Action> actions =
         jdbc.query(
             "SELECT id, target_type, action, reason, created_at FROM moderation_action"
@@ -155,6 +141,7 @@ class AdminMemberController {
   private static Member member(ResultSet row) throws SQLException {
     boolean suspended = row.getBoolean("suspended");
     Timestamp until = row.getTimestamp("suspended_until");
+    Timestamp deletedAt = row.getTimestamp("deleted_at");
     return new Member(
         row.getObject("id", UUID.class),
         row.getString("nickname"),
@@ -163,24 +150,31 @@ class AdminMemberController {
         row.getTimestamp("created_at").toInstant(),
         suspended,
         !suspended || until == null ? null : until.toInstant(),
-        suspended ? row.getString("suspension_reason") : null);
+        suspended ? row.getString("suspension_reason") : null,
+        deletedAt == null ? null : deletedAt.toInstant());
   }
 
-  record SearchRequest(@Size(max = 320) String query, boolean suspendedOnly) {
+  record SearchRequest(
+      @Size(max = 320) String query,
+      boolean suspendedOnly,
+      @Nullable @Size(max = 200) String cursor) {
     SearchRequest {
       query = query == null ? "" : query;
     }
   }
 
+  record MemberPage(List<Member> items, @Nullable String nextCursor) {}
+
   record Member(
       UUID id,
       String nickname,
-      String email,
+      @Nullable String email,
       String role,
       Instant joinedAt,
       boolean suspended,
       @Nullable Instant suspendedUntil,
-      @Nullable String suspensionReason) {}
+      @Nullable String suspensionReason,
+      @Nullable Instant deletedAt) {}
 
   record Post(
       String kind, UUID id, String title, String path, boolean hidden, Instant createdAt) {}

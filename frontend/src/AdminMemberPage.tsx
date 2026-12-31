@@ -26,12 +26,12 @@ export default function AdminMemberPage() {
       <ListState loading={loading && !data} error={error ? "회원을 불러오지 못했습니다." : null} onRetry={retry}>
         {data && member ? <>
           <FactList facts={[
-            ["이메일", member.email],
+            ...(member.email ? [["이메일", member.email] as const] : []),
             ["가입일", formatDateOnly(member.joinedAt)],
-            ["상태", suspensionLabel(member)],
+            ["상태", member.deletedAt ? `${formatDateOnly(member.deletedAt)} 탈퇴` : suspensionLabel(member)],
             ...(member.suspensionReason ? [["정지 사유", member.suspensionReason] as const] : []),
           ]} />
-          {member.role === "MODERATOR" ? null : <MemberActionForm member={member.id} onDone={retry} onError={setActionError} onNotice={setNotice} />}
+          {member.role === "MODERATOR" ? null : <MemberActionForm member={member.id} left={Boolean(member.deletedAt)} onDone={retry} onError={setActionError} onNotice={setNotice} />}
           <section>
             <SectionHeading title="조치 기록" />
             {data.actions.length ? <DataRows label="조치 기록" lead={KIND} title="사유" columns={[{ label: "조치", width: "130px" }, DATE]} rows={data.actions.map((item) => ({ key: item.id, lead: targetLabel(item.targetType), title: item.reason ?? "사유 없음", cells: [actionLabel(item.action), formatDateTime(item.createdAt)] }))} /> : <p className="list-state">조치한 기록이 없습니다.</p>}

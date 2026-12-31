@@ -49,6 +49,7 @@ class AdminCommentModerationController {
 
   @GetMapping
   List<CommentView> list(
+      @Nullable @RequestParam(value = "q", required = false) @Size(max = 80) String text,
       @Nullable @RequestParam(required = false) UUID publicationId,
       @Nullable @RequestParam(required = false) @Pattern(regexp = "MEMBER|GUEST") String authorType,
       @Nullable @RequestParam(required = false)
@@ -65,7 +66,7 @@ class AdminCommentModerationController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid time range");
     }
     return comments.search(
-        publicationId, authorType, lifecycle, createdAfter, createdBefore, limit);
+        text, publicationId, authorType, lifecycle, createdAfter, createdBefore, limit);
   }
 
   @PostMapping("/{commentId}/moderation")
