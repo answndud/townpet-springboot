@@ -5,7 +5,7 @@ umask 077
 : "${BACKUP_DIR:=/opt/backups}"
 : "${ENCRYPTED_DIR:=$BACKUP_DIR/encrypted}"
 : "${OFFSITE_DIR:=$BACKUP_DIR/offsite-copy}"
-: "${RETENTION_DAYS:=28}"
+: "${RETENTION_DAYS:=14}"
 : "${MIN_KEEP_COUNT:=7}"
 : "${DRY_RUN:=0}"
 : "${RETENTION_EXECUTION_ID:=$(date -u +%Y%m%dT%H%M%SZ)}"

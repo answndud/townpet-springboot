@@ -61,7 +61,8 @@ echo "event=workload_budget outcome=measured execution_id=$WORKLOAD_EXECUTION_ID
 
 if [ "$status" != PASS ]; then
   if [ -n "$TOWNPET_WORKLOAD_ALERT_WEBHOOK_URL" ] && command -v curl >/dev/null 2>&1; then
-    payload="$(printf '{"event":"townpet_workload_budget","status":"%s","details":"%s"}' "$status" "$details")"
+    # Discord accepts a message only in "content".
+    payload="$(printf '{"content":"TownPet 서버 용량 %s: %s"}' "$status" "$details")"
     curl --fail --silent --show-error --max-time 10 \
       -X POST \
       -H 'Content-Type: application/json' \

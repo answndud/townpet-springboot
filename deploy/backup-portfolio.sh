@@ -51,7 +51,7 @@ notify_backup_failure() {
       curl --fail --silent --show-error --max-time 10 \
         -X POST \
         -H 'Content-Type: application/json' \
-        --data "{\"event\":\"townpet_backup_failed\",\"execution_id\":\"$BACKUP_EXECUTION_ID\",\"backup_id\":\"$backup_id\",\"phase\":\"$phase\",\"exit_code\":$status}" \
+        --data "{\"content\":\"TownPet 백업 실패: $phase 단계, 종료 코드 $status (실행 $BACKUP_EXECUTION_ID)\"}" \
         "$BACKUP_ALERT_WEBHOOK_URL" >/dev/null ||
         echo "event=backup_alert outcome=failure execution_id=$BACKUP_EXECUTION_ID backup_id=$backup_id" >&2
       echo "event=backup outcome=failure execution_id=$BACKUP_EXECUTION_ID backup_id=$backup_id phase=$phase exit_code=$status alert=attempted" >&2
