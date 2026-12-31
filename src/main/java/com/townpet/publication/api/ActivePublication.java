@@ -1,5 +1,6 @@
 package com.townpet.publication.api;
 
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
@@ -8,4 +9,4 @@ import org.springframework.lang.Nullable;
  *
  * @param authorMemberId the member author, or {@code null} when a guest wrote the publication
  */
-public record ActivePublication(UUID id, @Nullable UUID authorMemberId) {}
+public record ActivePublication(UUID id, @Nullable UUID authorMemberId, Instant createdAt) {}

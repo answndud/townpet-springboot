@@ -14,6 +14,7 @@ import {
 } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import { formatDateTimeLong } from "../../utils/date";
+import { canStillEdit } from "../../utils/editWindow";
 import { setDynamicSeo } from "../../utils/seo";
 import BoardSidebar from "../../components/BoardSidebar";
 import { useCurrentBoard } from "../../components/BoardNav";
@@ -431,14 +432,14 @@ export default function PublicationDetailPage() {
           {(memberViewer && viewerId !== publication.authorId) || (authStatus === "anonymous" && !guestView) ? <button type="button" aria-expanded={reportOpen} onClick={() => setReportOpen((current) => !current)}>신고</button> : null}
           {memberViewer && viewerId === publication.authorId ? (
             <>
-              <Link to={`/posts/${publication.id}/edit`}>수정</Link>
+              {canStillEdit(publication.createdAt) ? <Link to={`/posts/${publication.id}/edit`}>수정</Link> : null}
               <button className="danger" type="button" disabled={deleting} onClick={deletePublication}>{deleting ? "삭제 중..." : "삭제"}</button>
             </>
           ) : null}
           {moderatorViewer ? <button className="danger" type="button" disabled={deleting} onClick={removeAsModerator}>{deleting ? "삭제 중..." : "운영자 삭제"}</button> : null}
           {guestPost && !moderatorViewer ? (
             <>
-              <button type="button" aria-expanded={guestMode === "edit"} onClick={() => openGuestMode("edit")}>{guestMode === "edit" ? "수정 취소" : "비회원 수정"}</button>
+              {canStillEdit(publication.createdAt) ? <button type="button" aria-expanded={guestMode === "edit"} onClick={() => openGuestMode("edit")}>{guestMode === "edit" ? "수정 취소" : "비회원 수정"}</button> : null}
               <button className="danger" type="button" aria-expanded={guestMode === "delete"} onClick={() => openGuestMode("delete")}>비회원 삭제</button>
             </>
           ) : null}

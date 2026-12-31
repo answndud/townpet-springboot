@@ -1,6 +1,7 @@
 package com.townpet.engagement;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.EditWindow;
 import com.townpet.common.ModeratedContent;
 import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
@@ -90,7 +91,13 @@ class CommentService {
     if (comment.getGuestAuthorId() == null) throw new CommentOwnershipException();
     guests.authenticate(comment.getGuestAuthorId(), password);
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
-    comment.edit(body, Instant.now(clock));
+    return saveEdit(comment, body);
+  }
+
+  private CommentEntity saveEdit(CommentEntity comment, String body) {
+    Instant now = Instant.now(clock);
+    EditWindow.requireOpen(comment.getCreatedAt(), now);
+    comment.edit(body, now);
     return comments.saveAndFlush(comment);
   }
 
@@ -183,8 +190,7 @@ class CommentService {
     CommentEntity comment = activeComment(commentId);
     if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
-    comment.edit(body, Instant.now(clock));
-    return comments.saveAndFlush(comment);
+    return saveEdit(comment, body);
   }
 
   @Transactional
@@ -192,8 +198,7 @@ class CommentService {
     CommentEntity comment = activeComment(commentId);
     requireAccessiblePost(comment.getTarget(), memberId);
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
-    comment.edit(body, Instant.now(clock));
-    return comments.saveAndFlush(comment);
+    return saveEdit(comment, body);
   }
 
   @Transactional

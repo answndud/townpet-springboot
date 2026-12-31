@@ -5,6 +5,9 @@ import App from "./App";
 
 const PUBLICATION_ID = "0198f342-13d7-7000-8000-000000000001";
 
+// Posts and comments can be edited for seven days.
+const RECENT = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
 function response(body: unknown, status = 200) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
@@ -20,8 +23,8 @@ function publication() {
     body: "공원 입구가 한산해요.",
     authorId: "00000000-0000-4000-8000-000000000201",
     lifecycle: "ACTIVE",
-    createdAt: "2026-08-10T09:00:00Z",
-    updatedAt: "2026-08-10T09:00:00Z",
+    createdAt: RECENT,
+    updatedAt: RECENT,
     version: 0,
   };
 }
@@ -205,8 +208,8 @@ describe("Publication journeys", () => {
       parentCommentId: null,
       body: "산책 정보 감사합니다.",
       lifecycle: "ACTIVE",
-      createdAt: "2026-08-10T09:00:00Z",
-      updatedAt: "2026-08-10T09:00:00Z",
+      createdAt: RECENT,
+      updatedAt: RECENT,
       version: 0,
     };
     let hasGuestComment = false;
@@ -369,7 +372,7 @@ describe("Publication journeys", () => {
 
   describe("comments of a signed-in member", () => {
     const ME = "00000000-0000-4000-8000-000000000202";
-    const comment = (id: string, body: string, more: object = {}) => ({ id, publicationId: PUBLICATION_ID, authorId: ME, authorNickname: "나", authorType: "MEMBER", parentCommentId: null, body, lifecycle: "ACTIVE", createdAt: "2026-08-10T09:00:00Z", updatedAt: "2026-08-10T09:00:00Z", version: 0, ...more });
+    const comment = (id: string, body: string, more: object = {}) => ({ id, publicationId: PUBLICATION_ID, authorId: ME, authorNickname: "나", authorType: "MEMBER", parentCommentId: null, body, lifecycle: "ACTIVE", createdAt: RECENT, updatedAt: RECENT, version: 0, ...more });
 
     function open(items: unknown[]) {
       const sent: unknown[] = [];
@@ -407,6 +410,14 @@ describe("Publication journeys", () => {
       expect(sent).toEqual([[expect.stringMatching(/\/comments\/c1$/), { version: 0, body: "고친 댓글" }]]);
     });
 
+    it("offers no edit but still a delete once a comment is seven days old", async () => {
+      open([comment("c1", "오래된 댓글", { createdAt: "2026-08-10T09:00:00Z" })]);
+
+      const old = (await screen.findByText("오래된 댓글")).closest("article")!;
+      expect(within(old).queryByRole("button", { name: "수정" })).not.toBeInTheDocument();
+      expect(within(old).getByRole("button", { name: "삭제" })).toBeInTheDocument();
+    });
+
     it("keeps the replies of a removed comment", async () => {
       open([comment("r1", "첫 답글", { parentCommentId: "gone" }), comment("c2", "다른 댓글"), comment("r2", "둘째 답글", { parentCommentId: "gone" })]);
 
@@ -426,8 +437,8 @@ describe("Publication journeys", () => {
       parentCommentId: null,
       body: text,
       lifecycle: "ACTIVE",
-      createdAt: "2026-08-10T09:00:00Z",
-      updatedAt: "2026-08-10T09:00:00Z",
+      createdAt: RECENT,
+      updatedAt: RECENT,
       version: 0,
     });
     const fetchMock = vi.fn<typeof fetch>((input) => {

@@ -11,6 +11,7 @@ import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
+import { canStillEdit, EDIT_CLOSED } from "../../utils/editWindow";
 import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 
@@ -45,6 +46,10 @@ export default function PublicationEditPage() {
         if (!active) return;
         if (authMember.id !== currentPublication.authorId) {
           setError("작성자만 이 게시글을 수정할 수 있습니다.");
+          return;
+        }
+        if (!canStillEdit(currentPublication.createdAt)) {
+          setError(EDIT_CLOSED);
           return;
         }
         setMember(authMember);
@@ -102,7 +107,7 @@ export default function PublicationEditPage() {
         setError(requestError.message);
       } else if (requestError instanceof ApiError && requestError.status === 409) {
         setError("그사이 글이 바뀌었습니다. 새로고침해서 최신 내용을 확인해 주세요.");
-      } else if (requestError instanceof ApiError && requestError.status === 403 && requestError.problem.code !== "MEMBER_WRITING_OFF") {
+      } else if (requestError instanceof ApiError && requestError.problem.code === "PUBLICATION_OWNERSHIP") {
         setError("작성자만 이 게시글을 수정할 수 있습니다.");
       } else if (requestError instanceof ApiError && requestError.status === 401) {
         navigate(`/login?next=/posts/${publication.id}/edit`, { replace: true });

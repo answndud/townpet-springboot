@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { type Comment } from "../../../api/client";
 import { formatDateTimeLong } from "../../../utils/date";
+import { canStillEdit } from "../../../utils/editWindow";
 import { CommentForm } from "./CommentForm";
 
 type PublicationCommentThreadProps = {
@@ -82,7 +83,7 @@ function CommentItem({
         <time dateTime={comment.createdAt}>{formatDateTimeLong(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? " · 수정됨" : null}</time>
         <span className="comment-actions">
           {(memberViewer && viewerId === comment.authorId) || (guestViewer && comment.authorType === "GUEST") ? <>
-            <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button>
+            {canStillEdit(comment.createdAt) ? <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button> : null}
             <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
           </> : null}
           {moderatorViewer ? <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>운영자 삭제</button> : null}

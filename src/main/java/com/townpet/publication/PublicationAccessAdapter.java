@@ -79,7 +79,10 @@ class PublicationAccessAdapter implements PublicationAccess {
         .filter(publication -> publication.getLifecycle() == PublicationLifecycle.ACTIVE)
         .map(
             publication ->
-                new ActivePublication(publication.getId(), publication.getAuthorMemberId()));
+                new ActivePublication(
+                    publication.getId(),
+                    publication.getAuthorMemberId(),
+                    publication.getCreatedAt()));
   }
 
   @Override

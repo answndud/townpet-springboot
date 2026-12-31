@@ -21,7 +21,7 @@ class CommentServiceClockTest {
   private static final UUID MEMBER = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID PUBLICATION = UUID.fromString("00000000-0000-4000-8000-000000000301");
   private static final Instant CREATED = Instant.parse("2026-01-02T03:04:05Z");
-  private static final Instant EDITED = Instant.parse("2026-01-09T10:11:12Z");
+  private static final Instant EDITED = Instant.parse("2026-01-08T10:11:12Z");
 
   private final CommentRepository comments = mock(CommentRepository.class);
   private final PublicationAccess publications = mock(PublicationAccess.class);
@@ -29,7 +29,7 @@ class CommentServiceClockTest {
   @Test
   void stampsCreationAndEditsWithTheInjectedClock() {
     when(publications.findActive(PUBLICATION))
-        .thenReturn(Optional.of(new ActivePublication(PUBLICATION, null)));
+        .thenReturn(Optional.of(new ActivePublication(PUBLICATION, null, Instant.EPOCH)));
     when(comments.saveAndFlush(any(CommentEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 

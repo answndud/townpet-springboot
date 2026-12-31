@@ -1,9 +1,11 @@
 package com.townpet.media;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.EditWindow;
 import com.townpet.common.ModeratedContent;
 import com.townpet.media.api.MediaOperations;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.publication.api.ActivePublication;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
 import java.sql.Timestamp;
@@ -200,12 +202,13 @@ class MediaService implements MediaOperations {
   @Transactional
   UploadAssetEntity attachToPublication(UUID ownerMemberId, UUID assetId, UUID publicationId) {
     UploadAssetEntity asset = ownedAsset(ownerMemberId, assetId);
-    UUID authorId =
+    ActivePublication post =
         publications
             .lockActive(publicationId)
-            .orElseThrow(MediaPublicationNotFoundException::new)
-            .authorMemberId();
-    if (authorId == null || !authorId.equals(ownerMemberId)) throw new MediaOwnershipException();
+            .orElseThrow(MediaPublicationNotFoundException::new);
+    if (!ownerMemberId.equals(post.authorMemberId())) throw new MediaOwnershipException();
+    // Taking a photo off, as with deleting the post, stays possible.
+    EditWindow.requireOpen(post.createdAt(), Instant.now(clock));
     Integer attachmentCount =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM upload_asset WHERE publication_id = ? AND status = 'ATTACHED'",

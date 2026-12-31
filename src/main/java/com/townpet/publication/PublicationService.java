@@ -4,6 +4,7 @@ import com.townpet.catalog.api.AnimalCommunityTagger;
 import com.townpet.common.PageCursor;
 import com.townpet.catalog.api.AnimalInterestCatalog;
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.EditWindow;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.GuestDirectory;
 import com.townpet.publication.api.PublicationModeration;
@@ -129,6 +130,7 @@ class PublicationService implements PublicationModeration {
   PublicationEntity editGuest(
       String password, UUID publicationId, long expectedVersion, String title, String body) {
     PublicationEntity publication = requireGuestPost(publicationId, password);
+    EditWindow.requireOpen(publication.getCreatedAt(), Instant.now(clock));
     requireCurrentVersion(publication, expectedVersion);
     publication.edit(
         publication.getAnimalInterestCode(), title.trim(), body.trim(), Instant.now(clock));
@@ -227,6 +229,7 @@ class PublicationService implements PublicationModeration {
       String body,
       @Nullable Collection<String> animalCommunityCodes) {
     PublicationEntity publication = ownedActivePublication(memberId, publicationId);
+    EditWindow.requireOpen(publication.getCreatedAt(), Instant.now(clock));
     requireCurrentVersion(publication, expectedVersion);
     if (!members.exists(memberId)) {
       throw new PublicationPolicyException("Member does not exist");

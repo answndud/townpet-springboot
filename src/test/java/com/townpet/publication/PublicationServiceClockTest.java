@@ -21,7 +21,7 @@ class PublicationServiceClockTest {
   private static final UUID GUEST_INTERNAL_ID =
       UUID.fromString("00000000-0000-4000-8000-000000000a02");
   private static final Instant CREATED = Instant.parse("2026-02-03T04:05:06Z");
-  private static final Instant EDITED = Instant.parse("2026-02-10T11:12:13Z");
+  private static final Instant EDITED = Instant.parse("2026-02-09T11:12:13Z");
 
   private final PublicationRepository publications = mock(PublicationRepository.class);
   private final GuestDirectory guests = mock(GuestDirectory.class);

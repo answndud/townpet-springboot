@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError, mediaApi, publicationApi, type PostTarget, type PublicationAttachment } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
+import { EDIT_CLOSED } from "../utils/editWindow";
 import { withoutPhotoMetadata } from "../utils/image";
 
 const LIMIT = 5;
@@ -32,6 +33,7 @@ function uploadError(error: unknown): string {
   const code = error instanceof ApiError ? error.problem.code : null;
   if (code === "MEDIA_DAILY_LIMIT") return "하루에 올릴 수 있는 50장을 모두 올렸습니다. 매일 오전 9시부터 다시 올릴 수 있습니다.";
   if (code === "MEDIA_STORAGE_LIMIT") return "회원 한 명이 올릴 수 있는 100MB를 넘었습니다. 전에 쓴 글에서 사진을 빼거나 글을 지우면 다시 올릴 수 있습니다.";
+  if (code === "EDIT_WINDOW_CLOSED") return EDIT_CLOSED;
   return "사진을 저장하지 못했습니다. 다시 저장해 주세요.";
 }
 

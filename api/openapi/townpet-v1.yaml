@@ -279,6 +279,7 @@ paths:
     patch:
       tags: [comments]
       summary: Edit my comment
+      description: Possible for seven days after writing. Later the answer is 403 with the code EDIT_WINDOW_CLOSED.
       requestBody:
         required: true
         content:

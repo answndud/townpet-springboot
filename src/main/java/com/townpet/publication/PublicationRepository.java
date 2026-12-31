@@ -33,7 +33,7 @@ interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
       @Param("ids") Collection<UUID> ids, @Param("lifecycle") PublicationLifecycle lifecycle);
 
   @Query(
-      "select new com.townpet.publication.api.ActivePublication(p.id, p.authorMemberId)"
+      "select new com.townpet.publication.api.ActivePublication(p.id, p.authorMemberId, p.createdAt)"
           + " from PublicationEntity p where p.id = :id and p.lifecycle = :lifecycle")
   Optional<ActivePublication> findAccessById(
       @Param("id") UUID id, @Param("lifecycle") PublicationLifecycle lifecycle);
