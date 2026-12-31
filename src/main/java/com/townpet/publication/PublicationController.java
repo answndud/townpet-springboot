@@ -143,6 +143,7 @@ class PublicationController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID publicationId,
       @Valid @RequestBody RestorePublicationRequest request) {
+    guard.requireMemberWriting();
     try {
       return toResponse(
           publications.restore(currentMemberId, publicationId, request.version()));

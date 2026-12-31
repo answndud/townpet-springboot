@@ -2,6 +2,7 @@ package com.townpet.media;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.member.api.PostingGuard;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -32,10 +33,12 @@ import org.springframework.web.server.ResponseStatusException;
 class MediaController {
   private final MediaService media;
   private final MeterRegistry metrics;
+  private final PostingGuard guard;
 
-  MediaController(MediaService media, MeterRegistry metrics) {
+  MediaController(MediaService media, MeterRegistry metrics, PostingGuard guard) {
     this.media = media;
     this.metrics = metrics;
+    this.guard = guard;
   }
 
   @PostMapping
@@ -43,6 +46,7 @@ class MediaController {
   MediaResponse create(
       @CurrentMember UUID currentMemberId,
       @Valid @RequestBody CreateUploadRequest request) {
+    guard.requireMemberWriting();
     try {
       return toResponse(
           media.create(
@@ -98,6 +102,7 @@ class MediaController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID assetId,
       @PathVariable UUID publicationId) {
+    guard.requireMemberWriting();
     return toResponse(media.attachToPublication(currentMemberId, assetId, publicationId));
   }
 
@@ -108,6 +113,7 @@ class MediaController {
       @PathVariable UUID assetId,
       @PathVariable String kind,
       @PathVariable UUID contentId) {
+    guard.requireMemberWriting();
     return toResponse(media.attachToContent(currentMemberId, assetId, kind, contentId));
   }
 

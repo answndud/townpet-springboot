@@ -56,6 +56,7 @@ class RegistrationService {
    */
   @Transactional
   void register(String rawEmail, String password, String rawNickname) {
+    guard.requireSignUp();
     String email = rawEmail.trim();
     String nickname = Normalizer.normalize(rawNickname.trim(), Normalizer.Form.NFC);
     requireAllowedNickname(nickname);
@@ -86,6 +87,7 @@ class RegistrationService {
   /** The same rules as at sign-up, once in 30 days. */
   @Transactional
   String changeNickname(UUID memberId, String rawNickname) {
+    guard.requireMemberWriting();
     String nickname = Normalizer.normalize(rawNickname.trim(), Normalizer.Form.NFC);
     requireAllowedNickname(nickname);
     members.lock();

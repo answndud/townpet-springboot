@@ -6,7 +6,7 @@ import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
 import { PublicationCommentThread } from "./PublicationCommentThread";
 import { ReportForm } from "../../../components/ReportForm";
-import { postingError } from "../../../utils/postingError";
+import { postingError, WRITING_OFF } from "../../../utils/postingError";
 import { useDraft } from "../../../hooks/useDraft";
 
 export function PublicationComments({ target, list }: { target: CommentTarget; list: PublicationCommentList }) {
@@ -22,15 +22,15 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   const memberViewer = member?.role === "MEMBER";
   const moderatorViewer = member?.role === "MODERATOR";
   const guestViewer = status === "anonymous";
-  const [guestWriting, setGuestWriting] = useState(true);
+  const [writing, setWriting] = useState(true);
   useEffect(() => {
-    if (!guestViewer) return;
+    if (!guestViewer && !memberViewer) return;
     const controller = new AbortController();
     // The server refuses the comment anyway, so a failed lookup only leaves the form open.
-    postingRulesApi.guests(controller.signal).then((guests) => setGuestWriting(guests.comments !== false), () => undefined);
+    postingRulesApi.get(controller.signal).then((rules) => setWriting((memberViewer ? rules.memberWriting : rules.comments) !== false), () => undefined);
     return () => controller.abort();
-  }, [guestViewer]);
-  const canComment = memberViewer || (guestViewer && guestWriting);
+  }, [guestViewer, memberViewer]);
+  const canComment = (memberViewer || guestViewer) && writing;
   const [{ body: commentBody }, setComment] = useDraft(`comment:${target.kind ?? "PUBLICATION"}:${target.id}`, { body: "" });
   const setCommentBody = (body: string) => setComment({ body });
   const [commentSubmitting, setCommentSubmitting] = useState(false);
@@ -224,6 +224,8 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
             </button>
           </div>
         </form>
+      ) : memberViewer ? (
+        <p className="section-note">{WRITING_OFF}</p>
       ) : !replyingTo && !moderatorViewer ? (
         <Link className="publication-login-prompt" to={loginPath}>로그인</Link>
       ) : null}

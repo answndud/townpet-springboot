@@ -11,7 +11,7 @@ import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, ListTabs, PostHeader } from "../../components/BoardPage";
 import BoardSearch, { searchFieldOf } from "../../components/BoardSearch";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import PageState from "../../components/PageState";
@@ -175,7 +175,7 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
 
   if (edit && loading) return <PageState loading message="수정할 글을 불러오는 중..." />;
   return (
-    <FormPage title={edit ? "거래 글 수정" : "새 거래 글"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
+    <MemberFormPage title={edit ? "거래 글 수정" : "새 거래 글"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={edit ? `/marketplace/${listingId}` : "/marketplace"} submitLabel={edit ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={submitting}>
         <label>거래 유형<select value={kind} disabled={edit} onChange={(event) => setKind(event.target.value as MarketplaceListingKind)}>{KINDS.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>
@@ -183,6 +183,6 @@ export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { ed
         <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }

@@ -2,11 +2,13 @@ package com.townpet.member;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-/** What moderators decide about writing: banned words and whether guests may write. */
+/** What moderators decide about writing: banned words, and who may write or sign up. */
 @Component
 public class PostingRules {
   private final JdbcTemplate jdbc;
@@ -19,21 +21,38 @@ public class PostingRules {
     this.guestCommentsAvailable = guestCommentsAvailable;
   }
 
-  public Guests guests() {
+  public Switches switches() {
     return jdbc.query(
-            "SELECT guest_posts_enabled, guest_comments_enabled FROM posting_setting",
+            "SELECT guest_posts_enabled, guest_comments_enabled, member_writing_enabled, sign_up_enabled"
+                + " FROM posting_setting",
             (rs, row) ->
-                new Guests(
+                new Switches(
                     rs.getBoolean("guest_posts_enabled"),
-                    guestCommentsAvailable && rs.getBoolean("guest_comments_enabled")))
+                    guestCommentsAvailable && rs.getBoolean("guest_comments_enabled"),
+                    rs.getBoolean("member_writing_enabled"),
+                    rs.getBoolean("sign_up_enabled")))
         .getFirst();
   }
 
-  void setGuests(boolean posts, boolean comments) {
+  /** One switch at a time, so that a console opened earlier does not undo another one. */
+  @Transactional
+  void turn(Switch which, boolean on, UUID moderator) {
+    int changed =
+        jdbc.update(
+            "UPDATE posting_setting SET "
+                + which.column
+                + " = ? WHERE id = 1 AND "
+                + which.column
+                + " <> ?",
+            on,
+            on);
+    if (changed == 0) return;
     jdbc.update(
-        "UPDATE posting_setting SET guest_posts_enabled = ?, guest_comments_enabled = ? WHERE id = 1",
-        posts,
-        comments);
+        "INSERT INTO moderation_action (id, actor_member_id, target_type, action)"
+            + " VALUES (?, ?, 'POSTING_SWITCH', ?)",
+        UUID.randomUUID(),
+        moderator,
+        which.name() + (on ? "_ON" : "_OFF"));
   }
 
   List<String> words() {
@@ -61,5 +80,20 @@ public class PostingRules {
     return text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
   }
 
-  public record Guests(boolean posts, boolean comments) {}
+  /** {@code posts} and {@code comments} are the guests' ones. */
+  public record Switches(
+      boolean posts, boolean comments, boolean memberWriting, boolean signUp) {}
+
+  enum Switch {
+    GUEST_POSTS("guest_posts_enabled"),
+    GUEST_COMMENTS("guest_comments_enabled"),
+    MEMBER_WRITING("member_writing_enabled"),
+    SIGN_UP("sign_up_enabled");
+
+    private final String column;
+
+    Switch(String column) {
+      this.column = column;
+    }
+  }
 }

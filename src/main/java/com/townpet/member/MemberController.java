@@ -64,9 +64,10 @@ public class MemberController {
     if (!request.pets().stream().allMatch(pet -> isKnownSpecies(pet.species()))) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown species");
     }
+    Optional<MemberProfileEntity> saved = profiles.findByMemberId(member.getId());
+    checkBio(currentMemberId, request.bio(), saved);
     MemberProfileEntity profile =
-        profiles
-            .findByMemberId(member.getId())
+        saved
             .map(
                 existing -> {
                   existing.update(request.bio(), request.neighborhoodId(), Instant.now(clock));
@@ -98,11 +99,7 @@ public class MemberController {
       @Valid @RequestBody ProfileUpdateRequest request) {
     MemberEntity member = findMember(currentMemberId);
     Optional<MemberProfileEntity> saved = profiles.findByMemberId(member.getId());
-    // A word banned later must not keep the member from changing the other settings.
-    if (request.bio() != null
-        && !request.bio().equals(saved.map(MemberProfileEntity::getBio).orElse(null))) {
-      guard.edit(currentMemberId, request.bio());
-    }
+    checkBio(currentMemberId, request.bio(), saved);
     MemberProfileEntity profile =
         saved
             .map(
@@ -122,6 +119,13 @@ public class MemberController {
     profiles.save(profile);
     return toResponse(
         principal, member, profile, pets.findAllByMemberIdOrderByCreatedAtAsc(member.getId()));
+  }
+
+  /** An unchanged one passes: a word banned later must not keep the other settings from changing. */
+  private void checkBio(
+      UUID memberId, @Nullable String bio, Optional<MemberProfileEntity> saved) {
+    String current = saved.map(MemberProfileEntity::getBio).orElse(null);
+    if (bio != null && !bio.equals(current == null ? "" : current)) guard.edit(memberId, bio);
   }
 
   /** Settings missing from the request keep their current value, so none becomes public by omission. */

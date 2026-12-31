@@ -5,7 +5,7 @@ import {
   publicationApi,
   type Publication,
 } from "../../api/client";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
@@ -80,7 +80,7 @@ export default function PublicationCreatePage() {
   if (error && !member) return <PageState title="글쓰기를 시작하지 못했습니다" message={error}><Link className="button button-soft" to="/">홈으로</Link></PageState>;
 
   return (
-    <FormPage title="새 글 작성" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
+    <MemberFormPage title="새 글 작성" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate cancelHref="/" submitLabel="등록" pendingLabel="등록 중..." pending={submitting} disabled={!canSubmit}
         error={error}>
         <label>분류<select value={publicationType} onChange={(event) => setPublicationType(event.target.value as Publication["type"])}><option value="FREE_BOARD">자유게시판</option><option value="QA_QUESTION">질문·답변</option><option value="PET_SHOWCASE">반려동물 자랑</option><option value="PRODUCT_REVIEW">용품 후기</option></select></label>
@@ -89,6 +89,6 @@ export default function PublicationCreatePage() {
         <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => setText({ ...text, body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
         <PhotoField photos={photos} documents />
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }

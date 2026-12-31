@@ -4,7 +4,7 @@ import { ApiError, careApi, type CareApplication, type CareAssignment, type Care
 import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import ContentComments from "../../components/ContentComments";
 import OwnApplication from "../../components/OwnApplication";
 import PostTools from "../../components/PostTools";
@@ -257,7 +257,7 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); navigate(`/care/${item.id}`); } else { await careApi.create(input); clearDraft(); navigate("/care"); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
   return (
-    <FormPage title={item ? "돌봄 요청 수정" : "돌봄 요청 작성"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
+    <MemberFormPage title={item ? "돌봄 요청 수정" : "돌봄 요청 작성"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
@@ -268,6 +268,6 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
         <label>사례 (선택)<input placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
         <label>설명<textarea required rows={8} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }

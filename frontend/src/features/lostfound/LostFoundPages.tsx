@@ -4,7 +4,7 @@ import { ApiError, lostFoundApi, type LostAnimalKind, type LostFoundAlert, type 
 import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -103,7 +103,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
 
   const lost = kind === "LOST";
   return (
-    <FormPage title={item ? "찾습니다 글 수정" : "찾습니다 글 올리기"} note="공개되는 위치는 약 250m 범위로 흐려집니다.">
+    <MemberFormPage title={item ? "찾습니다 글 수정" : "찾습니다 글 올리기"} note="공개되는 위치는 약 250m 범위로 흐려집니다.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/lost-found/${item.id}` : "/lost-found"} submitLabel={item ? "수정 저장" : "글 올리기"} pendingLabel={item ? "저장 중..." : "올리는 중..."} pending={saving}>
         <label>종류<select value={kind} disabled={Boolean(item)} onChange={(event) => setKind(event.target.value as LostFoundAlertKind)}><option value="LOST">잃어버렸어요</option><option value="FOUND">보호하고 있어요</option></select></label>
         <label>동물<select value={animal} onChange={(event) => setAnimal(event.target.value as LostAnimalKind)}>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
@@ -114,7 +114,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
         <label>설명<textarea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }
 

@@ -4,7 +4,7 @@ import { ApiError, gatheringApi, type Gathering } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import { SectionHeading } from "../../components/PostRows";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
@@ -126,7 +126,7 @@ export function GatheringFormPage({ item }: { item?: Gathering }) {
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }; const saved = item ? await gatheringApi.update(item.id, { ...input, version: item.version }) : await gatheringApi.create(input); clearDraft(); navigate(`/gatherings/${saved.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/gatherings/${item.id}/edit` : "/gatherings/new"}`); else if (item) setError(editingError(requestError, "모임을 고치지 못했습니다. 일시가 지금 이후인지 확인해 주세요.")); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
   return (
-    <FormPage title={item ? "모임 수정" : "모임 만들기"} note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
+    <MemberFormPage title={item ? "모임 수정" : "모임 만들기"} note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/gatherings/${item.id}` : "/gatherings"} submitLabel={item ? "수정 저장" : "모임 만들기"} pendingLabel={item ? "저장 중..." : "만드는 중..."} pending={saving}>
         <label>제목<input required maxLength={160} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
@@ -136,6 +136,6 @@ export function GatheringFormPage({ item }: { item?: Gathering }) {
         <label>장소<input required maxLength={200} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
         <label>설명<textarea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }

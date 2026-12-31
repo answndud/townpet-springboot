@@ -1,10 +1,10 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ApiError, guestApi, postingRulesApi, type GuestWriting } from "../../api/client";
+import { ApiError, guestApi, postingRulesApi, type PostingSwitches } from "../../api/client";
 import FormPage, { BoardForm } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { postingError } from "../../utils/postingError";
+import { postingError, WRITING_OFF } from "../../utils/postingError";
 import { useDraft } from "../../hooks/useDraft";
 
 export default function GuestPublicationCreatePage() {
@@ -14,7 +14,7 @@ export default function GuestPublicationCreatePage() {
   const { title, body } = text;
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const { data: writing } = useAbortableRequest<GuestWriting>((signal) => postingRulesApi.guests(signal), []);
+  const { data: writing } = useAbortableRequest<PostingSwitches>((signal) => postingRulesApi.get(signal), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,6 +35,7 @@ export default function GuestPublicationCreatePage() {
     }
   }
 
+  if (writing?.posts === false && writing.memberWriting === false) return <PageState title="비회원 글쓰기" message={WRITING_OFF} />;
   if (writing?.posts === false) return <PageState message="지금은 비회원 글을 받지 않습니다. 로그인하면 글을 쓸 수 있습니다."><Link className="button button-primary" to="/login?next=/posts/new">로그인</Link></PageState>;
 
   return (

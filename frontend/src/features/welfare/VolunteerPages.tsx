@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import ContentComments from "../../components/ContentComments";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import PostTools from "../../components/PostTools";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -162,7 +162,7 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
     } finally { setSaving(false); }
   }
   return (
-    <FormPage title={item ? "봉사 기회 수정" : "봉사 기회 등록"}>
+    <MemberFormPage title={item ? "봉사 기회 수정" : "봉사 기회 등록"}>
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/volunteer/${item.id}` : "/volunteer"} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
@@ -173,6 +173,6 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
         </div>
         <label>설명<textarea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }

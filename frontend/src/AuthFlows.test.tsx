@@ -156,4 +156,13 @@ describe("Credentials journeys", () => {
     expect(await screen.findByText(/링크가 만료되었거나/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "재설정 메일 요청" })).toBeInTheDocument();
   });
+
+  it("says why nobody can sign up while a moderator has stopped it", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(String(input).endsWith("/api/v1/posting-rules")
+      ? new Response(JSON.stringify({ posts: true, comments: true, memberWriting: true, signUp: false }), { headers: { "content-type": "application/json" } })
+      : new Response("{}", { status: 401, headers: { "content-type": "application/json" } }))));
+    render(<MemoryRouter initialEntries={["/signup"]}><App /></MemoryRouter>);
+    expect(await screen.findByText(/새 회원을 받지 않습니다/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("닉네임")).not.toBeInTheDocument();
+  });
 });

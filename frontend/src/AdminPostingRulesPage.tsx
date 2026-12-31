@@ -1,12 +1,27 @@
 import { useState, type FormEvent } from "react";
-import { postingRulesApi, type GuestWriting, type PostingRules } from "./api/client";
+import { apiFetch, apiMutate, type PostingSwitches } from "./api/client";
 import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
 import { Entry, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
+type PostingRules = { switches: PostingSwitches; words: string[] };
+type Switch = { key: keyof PostingSwitches; name: string; label: string; warning?: string };
+
+const PATH = "/api/admin/posting-rules";
+const send = (method: string, path: string, body?: object) => apiMutate<PostingRules>(PATH + path, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+
+const MEMBERS: Switch[] = [
+  { key: "signUp", name: "SIGN_UP", label: "회원가입 허용", warning: "회원가입을 멈출까요? 다시 켤 때까지 아무도 새로 가입할 수 없습니다." },
+  { key: "memberWriting", name: "MEMBER_WRITING", label: "회원 글쓰기 허용", warning: "회원 글쓰기를 멈출까요? 다시 켤 때까지 모든 회원이 글, 댓글, 신청, 사진을 올리거나 고칠 수 없습니다." },
+];
+const GUESTS: Switch[] = [
+  { key: "posts", name: "GUEST_POSTS", label: "비회원 글쓰기 허용" },
+  { key: "comments", name: "GUEST_COMMENTS", label: "비회원 댓글 허용" },
+];
+
 export default function AdminPostingRulesPage() {
-  const { data, error, loading, retry } = useAbortableRequest<PostingRules>((signal) => postingRulesApi.get(signal), []);
+  const { data, error, loading, retry } = useAbortableRequest<PostingRules>((signal) => apiFetch(PATH, { signal }), []);
   const [changed, setChanged] = useState<PostingRules | null>(null);
   const [word, setWord] = useState("");
   const [pending, setPending] = useState(false);
@@ -24,19 +39,27 @@ export default function AdminPostingRulesPage() {
 
   async function add(event: FormEvent) {
     event.preventDefault();
-    if (await save(() => postingRulesApi.addWord(word.trim()))) setWord("");
+    if (await save(() => send("POST", "/words", { word: word.trim() }))) setWord("");
   }
 
-  const toggle = (key: keyof GuestWriting) => { if (rules) void save(() => postingRulesApi.setGuests({ ...rules.guests, [key]: !rules.guests[key] })); };
+  const switches = (list: Switch[], current: PostingSwitches) => list.map(({ key, name, label, warning }) => (
+    <label className="check-line" key={key}>
+      <input type="checkbox" checked={current[key]} disabled={pending} onChange={() => { if (!current[key] || !warning || window.confirm(warning)) void save(() => send("PUT", `/switches/${name}`, { on: !current[key] })); }} />{label}
+    </label>
+  ));
 
   return (
     <AdminPage title="글쓰기 제한" error={actionError}>
       <ListState loading={loading} loadingText="설정을 불러오는 중..." error={error ? "설정을 불러오지 못했습니다." : null} onRetry={retry}>
         {rules ? <>
           <section>
+            <SectionHeading title="회원" />
+            <p className="section-note">도배나 공격이 이어질 때 잠시 끕니다. 이용자에게는 문제를 확인하는 동안 멈췄다고 보입니다. 비회원 쓰기는 아래에서 따로 꺼야 합니다.</p>
+            {switches(MEMBERS, rules.switches)}
+          </section>
+          <section>
             <SectionHeading title="비회원 쓰기" />
-            <label className="check-line"><input type="checkbox" checked={rules.guests.posts} disabled={pending} onChange={() => toggle("posts")} />비회원 글쓰기 허용</label>
-            <label className="check-line"><input type="checkbox" checked={rules.guests.comments} disabled={pending} onChange={() => toggle("comments")} />비회원 댓글 허용</label>
+            {switches(GUESTS, rules.switches)}
           </section>
           <section>
             <SectionHeading title="금칙어" />
@@ -45,7 +68,7 @@ export default function AdminPostingRulesPage() {
               <input aria-label="금칙어" maxLength={40} value={word} onChange={(event) => setWord(event.target.value)} />
               <button className="button button-primary" type="submit" disabled={pending || word.trim().length < 2}>추가</button>
             </form>
-            {rules.words.length ? <ul className="entry-list" aria-label="금칙어 목록">{rules.words.map((item) => <Entry key={item} title={item} actions={<button className="button button-soft" type="button" disabled={pending} onClick={() => void save(() => postingRulesApi.removeWord(item))}>지우기</button>} />)}</ul> : <p className="section-note">등록한 금칙어가 없습니다.</p>}
+            {rules.words.length ? <ul className="entry-list" aria-label="금칙어 목록">{rules.words.map((item) => <Entry key={item} title={item} actions={<button className="button button-soft" type="button" disabled={pending} onClick={() => void save(() => send("DELETE", `/words?word=${encodeURIComponent(item)}`))}>지우기</button>} />)}</ul> : <p className="section-note">등록한 금칙어가 없습니다.</p>}
           </section>
         </> : null}
       </ListState>

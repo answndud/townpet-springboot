@@ -765,18 +765,14 @@ export type AdminComment = {
   updatedAt: string;
   version: number;
 };
-export type GuestWriting = { posts: boolean; comments: boolean };
-export type PostingRules = { guests: GuestWriting; words: string[] };
+/** `posts` and `comments` are the guests' ones. */
+export type PostingSwitches = { posts: boolean; comments: boolean; memberWriting: boolean; signUp: boolean };
 export const exampleMemberApi = {
   ids(signal?: AbortSignal) { return cachedGet<{ ids: string[] }>("example-members", "/api/v1/example-members", signal, 3_600_000); },
 };
 
 export const postingRulesApi = {
-  guests(signal?: AbortSignal) { return apiFetch<GuestWriting>("/api/v1/posting-rules", { signal }); },
-  get(signal?: AbortSignal) { return apiFetch<PostingRules>("/api/admin/posting-rules", { signal }); },
-  setGuests(input: GuestWriting) { return mutate<PostingRules>("/api/admin/posting-rules/guests", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
-  addWord(word: string) { return mutate<PostingRules>("/api/admin/posting-rules/words", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ word }) }); },
-  removeWord(word: string) { return mutate<PostingRules>(`/api/admin/posting-rules/words?word=${encodeURIComponent(word)}`, { method: "DELETE" }); },
+  get(signal?: AbortSignal) { return apiFetch<PostingSwitches>("/api/v1/posting-rules", { signal }); },
 };
 
 export const adminPolicyApi = {

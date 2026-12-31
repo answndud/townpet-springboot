@@ -56,6 +56,7 @@ public class PostingGuard {
 
   /** Changing a text that is already up: checked the same way but not counted. */
   public void edit(UUID memberId, @Nullable String... texts) {
+    requireMemberWriting();
     boolean established =
         members
             .findById(memberId)
@@ -65,13 +66,22 @@ public class PostingGuard {
   }
 
   public void guestPost(@Nullable String... texts) {
-    if (!rules.guests().posts()) throw new GuestWritingOffException();
+    if (!rules.switches().posts()) throw new GuestWritingOffException();
     checkText(true, texts);
   }
 
   public void guestComment(@Nullable String... texts) {
-    if (!rules.guests().comments()) throw new GuestWritingOffException();
+    if (!rules.switches().comments()) throw new GuestWritingOffException();
     checkText(true, texts);
+  }
+
+  /** For what members make public without a text to check, such as photos. */
+  public void requireMemberWriting() {
+    if (!rules.switches().memberWriting()) throw new MemberWritingOffException();
+  }
+
+  public void requireSignUp() {
+    if (!rules.switches().signUp()) throw new SignUpOffException();
   }
 
   /** For a text with rules of its own, such as a nickname. */
@@ -98,6 +108,18 @@ public class PostingGuard {
   static final class TooManyLinksException extends DomainProblemException {
     TooManyLinksException() {
       super(HttpStatus.BAD_REQUEST, "TOO_MANY_LINKS");
+    }
+  }
+
+  static final class MemberWritingOffException extends DomainProblemException {
+    MemberWritingOffException() {
+      super(HttpStatus.FORBIDDEN, "MEMBER_WRITING_OFF");
+    }
+  }
+
+  static final class SignUpOffException extends DomainProblemException {
+    SignUpOffException() {
+      super(HttpStatus.FORBIDDEN, "SIGN_UP_OFF");
     }
   }
 

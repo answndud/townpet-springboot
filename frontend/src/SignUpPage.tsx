@@ -1,16 +1,20 @@
 import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
-import { ApiError, authApi } from "./api/client";
+import { ApiError, authApi, postingRulesApi } from "./api/client";
+import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { NICKNAME, NICKNAME_RULE, nicknameError } from "./utils/nickname";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
 // The same rule as PasswordPolicy on the server.
 
+const SIGN_UP_OFF = "운영자가 문제를 확인하는 동안 새 회원을 받지 않습니다. 이미 가입했다면 그대로 로그인할 수 있습니다.";
+
 function failureMessage(error: unknown) {
   if (error instanceof ApiError) {
     const nicknameMessage = nicknameError(error);
     if (nicknameMessage) return nicknameMessage;
+    if (error.problem.code === "SIGN_UP_OFF") return SIGN_UP_OFF;
     if (error.status === 429) return "가입 시도가 많습니다. 잠시 후 다시 시도해 주세요.";
     if (error.status === 400) return "입력한 내용을 확인해 주세요. 이메일 주소와 비밀번호 조건이 맞아야 합니다.";
   }
@@ -26,6 +30,7 @@ export default function SignUpPage() {
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { data: rules } = useAbortableRequest((signal) => postingRulesApi.get(signal), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +63,15 @@ export default function SignUpPage() {
           <Link to={`/verify-email?email=${encodeURIComponent(sentTo)}`}>인증 메일 다시 받기</Link>
           <Link to="/login">로그인</Link>
         </nav>
+      </AuthPageLayout>
+    );
+  }
+
+  if (rules?.signUp === false) {
+    return (
+      <AuthPageLayout title="회원가입">
+        <p role="status">{SIGN_UP_OFF}</p>
+        <nav className="auth-links" aria-label="계정"><Link to="/login">로그인</Link></nav>
       </AuthPageLayout>
     );
   }

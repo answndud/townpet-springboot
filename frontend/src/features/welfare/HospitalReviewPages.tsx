@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardPage, { BoardHeading, DataRows, FactList, ListState, PostHeader } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
-import FormPage, { BoardForm } from "../../components/FormPage";
+import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PageState from "../../components/PageState";
 import PostTools from "../../components/PostTools";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
@@ -110,7 +110,7 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
     } finally { setSaving(false); }
   }
   return (
-    <FormPage title={item ? "후기 수정" : "후기 쓰기"}>
+    <MemberFormPage title={item ? "후기 수정" : "후기 쓰기"}>
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/hospital-reviews/${item.id}` : "/hospital-reviews"} submitLabel={item ? "수정 저장" : "후기 등록"} pendingLabel="저장 중..." pending={saving}>
         <div className="field-pair">
           <label>병원명<input required maxLength={160} value={form.hospitalName} onChange={(event) => setForm({ ...form, hospitalName: event.target.value })} /></label>
@@ -119,6 +119,6 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
         <label>주소<input required maxLength={240} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
         <label>후기<textarea required rows={8} maxLength={5000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
       </BoardForm>
-    </FormPage>
+    </MemberFormPage>
   );
 }

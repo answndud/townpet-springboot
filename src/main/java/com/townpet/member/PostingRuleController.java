@@ -1,13 +1,16 @@
 package com.townpet.member;
 
+import com.townpet.common.CurrentMember;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,18 +27,21 @@ class PostingRuleController {
   }
 
   @GetMapping("/api/v1/posting-rules")
-  PostingRules.Guests guests() {
-    return rules.guests();
+  PostingRules.Switches switches() {
+    return rules.switches();
   }
 
   @GetMapping("/api/admin/posting-rules")
   Response rules() {
-    return new Response(rules.guests(), rules.words());
+    return new Response(rules.switches(), rules.words());
   }
 
-  @PutMapping("/api/admin/posting-rules/guests")
-  Response setGuests(@Valid @RequestBody GuestsRequest request) {
-    rules.setGuests(request.posts(), request.comments());
+  @PutMapping("/api/admin/posting-rules/switches/{which}")
+  Response turn(
+      @PathVariable PostingRules.Switch which,
+      @Valid @RequestBody SwitchRequest request,
+      @CurrentMember UUID moderator) {
+    rules.turn(which, request.on(), moderator);
     return rules();
   }
 
@@ -55,9 +61,9 @@ class PostingRuleController {
     return rules();
   }
 
-  record GuestsRequest(@NotNull Boolean posts, @NotNull Boolean comments) {}
+  record SwitchRequest(@NotNull Boolean on) {}
 
   record WordRequest(@NotBlank @Size(max = 40) String word) {}
 
-  record Response(PostingRules.Guests guests, List<String> words) {}
+  record Response(PostingRules.Switches switches, List<String> words) {}
 }
