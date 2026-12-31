@@ -116,6 +116,41 @@ class MediaControllerTest {
   }
 
   @Test
+  void aPdfOpensThroughAnAddressThatDoesNotExpire() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    Cookie blocked = login("demo-member-2@townpet.local");
+    UUID post = UUID.fromString(createPublication(author));
+    UUID asset = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO upload_asset (id, owner_member_id, object_key, checksum_sha256, content_type,"
+            + " byte_size, status, publication_id, expires_at, created_at, updated_at)"
+            + " VALUES (?, '00000000-0000-4000-8000-000000000201', 'uploads/pdf', ?,"
+            + " 'application/pdf', 10, 'ATTACHED', ?, now(), now(), now())",
+        asset,
+        CHECKSUM,
+        post);
+    String list = "/api/v1/publications/" + post + "/attachments";
+    String address = list + "/" + asset;
+
+    mockMvc.perform(get(list)).andExpect(jsonPath("$[0].url").value(address));
+    mockMvc
+        .perform(get(address))
+        .andExpect(status().isFound())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(header().string("Location", "http://local-object-storage.test/uploads/pdf"));
+    mockMvc.perform(get(list + "/" + UUID.randomUUID())).andExpect(status().isNotFound());
+
+    jdbc.update(
+        "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at)"
+            + " VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000201',"
+            + " '00000000-0000-4000-8000-000000000202', now()) ON CONFLICT DO NOTHING");
+    mockMvc.perform(get(address).cookie(blocked)).andExpect(status().isNotFound());
+    jdbc.update(
+        "DELETE FROM relationship_block"
+            + " WHERE blocker_member_id = '00000000-0000-4000-8000-000000000201'");
+  }
+
+  @Test
   void photosOfAListingAreAsPublicAsTheListing() throws Exception {
     Cookie author = login("demo-member-1@townpet.local");
     Cookie other = login("demo-member-2@townpet.local");

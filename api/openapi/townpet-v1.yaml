@@ -224,7 +224,7 @@ paths:
     get:
       tags: [publications]
       summary: List a publication's attachments, oldest first
-      description: Visible to whoever can read the publication. Each `url` expires after five minutes.
+      description: Visible to whoever can read the publication. The `url` of an image expires after five minutes; that of a PDF is the address below and does not.
       security: []
       responses:
         "200":
@@ -234,6 +234,24 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/PublicationAttachment" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/publications/{publicationId}/attachments/{assetId}:
+    parameters:
+      - $ref: "#/components/parameters/PublicationId"
+      - name: assetId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [publications]
+      summary: Open one attachment of a publication
+      description: Visible to whoever can read the publication. Leads to an address that works for five minutes.
+      security: []
+      responses:
+        "302":
+          description: The file is at `Location`.
+          headers:
+            Location: { schema: { type: string } }
         "404": { $ref: "#/components/responses/Problem" }
   /api/v1/publications/{publicationId}/comments:
     parameters:
