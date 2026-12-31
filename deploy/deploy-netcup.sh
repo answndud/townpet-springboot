@@ -153,7 +153,8 @@ set_phase "pull"
 run_bounded "$PULL_TIMEOUT_SECONDS" docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" pull backend web
 log_event "success"
 set_phase "postgres"
-compose_bounded up -d postgres
+# A recreated database refuses connections for a few seconds, and the next step connects.
+compose_bounded up -d --wait postgres
 log_event "success"
 set_phase "runtime_role"
 COMPOSE_FILE="$COMPOSE_FILE" COMPOSE_ENV_FILE="$COMPOSE_ENV_FILE" "$RUNTIME_ROLE_GRANTER"
