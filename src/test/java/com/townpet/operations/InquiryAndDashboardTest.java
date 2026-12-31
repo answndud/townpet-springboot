@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class InquiryAndDashboardTest {
   @Autowired AdminOperationsController operations;
   @Autowired AdminDashboardController dashboard;
+  @Autowired CorrectionRequestController inquiries;
   @Autowired CorrectionRequestRepository requests;
   @Autowired JdbcTemplate jdbc;
   @Autowired MockMvc mockMvc;
@@ -38,13 +40,13 @@ class InquiryAndDashboardTest {
             .getId();
     assertThat(dashboard.dashboard().openInquiries()).isEqualTo(waiting + 1);
 
-    operations.handle(moderator, id, new AdminOperationsController.HandleRequest("REVIEWED"));
+    operations.handle(moderator, id, new AdminOperationsController.HandleRequest("REVIEWED", " 고쳤습니다 "));
 
     assertThat(dashboard.dashboard().openInquiries()).isEqualTo(waiting);
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () ->
                 operations.handle(
-                    moderator, id, new AdminOperationsController.HandleRequest("REJECTED")))
+                    moderator, id, new AdminOperationsController.HandleRequest("REJECTED", null)))
         .hasMessageContaining("409");
     org.awaitility.Awaitility.await()
         .untilAsserted(
@@ -56,6 +58,44 @@ class InquiryAndDashboardTest {
                             Long.class,
                             member))
                     .isOne());
+    signInAs("MEMBER");
+    assertThat(inquiries.mine(member).getFirst().answer()).isEqualTo("고쳤습니다");
+    assertThat(inquiries.mine(moderator)).isEmpty();
+  }
+
+  private static void signInAs(String role) {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new org.springframework.security.authentication.TestingAuthenticationToken(
+                "someone", "", "ROLE_" + role));
+  }
+
+  @Test
+  void everyOperatorHearsOfANewInquiryAndAGuestCannotBeAnswered() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/corrections")
+                .with(csrf())
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"INQUIRY\",\"title\":\"비회원 문의\",\"body\":\"내용\"}"))
+        .andExpect(status().isCreated());
+    assertThat(SentNotifications.of(jdbc, "/admin/corrections"))
+        .containsExactly("demo-moderator@townpet.local INQUIRY");
+
+    signInAs("MODERATOR");
+    UUID id =
+        jdbc.queryForObject(
+            "SELECT id FROM correction_request WHERE title = '비회원 문의'", UUID.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                operations.handle(
+                    account("MODERATOR"),
+                    id,
+                    new AdminOperationsController.HandleRequest("REVIEWED", "답변")))
+        .hasMessageContaining("400");
+    operations.handle(
+        account("MODERATOR"), id, new AdminOperationsController.HandleRequest("REVIEWED", null));
   }
 
   @Test

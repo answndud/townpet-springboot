@@ -2,6 +2,7 @@ package com.townpet.notification;
 
 import com.townpet.common.UuidV7;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.notification.api.OperatorAlert;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -14,6 +15,18 @@ class NotificationEventHandler {
 
   NotificationEventHandler(NotificationRepository notifications) {
     this.notifications = notifications;
+  }
+
+  @ApplicationModuleListener
+  void handle(OperatorAlert alert) {
+    int inserted =
+        notifications.insertForOperators(
+            alert.eventId(), alert.type(), alert.title(), alert.body(), alert.targetPath());
+    log.info(
+        "event=operator_alert_consumer outcome=success event_id={} type={} recipients={}",
+        alert.eventId(),
+        alert.type(),
+        inserted);
   }
 
   @ApplicationModuleListener

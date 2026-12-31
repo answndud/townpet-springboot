@@ -83,6 +83,7 @@ export default function ProfilePage() {
             <Link to="/following">팔로우한 회원 글</Link>
             <Link to="/profile/relationships">팔로우·차단한 회원</Link>
             <Link to="/notifications">알림</Link>
+            <Link to="/contact/mine">내 문의</Link>
             <Link to="/onboarding">내 동네 설정</Link>
           </nav>
           <section>

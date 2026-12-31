@@ -113,13 +113,23 @@ class TrustReportReviewTest {
                 .getResponse()
                 .getContentAsString(),
             "$.id");
+    report(login("demo-member-3@townpet.local"), "00000000-0000-4000-8000-000000000202")
+        .andExpect(status().isCreated());
+    assertThat(
+            com.townpet.support.SentNotifications.titles(
+                jdbc, "demo-moderator@townpet.local", "/admin/reports/" + id))
+        .containsExactly("새 신고가 들어왔습니다");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM notification WHERE type = 'REPORT'", Integer.class))
+        .isEqualTo(1);
     detail(UUID.fromString(id), moderator())
         .andExpect(jsonPath("$.target.title").isNotEmpty())
         .andExpect(
             jsonPath("$.target.path").value("/admin/members/00000000-0000-4000-8000-000000000202"));
     mockMvc
         .perform(get("/api/admin/members/00000000-0000-4000-8000-000000000202").cookie(moderator()))
-        .andExpect(jsonPath("$.reports[0].id").value(id));
+        .andExpect(jsonPath("$.reports[*].id").value(org.hamcrest.Matchers.hasItem(id)));
   }
 
   private ResultActions report(Cookie reporter, String member) throws Exception {

@@ -28,6 +28,26 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, UUID>
       @Param("body") String body,
       @Param("targetPath") @Nullable String targetPath);
 
+  /** One row for each operator; the id made from the event keeps a replay from adding more. */
+  @Modifying
+  @Query(
+      value = """
+          INSERT INTO notification
+              (id, recipient_member_id, event_id, type, title, body, target_path, created_at)
+          SELECT gen_random_uuid(), member_id,
+                 CAST(md5(CAST(:eventId AS text) || CAST(member_id AS text)) AS uuid),
+                 :type, :title, :body, :targetPath, CURRENT_TIMESTAMP
+            FROM identity_credential WHERE role = 'MODERATOR'
+          ON CONFLICT (event_id) DO NOTHING
+          """,
+      nativeQuery = true)
+  int insertForOperators(
+      @Param("eventId") UUID eventId,
+      @Param("type") String type,
+      @Param("title") String title,
+      @Param("body") String body,
+      @Param("targetPath") String targetPath);
+
   @Modifying
   @Query(
       "update NotificationEntity n set n.readAt = :now"

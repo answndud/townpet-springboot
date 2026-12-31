@@ -11,5 +11,7 @@ public interface CorrectionRequestRepository extends JpaRepository<CorrectionReq
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<CorrectionRequestEntity> findLockedById(UUID id);
 
+  List<CorrectionRequestEntity> findTop100ByMemberIdOrderByCreatedAtDescIdDesc(UUID memberId);
+
   List<CorrectionRequestEntity> findTop100ByOrderByCreatedAtDescIdDesc();
 }

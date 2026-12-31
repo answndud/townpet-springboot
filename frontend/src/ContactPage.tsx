@@ -28,8 +28,8 @@ export default function ContactPage({ correction = false }: { correction?: boole
   }
 
   if (sent) return (
-    <FormPage title={correction ? "정정 요청을 보냈습니다" : "문의를 보냈습니다"} note={member ? "운영자가 처리하면 알림으로 알려 드립니다." : "운영자가 확인하겠습니다."}>
-      <div className="form-buttons"><Link className="button button-primary" to="/">첫 화면으로</Link></div>
+    <FormPage title={correction ? "정정 요청을 보냈습니다" : "문의를 보냈습니다"} note={member ? "답변은 알림과 내 문의에서 볼 수 있습니다." : "운영자가 확인하겠습니다."}>
+      <div className="form-buttons">{member ? <Link className="button button-soft" to="/contact/mine">내 문의 보기</Link> : null}<Link className="button button-primary" to="/">첫 화면으로</Link></div>
     </FormPage>
   );
   return (
@@ -37,7 +37,7 @@ export default function ContactPage({ correction = false }: { correction?: boole
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="보내기" pendingLabel="보내는 중..." pending={saving}>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label>내용<textarea rows={8} maxLength={2000} placeholder={correction ? "무엇이 틀렸고, 맞는 내용은 무엇인지 적어 주세요" : undefined} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-        {member ? null : <p className="field-help">처리 결과를 알림으로 받으려면 로그인하고 보내 주세요. 전화번호 같은 개인정보는 적지 마세요.</p>}
+        {member ? <p className="field-help"><Link to="/contact/mine">내 문의</Link>에서 보낸 문의와 답변을 볼 수 있습니다.</p> : <p className="field-help">답변을 받으려면 로그인하고 보내 주세요. 전화번호 같은 개인정보는 적지 마세요.</p>}
       </BoardForm>
     </FormPage>
   );

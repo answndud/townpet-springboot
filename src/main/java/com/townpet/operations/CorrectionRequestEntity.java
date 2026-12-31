@@ -32,6 +32,10 @@ public class CorrectionRequestEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
+  @Nullable
+  @Column(length = 2000)
+  private String answer;
+
   @Nullable private UUID handledBy;
 
   @Nullable private Instant handledAt;
@@ -53,10 +57,15 @@ public class CorrectionRequestEntity {
     return id;
   }
 
-  void handle(String status, UUID moderator, Instant now) {
+  void handle(String status, @Nullable String answer, UUID moderator, Instant now) {
+    this.answer = answer;
     this.status = status;
     this.handledBy = moderator;
     this.handledAt = now;
+  }
+
+  public @Nullable String getAnswer() {
+    return answer;
   }
 
   public String getKind() {

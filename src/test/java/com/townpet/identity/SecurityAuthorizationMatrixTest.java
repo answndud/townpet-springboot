@@ -142,8 +142,9 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             ALLOWED,
             FORBIDDEN),
-        row("GET", "/api/v1/notifications", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
-        row("PATCH", "/api/v1/notifications/read-all", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
+        row("GET", "/api/v1/notifications", UNAUTHENTICATED, ALLOWED, ALLOWED),
+        row("GET", "/api/corrections/mine", UNAUTHENTICATED, ALLOWED, FORBIDDEN),
+        row("PATCH", "/api/v1/notifications/read-all", UNAUTHENTICATED, ALLOWED, ALLOWED),
         row(
             "GET",
             "/api/v1/members/me/bookmarks/publications",

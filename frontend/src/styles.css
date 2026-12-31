@@ -258,6 +258,8 @@ li.post-row:hover { background:var(--surface-muted); }
 /* Lists whose items are read in place */
 .board-main ul,.post-rows ul,.entry-list,.pet-list { margin:0; padding:0; list-style:none; }
 .entry-list > li { border-bottom:1px solid var(--row-border); padding:16px 8px; }
+.inquiry-answer { display:block; margin-top:12px; border-left:3px solid var(--row-border); padding-left:12px; }
+.inquiry-answer textarea { display:block; width:100%; margin-top:6px; }
 .bulk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid var(--row-border); padding:8px; }
 .bulk-actions label { display:inline-flex; min-height:44px; align-items:center; gap:8px; margin-right:auto; font-size:15px; }
 .bulk-actions input,.entry-head input { width:18px; height:18px; margin:0; accent-color:var(--brand); }

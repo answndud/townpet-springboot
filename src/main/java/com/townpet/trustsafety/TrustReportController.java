@@ -11,12 +11,15 @@ import com.townpet.common.ModeratedContent;
 import com.townpet.common.UuidV7;
 import com.townpet.engagement.api.CommentModeration;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.notification.api.OperatorAlert;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.*;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,10 +36,15 @@ class TrustReportController {
   private final RequestRateLimiter limiter;
   private final ClientAddress clientAddress;
   private final MemberDirectory members;
+  private final ApplicationEventPublisher events;
+  private final TransactionTemplate transaction;
 
   TrustReportController(TrustReportRepository reports, CommentModeration comments,
       List<ModeratedContent> contents, RequestRateLimiter limiter, ClientAddress clientAddress,
-      Clock clock, ReportReview reviews, MemberDirectory members) {
+      Clock clock, ReportReview reviews, MemberDirectory members,
+      ApplicationEventPublisher events, TransactionTemplate transaction) {
+    this.events = events;
+    this.transaction = transaction;
     this.members = members;
     this.reviews = reviews;
     this.limiter = limiter;
@@ -68,15 +76,32 @@ class TrustReportController {
     if (member != null && reports
         .findByReporterMemberIdAndTargetTypeAndTargetId(member, r.targetType(), r.targetId())
         .isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Already reported");
-    return response(
-        reports.save(
-            new TrustReportEntity(
-                UuidV7.randomUuid(),
-                member,
-                r.targetType(),
-                r.targetId(),
-                r.reason(),
-                r.detail(), Instant.now(clock))));
+    TrustReportEntity report =
+        new TrustReportEntity(
+            UuidV7.randomUuid(),
+            member,
+            r.targetType(),
+            r.targetId(),
+            r.reason(),
+            r.detail(),
+            Instant.now(clock));
+    transaction.executeWithoutResult(
+        status -> {
+          // Later reports of the same thing are shown together with the first one.
+          boolean first =
+              reports.countByTargetTypeAndTargetIdAndStatus(r.targetType(), r.targetId(), "OPEN")
+                  == 0;
+          reports.save(report);
+          if (first) {
+            events.publishEvent(
+                new OperatorAlert(
+                    "REPORT",
+                    "새 신고가 들어왔습니다",
+                    "신고 화면에서 확인해 주세요.",
+                    "/admin/reports/" + report.getId()));
+          }
+        });
+    return response(report);
   }
 
   /** A guest leaves no name, so the limiter alone keeps one address from reporting twice. */

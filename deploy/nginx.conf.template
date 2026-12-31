@@ -138,7 +138,7 @@ server {
     }
 
     # Every page of the app (frontend/src/App.tsx); routeSeo.test.ts compares the two.
-    location ~ "^/(?:|login|signup|password/reset|verify-email|unsubscribe|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile(?:/relationships)?|notifications|privacy|terms|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact|best|notices(?:/[0-9a-fA-F-]{36})?|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care|volunteer|hospital-reviews)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
+    location ~ "^/(?:|login|signup|password/reset|verify-email|unsubscribe|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile(?:/relationships)?|notifications|privacy|terms|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact(?:/mine)?|best|notices(?:/[0-9a-fA-F-]{36})?|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care|volunteer|hospital-reviews)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
         try_files $uri /index.html;
     }
 

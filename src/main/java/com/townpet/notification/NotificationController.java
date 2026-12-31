@@ -1,7 +1,6 @@
 package com.townpet.notification;
 
 import com.townpet.common.CurrentMember;
-import com.townpet.common.MemberOnly;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -11,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+/** For members and operators alike: each reads only their own. */
 @RestController
 @RequestMapping({"/api/v1/notifications", "/api/notifications"})
 class NotificationController {
@@ -24,7 +24,6 @@ class NotificationController {
   }
 
   @GetMapping
-  @MemberOnly
   List<Response> list(
       @CurrentMember UUID currentMemberId,
       @RequestParam(defaultValue = "false") boolean unread) {
@@ -38,14 +37,12 @@ class NotificationController {
   }
 
   @GetMapping("/unread-count")
-  @MemberOnly
   CountResponse unreadCount(@CurrentMember UUID currentMemberId) {
     return new CountResponse(
         notifications.countByRecipientMemberIdAndReadAtIsNull(currentMemberId));
   }
 
   @PatchMapping("/{id}/read")
-  @MemberOnly
   @Transactional
   Response markRead(@CurrentMember UUID currentMemberId, @PathVariable UUID id) {
     NotificationEntity notification =
@@ -58,7 +55,6 @@ class NotificationController {
   }
 
   @PatchMapping("/read-all")
-  @MemberOnly
   @Transactional
   CountResponse markAllRead(@CurrentMember UUID currentMemberId) {
     return new CountResponse(notifications.markAllRead(currentMemberId, Instant.now(clock)));
