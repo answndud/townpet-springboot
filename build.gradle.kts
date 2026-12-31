@@ -70,7 +70,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
 
-    runtimeOnly("org.postgresql:postgresql:42.7.12")
+    runtimeOnly("org.postgresql:postgresql:42.7.15")
     developmentOnly("com.h2database:h2")
 
     errorprone("com.google.errorprone:error_prone_core:2.50.0")
