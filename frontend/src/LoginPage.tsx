@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 import { formatDateTimeLong } from "./utils/date";
+import { missingField } from "./utils/missingField";
 
 const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL;
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD;
@@ -28,9 +29,11 @@ export default function LoginPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setRejected(false);
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
     setSubmitting(true);
     setError(null);
-    setRejected(false);
     try {
       const session = await authApi.login(email, password);
       const nextPath = safeNextPath(searchParams.get("next"), session.role);
@@ -81,7 +84,7 @@ export default function LoginPage() {
             spellCheck={false}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={Boolean(error)}
+            aria-invalid={rejected}
           />
         </label>
         <div className="field-heading">
@@ -92,7 +95,6 @@ export default function LoginPage() {
           <input
             data-testid="login-password"
             required
-            minLength={8}
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             value={password}
@@ -100,7 +102,7 @@ export default function LoginPage() {
             onKeyUp={(event) => setCapsLockOn(event.getModifierState("CapsLock"))}
             onBlur={() => setCapsLockOn(false)}
             aria-label="비밀번호"
-            aria-invalid={Boolean(error)}
+            aria-invalid={rejected}
           />
           <button
             type="button"
@@ -126,7 +128,7 @@ export default function LoginPage() {
           data-testid="login-submit"
           className="button button-primary"
           type="submit"
-          disabled={submitting || !email.trim() || !password}
+          disabled={submitting}
         >
           {submitting ? "로그인 중..." : "이메일로 로그인"}
         </button>

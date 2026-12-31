@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
+import { missingField } from "./utils/missingField";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
 export default function PasswordResetPage() {
@@ -20,8 +21,10 @@ export default function PasswordResetPage() {
 
   async function requestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setRequesting(true);
     setRequestSent(false);
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
+    setRequesting(true);
     setError(null);
     try {
       await authApi.requestPasswordReset(email);
@@ -37,8 +40,10 @@ export default function PasswordResetPage() {
 
   async function confirmReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setResetComplete(false);
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
+    setError(null);
     if (!PASSWORD.test(password)) {
       setError(PASSWORD_ERROR);
       return;
@@ -72,17 +77,17 @@ export default function PasswordResetPage() {
         {resetComplete ? (
           <p className="action-notice start" role="status">비밀번호가 재설정되었습니다. <Link to="/login">로그인으로 이동</Link></p>
         ) : linked ? (
-          <form onSubmit={confirmReset} className="auth-form auth-step">
+          <form noValidate onSubmit={confirmReset} className="auth-form auth-step">
             <p>{PASSWORD_RULE}</p>
             <label>새 비밀번호<input required maxLength={72} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
             <label>새 비밀번호 확인<input required maxLength={72} type="password" autoComplete="new-password" value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} /></label>
-            <button type="submit" className="button button-primary" disabled={confirming || !password || !passwordConfirm}>{confirming ? "재설정 중..." : "비밀번호 재설정"}</button>
+            <button type="submit" className="button button-primary" disabled={confirming}>{confirming ? "재설정 중..." : "비밀번호 재설정"}</button>
           </form>
         ) : (
-          <form onSubmit={requestReset} className="auth-form auth-step">
+          <form noValidate onSubmit={requestReset} className="auth-form auth-step">
             <label>이메일<input required type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             {requestSent ? <p className="action-notice start" role="status">계정이 있으면 재설정 메일을 보냅니다. 메일에 있는 링크를 눌러 주세요.</p> : null}
-            <button type="submit" className="button button-primary" disabled={requesting || !email.trim()}>{requesting ? "요청 중..." : "재설정 메일 요청"}</button>
+            <button type="submit" className="button button-primary" disabled={requesting}>{requesting ? "요청 중..." : "재설정 메일 요청"}</button>
           </form>
         )}
       </div>

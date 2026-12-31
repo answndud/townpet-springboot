@@ -2,9 +2,6 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } fr
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { authApi, NOTIFICATIONS_READ, notificationApi, usageApi } from "./api/client";
 import LoginPage from "./LoginPage";
-import PasswordResetPage from "./PasswordResetPage";
-import VerifyEmailPage from "./VerifyEmailPage";
-import LegalPage from "./LegalPage";
 import HomeFeedPage from "./HomeFeedPage";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
@@ -14,6 +11,9 @@ import PinnedNotices from "./components/PinnedNotices";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
 import { applySeo } from "./utils/routeSeo";
 
+const PasswordResetPage = lazy(() => import("./PasswordResetPage"));
+const VerifyEmailPage = lazy(() => import("./VerifyEmailPage"));
+const LegalPage = lazy(() => import("./LegalPage"));
 const SignUpPage = lazy(() => import("./SignUpPage"));
 const OnboardingPage = lazy(() => import("./OnboardingPage"));
 const UnsubscribePage = lazy(() => import("./UnsubscribePage"));

@@ -10,6 +10,7 @@ import PageState from "../../components/PageState";
 import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
 import BoardTypeField, { boardInput, initialBoardType } from "./BoardTypeField";
 import { useAuth } from "../../auth/AuthContext";
+import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 import { useDraft } from "../../hooks/useDraft";
 
@@ -38,14 +39,11 @@ export default function PublicationCreatePage() {
     if (authStatus === "error") setError("로그인 상태를 확인하지 못했습니다.");
   }, [authStatus]);
 
-  const canSubmit =
-    !submitting &&
-    Boolean(title.trim()) &&
-    Boolean(body.trim());
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (submitting) return;
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
     setSubmitting(true);
     setError(null);
     try {
@@ -76,7 +74,7 @@ export default function PublicationCreatePage() {
 
   return (
     <MemberFormPage title="새 글 작성" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
-      <BoardForm onSubmit={submit} noValidate cancelHref="/" submitLabel="등록" pendingLabel="등록 중..." pending={submitting} disabled={!canSubmit}
+      <BoardForm onSubmit={submit} noValidate cancelHref="/" submitLabel="등록" pendingLabel="등록 중..." pending={submitting}
         error={error}>
         <BoardTypeField value={publicationType} onChange={setPublicationType} />
         <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />

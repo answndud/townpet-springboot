@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi, postingRulesApi } from "./api/client";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { missingField } from "./utils/missingField";
 import { NICKNAME, NICKNAME_RULE, nicknameError } from "./utils/nickname";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
@@ -34,6 +35,8 @@ export default function SignUpPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
     const name = nickname.trim().normalize("NFC");
     if (!NICKNAME.test(name)) return setError(NICKNAME_RULE);
     if (!PASSWORD.test(password)) return setError(PASSWORD_ERROR);
@@ -105,7 +108,7 @@ export default function SignUpPage() {
           <Link to="/terms" target="_blank">이용약관 보기</Link> · <Link to="/privacy" target="_blank">개인정보 처리방침 보기</Link>
         </p>
         {error ? <p role="alert" className="form-error">{error}</p> : null}
-        <button className="button button-primary" type="submit" disabled={submitting || !email.trim() || !nickname.trim() || !password || !passwordConfirm}>
+        <button className="button button-primary" type="submit" disabled={submitting}>
           {submitting ? "가입 중..." : "가입하고 인증 메일 받기"}
         </button>
       </form>

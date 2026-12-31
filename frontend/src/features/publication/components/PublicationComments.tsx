@@ -45,7 +45,6 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
 
   async function createComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!commentBody.trim() || commentSubmitting) return;
     setCommentSubmitting(true);
     setCommentError(null);
     try {
@@ -127,7 +126,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
 
   async function submitManage(event: FormEvent<HTMLFormElement>, comment: Comment) {
     event.preventDefault();
-    if (!manageMode || (guestViewer && managePassword.length < 8) || (manageMode === "edit" && !editBody.trim())) return;
+    if (!manageMode) return;
     try {
       if (manageMode === "delete") {
         await guestApi.deleteComment(target, comment.id, { password: managePassword, version: comment.version });
@@ -210,9 +209,8 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
           label="댓글 작성"
           onSubmit={createComment}
           body={{ label: "댓글", placeholder: "댓글을 입력하세요", value: commentBody, onChange: setCommentBody }}
-          password={guestViewer ? { label: "댓글 관리 비밀번호 입력", value: guestPassword, onChange: setGuestPassword } : undefined}
+          password={guestViewer ? { label: "댓글 관리 비밀번호", value: guestPassword, onChange: setGuestPassword } : undefined}
           submitLabel={commentSubmitting ? "등록 중..." : "댓글 등록"}
-          disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}
         />
       ) : memberViewer ? (
         <p className="section-note">{WRITING_OFF}</p>

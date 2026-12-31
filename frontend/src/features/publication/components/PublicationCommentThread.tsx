@@ -23,13 +23,13 @@ type PublicationCommentThreadProps = {
   onChangeEditBody: (value: string) => void;
   onChangeManagePassword: (value: string) => void;
   onCancelManage: () => void;
-  onSubmitManage: (event: FormEvent<HTMLFormElement>, comment: Comment) => void;
+  onSubmitManage: (event: FormEvent<HTMLFormElement>, comment: Comment) => Promise<void>;
   onReport: (comment: Comment) => void;
   onChangeGuestPassword: (value: string) => void;
   onReply: (comment: Comment) => void;
   onCancelReply: () => void;
   onChangeBody: (value: string) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 };
 
 type CommentItemProps = Omit<PublicationCommentThreadProps, "comments" | "replyingTo"> & {
@@ -98,7 +98,6 @@ function CommentItem({
           body={manageMode === "edit" ? { label: "댓글 내용", placeholder: "댓글을 입력하세요", value: editBody, onChange: onChangeEditBody } : undefined}
           password={guestViewer ? { label: "댓글 비밀번호", value: managePassword, onChange: onChangeManagePassword } : undefined}
           submitLabel={manageMode === "edit" ? "수정 저장" : "댓글 삭제"}
-          disabled={(manageMode === "edit" && !editBody.trim()) || (guestViewer && managePassword.length < 8)}
         >
           <button className="button button-soft" type="button" onClick={onCancelManage}>취소</button>
         </CommentForm>
@@ -110,9 +109,8 @@ function CommentItem({
           label="답글 작성"
           onSubmit={onSubmit}
           body={{ label: "답글", placeholder: "답글을 입력하세요", value: commentBody, onChange: onChangeBody, autoFocus: true }}
-          password={guestViewer ? { label: "댓글 관리 비밀번호 입력", value: guestPassword, onChange: onChangeGuestPassword } : undefined}
+          password={guestViewer ? { label: "댓글 관리 비밀번호", value: guestPassword, onChange: onChangeGuestPassword } : undefined}
           submitLabel={commentSubmitting ? "등록 중..." : "답글 등록"}
-          disabled={commentSubmitting || !commentBody.trim() || (guestViewer && guestPassword.length < 8)}
         >
           <button className="button button-soft" type="button" onClick={onCancelReply}>취소</button>
         </CommentForm>

@@ -247,7 +247,7 @@ describe("Publication journeys", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.change(await screen.findByLabelText("댓글 관리 비밀번호 입력"), {
+    fireEvent.change(await screen.findByLabelText("댓글 관리 비밀번호"), {
       target: { value: "guest-password" },
     });
     fireEvent.change(screen.getByLabelText("댓글"), {
@@ -326,6 +326,23 @@ describe("Publication journeys", () => {
     fireEvent.change(screen.getByLabelText("관리 비밀번호"), { target: { value: "guest-password" } });
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
     await waitFor(() => expect(sent).toEqual([[`/api/guest/posts/${PUBLICATION_ID}`, { password: "guest-password", version: 0 }]]));
+  });
+
+  it("names the first missing field of a guest post instead of sending it", async () => {
+    const send = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => Promise.resolve(response({ token: "csrf", items: [] })));
+    vi.stubGlobal("fetch", send);
+    render(<MemoryRouter initialEntries={["/guest/posts/new"]}><App /></MemoryRouter>);
+    const submit = await screen.findByRole("button", { name: "비회원으로 등록" });
+    fireEvent.click(submit);
+    expect(await screen.findByText("제목을 입력해 주세요.")).toBeInTheDocument();
+    expect(screen.getByLabelText("제목")).toHaveFocus();
+
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "산책 이야기" } });
+    fireEvent.change(screen.getByLabelText("본문"), { target: { value: "오늘 다녀왔어요" } });
+    fireEvent.change(screen.getByLabelText("글 관리 비밀번호"), { target: { value: "short" } });
+    fireEvent.click(submit);
+    expect(await screen.findByText("글 관리 비밀번호를 8자 이상 입력해 주세요.")).toBeInTheDocument();
+    expect(send.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
   });
 
   it("publishes a guest post with only its own password", async () => {

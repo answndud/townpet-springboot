@@ -11,6 +11,7 @@ import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
 import { useAuth } from "../../auth/AuthContext";
+import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 
 const TITLE_MAX_LENGTH = 120;
@@ -78,15 +79,11 @@ export default function PublicationEditPage() {
     };
   }, [authMember, navigate, publicationId]);
 
-  const canSubmit =
-    !submitting &&
-    Boolean(publication) &&
-    Boolean(title.trim()) &&
-    Boolean(body.trim());
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit || !publication) return;
+    if (submitting || !publication) return;
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
     setSubmitting(true);
     setError(null);
     try {
@@ -124,7 +121,7 @@ export default function PublicationEditPage() {
 
   return (
     <MemberFormPage title="게시글 수정" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
-      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} submitLabel="변경 사항 저장" pendingLabel="저장 중..." pending={submitting} disabled={!canSubmit}>
+      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} submitLabel="변경 사항 저장" pendingLabel="저장 중..." pending={submitting}>
         <label>분류<select value={publicationType} onChange={(event) => setPublicationType(event.target.value as Publication["type"])}><option value="FREE_BOARD">자유게시판</option><option value="QA_QUESTION">질문·답변</option><option value="PET_SHOWCASE">반려동물 자랑</option><option value="PRODUCT_REVIEW">용품 후기</option></select></label>
         <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />
         <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => setTitle(event.target.value)} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>

@@ -113,7 +113,7 @@ describe("Credentials journeys", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.change(screen.getByLabelText("이메일"), {
+    fireEvent.change(await screen.findByLabelText("이메일"), {
       target: { value: "unknown@example.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "재설정 메일 요청" }));

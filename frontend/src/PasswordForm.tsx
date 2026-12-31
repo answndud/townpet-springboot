@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, authApi } from "./api/client";
+import { missingField } from "./utils/missingField";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
 const EMPTY = { current: "", next: "", confirm: "" };
@@ -25,9 +26,11 @@ export default function PasswordForm() {
     setSaved(false);
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaved(false);
+    const missing = missingField(event.currentTarget);
+    if (missing) { setError(missing); return; }
     if (!PASSWORD.test(form.next)) { setError(PASSWORD_ERROR); return; }
     if (form.next !== form.confirm) { setError("새 비밀번호가 서로 다릅니다."); return; }
     setSaving(true); setError(null);
@@ -40,14 +43,14 @@ export default function PasswordForm() {
   }
 
   return (
-    <form className="board-form" aria-label="비밀번호 변경" onSubmit={submit}>
-      <label>현재 비밀번호<input type="password" autoComplete="current-password" maxLength={72} value={form.current} onChange={(event) => change({ current: event.target.value })} /></label>
-      <label>새 비밀번호<input type="password" autoComplete="new-password" maxLength={72} aria-describedby="new-password-help" value={form.next} onChange={(event) => change({ next: event.target.value })} /></label>
+    <form className="board-form" aria-label="비밀번호 변경" onSubmit={submit} noValidate>
+      <label>현재 비밀번호<input required type="password" autoComplete="current-password" maxLength={72} value={form.current} onChange={(event) => change({ current: event.target.value })} /></label>
+      <label>새 비밀번호<input required type="password" autoComplete="new-password" maxLength={72} aria-describedby="new-password-help" value={form.next} onChange={(event) => change({ next: event.target.value })} /></label>
       <p className="field-help" id="new-password-help">{PASSWORD_RULE} 바꾸면 다른 기기에서는 로그아웃됩니다.</p>
-      <label>새 비밀번호 확인<input type="password" autoComplete="new-password" maxLength={72} value={form.confirm} onChange={(event) => change({ confirm: event.target.value })} /></label>
+      <label>새 비밀번호 확인<input required type="password" autoComplete="new-password" maxLength={72} value={form.confirm} onChange={(event) => change({ confirm: event.target.value })} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {saved ? <p className="action-notice start" role="status">비밀번호를 바꿨습니다.</p> : null}
-      <div className="post-actions post-actions-start"><button className="button button-primary" type="submit" disabled={saving || !form.current || !form.next || !form.confirm}>{saving ? "바꾸는 중..." : "비밀번호 변경"}</button></div>
+      <div className="post-actions post-actions-start"><button className="button button-primary" type="submit" disabled={saving}>{saving ? "바꾸는 중..." : "비밀번호 변경"}</button></div>
     </form>
   );
 }
