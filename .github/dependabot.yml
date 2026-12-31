@@ -1,5 +1,7 @@
 version: 2
 # Once a month, one pull request for each kind, because every pull request runs the whole CI.
+# A new major version needs work on our side, so it does not belong among the small updates.
+# A pull request builds no image: a green check says nothing about the docker group.
 # Merging stays a decision. The base image of deploy/Dockerfile.backend holds a security fix:
 # never take one older than the pinned one.
 updates:
@@ -9,12 +11,16 @@ updates:
     open-pull-requests-limit: 1
     groups:
       gradle: { patterns: ["*"] }
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: monthly, timezone: Asia/Seoul }
     open-pull-requests-limit: 1
     groups:
       npm: { patterns: ["*"] }
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly, timezone: Asia/Seoul }
@@ -27,3 +33,8 @@ updates:
     open-pull-requests-limit: 1
     groups:
       docker: { patterns: ["*"] }
+    ignore:
+      # Java stays on the long-term version that build.gradle.kts names.
+      - { dependency-name: "eclipse-temurin", update-types: ["version-update:semver-major"] }
+      # Even nginx versions are the stable ones; 1.31 is not.
+      - { dependency-name: "nginx", versions: ["1.31.x"] }
