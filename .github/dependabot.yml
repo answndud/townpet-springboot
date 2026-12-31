@@ -1,0 +1,29 @@
+version: 2
+# Once a month, one pull request for each kind, because every pull request runs the whole CI.
+# Merging stays a decision. The base image of deploy/Dockerfile.backend holds a security fix:
+# never take one older than the pinned one.
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: monthly, timezone: Asia/Seoul }
+    open-pull-requests-limit: 1
+    groups:
+      gradle: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly, timezone: Asia/Seoul }
+    open-pull-requests-limit: 1
+    groups:
+      npm: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly, timezone: Asia/Seoul }
+    open-pull-requests-limit: 1
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: { interval: monthly, timezone: Asia/Seoul }
+    open-pull-requests-limit: 1
+    groups:
+      docker: { patterns: ["*"] }
