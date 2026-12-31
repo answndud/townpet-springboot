@@ -1,5 +1,6 @@
 package com.townpet.engagement;
 
+import com.townpet.common.GuestSender;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.EditWindow;
 import com.townpet.common.ModeratedContent;
@@ -54,13 +55,14 @@ class CommentService {
 
   @Transactional
   CommentEntity createGuest(
+      GuestSender sender,
       String password,
       CommentTarget target,
       @Nullable UUID parentCommentId,
       String body) {
     UUID postAuthor = requireAccessiblePost(target, null);
     CommentEntity parent = findParent(target, parentCommentId, null);
-    GuestDirectory.GuestIdentity guest = guests.createAuthor(password);
+    GuestDirectory.GuestIdentity guest = guests.createAuthor(password, sender);
     CommentEntity comment =
         comments.saveAndFlush(
             CommentEntity.forGuest(

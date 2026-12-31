@@ -1,5 +1,6 @@
 package com.townpet.identity;
 
+import com.townpet.common.GuestSender;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -7,6 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +34,11 @@ class GuestStepUpService {
   }
 
   @Transactional
-  GuestAuthorEntity createGuest(String password) {
+  GuestAuthorEntity createGuest(String password, @Nullable GuestSender sender) {
     validatePassword(password);
-    return guests.save(new GuestAuthorEntity(passwords.encode(password), Instant.now(clock)));
+    return guests.save(
+        new GuestAuthorEntity(
+            passwords.encode(password), sender == null ? null : sender.key(), Instant.now(clock)));
   }
 
   // A rejected password must still commit its failed attempt, or the lock never takes effect.

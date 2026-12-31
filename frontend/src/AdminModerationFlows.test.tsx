@@ -158,6 +158,30 @@ describe("Admin moderation", () => {
     vi.restoreAllMocks();
   });
 
+  it("blocks the guest behind a post and tells when that is no longer possible", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const row = (id: string, authorMemberId: string | null) => ({ id, kind: "COMMENT", authorMemberId, authorNickname: "회원", title: `광고 ${id}`, path: "/posts/x", createdAt: "2026-12-30T08:00:00Z" });
+    const blocked: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/members/me")) return Promise.resolve(response({ id: "moderator-id", nickname: "운영자", role: "MODERATOR" }));
+      if (url.endsWith("/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (url.endsWith("/guest-blocks")) {
+        const body = JSON.parse(String(init?.body)); blocked.push(body);
+        return Promise.resolve(body.contentId === "one" ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ code: "SENDER_UNKNOWN" }), { status: 409, headers: { "content-type": "application/problem+json" } }));
+      }
+      return Promise.resolve(response(url.includes("/api/admin/recent") ? { items: [row("one", null), row("two", null), row("three", "member-1")], nextCursor: null } : []));
+    }));
+    render(<MemoryRouter initialEntries={["/admin/recent"]}><App /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "광고 one 쓴 비회원 막기" }));
+    expect(await screen.findByText(/7일 동안 막았습니다/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "광고 two 쓴 비회원 막기" }));
+    expect(await screen.findByText(/기록이 없어 막을 수 없습니다/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "광고 three 쓴 비회원 막기" })).not.toBeInTheDocument();
+    expect(blocked).toEqual([{ kind: "COMMENT", contentId: "one" }, { kind: "COMMENT", contentId: "two" }]);
+    confirm.mockRestore();
+  });
+
   it("sends an operator without the second sign-in step to it", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
       String(input).endsWith("/api/v1/members/me") ? response({ id: "moderator-id", nickname: "운영자", role: "MODERATOR" })

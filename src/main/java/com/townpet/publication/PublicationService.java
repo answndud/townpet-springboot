@@ -1,5 +1,6 @@
 package com.townpet.publication;
 
+import com.townpet.common.GuestSender;
 import com.townpet.catalog.api.AnimalCommunityTagger;
 import com.townpet.common.PageCursor;
 import com.townpet.catalog.api.AnimalInterestCatalog;
@@ -107,6 +108,7 @@ class PublicationService implements PublicationModeration {
   /** Every guest post has its own password, so it can be managed from any browser. */
   @Transactional
   PublicationEntity createGuest(
+      GuestSender sender,
       String password,
       @Nullable PublicationType type,
       @Nullable String animalInterestCode,
@@ -114,7 +116,7 @@ class PublicationService implements PublicationModeration {
       String body,
       @Nullable Collection<String> animalCommunityCodes) {
     Boards boards = boards(animalInterestCode, animalCommunityCodes);
-    GuestDirectory.GuestIdentity guest = guests.createAuthor(password);
+    GuestDirectory.GuestIdentity guest = guests.createAuthor(password, sender);
     return saveNew(
         PublicationEntity.forGuest(
             guest.internalId(),

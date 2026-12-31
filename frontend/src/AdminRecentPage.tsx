@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { adminModerationApi, apiFetch, type ContentKind } from "./api/client";
 import AdminPage, { targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import GuestBlockButton from "./components/GuestBlockButton";
 import { ListState, ListTabs } from "./components/BoardPage";
 import { useLoadMore } from "./hooks/useLoadMore";
 import { formatDateTime } from "./utils/date";
@@ -61,7 +62,7 @@ export default function AdminRecentPage() {
                 <input type="checkbox" aria-label={`${item.title} 선택`} checked={selected.includes(item.id)} onChange={() => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} />
                 <span className="recent-kind">{targetLabel(item.kind)}</span>
                 <Link className="recent-title" to={item.path}>{item.title}</Link>
-                <span className="recent-author">{item.authorMemberId ? <Link to={`/admin/members/${item.authorMemberId}`}>{item.authorNickname ?? "회원"}</Link> : "비회원"}</span>
+                <span className="recent-author">{item.authorMemberId ? <Link to={`/admin/members/${item.authorMemberId}`}>{item.authorNickname ?? "회원"}</Link> : <>비회원 {item.kind === "PUBLICATION" || item.kind === "COMMENT" ? <GuestBlockButton kind={item.kind} id={item.id} name={item.title} className="row-action" onResult={(next, failed) => { setNotice(next); setError(failed); }} /> : null}</>}</span>
                 <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
               </li>
             ))}

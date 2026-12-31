@@ -740,6 +740,7 @@ export const adminMemberApi = {
 
 export type MemberAction = "warn" | "sanction" | "lift-sanction" | "hide-content" | "restore-content" | "reset-nickname" | "reset-bio";
 export const adminModerationApi = {
+  blockGuest(kind: "PUBLICATION" | "COMMENT", contentId: string) { return apiMutate<void>("/api/admin/guest-blocks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, contentId }) }); },
   reviewReport(id: string, status: "REVIEWED" | "REJECTED") { return mutate(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
   async setPublicationVisibility(id: string, visible: boolean, reason: string) {
     const result = await mutate<{ id: string; lifecycle: string }>(`/api/admin/moderation/posts/${encodeURIComponent(id)}/visibility`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ visible, reason }) });

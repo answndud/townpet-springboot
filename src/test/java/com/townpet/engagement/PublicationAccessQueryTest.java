@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.townpet.common.GuestSender;
 import com.townpet.notification.api.NotificationEvent;
 import com.townpet.support.PostgresSpringTest;
 import com.townpet.support.RecordedStatements;
@@ -69,7 +70,7 @@ class PublicationAccessQueryTest {
 
   @Test
   void guestCommentLooksUpThePublicationOnceAndNotifiesItsAuthor() {
-    comments.createGuest("guest-password", CommentTarget.publication(MEMBER_POST), null, "비회원 댓글");
+    comments.createGuest(new GuestSender("sender"), "guest-password", CommentTarget.publication(MEMBER_POST), null, "비회원 댓글");
 
     assertOneNarrowPublicationSelect();
     assertThat(notifiedMembers()).containsExactly(AUTHOR);
@@ -93,7 +94,7 @@ class PublicationAccessQueryTest {
   @Test
   void guestPostsAcceptInteractionsWithoutNotifyingAnyone() {
     comments.create(READER, CommentTarget.publication(GUEST_POST), null, "댓글");
-    comments.createGuest("guest-password", CommentTarget.publication(GUEST_POST), null, "비회원 댓글");
+    comments.createGuest(new GuestSender("sender"), "guest-password", CommentTarget.publication(GUEST_POST), null, "비회원 댓글");
     assertThat(reactions.set(READER, GUEST_POST, true).count()).isEqualTo(1);
     assertThat(bookmarks.set(READER, GUEST_POST, true).active()).isTrue();
 

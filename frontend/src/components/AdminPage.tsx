@@ -39,7 +39,7 @@ const TARGETS: Record<string, string> = {
   PUBLICATION: "게시글", COMMENT: "댓글", MEMBER: "회원", HOSPITAL_REVIEW: "병원 후기", CARE_FEEDBACK: "돌봄 후기", CARE_ASSIGNMENT: "돌봄", REPORT: "신고", POSTING_SWITCH: "쓰기 설정", POPULAR_THRESHOLD: "인기글 기준",
 };
 const ACTIONS: Record<string, string> = {
-  CHANGE: "변경",
+  CHANGE: "변경", GUEST_BLOCKED: "쓴 비회원 막기", GUEST_UNBLOCKED: "쓴 비회원 풀기",
   HIDE: "숨김", HIDE_DELETED: "삭제된 글 숨김", MAKE_VISIBLE: "다시 공개", COMMENT_DELETED: "삭제", COMMENT_RESTORED: "복구",
   HIDE_CONTENT: "콘텐츠 숨김", RESTORE_CONTENT: "콘텐츠 복구", SANCTION: "영구 정지", LIFT_SANCTION: "정지 해제", WARN: "경고", RESET_NICKNAME: "닉네임 초기화", RESET_BIO: "소개 초기화",
   SIGN_UP_OFF: "회원가입 끔", SIGN_UP_ON: "회원가입 켬", MEMBER_WRITING_OFF: "회원 글쓰기 끔", MEMBER_WRITING_ON: "회원 글쓰기 켬",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { adminModerationApi, ApiError, apiFetch, type ContentKind } from "./api/client";
 import AdminPage, { ReviewState, targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState, ListTabs } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
@@ -90,6 +91,7 @@ export default function AdminReportsPage() {
                 <Entry key={item.id} select={detail || status !== "OPEN" ? null : <input type="checkbox" aria-label={`${title} 신고 선택`} checked={selected.includes(item.id)} onChange={() => toggle(item.id)} />} title={detail ? title : <Link to={`/admin/reports/${item.id}`}>{title}</Link>} state={<ReviewState status={item.status} />}
                   meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{isPost(item.targetType) ? <Link to={TARGET_PATHS[item.targetType](item.targetId)}>신고된 글 보기</Link> : item.target?.path ? <Link to={item.target.path}>신고된 {targetLabel(item.targetType)} 보기</Link> : <span className="entry-id">{item.targetId}</span>}</>}
                   actions={detail && item.status === "OPEN" ? <>
+                    {item.target && !item.target.authorMemberId && (item.targetType === "PUBLICATION" || item.targetType === "COMMENT") ? <GuestBlockButton kind={item.targetType} id={item.targetId} onResult={(next, failed) => { setNotice(next); setActionError(failed); }} /> : null}
                     <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REVIEWED")}>{pendingAction === `${item.id}:REVIEWED` ? "처리 중..." : "검토 완료"}</button>
                     <button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REJECTED")}>{pendingAction === `${item.id}:REJECTED` ? "처리 중..." : "기각"}</button>
                     {canHide(item.targetType) && item.target?.visible !== false ? <button className="button button-danger" disabled={Boolean(pendingAction)} type="button" onClick={() => void hide(item)}>{pendingAction === `${item.id}:hide` ? "처리 중..." : item.targetType === "COMMENT" ? "댓글 삭제" : "게시글 숨김"}</button> : null}

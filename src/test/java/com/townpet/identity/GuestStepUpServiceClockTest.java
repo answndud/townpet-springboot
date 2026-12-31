@@ -23,7 +23,7 @@ class GuestStepUpServiceClockTest {
   private final GuestStepUpChallengeRepository challenges =
       mock(GuestStepUpChallengeRepository.class);
   private final PasswordEncoder passwords = mock(PasswordEncoder.class);
-  private final GuestAuthorEntity guest = new GuestAuthorEntity("hash", T0.minusSeconds(60));
+  private final GuestAuthorEntity guest = new GuestAuthorEntity("hash", null, T0.minusSeconds(60));
 
   @Test
   void locksAfterTheFifthFailureForTenMinutesOnTheInjectedClock() {

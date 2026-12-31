@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.GuestSender;
 import com.townpet.identity.MfaTestSupport;
 import com.townpet.member.api.PostingGuard;
 import com.townpet.support.PostgresSpringTest;
@@ -34,6 +35,8 @@ class PostingGuardTest {
   private static final String POST =
       "{\"type\":\"FREE_BOARD\",\"title\":\"제목\",\"body\":\"본문\"}";
   private static final String TWO_LINKS = "https://a.example www.b.example";
+
+  private static final GuestSender GUEST = new GuestSender("sender");
 
   @Autowired PostingGuard guard;
   @Autowired PostingRules rules;
@@ -58,7 +61,7 @@ class PostingGuardTest {
     UUID newcomer = member(1);
     UUID established = member(30);
     assertRefused("TOO_MANY_LINKS", () -> guard.edit(newcomer, TWO_LINKS));
-    assertRefused("TOO_MANY_LINKS", () -> guard.guestPost("제목", TWO_LINKS));
+    assertRefused("TOO_MANY_LINKS", () -> guard.guestPost(GUEST, "제목", TWO_LINKS));
     assertThatCode(() -> guard.edit(newcomer, "https://a.example")).doesNotThrowAnyException();
     assertThatCode(() -> guard.edit(established, TWO_LINKS)).doesNotThrowAnyException();
   }
@@ -76,14 +79,14 @@ class PostingGuardTest {
     rules.turn(PostingRules.Switch.GUEST_POSTS, false, moderator);
     rules.turn(PostingRules.Switch.GUEST_COMMENTS, false, moderator);
     try {
-      assertRefused("GUEST_WRITING_OFF", () -> guard.guestPost("글"));
-      assertRefused("GUEST_WRITING_OFF", () -> guard.guestComment("글"));
+      assertRefused("GUEST_WRITING_OFF", () -> guard.guestPost(GUEST, "글"));
+      assertRefused("GUEST_WRITING_OFF", () -> guard.guestComment(GUEST, "글"));
     } finally {
       rules.turn(PostingRules.Switch.GUEST_POSTS, true, moderator);
       rules.turn(PostingRules.Switch.GUEST_COMMENTS, true, moderator);
     }
-    assertThatCode(() -> guard.guestPost("글")).doesNotThrowAnyException();
-    assertThatCode(() -> guard.guestComment("글")).doesNotThrowAnyException();
+    assertThatCode(() -> guard.guestPost(GUEST, "글")).doesNotThrowAnyException();
+    assertThatCode(() -> guard.guestComment(GUEST, "글")).doesNotThrowAnyException();
   }
 
   @Test
@@ -119,7 +122,7 @@ class PostingGuardTest {
                   + UUID.randomUUID()
                   + "\",\"reason\":\"SPAM\"}")
           .andExpect(status().isCreated());
-      assertThatCode(() -> guard.guestPost("글")).doesNotThrowAnyException();
+      assertThatCode(() -> guard.guestPost(GUEST, "글")).doesNotThrowAnyException();
     } finally {
       turn("MEMBER_WRITING", true);
     }

@@ -1,7 +1,9 @@
 package com.townpet.member.api;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.GuestSender;
 import com.townpet.common.RequestRateLimiter;
+import com.townpet.member.GuestBlocks;
 import com.townpet.member.MemberRepository;
 import com.townpet.member.PostingRules;
 import java.time.Clock;
@@ -26,12 +28,18 @@ public class PostingGuard {
   private static final Duration HOUR = Duration.ofHours(1);
 
   private final PostingRules rules;
+  private final GuestBlocks blocks;
   private final MemberRepository members;
   private final RequestRateLimiter limiter;
   private final Clock clock;
 
   PostingGuard(
-      PostingRules rules, MemberRepository members, RequestRateLimiter limiter, Clock clock) {
+      PostingRules rules,
+      GuestBlocks blocks,
+      MemberRepository members,
+      RequestRateLimiter limiter,
+      Clock clock) {
+    this.blocks = blocks;
     this.rules = rules;
     this.members = members;
     this.limiter = limiter;
@@ -65,13 +73,15 @@ public class PostingGuard {
     checkText(!established, texts);
   }
 
-  public void guestPost(@Nullable String... texts) {
+  public void guestPost(GuestSender sender, @Nullable String... texts) {
     if (!rules.switches().posts()) throw new GuestWritingOffException();
+    if (blocks.isBlocked(sender)) throw new GuestBlockedException();
     checkText(true, texts);
   }
 
-  public void guestComment(@Nullable String... texts) {
+  public void guestComment(GuestSender sender, @Nullable String... texts) {
     if (!rules.switches().comments()) throw new GuestWritingOffException();
+    if (blocks.isBlocked(sender)) throw new GuestBlockedException();
     checkText(true, texts);
   }
 
@@ -126,6 +136,12 @@ public class PostingGuard {
   static final class GuestWritingOffException extends DomainProblemException {
     GuestWritingOffException() {
       super(HttpStatus.FORBIDDEN, "GUEST_WRITING_OFF");
+    }
+  }
+
+  static final class GuestBlockedException extends DomainProblemException {
+    GuestBlockedException() {
+      super(HttpStatus.FORBIDDEN, "GUEST_BLOCKED");
     }
   }
 }

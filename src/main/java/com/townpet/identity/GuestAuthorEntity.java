@@ -28,9 +28,15 @@ class GuestAuthorEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
+  /** A keyed hash of the address, for blocking. Removed after 30 days. */
+  @Nullable
+  @Column(length = 43)
+  private String senderKey;
+
   protected GuestAuthorEntity() {}
 
-  GuestAuthorEntity(String passwordHash, Instant now) {
+  GuestAuthorEntity(String passwordHash, @Nullable String senderKey, Instant now) {
+    this.senderKey = senderKey;
     this.id = UuidV7.randomUuid();
     this.publicId = UuidV7.randomUuid();
     this.managementPasswordHash = passwordHash;

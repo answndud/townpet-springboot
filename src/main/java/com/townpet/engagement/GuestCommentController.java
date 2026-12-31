@@ -1,6 +1,8 @@
 package com.townpet.engagement;
 
 import com.townpet.common.ClientAddress;
+import com.townpet.common.GuestSender;
+import com.townpet.common.GuestSenders;
 import com.townpet.common.MemberOrAnonymousOnly;
 import com.townpet.common.RequestRateLimiter;
 import com.townpet.member.api.PostingGuard;
@@ -34,10 +36,12 @@ class GuestCommentController {
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
   private final PostingGuard guard;
+  private final GuestSenders senders;
 
   GuestCommentController(
       CommentService comments, RequestRateLimiter rateLimiter, ClientAddress clientAddress,
-      PostingGuard guard) {
+      GuestSenders senders, PostingGuard guard) {
+    this.senders = senders;
     this.comments = comments;
     this.rateLimiter = rateLimiter;
     this.clientAddress = clientAddress;
@@ -52,7 +56,8 @@ class GuestCommentController {
       @PathVariable UUID publicationId,
       @Valid @RequestBody CreateRequest request,
       HttpServletRequest httpRequest) {
-    guard.guestComment(request.body());
+    GuestSender sender = senders.of(httpRequest);
+    guard.guestComment(sender, request.body());
     rateLimiter.requireCapacity(
         "guest-content-ip", clientAddress.resolve(httpRequest), 120, Duration.ofHours(1));
     rateLimiter.requireCapacity(
@@ -69,6 +74,7 @@ class GuestCommentController {
         Duration.ofMinutes(10));
     return response(
         comments.createGuest(
+            sender,
             request.password(),
             new CommentTarget(kind, publicationId),
             request.parentCommentId(),
@@ -98,7 +104,7 @@ class GuestCommentController {
       @PathVariable UUID commentId,
       @Valid @RequestBody EditRequest request,
       HttpServletRequest httpRequest) {
-    guard.guestComment(request.body());
+    guard.guestComment(senders.of(httpRequest), request.body());
     rateLimiter.requireCapacity("guest-content-ip", clientAddress.resolve(httpRequest), 120, Duration.ofHours(1));
     rateLimiter.requireCapacity("guest-comment-password-check", clientAddress.resolve(httpRequest), 20, Duration.ofHours(1));
     return response(comments.editGuest(request.password(), new CommentTarget(kind, publicationId), commentId, request.version(), request.body()));

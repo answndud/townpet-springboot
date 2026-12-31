@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { apiFetch, apiMutate, type PostingSwitches } from "./api/client";
-import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
+import AdminPage, { targetLabel, useModeratorRedirect } from "./components/AdminPage";
 import { Entry, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { formatDateTime } from "./utils/date";
 
 type PostingRules = { switches: PostingSwitches; words: string[] };
 type Switch = { key: keyof PostingSwitches; name: string; label: string; warning?: string };
@@ -60,6 +61,7 @@ export default function AdminPostingRulesPage() {
           <section>
             <SectionHeading title="비회원 쓰기" />
             {switches(GUESTS, rules.switches)}
+            <GuestBlocks />
           </section>
           <section>
             <SectionHeading title="금칙어" />
@@ -73,5 +75,35 @@ export default function AdminPostingRulesPage() {
         </> : null}
       </ListState>
     </AdminPage>
+  );
+}
+
+type GuestBlock = { id: string; kind: string; contentId: string; title: string | null; createdAt: string; expiresAt: string };
+
+/** Blocks are made next to what the guest wrote, and undone here. */
+function GuestBlocks() {
+  const { data, error, loading, retry } = useAbortableRequest<GuestBlock[]>((signal) => apiFetch("/api/admin/guest-blocks", { signal }), []);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function unblock(id: string) {
+    if (pending) return;
+    setPending(true); setFailed(false);
+    try { await apiMutate<void>(`/api/admin/guest-blocks/${encodeURIComponent(id)}`, { method: "DELETE" }); retry(); }
+    catch { setFailed(true); }
+    finally { setPending(false); }
+  }
+
+  return (
+    <>
+      <h3>막은 비회원</h3>
+      <p className="section-note">새 글·댓글, 댓글 운영 관리, 숨긴 글, 신고 상세에서 비회원을 막으면 여기에 나옵니다. 7일이 지나면 저절로 풀립니다.</p>
+      {failed ? <p className="form-error" role="alert">풀지 못했습니다. 잠시 후 다시 시도해 주세요.</p> : null}
+      <ListState loading={loading} error={error ? "막은 비회원을 불러오지 못했습니다." : null} onRetry={retry} empty={data?.length ? null : "막은 비회원이 없습니다."}>
+        <ul className="entry-list" aria-label="막은 비회원 목록">
+          {(data ?? []).map((item) => <Entry key={item.id} title={item.title ?? "지워진 글"} meta={<><span>{targetLabel(item.kind)}</span><span>풀리는 시각 <time dateTime={item.expiresAt}>{formatDateTime(item.expiresAt)}</time></span></>} actions={<button className="button button-soft" type="button" disabled={pending} onClick={() => void unblock(item.id)}>풀기</button>} />)}
+        </ul>
+      </ListState>
+    </>
   );
 }

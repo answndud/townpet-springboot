@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.townpet.catalog.api.AnimalCommunityTagger;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.common.GuestSender;
 import com.townpet.publication.api.GuestDirectory;
 import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
@@ -28,7 +29,7 @@ class PublicationServiceClockTest {
 
   @Test
   void stampsGuestPublicationsWithTheInjectedClock() {
-    when(guests.createAuthor("password-123"))
+    when(guests.createAuthor("password-123", new GuestSender("sender")))
         .thenReturn(new GuestDirectory.GuestIdentity(GUEST_INTERNAL_ID, GUEST_PUBLIC_ID));
     when(publications.save(any(PublicationEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
@@ -36,7 +37,7 @@ class PublicationServiceClockTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     PublicationEntity created =
-        serviceAt(CREATED).createGuest("password-123", null, null, "제목", "본문", null);
+        serviceAt(CREATED).createGuest(new GuestSender("sender"), "password-123", null, null, "제목", "본문", null);
     assertEquals(CREATED, created.getCreatedAt());
     assertEquals(CREATED, created.getUpdatedAt());
 

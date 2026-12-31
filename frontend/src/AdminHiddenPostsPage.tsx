@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { adminModerationApi, apiFetch, type HiddenContent, type HiddenPost } from "./api/client";
 import AdminPage, { targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
 
-type Hidden = Omit<HiddenPost, "guest"> & { label: string; restore: () => Promise<unknown> };
+type Hidden = Omit<HiddenPost, "guest"> & { guest?: boolean; label: string; restore: () => Promise<unknown> };
 
 async function loadHidden(signal: AbortSignal): Promise<Hidden[]> {
   const [posts, contents] = await Promise.all([
@@ -48,7 +49,7 @@ export default function AdminHiddenPostsPage() {
             {items.map((item) => (
               <Entry key={item.id} title={item.title}
                 meta={<><span>{item.label}</span><span>숨긴 시각 <time dateTime={item.hiddenAt}>{formatDateTime(item.hiddenAt)}</time></span><span>사유 {item.reason ?? "회원 콘텐츠 숨김"}</span></>}
-                actions={<button className="button button-soft" type="button" disabled={Boolean(pendingId)} onClick={() => void restore(item)}>{pendingId === item.id ? "처리 중..." : "다시 공개"}</button>}>
+                actions={<>{item.guest ? <GuestBlockButton kind="PUBLICATION" id={item.id} onResult={(next, failed) => { setNotice(next); setError(failed); }} /> : null}<button className="button button-soft" type="button" disabled={Boolean(pendingId)} onClick={() => void restore(item)}>{pendingId === item.id ? "처리 중..." : "다시 공개"}</button></>}>
                 {item.excerpt}
               </Entry>
             ))}

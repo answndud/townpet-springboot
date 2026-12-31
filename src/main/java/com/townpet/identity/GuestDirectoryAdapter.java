@@ -1,5 +1,6 @@
 package com.townpet.identity;
 
+import com.townpet.common.GuestSender;
 import com.townpet.publication.api.GuestDirectory;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -13,8 +14,8 @@ class GuestDirectoryAdapter implements GuestDirectory {
   }
 
   @Override
-  public GuestIdentity createAuthor(String password) {
-    GuestAuthorEntity guest = steps.createGuest(password);
+  public GuestIdentity createAuthor(String password, GuestSender sender) {
+    GuestAuthorEntity guest = steps.createGuest(password, sender);
     return new GuestIdentity(guest.getId(), guest.getPublicId());
   }
 

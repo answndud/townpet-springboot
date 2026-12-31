@@ -257,6 +257,20 @@ class SecurityAuthorizationMatrixTest {
         row("POST", "/api/admin/policies/TERMS/publish", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/notices", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/admin/posting-rules", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row("GET", "/api/admin/guest-blocks", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
+        row(
+            "POST",
+            "/api/admin/guest-blocks",
+            "{\"kind\":\"COMMENT\",\"contentId\":\"" + MISSING_ID + "\"}",
+            UNAUTHENTICATED,
+            FORBIDDEN,
+            ALLOWED),
+        row(
+            "DELETE",
+            "/api/admin/guest-blocks/" + MISSING_ID,
+            UNAUTHENTICATED,
+            FORBIDDEN,
+            ALLOWED),
         row(
             "PUT",
             "/api/admin/posting-rules/switches/SIGN_UP",

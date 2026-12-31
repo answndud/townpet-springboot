@@ -29,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public final class RequestRateLimiter {
   private static final Logger log = LoggerFactory.getLogger(RequestRateLimiter.class);
-  private static final String LOCAL_KEY = "townpet-local-rate-limit-key-change-before-production";
+  static final String LOCAL_KEY = "townpet-local-rate-limit-key-change-before-production";
   private static final long CLEANUP_INTERVAL_MILLIS = 10 * 60 * 1000L;
   @Nullable private final JdbcTemplate jdbc;
   private final boolean sharedDatabaseEnabled;

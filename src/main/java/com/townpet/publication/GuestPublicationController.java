@@ -2,6 +2,8 @@ package com.townpet.publication;
 
 import com.townpet.catalog.api.ValidAnimalCommunityCodes;
 import com.townpet.common.ClientAddress;
+import com.townpet.common.GuestSender;
+import com.townpet.common.GuestSenders;
 import com.townpet.common.MemberOrAnonymousOnly;
 import com.townpet.common.RequestRateLimiter;
 import com.townpet.member.api.PostingGuard;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/guest/posts")
 class GuestPublicationController {
   private final PostingGuard guard;
+  private final GuestSenders senders;
   private final PublicationService publications;
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
@@ -37,7 +40,10 @@ class GuestPublicationController {
   GuestPublicationController(
       PublicationService publications,
       RequestRateLimiter rateLimiter,
-      ClientAddress clientAddress, PostingGuard guard) {
+      ClientAddress clientAddress,
+      GuestSenders senders,
+      PostingGuard guard) {
+    this.senders = senders;
     this.guard = guard;
     this.publications = publications;
     this.rateLimiter = rateLimiter;
@@ -50,10 +56,12 @@ class GuestPublicationController {
   Response create(
       @Valid @RequestBody CreateRequest request,
       HttpServletRequest httpRequest) {
-    guard.guestPost(request.title(), request.body());
+    GuestSender sender = senders.of(httpRequest);
+    guard.guestPost(sender, request.title(), request.body());
     requireCapacity(httpRequest, "guest-post-create", 10);
     return response(
         publications.createGuest(
+            sender,
             request.password(),
             request.type(),
             request.animalInterestCode(),
@@ -68,7 +76,7 @@ class GuestPublicationController {
       @PathVariable UUID publicationId,
       @Valid @RequestBody EditRequest request,
       HttpServletRequest httpRequest) {
-    guard.guestPost(request.title(), request.body());
+    guard.guestPost(senders.of(httpRequest), request.title(), request.body());
     requireCapacity(httpRequest, "guest-post-password-check", 20);
     return response(
         publications.editGuest(

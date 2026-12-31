@@ -287,6 +287,9 @@ li.post-row:hover { background:var(--surface-muted); }
 .recent-rows { margin:0; padding:0; list-style:none; }
 .recent-rows > li { display:grid; grid-template-columns:18px 72px minmax(0,1fr) minmax(0,120px) 150px; align-items:center; gap:10px; min-height:44px; border-bottom:1px solid var(--row-border); padding:4px 8px; font-size:15px; }
 .recent-rows input { width:18px; height:18px; margin:0; accent-color:var(--brand); }
+.row-action { min-height:28px; border:0; padding:0 4px; background:none; color:var(--brand); font:inherit; cursor:pointer; }
+.row-action:hover { text-decoration:underline; text-underline-offset:3px; }
+.row-action:disabled { color:var(--muted); cursor:default; text-decoration:none; }
 .recent-title,.recent-author { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .recent-kind,.recent-author,.recent-rows time { color:var(--muted); font-size:14px; }
 .entry-head input { align-self:center; }

@@ -59,7 +59,7 @@ public class GuestStepUpController {
     if (cookieGuestId == null) {
       rateLimiter.requireCapacity(
           "guest-create-ip", clientAddress.resolve(httpRequest), 20, Duration.ofHours(1));
-      guest = steps.createGuest(request.password());
+      guest = steps.createGuest(request.password(), null);
     } else {
       rateLimiter.requireCapacity(
           "guest-step-up", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));

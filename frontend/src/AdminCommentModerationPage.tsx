@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AdminComment, adminModerationApi, apiFetch } from "./api/client";
 import AdminPage, { moderatorSignIn, useModeratorRedirect } from "./components/AdminPage";
+import GuestBlockButton from "./components/GuestBlockButton";
 import { ListState } from "./components/BoardPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { formatDateTime } from "./utils/date";
@@ -60,6 +61,8 @@ export default function AdminCommentModerationPage() {
     }
   }
 
+  const guestBlock = (comment: AdminComment) => comment.authorMemberId ? null : <GuestBlockButton kind="COMMENT" id={comment.id} onResult={(next, failed) => { setNotice(next); setActionError(failed); }} />;
+
   return (
     <AdminPage title="댓글 운영 관리" error={actionError} notice={notice}>
       <form className="filter-form" aria-label="댓글 찾기" onSubmit={applyFilters}>
@@ -88,8 +91,8 @@ export default function AdminCommentModerationPage() {
                   <Link to={`${comment.path}#comments`}>게시글 보기</Link>
                 </p>
                 <p className="entry-body">{comment.body}</p>
-                {comment.lifecycle === "ACTIVE" ? <div className="entry-actions"><button className="button button-danger" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "DELETE")}>{pendingId === comment.id ? "처리 중..." : "운영자 삭제"}</button></div> : null}
-                {comment.lifecycle === "MODERATOR_DELETED" ? <div className="entry-actions"><button className="button button-soft" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "RESTORE")}>{pendingId === comment.id ? "처리 중..." : "복구"}</button></div> : null}
+                {comment.lifecycle === "ACTIVE" ? <div className="entry-actions">{guestBlock(comment)}<button className="button button-danger" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "DELETE")}>{pendingId === comment.id ? "처리 중..." : "운영자 삭제"}</button></div> : null}
+                {comment.lifecycle === "MODERATOR_DELETED" ? <div className="entry-actions">{guestBlock(comment)}<button className="button button-soft" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "RESTORE")}>{pendingId === comment.id ? "처리 중..." : "복구"}</button></div> : null}
               </li>
             ))}
           </ul>
