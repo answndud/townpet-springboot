@@ -33,9 +33,9 @@ class MyActivityController {
         FROM gathering WHERE host_member_id = ? AND hidden_at IS NULL
       UNION ALL SELECT id, 'CARE_REQUEST', title, status, created_at, '/care/' || id
         FROM care_request WHERE requester_member_id = ? AND hidden_at IS NULL
-      UNION ALL SELECT id, 'VOLUNTEER', title, status, created_at, '/volunteer'
+      UNION ALL SELECT id, 'VOLUNTEER', title, status, created_at, '/volunteer/' || id
         FROM volunteer_opportunity WHERE publisher_member_id = ? AND hidden_at IS NULL
-      UNION ALL SELECT id, 'HOSPITAL_REVIEW', hospital_name, 'ACTIVE', created_at, '/hospital-reviews'
+      UNION ALL SELECT id, 'HOSPITAL_REVIEW', hospital_name, 'ACTIVE', created_at, '/hospital-reviews/' || id
         FROM hospital_review WHERE author_member_id = ? AND hidden_at IS NULL
       """;
   private static final String JOINED =
@@ -49,7 +49,7 @@ class MyActivityController {
         FROM care_application a JOIN care_request r ON r.id = a.request_id
         WHERE a.applicant_member_id = ? AND r.hidden_at IS NULL
       UNION ALL SELECT a.id, 'VOLUNTEER', o.title, CASE o.status WHEN 'CLOSED' THEN 'CANCELLED' ELSE a.status END,
-             a.created_at, '/volunteer'
+             a.created_at, '/volunteer/' || o.id
         FROM volunteer_application a JOIN volunteer_opportunity o ON o.id = a.opportunity_id
         WHERE a.applicant_member_id = ? AND o.hidden_at IS NULL
       """;

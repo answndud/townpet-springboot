@@ -8,13 +8,13 @@ map "$status $uri" $townpet_cache_control {
 
 map $request_uri $townpet_robots_tag {
     default "";
-    ~^/(admin|profile|notifications|my-posts|my-activity|following|saved|bookmarks|login|signup|password|verify-email|unsubscribe|onboarding|corrections/new|contact|adoptions/new|marketplace/new|gatherings/new|care/new|lost-found/new|lost/new|posts/new|guest/posts/new|campaigns/neighborhood-map|search|terms|privacy|members)(/|\?|$) "noindex, nofollow";
+    ~^/(admin|profile|notifications|my-posts|my-activity|following|saved|bookmarks|login|signup|password|verify-email|unsubscribe|onboarding|corrections/new|contact|adoptions/new|marketplace/new|gatherings/new|care/new|volunteer/new|hospital-reviews/new|lost-found/new|lost/new|posts/new|guest/posts/new|campaigns/neighborhood-map|search|terms|privacy|members)(/|\?|$) "noindex, nofollow";
     ~\? "noindex, nofollow";
 }
 
 map $request_uri $townpet_robots_meta {
     default "index,follow";
-    ~^/(admin|profile|notifications|my-posts|my-activity|following|saved|bookmarks|login|signup|password|verify-email|unsubscribe|onboarding|corrections/new|contact|adoptions/new|marketplace/new|gatherings/new|care/new|lost-found/new|lost/new|posts/new|guest/posts/new|campaigns/neighborhood-map|search|terms|privacy|members)(/|\?|$) "noindex,nofollow";
+    ~^/(admin|profile|notifications|my-posts|my-activity|following|saved|bookmarks|login|signup|password|verify-email|unsubscribe|onboarding|corrections/new|contact|adoptions/new|marketplace/new|gatherings/new|care/new|volunteer/new|hospital-reviews/new|lost-found/new|lost/new|posts/new|guest/posts/new|campaigns/neighborhood-map|search|terms|privacy|members)(/|\?|$) "noindex,nofollow";
     ~\? "noindex,nofollow";
 }
 
@@ -127,7 +127,7 @@ server {
     location = /assets/index.css { try_files $uri =404; }
     location = /assets/index.js { add_header Cache-Control "no-cache" always; try_files $uri =404; }
 
-    location ~ "^/(?:sitemap-posts\.xml|(?:posts|adoptions|marketplace|lost-found|gatherings|care|guides)/[0-9a-fA-F-]{36}/?)$" {
+    location ~ "^/(?:sitemap-posts\.xml|(?:posts|adoptions|marketplace|lost-found|gatherings|care|volunteer|hospital-reviews|guides)/[0-9a-fA-F-]{36}/?)$" {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -138,7 +138,7 @@ server {
     }
 
     # Every page of the app (frontend/src/App.tsx); routeSeo.test.ts compares the two.
-    location ~ "^/(?:|login|signup|password/reset|verify-email|unsubscribe|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile|notifications|privacy|terms|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact|best|notices(?:/[0-9a-fA-F-]{36})?|volunteer|hospital-reviews|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
+    location ~ "^/(?:|login|signup|password/reset|verify-email|unsubscribe|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile|notifications|privacy|terms|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact|best|notices(?:/[0-9a-fA-F-]{36})?|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care|volunteer|hospital-reviews)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
         try_files $uri /index.html;
     }
 

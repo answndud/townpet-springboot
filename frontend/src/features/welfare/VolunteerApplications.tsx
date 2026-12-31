@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { volunteerApi, type VolunteerApplication } from "./api/client";
-import { ListState } from "./components/BoardPage";
-import { useAbortableRequest } from "./hooks/useAbortableRequest";
-import { formatDateTimeLong } from "./utils/date";
+import { volunteerApi, type VolunteerApplication } from "../../api/client";
+import { ListState } from "../../components/BoardPage";
+import { SectionHeading } from "../../components/PostRows";
+import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { formatDateTimeLong } from "../../utils/date";
 
 const LABELS = { PENDING: "답변 대기", ACCEPTED: "수락", DECLINED: "거절" };
 
 /** Shown to the publisher only; the server refuses everyone else. */
-export default function VolunteerApplications({ opportunityId, onDecided }: { opportunityId: string; onDecided: () => void }) {
+export default function VolunteerApplications({ opportunityId, answerable, onDecided }: { opportunityId: string; answerable: boolean; onDecided: () => void }) {
   const { data, error, loading, retry } = useAbortableRequest<VolunteerApplication[]>((signal) => volunteerApi.applications(opportunityId, signal), [opportunityId]);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -20,8 +21,8 @@ export default function VolunteerApplications({ opportunityId, onDecided }: { op
     finally { setPending(false); }
   }
   return (
-    <div className="form-box">
-      <h2>신청자</h2>
+    <section aria-busy={loading}>
+      <SectionHeading title="신청자" />
       {failed ? <p className="form-error" role="alert">답변을 저장하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.</p> : null}
       <ListState loading={loading && !data} loadingText="신청자를 불러오는 중..." error={error ? "신청자를 불러오지 못했습니다." : null} onRetry={retry} empty={data?.length ? null : "아직 신청한 사람이 없습니다."}>
         <ul className="entry-list" aria-label="신청자 목록">
@@ -29,11 +30,11 @@ export default function VolunteerApplications({ opportunityId, onDecided }: { op
             <li key={item.id}>
               <p className="comment-meta"><Link to={`/members/${item.applicantMemberId}`}>{item.applicantNickname}</Link><strong>{LABELS[item.status]}</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></p>
               <p className="entry-body">{item.message}</p>
-              {item.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void decide(item.id, "ACCEPTED")}>수락</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void decide(item.id, "DECLINED")}>거절</button></div> : null}
+              {answerable && item.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void decide(item.id, "ACCEPTED")}>수락</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void decide(item.id, "DECLINED")}>거절</button></div> : null}
             </li>
           ))}
         </ul>
       </ListState>
-    </div>
+    </section>
   );
 }

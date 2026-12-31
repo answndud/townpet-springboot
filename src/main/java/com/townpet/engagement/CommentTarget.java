@@ -19,8 +19,7 @@ record CommentTarget(@Nullable String kind, UUID id) {
           "LOST_FOUND", "/lost-found/",
           "GATHERING", "/gatherings/",
           "CARE_REQUEST", "/care/",
-          // Volunteering has one page for all, which opens the comments of this post.
-          "VOLUNTEER", "/volunteer?comments=");
+          "VOLUNTEER", "/volunteer/");
 
   CommentTarget {
     if (kind != null && !PAGES.containsKey(kind)) throw new CommentPublicationNotFoundException();

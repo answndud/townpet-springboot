@@ -201,7 +201,7 @@ class AccountDeletionTest {
 
     delete(login("shelter"), PASSWORD).andExpect(status().isNoContent());
 
-    assertThat(SentNotifications.titles(jdbc, "applicant@example.com", "/volunteer"))
+    assertThat(SentNotifications.titles(jdbc, "applicant@example.com", "/volunteer/" + opportunity))
         .containsExactly("봉사 모집이 취소되었습니다");
   }
 

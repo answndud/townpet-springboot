@@ -79,6 +79,8 @@ public class SecurityConfig {
     "/lost-found/*",
     "/gatherings/*",
     "/care/*",
+    "/volunteer/*",
+    "/hospital-reviews/*",
     "/guides/*",
     "/sitemap-posts.xml"
   };

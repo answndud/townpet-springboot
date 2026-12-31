@@ -78,8 +78,14 @@ const CareEditPage = lazy(() => import("./features/care/CarePages").then(({ Care
 const CareFormPage = lazy(() => import("./features/care/CarePages").then(({ CareFormPage }) => ({ default: CareFormPage })));
 const CareDetailPage = lazy(() => import("./features/care/CarePages").then(({ CareDetailPage }) => ({ default: CareDetailPage })));
 const CareListPage = lazy(() => import("./features/care/CarePages").then(({ CareListPage }) => ({ default: CareListPage })));
-const VolunteerPage = lazy(() => import("./VolunteerPage"));
-const HospitalReviewPage = lazy(() => import("./HospitalReviewPage"));
+const VolunteerListPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerListPage }) => ({ default: VolunteerListPage })));
+const VolunteerDetailPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerDetailPage }) => ({ default: VolunteerDetailPage })));
+const VolunteerFormPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerFormPage }) => ({ default: VolunteerFormPage })));
+const VolunteerEditPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerEditPage }) => ({ default: VolunteerEditPage })));
+const HospitalReviewListPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewListPage }) => ({ default: HospitalReviewListPage })));
+const HospitalReviewDetailPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewDetailPage }) => ({ default: HospitalReviewDetailPage })));
+const HospitalReviewFormPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewFormPage }) => ({ default: HospitalReviewFormPage })));
+const HospitalReviewEditPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewEditPage }) => ({ default: HospitalReviewEditPage })));
 
 const COMMON_BOARD_CODES = new Set(["all", "adoption", "lost-found", "hospital-reviews", "gatherings", "marketplace", "care", "volunteer"]);
 
@@ -347,8 +353,14 @@ function AppShell() {
         <Route path="/adoptions/new" element={<MemberRoute><AdoptionCreatePage /></MemberRoute>} />
         <Route path="/adoptions/:adoptionId/edit" element={<MemberRoute><AdoptionEditPage /></MemberRoute>} />
         <Route path="/adoptions/:adoptionId" element={<AdoptionDetailPage />} />
-        <Route path="/volunteer" element={<VolunteerPage />} />
-        <Route path="/hospital-reviews" element={<HospitalReviewPage />} />
+        <Route path="/volunteer" element={<VolunteerListPage />} />
+        <Route path="/volunteer/new" element={<MemberRoute><VolunteerFormPage /></MemberRoute>} />
+        <Route path="/volunteer/:opportunityId/edit" element={<MemberRoute><VolunteerEditPage /></MemberRoute>} />
+        <Route path="/volunteer/:opportunityId" element={<VolunteerDetailPage />} />
+        <Route path="/hospital-reviews" element={<HospitalReviewListPage />} />
+        <Route path="/hospital-reviews/new" element={<MemberRoute><HospitalReviewFormPage /></MemberRoute>} />
+        <Route path="/hospital-reviews/:reviewId/edit" element={<MemberRoute><HospitalReviewEditPage /></MemberRoute>} />
+        <Route path="/hospital-reviews/:reviewId" element={<HospitalReviewDetailPage />} />
         <Route path="/towns/:townSlug" element={<TownLandingPage />} />
         <Route path="/towns/:townSlug/:sectionSlug" element={<TownSectionPage />} />
         <Route path="/lounges/breeds/:breedCode" element={<BreedLoungePage />} />

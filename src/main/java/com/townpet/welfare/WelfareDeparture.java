@@ -1,6 +1,7 @@
 package com.townpet.welfare;
 
 import com.townpet.member.api.MemberDeparture;
+import com.townpet.notification.api.NotificationEvent;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,18 +32,20 @@ class WelfareDeparture implements MemberDeparture {
             + " WHERE publisher_member_id = ? AND status IN ('OPEN', 'RESERVED')",
         now,
         memberId);
-    List<UUID> applicants =
-        jdbc.queryForList(
-            "SELECT a.applicant_member_id FROM volunteer_application a"
+    List<NotificationEvent> notices =
+        jdbc.query(
+            "SELECT a.applicant_member_id, o.id FROM volunteer_application a"
                 + " JOIN volunteer_opportunity o ON o.id = a.opportunity_id"
                 + " WHERE o.publisher_member_id = ? AND o.status IN ('OPEN', 'FULL')"
                 + " AND o.starts_at > ? AND o.hidden_at IS NULL AND a.status <> 'DECLINED'",
-            UUID.class,
+            (row, index) ->
+                VolunteerService.closed(
+                    row.getObject("applicant_member_id", UUID.class),
+                    memberId,
+                    row.getObject("id", UUID.class)),
             memberId,
             now);
-    for (UUID applicant : applicants) {
-      events.publishEvent(VolunteerService.closed(applicant, memberId));
-    }
+    notices.forEach(events::publishEvent);
     jdbc.update(
         "UPDATE volunteer_opportunity SET status = 'CLOSED', updated_at = ?, version = version + 1"
             + " WHERE publisher_member_id = ? AND status IN ('OPEN', 'FULL')",

@@ -4,7 +4,7 @@ const SEO_BASE_URL = "https://townpet.cloud";
 const PRIVATE_ROUTE_PREFIXES = [
   "/admin", "/profile", "/notifications", "/my-posts", "/my-activity", "/following", "/saved", "/bookmarks",
   "/login", "/signup", "/password", "/verify-email", "/unsubscribe", "/onboarding", "/corrections/new", "/contact",
-  "/adoptions/new", "/marketplace/new", "/gatherings/new", "/care/new",
+  "/adoptions/new", "/marketplace/new", "/gatherings/new", "/care/new", "/volunteer/new", "/hospital-reviews/new",
   "/lost-found/new", "/lost/new", "/posts/new", "/guest/posts/new",
   "/campaigns/neighborhood-map",
 ];
@@ -70,6 +70,8 @@ export function applySeo(location: { pathname: string; search: string }) {
     [/^\/lost-found\/[^/]+$/, "분실·목격 정보", "반려동물 분실·목격 정보"],
     [/^\/gatherings\/[^/]+$/, "동네 모임 정보", "지역 반려생활 모임"],
     [/^\/care\/[^/]+$/, "이웃 돌봄 정보", "반려동물 돌봄 요청"],
+    [/^\/volunteer\/[^/]+$/, "봉사 정보", "반려동물 봉사 모집"],
+    [/^\/hospital-reviews\/[^/]+$/, "병원 후기", "동물병원 진료와 응대 후기"],
     [/^\/guides\/[^/]+$/, "지역 가이드", "지역 병원·산책·복지 정보"],
     [/^\/members\/[^/]+$/, "공개 회원 프로필", "TownPet 공개 회원 프로필"],
     [/^\/users\/[^/]+$/, "공개 회원 프로필", "TownPet 공개 회원 프로필"],

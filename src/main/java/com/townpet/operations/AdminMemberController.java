@@ -53,9 +53,9 @@ class AdminMemberController {
         UNION ALL SELECT 'CARE_REQUEST', id, title, created_at, hidden_at IS NOT NULL,
                '/care/' || id FROM care_request WHERE requester_member_id = ?
         UNION ALL SELECT 'VOLUNTEER', id, title, created_at, hidden_at IS NOT NULL,
-               '/volunteer' FROM volunteer_opportunity WHERE publisher_member_id = ?
+               '/volunteer/' || id FROM volunteer_opportunity WHERE publisher_member_id = ?
         UNION ALL SELECT 'HOSPITAL_REVIEW', id, hospital_name, created_at, hidden_at IS NOT NULL,
-               '/hospital-reviews' FROM hospital_review WHERE author_member_id = ?
+               '/hospital-reviews/' || id FROM hospital_review WHERE author_member_id = ?
         UNION ALL SELECT 'SIGHTING', id, LEFT(description, 100), created_at,
                hidden_at IS NOT NULL OR deleted_at IS NOT NULL,
                '/lost-found/' || alert_id || '#sighting-' || id

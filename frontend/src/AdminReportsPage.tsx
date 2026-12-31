@@ -14,10 +14,10 @@ type Report = {
 type Status = "OPEN" | "REVIEWED" | "REJECTED";
 const TABS = [["OPEN", "처리 대기"], ["REVIEWED", "검토 완료"], ["REJECTED", "기각"]] as const;
 
-/** Where a moderator reads the reported post; hospital reviews and volunteer posts have only a list. The server says it for a sighting. */
+/** Where a moderator reads the reported post. The server says it for a sighting. */
 const TARGET_PATHS: Record<"PUBLICATION" | Exclude<ContentKind, "SIGHTING">, (id: string) => string> = {
   PUBLICATION: (id) => `/posts/${id}`, MARKETPLACE: (id) => `/marketplace/${id}`, ADOPTION: (id) => `/adoptions/${id}`, LOST_FOUND: (id) => `/lost-found/${id}`,
-  GATHERING: (id) => `/gatherings/${id}`, CARE_REQUEST: (id) => `/care/${id}`, HOSPITAL_REVIEW: () => "/hospital-reviews", VOLUNTEER: () => "/volunteer",
+  GATHERING: (id) => `/gatherings/${id}`, CARE_REQUEST: (id) => `/care/${id}`, HOSPITAL_REVIEW: (id) => `/hospital-reviews/${id}`, VOLUNTEER: (id) => `/volunteer/${id}`,
 };
 const isPost = (type: string): type is keyof typeof TARGET_PATHS => type in TARGET_PATHS;
 const canHide = (type: string) => isPost(type) || type === "COMMENT" || type === "SIGHTING";

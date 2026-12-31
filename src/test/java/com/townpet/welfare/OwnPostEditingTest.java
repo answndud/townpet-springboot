@@ -83,9 +83,10 @@ class OwnPostEditingTest {
     send(author, patch(path + "/close"), "{\"version\":1}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("CLOSED"));
-    assertThat(SentNotifications.of(jdbc, "/volunteer"))
+    assertThat(SentNotifications.of(jdbc, "/volunteer/" + id))
         .filteredOn((email(guest) + " VOLUNTEER")::equals)
         .hasSize(2);
+    send(author, get(path + "/applications"), "").andExpect(jsonPath("$[0].message").value("갈게요"));
   }
 
   @Test
@@ -156,6 +157,9 @@ class OwnPostEditingTest {
   void aHospitalReviewIsEditedAndDeleted() throws Exception {
     String id = create("/api/v1/hospital-reviews", review(3, ""));
     String path = "/api/v1/hospital-reviews/" + id;
+    mockMvc.perform(get("/hospital-reviews/" + id)).andExpect(status().isOk());
+    send(author, get("/api/v1/members/me/activity?limit=1"), "")
+        .andExpect(jsonPath("$.items[0].targetPath").value("/hospital-reviews/" + id));
     send(guest, put(path), review(5, ",\"version\":0")).andExpect(status().isForbidden());
     send(author, put(path), review(5, ",\"version\":0"))
         .andExpect(status().isOk())

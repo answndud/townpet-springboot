@@ -31,13 +31,11 @@ class PostSitemapController {
             <?xml version="1.0" encoding="UTF-8"?>
             <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
             """);
-    // Hospital reviews and volunteer work have no page of their own, so their path has no id.
     jdbc.query(
         """
         SELECT target_path, updated_at
         FROM townpet_public_feed_item
-        WHERE target_path LIKE '/%/%'
-          AND NOT (item_kind = 'PUBLICATION' AND author_member_id IS NULL)
+        WHERE NOT (item_kind = 'PUBLICATION' AND author_member_id IS NULL)
         ORDER BY updated_at DESC
         LIMIT ?
         """,

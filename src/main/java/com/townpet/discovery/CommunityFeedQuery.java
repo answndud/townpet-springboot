@@ -300,7 +300,7 @@ final class CommunityFeedQuery {
                 "'ACTIVE'::varchar(40)",
                 "s.created_at",
                 "s.updated_at",
-                "'/hospital-reviews'",
+                "'/hospital-reviews/' || s.id::text",
                 "hospital_review",
                 "s.hidden_at IS NULL"),
             new Source(
@@ -328,7 +328,7 @@ final class CommunityFeedQuery {
                 "VOLUNTEER",
                 "volunteer_opportunity",
                 "s.publisher_member_id",
-                "'/volunteer'",
+                "'/volunteer/' || s.id::text",
                 "s.hidden_at IS NULL AND s.status IN ('OPEN', 'FULL')"),
             new Source(
                 "RESOURCE",

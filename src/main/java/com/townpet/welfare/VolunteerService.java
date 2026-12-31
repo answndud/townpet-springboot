@@ -103,7 +103,7 @@ class VolunteerService {
         applicants.size() >= capacity ? "FULL" : "OPEN",
         id);
     if (!current.startsAt().equals(startsAt) || !current.location().equals(location.trim())) {
-      notifyAll(applicants, member, "봉사 일시나 장소가 바뀌었습니다", "신청한 봉사의 바뀐 내용을 확인해 주세요.");
+      notifyAll(applicants, member, id, "봉사 일시나 장소가 바뀌었습니다", "신청한 봉사의 바뀐 내용을 확인해 주세요.");
     }
     return find(id).orElseThrow();
   }
@@ -114,18 +114,18 @@ class VolunteerService {
     jdbc.update(
         "UPDATE volunteer_opportunity SET status='CLOSED',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?",
         id);
-    for (UUID applicant : applicants(id)) events.publishEvent(closed(applicant, member));
+    for (UUID applicant : applicants(id)) events.publishEvent(closed(applicant, member, id));
     return find(id).orElseThrow();
   }
 
-  static NotificationEvent closed(UUID applicant, UUID publisher) {
-    return notification(applicant, publisher, "봉사 모집이 취소되었습니다", "신청한 봉사의 모집이 취소되었습니다.");
+  static NotificationEvent closed(UUID applicant, UUID publisher, UUID opportunity) {
+    return notification(applicant, publisher, opportunity, "봉사 모집이 취소되었습니다", "신청한 봉사의 모집이 취소되었습니다.");
   }
 
   private static NotificationEvent notification(
-      UUID recipient, UUID actor, String title, String body) {
+      UUID recipient, UUID actor, UUID opportunity, String title, String body) {
     return new NotificationEvent(
-        recipient, UuidV7.randomUuid(), actor, "VOLUNTEER", title, body, "/volunteer");
+        recipient, UuidV7.randomUuid(), actor, "VOLUNTEER", title, body, "/volunteer/" + opportunity);
   }
 
   private Opportunity lock(UUID id) {
@@ -158,9 +158,10 @@ class VolunteerService {
         id);
   }
 
-  private void notifyAll(List<UUID> recipients, UUID actor, String title, String body) {
+  private void notifyAll(
+      List<UUID> recipients, UUID actor, UUID opportunity, String title, String body) {
     for (UUID recipient : recipients) {
-      events.publishEvent(notification(recipient, actor, title, body));
+      events.publishEvent(notification(recipient, actor, opportunity, title, body));
     }
   }
 
@@ -202,14 +203,12 @@ class VolunteerService {
       throw new VolunteerStateException("Already applied");
     }
     events.publishEvent(
-        new NotificationEvent(
+        notification(
             opportunity.publisherMemberId(),
-            UuidV7.randomUuid(),
             applicant,
-            "VOLUNTEER",
+            id,
             "새 봉사 신청이 있습니다",
-            "등록한 봉사 기회에 새로운 신청이 있습니다.",
-            "/volunteer"));
+            "등록한 봉사 기회에 새로운 신청이 있습니다."));
   }
 
   /** Only the publisher sees who applied and what they wrote. */
@@ -249,6 +248,7 @@ class VolunteerService {
     notifyAll(
         List.of(application.applicantMemberId()),
         member,
+        id,
         accepted ? "봉사 신청이 수락되었습니다" : "봉사 신청이 거절되었습니다",
         "신청한 봉사 \"" + opportunity.title() + "\"의 결과입니다.");
     return application;

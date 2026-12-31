@@ -34,10 +34,8 @@ test("anonymous member-write entry redirects to login with its return path", asy
 });
 
 test("volunteer opportunities load publicly with a clear login action", async ({ page }) => {
-  await page.route("**/api/v1/volunteer", route => route.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify([{
-      id: "opportunity-1",
+  const opportunity = {
+      id: "0198f342-13d7-7000-8000-000000000701",
       title: "보호소 산책 봉사",
       description: "보호소 동물의 산책을 돕습니다.",
       organization: "마포 반려동물 보호소",
@@ -45,13 +43,15 @@ test("volunteer opportunities load publicly with a clear login action", async ({
       startsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       capacity: 8,
       status: "OPEN",
-    }]),
-  }));
+  };
+  await page.route("**/api/v1/volunteer", route => route.fulfill({ json: [opportunity] }));
+  await page.route(`**/api/v1/volunteer/${opportunity.id}`, route => route.fulfill({ json: opportunity }));
 
   await page.goto("/volunteer");
   await expect(page.getByRole("heading", { name: "봉사 기회", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "보호소 산책 봉사" }).click();
   await expect(page.getByRole("heading", { name: "보호소 산책 봉사" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "로그인하고 신청하기" })).toHaveAttribute("href", "/login?next=/volunteer");
+  await expect(page.getByRole("main").getByRole("link", { name: "로그인하고 신청하기" })).toHaveAttribute("href", `/login?next=/volunteer/${opportunity.id}`);
 });
 
 test("unknown direct URLs render TownPet's not-found page", async ({ page }) => {
