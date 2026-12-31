@@ -70,7 +70,7 @@ export default function PersonalPostsPage({ saved = false }: { saved?: boolean }
   }, [items, query, searchField]);
   return (
     <BoardPage>
-      <BoardHeading title={saved ? "저장한 글" : deleted ? "지운 글" : "내가 쓴 글"} note={deleted ? "되돌리면 댓글과 사진까지 다시 보입니다." : undefined}><Link className="button button-primary" to="/posts/new">글쓰기</Link></BoardHeading>
+      <BoardHeading title={saved ? "저장한 글" : deleted ? "지운 글" : "내가 쓴 글"} note={deleted ? "되돌리면 댓글과 사진까지 다시 보입니다. 지운 지 90일이 지나면 완전히 삭제됩니다." : undefined}><Link className="button button-primary" to="/posts/new">글쓰기</Link></BoardHeading>
       <section aria-label={saved ? "저장한 게시글 목록" : "내 게시글 목록"} aria-busy={loading}>
         <MyPostsNav current={saved ? "/saved" : deleted ? "/my-posts?deleted=true" : "/my-posts"} />
         {restoreError ? <p className="form-error" role="alert">{restoreError}</p> : null}

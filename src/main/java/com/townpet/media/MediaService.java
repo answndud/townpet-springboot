@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -206,6 +207,17 @@ class MediaService implements MediaOperations {
         expired.stream().mapToLong(UploadAssetEntity::getByteSize).sum(),
         expired.size(),
         now);
+  }
+
+  @Override
+  @Transactional
+  public int deleteAttached(Collection<UUID> postIds) {
+    if (postIds.isEmpty()) return 0;
+    List<UploadAssetEntity> files = assets.findByPublicationIdInOrContentIdIn(postIds, postIds);
+    files.forEach(asset -> storage.delete(asset.getObjectKey()));
+    assets.deleteAll(files);
+    assets.flush();
+    return files.size();
   }
 
   @Transactional

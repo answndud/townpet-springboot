@@ -233,7 +233,7 @@ export default function PublicationDetailPage() {
   }
 
   async function deletePublication() {
-    if (!publication || !window.confirm("이 게시글을 삭제할까요? 내 글의 \"지운 글\"에서 되돌릴 수 있습니다.")) {
+    if (!publication || !window.confirm("이 게시글을 삭제할까요? 90일 안에는 내 글의 \"지운 글\"에서 되돌릴 수 있습니다.")) {
       return;
     }
     setDeleting(true);
