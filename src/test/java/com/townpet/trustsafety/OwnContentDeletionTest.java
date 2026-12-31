@@ -6,18 +6,22 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.common.ModeratedContent;
+import com.townpet.identity.MfaTestSupport;
 import com.townpet.notification.api.NotificationEvent;
 import com.townpet.support.PostgresSpringTest;
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +34,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @PostgresSpringTest
 @RecordApplicationEvents
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OwnContentDeletionTest {
   private static final String CARE =
       "care_request (id, requester_member_id, title, description, location, starts_at, ends_at, status, created_at, updated_at)"
@@ -39,6 +44,7 @@ class OwnContentDeletionTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired List<ModeratedContent> contents;
   @Autowired ApplicationEvents events;
+  private Cookie moderator;
 
   @ParameterizedTest
   @CsvSource(
@@ -88,15 +94,17 @@ class OwnContentDeletionTest {
     ModeratedContent.Item kept = moderated.find(post).orElseThrow();
     assertThat(kept.title()).isEqualTo("지울 글");
     mockMvc
-        .perform(get("/api/admin/moderation/content").with(user(member().toString()).roles("MODERATOR")))
+        .perform(get("/api/admin/moderation/content").cookie(moderator()))
+        .andExpect(status().isOk())
         .andExpect(content().string(Matchers.not(Matchers.containsString(post.toString()))));
     mockMvc
         .perform(
             patch("/api/admin/moderation/content/" + kind + "/" + post + "/visibility")
-                .with(user(member().toString()).roles("MODERATOR"))
+                .cookie(moderator())
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"visible\":true,\"reason\":\"r\"}"));
+                .content("{\"visible\":true,\"reason\":\"r\"}"))
+        .andExpect(status().isOk());
     Instant hiddenAt = kept.hiddenAt();
     assertThat(hiddenAt).isNotNull();
     assertThat(moderated.showAllBy(author, List.of(hiddenAt))).isZero();
@@ -156,6 +164,26 @@ class OwnContentDeletionTest {
     jdbc.update("UPDATE care_request SET hidden_at = now() WHERE id = ?", care);
     remove(author, "CARE_REQUEST", care).andExpect(status().isNotFound());
     remove(author, "HOSPITAL_REVIEW", care).andExpect(status().isNotFound());
+  }
+
+  /** An operator needs the second sign-in step, so a mock role alone gets a 403. */
+  private Cookie moderator() throws Exception {
+    if (moderator == null) {
+      moderator =
+          MfaTestSupport.completeEnrollment(
+              mockMvc,
+              mockMvc
+                  .perform(
+                      post("/api/v1/auth/sessions")
+                          .with(csrf())
+                          .contentType(MediaType.APPLICATION_JSON)
+                          .content(
+                              "{\"email\":\"demo-moderator@townpet.local\",\"password\":\"townpet-demo-123!\"}"))
+                  .andReturn()
+                  .getResponse()
+                  .getCookie("SESSION"));
+    }
+    return moderator;
   }
 
   private boolean inFeed(UUID post) {
