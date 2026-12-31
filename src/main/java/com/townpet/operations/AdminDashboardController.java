@@ -36,6 +36,7 @@ class AdminDashboardController {
     Timestamp today =
         Timestamp.from(LocalDate.ofInstant(now, KOREA).atStartOfDay(KOREA).toInstant());
     Timestamp week = Timestamp.from(now.minus(Duration.ofDays(7)));
+    Timestamp dayAgo = Timestamp.from(now.minus(Duration.ofDays(1)));
     return new Dashboard(
         count("SELECT count(*) FROM member_account WHERE created_at >= ?", today),
         count("SELECT count(*) FROM member_account WHERE created_at >= ?", week),
@@ -43,6 +44,8 @@ class AdminDashboardController {
         count(NEW_POSTS, week),
         count("SELECT count(*) FROM trust_report WHERE status = 'OPEN'"),
         count("SELECT count(*) FROM correction_request WHERE status = 'OPEN'"),
+        count("SELECT count(*) FROM mail_delivery WHERE delivered AND created_at >= ?", dayAgo),
+        count("SELECT count(*) FROM mail_delivery WHERE NOT delivered AND created_at >= ?", dayAgo),
         // A word that only one search used may say who searched it.
         top(
             "SELECT query_text AS label, count(*) AS uses FROM search_event WHERE created_at >= ?"
@@ -75,6 +78,8 @@ class AdminDashboardController {
       long postsThisWeek,
       long openReports,
       long openInquiries,
+      long mailsLastDay,
+      long failedMailsLastDay,
       List<Usage> searches,
       List<Usage> referrers) {}
 }

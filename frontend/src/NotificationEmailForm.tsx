@@ -9,7 +9,7 @@ const CHOICES: Array<[keyof NotificationEmails, string]> = [
 ];
 
 export default function NotificationEmailForm() {
-  const { data, error: loadError, retry } = useAbortableRequest<NotificationEmails>((signal) => notificationApi.emails(signal), []);
+  const { data, error: loadError, retry } = useAbortableRequest<NotificationEmails & { email: string }>((signal) => notificationApi.emails(signal), []);
   const [changes, setChanges] = useState<Partial<NotificationEmails>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -17,7 +17,8 @@ export default function NotificationEmailForm() {
 
   if (loadError) return <p className="form-error" role="alert">메일 알림 설정을 불러오지 못했습니다. <button className="button button-soft" type="button" onClick={retry}>다시 시도</button></p>;
   if (!data) return <p role="status">불러오는 중...</p>;
-  const choice = { ...data, ...changes };
+  const { email, ...stored } = data;
+  const choice = { ...stored, ...changes };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -34,7 +35,8 @@ export default function NotificationEmailForm() {
 
   return (
     <form className="check-form" aria-label="메일 알림" onSubmit={submit}>
-      <p>고른 소식을 가입한 이메일로도 보내 드립니다. 하루에 보내는 수가 정해져 있어 일부는 사이트 알림에만 남을 수 있습니다.</p>
+      <p>가입한 이메일: <strong>{email}</strong></p>
+      <p>고른 소식을 이 주소로도 보내 드립니다. 하루에 보내는 수가 정해져 있어 일부는 사이트 알림에만 남을 수 있습니다.</p>
       {CHOICES.map(([key, label]) => (
         <label key={key}><input type="checkbox" checked={choice[key]} onChange={(event) => { setChanges({ ...changes, [key]: event.target.checked }); setSaved(false); }} /> {label}</label>
       ))}

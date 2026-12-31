@@ -131,6 +131,12 @@ describe("Credentials journeys", () => {
         }),
       }),
     );
+
+    fetchMock.mockImplementation((input) => Promise.resolve(String(input).endsWith("/csrf")
+      ? response({ token: "csrf-token" })
+      : response({ status: 429, code: "ACCOUNT_MAIL_LIMIT" }, 429)));
+    fireEvent.click(screen.getByRole("button", { name: "재설정 메일 요청" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("메일을 더 보내지 않았습니다");
   });
 
   it("tells an expired reset link from a password that breaks the rules", async () => {

@@ -63,6 +63,17 @@ class InquiryAndDashboardTest {
     assertThat(inquiries.mine(moderator)).isEmpty();
   }
 
+  @Test
+  void mailsOfTheLastDayAreCounted() {
+    jdbc.update(
+        "INSERT INTO mail_delivery VALUES (gen_random_uuid(), true, now()),"
+            + " (gen_random_uuid(), true, now() - interval '2 days'),"
+            + " (gen_random_uuid(), false, now())");
+
+    assertThat(dashboard.dashboard().mailsLastDay()).isOne();
+    assertThat(dashboard.dashboard().failedMailsLastDay()).isOne();
+  }
+
   private static void signInAs(String role) {
     SecurityContextHolder.getContext()
         .setAuthentication(

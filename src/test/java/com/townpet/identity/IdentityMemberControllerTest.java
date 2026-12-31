@@ -19,6 +19,7 @@ import com.townpet.member.MemberRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -37,6 +38,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -851,18 +853,31 @@ class IdentityMemberControllerTest {
   }
 
   @Test
-  void accountTokenRequestsAreCappedPerMemberWithoutChangingGenericResponse() throws Exception {
-    for (int attempt = 0; attempt < 4; attempt++) {
-      mockMvc
-          .perform(
-              post("/api/v1/auth/password-resets")
-                  .with(csrf())
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\"email\":\"mango@example.com\"}"))
-          .andExpect(status().isAccepted());
+  void accountMailsAreCappedPerAddressWithTheSameAnswerForUnknownOnes() throws Exception {
+    UUID memberId = UUID.randomUUID();
+    members.save(new MemberEntity(memberId, "capped"));
+    credentials.save(new CredentialEntity(memberId, "capped@example.com", PASSWORD_HASH));
+
+    for (String mail : List.of("password-resets", "email-verifications")) {
+      for (String name : List.of("capped", "nobody")) {
+        for (int attempt = 0; attempt < 4; attempt++) {
+          ResultActions answer =
+              mockMvc.perform(
+                  post("/api/v1/auth/" + mail)
+                      .with(csrf())
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content("{\"email\":\"" + name + "@example.com\"}"));
+          if (attempt < 3) answer.andExpect(status().isAccepted());
+          else
+            answer
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_MAIL_LIMIT"));
+        }
+      }
     }
 
     org.assertj.core.api.Assertions.assertThat(passwordResetTokens.count()).isEqualTo(3);
+    org.assertj.core.api.Assertions.assertThat(emailVerificationTokens.count()).isEqualTo(3);
   }
 
   @Test

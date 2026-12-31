@@ -6,6 +6,9 @@ import { DataRows, FactList, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
+/** What the mail provider sends for us in a day. */
+const MAIL_LIMIT = 100;
+
 function DashboardNumbers() {
   const { data, error, loading, retry } = useAbortableRequest<Dashboard>((signal) => dashboardApi.get(signal), []);
   useModeratorRedirect(error);
@@ -14,11 +17,14 @@ function DashboardNumbers() {
       <SectionHeading title="운영 현황" />
       <ListState loading={loading} loadingText="현황을 불러오는 중..." error={error ? "현황을 불러오지 못했습니다." : null} onRetry={retry}>
         {data ? <>
+          {data.mailsLastDay >= MAIL_LIMIT * 0.8 ? <p className="form-error section-note" role="alert">하루 메일 한도 {MAIL_LIMIT}통에 가까워졌습니다. 한도를 넘으면 가입 인증과 비밀번호 재설정 메일도 나가지 않습니다.</p> : null}
+          {data.failedMailsLastDay ? <p className="form-error section-note" role="alert">최근 24시간 동안 메일 {data.failedMailsLastDay}통을 보내지 못했습니다. 메일 발송 서비스의 상태와 한도를 확인해 주세요.</p> : null}
           <FactList facts={[
             ["대기 중인 신고", <Link to="/admin/reports">{data.openReports}건</Link>],
             ["대기 중인 문의", <Link to="/admin/corrections">{data.openInquiries}건</Link>],
             ["새 가입자", `오늘 ${data.membersToday}명 · 최근 7일 ${data.membersThisWeek}명`],
             ["새 글", `오늘 ${data.postsToday}개 · 최근 7일 ${data.postsThisWeek}개`],
+            ["보낸 메일", `최근 24시간 ${data.mailsLastDay}통 · 하루 한도 ${MAIL_LIMIT}통`],
           ]} />
           <Usages title="많이 찾은 검색어" note="최근 7일 동안 두 번 이상 찾은 단어입니다. 전화번호처럼 보이는 검색은 남기지 않습니다." items={data.searches} empty="아직 모인 검색어가 없습니다." />
           <Usages title="유입 경로" note="최근 7일 동안 어느 사이트에서 들어왔는지입니다." items={data.referrers} empty="아직 모인 방문 기록이 없습니다." />

@@ -790,7 +790,7 @@ export const NOTIFICATIONS_READ = "townpet:notifications-read";
 export type NotificationEmails = { sightings: boolean; comments: boolean; applications: boolean };
 
 export const notificationApi = {
-  emails(signal?: AbortSignal) { return apiFetch<NotificationEmails>("/api/v1/members/me/notification-emails", { signal }); },
+  emails(signal?: AbortSignal) { return apiFetch<NotificationEmails & { email: string }>("/api/v1/members/me/notification-emails", { signal }); },
   saveEmails(choice: NotificationEmails) { return mutate<NotificationEmails>("/api/v1/members/me/notification-emails", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(choice) }); },
   turnOffEmails(token: string) { return mutate<void>(`/api/v1/notification-emails/unsubscribe?token=${encodeURIComponent(token)}`, { method: "POST" }); },
   list(unread = false, signal?: AbortSignal) { return apiFetch<Notification[]>(`/api/v1/notifications${unread ? "?unread=true" : ""}`, { signal }); },
@@ -1236,7 +1236,7 @@ export const inquiryApi = {
   handle(id: string, status: "REVIEWED" | "REJECTED", answer?: string) { return mutate<Inquiry>(`/api/admin/corrections/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status, answer }) }); },
 };
 type Usage = { label: string; count: number };
-export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; searches: Usage[]; referrers: Usage[] };
+export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; mailsLastDay: number; failedMailsLastDay: number; searches: Usage[]; referrers: Usage[] };
 export const dashboardApi = { get(signal?: AbortSignal) { return apiFetch<Dashboard>("/api/admin/dashboard", { signal }); } };
 /** Usage counts are extra: a failure must not reach the page. */
 export const usageApi = {

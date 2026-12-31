@@ -12,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class EmailVerificationService {
-  private static final int MAX_REQUESTS_PER_HOUR = 3;
   private final CredentialRepository credentials;
   private final EmailVerificationTokenRepository tokens;
   private final AuthAuditRepository audit;
@@ -42,13 +41,7 @@ public class EmailVerificationService {
       return;
     }
 
-    Instant now = Instant.now(clock);
-    UUID memberId = credential.getMemberId();
-    if (tokens.countByMemberIdAndCreatedAtAfter(memberId, now.minus(1, ChronoUnit.HOURS))
-        >= MAX_REQUESTS_PER_HOUR) {
-      return;
-    }
-    issue(memberId, credential.getEmail(), now);
+    issue(credential.getMemberId(), credential.getEmail(), Instant.now(clock));
   }
 
   /** Sends a sign-up its verification link and stops links from earlier sign-ups working. */

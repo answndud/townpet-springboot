@@ -14,14 +14,17 @@ import com.townpet.support.PostgresSpringTest;
 import jakarta.mail.internet.MimeMessage;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -34,28 +37,33 @@ class NotificationEmailTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired NotificationEmailSettings settings;
   @Autowired CredentialRepository credentials;
+  @Autowired MailDeliveryLog deliveries;
   @Autowired Clock clock;
 
   private final List<MimeMessage> sent = new ArrayList<>();
   private NotificationEmailListener listener;
+  private PasswordChangedEmailListener passwordChanged;
+  private boolean mailServerDown;
 
   @BeforeEach
   void collectEmails() {
     jdbc.update("DELETE FROM notification_email_sent WHERE sent_at IS NOT NULL");
+    JavaMailSenderImpl mailSender =
+        new JavaMailSenderImpl() {
+          @Override
+          protected void doSend(MimeMessage[] messages, Object[] originals) {
+            if (mailServerDown) throw new MailSendException("down");
+            sent.addAll(List.of(messages));
+          }
+        };
+    TownpetEmailProperties properties =
+        new TownpetEmailProperties(
+            true, "no-reply@townpet.local", URI.create("https://townpet.example"), "unused");
     listener =
         new NotificationEmailListener(
-            new JavaMailSenderImpl() {
-              @Override
-              protected void doSend(MimeMessage[] messages, Object[] originals) {
-                sent.addAll(List.of(messages));
-              }
-            },
-            new TownpetEmailProperties(
-                true, "no-reply@townpet.local", URI.create("https://townpet.example"), "unused"),
-            settings,
-            credentials,
-            jdbc,
-            clock);
+            mailSender, properties, settings, credentials, deliveries, jdbc, clock);
+    passwordChanged =
+        new PasswordChangedEmailListener(mailSender, properties, credentials, deliveries);
   }
 
   @Test
@@ -89,9 +97,34 @@ class NotificationEmailTest {
 
     mockMvc
         .perform(get(SETTINGS).with(user(member.toString()).roles("MEMBER")))
+        .andExpect(jsonPath("$.email").value("reader@example.com"))
         .andExpect(jsonPath("$.sightings").value(false));
     listener.send(event(member, "SIGHTING"));
     assertThat(sent).hasSize(1);
+  }
+
+  @Test
+  void aChangedPasswordIsMailedAndEveryMailIsCountedForTheConsole() throws Exception {
+    UUID member = member("owner", true, false);
+    long delivered = deliveries(true);
+    long failed = deliveries(false);
+
+    passwordChanged.send(new PasswordChanged(member, Instant.parse("2026-01-01T15:30:00Z")));
+    mailServerDown = true;
+    passwordChanged.send(new PasswordChanged(member, Instant.now(clock)));
+
+    assertThat(sent).hasSize(1);
+    assertThat(sent.getFirst().getAllRecipients()[0]).hasToString("owner@example.com");
+    assertThat((String) sent.getFirst().getContent())
+        .contains("2026년 1월 2일 00:30", "https://townpet.example/password/reset");
+    assertThat(deliveries(true)).isEqualTo(delivered + 1);
+    assertThat(deliveries(false)).isEqualTo(failed + 1);
+  }
+
+  private long deliveries(boolean delivered) {
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT count(*) FROM mail_delivery WHERE delivered = ?", Long.class, delivered));
   }
 
   @Test

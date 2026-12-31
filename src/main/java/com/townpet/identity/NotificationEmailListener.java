@@ -40,6 +40,7 @@ class NotificationEmailListener {
   private final TownpetEmailProperties properties;
   private final NotificationEmailSettings settings;
   private final CredentialRepository credentials;
+  private final MailDeliveryLog deliveries;
   private final JdbcTemplate jdbc;
   private final Clock clock;
 
@@ -48,12 +49,14 @@ class NotificationEmailListener {
       TownpetEmailProperties properties,
       NotificationEmailSettings settings,
       CredentialRepository credentials,
+      MailDeliveryLog deliveries,
       JdbcTemplate jdbc,
       Clock clock) {
     this.mailSender = mailSender;
     this.properties = properties;
     this.settings = settings;
     this.credentials = credentials;
+    this.deliveries = deliveries;
     this.jdbc = jdbc;
     this.clock = clock;
   }
@@ -79,8 +82,10 @@ class NotificationEmailListener {
     if (!recordOnce(event.eventId(), member, kind, now)) return;
     try {
       mailSender.send(message(event, member, credential.getEmail()));
+      deliveries.record(true);
       log.info("event=notification_email outcome=success kind={}", kind);
     } catch (MailException | MessagingException exception) {
+      deliveries.record(false);
       // The exception text can hold the address.
       log.warn(
           "event=notification_email outcome=failure kind={} error={}",

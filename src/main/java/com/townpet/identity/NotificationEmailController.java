@@ -25,8 +25,10 @@ class NotificationEmailController {
 
   @GetMapping("/api/v1/members/me/notification-emails")
   @MemberOnly
-  Choice find(@CurrentMember UUID memberId) {
-    return settings.find(memberId);
+  Settings find(@CurrentMember UUID memberId) {
+    Choice choice = settings.find(memberId);
+    return new Settings(
+        settings.address(memberId), choice.sightings(), choice.comments(), choice.applications());
   }
 
   @PutMapping("/api/v1/members/me/notification-emails")
@@ -41,4 +43,8 @@ class NotificationEmailController {
   void unsubscribe(@RequestParam String token) {
     settings.turnOff(token);
   }
+
+  /** The address the member signed up with, and what is sent there. */
+  record Settings(
+      String email, boolean sightings, boolean comments, boolean applications) {}
 }

@@ -2,9 +2,11 @@ package com.townpet.identity;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Which notifications a member also wants by email. Everything is off until the member asks. */
 @Service
@@ -31,6 +33,13 @@ class NotificationEmailSettings {
                     row.getBoolean("applications")),
             memberId);
     return found.isEmpty() ? NONE : found.getFirst();
+  }
+
+  String address(UUID memberId) {
+    return credentials
+        .findByMemberId(memberId)
+        .map(CredentialEntity::getEmail)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
   @Transactional

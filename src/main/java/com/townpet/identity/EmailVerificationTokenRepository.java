@@ -12,8 +12,6 @@ public interface EmailVerificationTokenRepository
   Optional<EmailVerificationTokenEntity> findByTokenHashAndExpiresAtAfter(
       String tokenHash, Instant now);
 
-  long countByMemberIdAndCreatedAtAfter(UUID memberId, Instant createdAt);
-
   void deleteAllByMemberId(UUID memberId);
 
   /** Expires tokens instead of deleting them, so they still count toward the hourly limit. */

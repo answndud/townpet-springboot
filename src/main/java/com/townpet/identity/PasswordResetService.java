@@ -13,8 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class PasswordResetService {
-  private static final int MAX_REQUESTS_PER_HOUR = 3;
-
   private final CredentialRepository credentials;
   private final PasswordResetTokenRepository tokens;
   private final AuthAuditRepository audit;
@@ -53,10 +51,6 @@ public class PasswordResetService {
     Instant now = Instant.now(clock);
     UUID memberId = credential.getMemberId();
     tokens.deleteConsumedOrExpired(memberId, now);
-    if (tokens.countByMemberIdAndCreatedAtAfter(memberId, now.minus(1, ChronoUnit.HOURS))
-        >= MAX_REQUESTS_PER_HOUR) {
-      return;
-    }
     String rawToken = SecureToken.create();
     tokens.save(
         new PasswordResetTokenEntity(
@@ -85,7 +79,8 @@ public class PasswordResetService {
 
     credential.changePassword(passwordEncoder.encode(newPassword));
     token.markUsed(now);
-    audit.save(new AuthAuditEntity(credential.getMemberId(), "PASSWORD_RESET", Instant.now(clock)));
+    audit.save(new AuthAuditEntity(credential.getMemberId(), "PASSWORD_RESET", now));
+    events.publishEvent(new PasswordChanged(credential.getMemberId(), now));
     tokens.flush();
     tokens.deleteConsumedOrExpired(credential.getMemberId(), now);
     sessionRevocation.revokeAllAfterCommit(credential.getMemberId());
@@ -106,7 +101,9 @@ public class PasswordResetService {
     credential.changePassword(passwordEncoder.encode(newPassword));
     // A reset link that is still in a mailbox must not undo this.
     tokens.deleteByMemberId(memberId);
-    audit.save(new AuthAuditEntity(memberId, "PASSWORD_CHANGED", Instant.now(clock)));
+    Instant now = Instant.now(clock);
+    audit.save(new AuthAuditEntity(memberId, "PASSWORD_CHANGED", now));
+    events.publishEvent(new PasswordChanged(memberId, now));
     sessionRevocation.revokeOthersAfterCommit(memberId, sessionId);
   }
 }

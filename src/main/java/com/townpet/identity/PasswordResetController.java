@@ -36,6 +36,7 @@ public class PasswordResetController {
     rateLimiter.requireCapacity(
         "password-reset-ip", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
     rateLimiter.requireCapacity("password-reset-global", "all", 300, Duration.ofMinutes(1));
+    AccountMailLimitException.requireCapacity(rateLimiter, "password-reset-address", request.email());
     passwordResets.request(request.email());
     return ResponseEntity.accepted().build();
   }

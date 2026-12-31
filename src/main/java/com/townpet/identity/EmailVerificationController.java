@@ -36,6 +36,7 @@ public class EmailVerificationController {
     rateLimiter.requireCapacity(
         "email-verification-ip", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
     rateLimiter.requireCapacity("email-verification-global", "all", 300, Duration.ofMinutes(1));
+    AccountMailLimitException.requireCapacity(rateLimiter, "email-verification-address", request.email());
     verifications.request(request.email());
     return ResponseEntity.accepted().build();
   }

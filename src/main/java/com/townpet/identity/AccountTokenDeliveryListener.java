@@ -15,9 +15,14 @@ public class AccountTokenDeliveryListener {
   private final AccountTokenDelivery delivery;
   private final AccountTokenCipher cipher;
   private final MeterRegistry metrics;
+  private final MailDeliveryLog deliveries;
 
   public AccountTokenDeliveryListener(
-      AccountTokenDelivery delivery, AccountTokenCipher cipher, MeterRegistry metrics) {
+      AccountTokenDelivery delivery,
+      AccountTokenCipher cipher,
+      MeterRegistry metrics,
+      MailDeliveryLog deliveries) {
+    this.deliveries = deliveries;
     this.delivery = delivery;
     this.cipher = cipher;
     this.metrics = metrics;
@@ -44,7 +49,8 @@ public class AccountTokenDeliveryListener {
             "event=account_token_delivery outcome=success purpose={} attempt={}",
             request.purpose(),
             attempt);
-        return;
+        lastFailure = null;
+        break;
       } catch (RuntimeException exception) {
         lastFailure = exception;
         metrics
@@ -69,6 +75,8 @@ public class AccountTokenDeliveryListener {
         }
       }
     }
+    deliveries.record(lastFailure == null);
+    if (lastFailure == null) return;
     timer.stop(deliveryTimer(request.purpose(), "exhausted"));
     log.error(
         "event=account_token_delivery outcome=exhausted purpose={}", request.purpose(), lastFailure);
