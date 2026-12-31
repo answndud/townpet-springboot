@@ -25,7 +25,7 @@ class VolunteerServiceClockTest {
 
   private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
   private final VolunteerService service =
-      new VolunteerService(jdbc, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), mock(ExampleMembers.class));
+      new VolunteerService(jdbc, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), mock(ExampleMembers.class), mock(com.townpet.relationship.api.BlockDirectory.class));
 
   @Test
   void rejectsApplicationsAtTheStartInstant() {

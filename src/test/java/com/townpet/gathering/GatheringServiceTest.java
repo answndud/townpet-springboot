@@ -22,7 +22,7 @@ class GatheringServiceTest {
         eq(GatheringStatus.ACTIVE), any(), any(), any(), anyCollection(), any())).thenReturn(entities);
     when(participants.countByGatheringIdIn(anyCollection())).thenReturn(List.of());
 
-    List<GatheringService.GatheringView> result = new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), java.time.Clock.systemUTC(), mock(ExampleMembers.class)).list(java.util.Set.of(), null, 100).items();
+    List<GatheringService.GatheringView> result = new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), java.time.Clock.systemUTC(), mock(ExampleMembers.class), mock(com.townpet.relationship.api.BlockDirectory.class)).list(java.util.Set.of(), null, 100).items();
 
     assertThat(result).hasSize(100);
     verify(participants).countByGatheringIdIn(argThat(ids -> ids.size() == 100));

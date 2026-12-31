@@ -79,6 +79,7 @@ export default function ProfilePage() {
         <>
           <nav className="link-rows" aria-label="내 활동">
             <Link to="/my-posts">내 작성글</Link>
+            <Link to={`/members/${member.id}?tab=comments`}>내가 쓴 댓글</Link>
             <Link to="/saved">저장한 글</Link>
             <Link to="/following">팔로우한 회원 글</Link>
             <Link to="/profile/relationships">팔로우·차단한 회원</Link>

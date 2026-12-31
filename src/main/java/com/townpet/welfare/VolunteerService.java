@@ -6,6 +6,7 @@ import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.relationship.api.BlockDirectory;
 import java.sql.*;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -25,9 +26,12 @@ class VolunteerService {
   private final JdbcTemplate jdbc;
   private final ApplicationEventPublisher events;
   private final ExampleMembers examples;
+  private final BlockDirectory blocks;
 
   VolunteerService(
-      JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock, ExampleMembers examples) {
+      JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock, ExampleMembers examples,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     this.jdbc = jdbc;
     this.events = events;
     this.clock = clock;
@@ -179,6 +183,9 @@ class VolunteerService {
   @Transactional
   void apply(UUID applicant, UUID id, String message) {
     Opportunity opportunity = lock(id);
+    if (blocks.isBlocked(applicant, opportunity.publisherMemberId())) {
+      throw new VolunteerNotFoundException();
+    }
     examples.requireReal(opportunity.publisherMemberId());
     if (!Set.of("OPEN", "FULL").contains(opportunity.status())) {
       throw new VolunteerStateException("Opportunity is closed");

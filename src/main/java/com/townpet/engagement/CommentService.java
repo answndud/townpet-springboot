@@ -11,6 +11,7 @@ import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,6 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class CommentService {
+  // An id that no member has, for a query that needs one.
+  private static final UUID NOBODY = new UUID(0, 0);
+
   private final CommentRepository comments;
   private final PublicationAccess publications;
   private final List<ModeratedContent> contents;
@@ -54,7 +58,7 @@ class CommentService {
       @Nullable UUID parentCommentId,
       String body) {
     UUID postAuthor = requireAccessiblePost(target, null);
-    CommentEntity parent = findParent(target, parentCommentId);
+    CommentEntity parent = findParent(target, parentCommentId, null);
     GuestDirectory.GuestIdentity guest = guests.createCommentAuthor(password);
     CommentEntity comment =
         comments.saveAndFlush(
@@ -96,7 +100,13 @@ class CommentService {
     requireAccessiblePost(target, viewerMemberId);
     PageCursor.requireLimit(limit, PageCursor.MAX_LIMIT);
     PageCursor after = cursor == null || cursor.isBlank() ? null : PageCursor.decode(cursor);
-    List<CommentEntity> rows = page(target, after, PageRequest.of(0, limit + 1));
+    Set<UUID> blocked = viewerMemberId == null ? Set.of() : blocks.blockedMemberIds(viewerMemberId);
+    List<CommentEntity> rows =
+        page(
+            target,
+            blocked.isEmpty() ? Set.of(NOBODY) : blocked,
+            after,
+            PageRequest.of(0, limit + 1));
     boolean hasMore = rows.size() > limit;
     List<CommentEntity> page = hasMore ? rows.subList(0, limit) : rows;
     String next =
@@ -107,18 +117,24 @@ class CommentService {
   }
 
   private List<CommentEntity> page(
-      CommentTarget target, @Nullable PageCursor after, PageRequest window) {
+      CommentTarget target, Set<UUID> hidden, @Nullable PageCursor after, PageRequest window) {
     String kind = target.kind();
     if (kind == null) {
       return after == null
-          ? comments.findFirstPage(target.id(), CommentLifecycle.ACTIVE, window)
+          ? comments.findFirstPage(target.id(), CommentLifecycle.ACTIVE, hidden, window)
           : comments.findPageAfter(
-              target.id(), CommentLifecycle.ACTIVE, after.createdAt(), after.id(), window);
+              target.id(), CommentLifecycle.ACTIVE, hidden, after.createdAt(), after.id(), window);
     }
     return after == null
-        ? comments.findFirstContentPage(kind, target.id(), CommentLifecycle.ACTIVE, window)
+        ? comments.findFirstContentPage(kind, target.id(), CommentLifecycle.ACTIVE, hidden, window)
         : comments.findContentPageAfter(
-            kind, target.id(), CommentLifecycle.ACTIVE, after.createdAt(), after.id(), window);
+            kind,
+            target.id(),
+            CommentLifecycle.ACTIVE,
+            hidden,
+            after.createdAt(),
+            after.id(),
+            window);
   }
 
   record CommentPage(List<CommentEntity> items, @Nullable String nextCursor) {}
@@ -127,7 +143,7 @@ class CommentService {
   CommentEntity create(
       UUID memberId, CommentTarget target, @Nullable UUID parentCommentId, String body) {
     UUID postAuthor = requireAccessiblePost(target, memberId);
-    CommentEntity parent = findParent(target, parentCommentId);
+    CommentEntity parent = findParent(target, parentCommentId, memberId);
     try {
       CommentEntity comment =
           comments.saveAndFlush(
@@ -140,9 +156,9 @@ class CommentService {
     }
   }
 
+  /** Members may take back their words even where they can no longer read the post. */
   @Transactional
   void delete(UUID memberId, CommentTarget target, UUID commentId, long expectedVersion) {
-    requireAccessiblePost(target, memberId);
     CommentEntity comment =
         comments
             .findByIdAndLifecycle(commentId, CommentLifecycle.ACTIVE)
@@ -183,17 +199,21 @@ class CommentService {
   @Transactional
   void deleteById(UUID memberId, UUID commentId, long expectedVersion) {
     CommentEntity comment = activeComment(commentId);
-    requireAccessiblePost(comment.getTarget(), memberId);
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
     comment.delete(Instant.now(clock));
     comments.saveAndFlush(comment);
   }
 
   @Nullable
-  private CommentEntity findParent(CommentTarget target, @Nullable UUID parentCommentId) {
+  private CommentEntity findParent(
+      CommentTarget target, @Nullable UUID parentCommentId, @Nullable UUID writer) {
     if (parentCommentId == null) return null;
     CommentEntity parent = activeComment(parentCommentId);
     if (!parent.getTarget().equals(target)) throw new CommentNotFoundException();
+    UUID commenter = parent.getAuthorMemberId();
+    if (writer != null && commenter != null && blocks.isBlocked(writer, commenter)) {
+      throw new CommentNotFoundException();
+    }
     if (parent.getParentCommentId() != null) throw new CommentReplyDepthExceededException();
     return parent;
   }
@@ -217,11 +237,7 @@ class CommentService {
               path));
     }
     UUID commenter = parent == null ? null : parent.getAuthorMemberId();
-    if (commenter == null
-        || commenter.equals(author)
-        || (actor != null && blocks.isBlocked(actor, commenter))) {
-      return;
-    }
+    if (commenter == null || commenter.equals(author)) return;
     events.publishEvent(
         new NotificationEvent(
             commenter,

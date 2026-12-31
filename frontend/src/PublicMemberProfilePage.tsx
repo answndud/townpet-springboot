@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ApiError, memberApi, publicationApi, type ActivityItem, type PublicMember, type PublicMemberComment, type PublicMemberPublication, type PublicMemberReaction, type Relationship } from "./api/client";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { apiMutate, ApiError, memberApi, publicationApi, type ActivityItem, type PublicMember, type PublicMemberComment, type PublicMemberPublication, type PublicMemberReaction, type Relationship } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs, type DataRow } from "./components/BoardPage";
 import PageState from "./components/PageState";
@@ -17,16 +17,17 @@ type Activity = PublicMemberPublication[] | ActivityItem[] | PublicMemberComment
 
 export default function PublicMemberProfilePage() {
   const { memberId = "" } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { member: viewer, status: authStatus } = useAuth();
   const { data: loaded, error: profileError, loading: profileLoading } = useAbortableRequest<{ memberId: string; profile: PublicMember }>((signal) => memberApi.profile(memberId, signal).then((result) => ({ memberId, profile: result })), [memberId]);
   // Right after navigating between members the previous profile is still loaded; its flags must not apply to the next one.
   const profile = loaded?.memberId === memberId ? loaded.profile : null;
-  const [tab, setTab] = useState<ActivityTab>("posts");
+  const [tab, setTab] = useState<ActivityTab>(searchParams.get("tab") === "comments" ? "comments" : "posts");
   // Posts are the default tab, so load them alongside the profile; other tabs wait until the profile says they are public.
   // A known guest only gets 401 here, so skip the early request; "loading" must count as visible or signing in would load twice.
-  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? authStatus !== "anonymous" : tab === "trades" ? profile?.showPublicPosts ?? false : tab === "comments" ? profile?.showPublicComments ?? false : profile?.showPublicReactions ?? false;
-  const { data: activity, loading: activityLoading } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "trades" ? memberApi.publicPosts(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
+  const tabVisible = tab === "posts" ? profile?.showPublicPosts ?? authStatus !== "anonymous" : tab === "trades" ? profile?.showPublicPosts ?? false : tab === "comments" ? viewer?.id === memberId || (profile?.showPublicComments ?? false) : profile?.showPublicReactions ?? false;
+  const { data: activity, loading: activityLoading, retry: reloadActivity } = useAbortableRequest<Activity>((signal) => !tabVisible ? Promise.resolve([] as Activity) : tab === "posts" ? memberApi.publicPublications(memberId, signal) : tab === "trades" ? memberApi.publicPosts(memberId, signal) : tab === "comments" ? memberApi.publicComments(memberId, signal) : memberApi.publicReactions(memberId, signal), [memberId, tab, tabVisible]);
   const { data: relationship, retry: reloadRelationship } = useAbortableRequest<Relationship | null>((signal) => viewer?.role === "MEMBER" && viewer.id !== memberId ? publicationApi.relationship(memberId, signal) : Promise.resolve(null), [viewer?.id, viewer?.role, memberId]);
   const [saving, setSaving] = useState(false);
   const [toggleError, setToggleError] = useState<string | null>(null);
@@ -48,11 +49,21 @@ export default function PublicMemberProfilePage() {
     catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/members/${memberId}`, { replace: true }); else setToggleError("팔로우나 차단을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요."); }
     finally { setSaving(false); }
   }
+  /** The post may be closed to the member by now, so its own page is not the only place to do this. */
+  async function deleteComment({ id, version }: PublicMemberComment) {
+    if (saving || !window.confirm("이 댓글을 지울까요? 되돌릴 수 없습니다.")) return;
+    setSaving(true); setToggleError(null);
+    try {
+      await apiMutate(`/api/comments/${encodeURIComponent(id)}`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ version }) });
+      reloadActivity();
+    } catch { setToggleError("댓글을 지우지 못했습니다. 화면을 새로고침한 뒤 다시 시도해 주세요."); }
+    finally { setSaving(false); }
+  }
   const time = (value: string) => <time dateTime={value}>{formatListTime(value)}</time>;
   const rows: DataRow[] = !activity || !tabVisible ? []
     : tab === "posts" ? (activity as PublicMemberPublication[]).map((item) => ({ key: item.id, href: `/posts/${item.id}`, title: item.title, cells: [time(item.createdAt)] }))
       : tab === "trades" ? (activity as ActivityItem[]).map((item) => ({ key: item.id, href: item.targetPath, lead: KINDS[item.kind], title: item.title, cells: [STATUSES[item.status] ?? item.status, time(item.createdAt)] }))
-      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `${item.path}#comments`, title: item.body, cells: [time(item.createdAt)] }))
+      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `${item.path}#comments`, title: item.body, cells: [time(item.createdAt), ownProfile ? <button className="button button-soft" type="button" aria-label={`댓글 삭제: ${item.body}`} disabled={saving} onClick={() => void deleteComment(item)}>삭제</button> : null] }))
         : (activity as PublicMemberReaction[]).map((item) => ({ key: `${item.publicationId}-${item.createdAt}`, href: `/posts/${item.publicationId}`, title: item.title, cells: [time(item.createdAt)] }));
   return (
     <BoardPage>
@@ -75,7 +86,7 @@ export default function PublicMemberProfilePage() {
       <section aria-label="회원 활동" aria-busy={activityLoading}>
         <ListTabs label="활동 종류" tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
         <ListState loading={tabVisible && activityLoading} loadingText="불러오는 중..." empty={!tabVisible ? "비공개" : rows.length ? null : "공개 활동 없음"}>
-          <DataRows label="회원 활동 목록" title={tab === "comments" ? "댓글" : "제목"} lead={tab === "trades" ? { label: "게시판", width: "64px" } : undefined} columns={[...(tab === "trades" ? [{ label: "상태", width: "96px" }] : []), { label: "시간", width: "64px", number: true }]} rows={rows} />
+          <DataRows label="회원 활동 목록" title={tab === "comments" ? "댓글" : "제목"} lead={tab === "trades" ? { label: "게시판", width: "64px" } : undefined} columns={[...(tab === "trades" ? [{ label: "상태", width: "96px" }] : []), { label: "시간", width: "64px", number: true }, ...(tab === "comments" && ownProfile ? [{ label: "관리", width: "72px" }] : [])]} rows={rows} />
         </ListState>
       </section>
     </BoardPage>

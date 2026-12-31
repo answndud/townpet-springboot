@@ -111,6 +111,24 @@ describe("Public member profile requests", () => {
     expect(requests.filter((path) => path.endsWith("/reactions"))).toHaveLength(1);
   });
 
+  it("lets members delete their own comments even when others cannot see them", async () => {
+    vi.stubGlobal("confirm", () => true);
+    const replies: Record<string, Reply> = {
+      [VIEWER_ID]: { body: profile(VIEWER_ID, HIDDEN) },
+      [`${VIEWER_ID}/comments`]: { body: [{ id: "c1", path: "/posts/p", body: "내 댓글", createdAt: "2026-08-10T09:00:00Z", version: 3 }] },
+    };
+    mockApi("MEMBER", replies);
+    renderPage(`/members/${VIEWER_ID}?tab=comments`);
+
+    const remove = await screen.findByRole("button", { name: "댓글 삭제: 내 댓글" });
+    replies[`${VIEWER_ID}/comments`] = { body: [] };
+    fireEvent.click(remove);
+
+    expect(await screen.findByText("공개 활동 없음")).toBeInTheDocument();
+    const sent = vi.mocked(fetch).mock.calls.find(([path]) => path === "/api/comments/c1");
+    expect(sent?.[1]).toMatchObject({ method: "DELETE", body: JSON.stringify({ version: 3 }) });
+  });
+
   it("shows hidden sections as private without requesting comments or reactions", async () => {
     const { requests } = mockApi("MEMBER", { [MEMBER_A]: { body: profile(MEMBER_A, HIDDEN) } });
     renderPage();

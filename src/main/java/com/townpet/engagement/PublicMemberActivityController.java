@@ -49,7 +49,8 @@ class PublicMemberActivityController {
   List<CommentResponse> comments(
       @CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
     requireVisibleMember(currentMemberId, memberId);
-    if (!members.isPublicComments(memberId)) return List.of();
+    // Members reach their own comments here even when others may not see them.
+    if (!memberId.equals(currentMemberId) && !members.isPublicComments(memberId)) return List.of();
     List<CommentEntity> recent =
         comments.findTop100ByAuthorMemberIdAndLifecycleOrderByCreatedAtDescIdDesc(
             memberId, CommentLifecycle.ACTIVE);
@@ -63,7 +64,8 @@ class PublicMemberActivityController {
                     comment.getPublicationId(),
                     comment.getTarget().path(),
                     comment.getBody(),
-                    comment.getCreatedAt()))
+                    comment.getCreatedAt(),
+                    comment.getVersion()))
         .toList();
   }
 
@@ -117,7 +119,12 @@ class PublicMemberActivityController {
   }
 
   record CommentResponse(
-      UUID id, @Nullable UUID publicationId, String path, String body, Instant createdAt) {}
+      UUID id,
+      @Nullable UUID publicationId,
+      String path,
+      String body,
+      Instant createdAt,
+      long version) {}
 
   record ReactionResponse(UUID publicationId, String title, String type, Instant createdAt) {}
 }

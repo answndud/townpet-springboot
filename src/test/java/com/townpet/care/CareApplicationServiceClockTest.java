@@ -24,7 +24,7 @@ class CareApplicationServiceClockTest {
   private final CareRequestRepository requests = mock(CareRequestRepository.class);
   private final CareApplicationRepository applications = mock(CareApplicationRepository.class);
   private final CareApplicationService service =
-      new CareApplicationService(requests, applications, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), mock(ExampleMembers.class));
+      new CareApplicationService(requests, applications, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), mock(ExampleMembers.class), mock(com.townpet.relationship.api.BlockDirectory.class));
 
   @Test
   void rejectsApplicationsOnceTheRequestHasStarted() {

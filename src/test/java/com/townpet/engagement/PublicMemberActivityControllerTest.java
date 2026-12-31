@@ -46,7 +46,7 @@ class PublicMemberActivityControllerTest {
     jdbc.update("DELETE FROM relationship_block");
     jdbc.update("DELETE FROM publication");
     setVisibility(true);
-    viewer = login();
+    viewer = login("demo-member-2@townpet.local");
   }
 
   @Test
@@ -71,7 +71,7 @@ class PublicMemberActivityControllerTest {
     for (String page : pages) {
       mockMvc.perform(get(page).cookie(viewer)).andExpect(status().isNotFound());
     }
-    mockMvc.perform(get(pages.getLast())).andExpect(status().isOk());
+    mockMvc.perform(get(pages.getLast())).andExpect(status().isUnauthorized());
 
     jdbc.update(
         "UPDATE relationship_block SET blocker_member_id = blocked_member_id,"
@@ -145,11 +145,23 @@ class PublicMemberActivityControllerTest {
   void hiddenActivityIsEmpty(String activity) throws Exception {
     insertActivity(1, 1);
     setVisibility(false);
+    Cookie other = login("demo-member-1@townpet.local");
 
     mockMvc
-        .perform(get("/api/v1/members/{id}/{activity}", MEMBER_ID, activity).cookie(viewer))
+        .perform(get("/api/v1/members/{id}/{activity}", MEMBER_ID, activity).cookie(other))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$", hasSize(0)));
+  }
+
+  @Test
+  void aMemberReachesTheirOwnHiddenComments() throws Exception {
+    insertActivity(1, 1);
+    setVisibility(false);
+
+    mockMvc
+        .perform(get("/api/v1/members/{id}/comments", MEMBER_ID).cookie(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].version").value(0));
   }
 
   @ParameterizedTest
@@ -173,7 +185,7 @@ class PublicMemberActivityControllerTest {
     assertThat(hundred).isEqualTo(one);
   }
 
-  private Cookie login() throws Exception {
+  private Cookie login(String email) throws Exception {
     MvcResult result =
         mockMvc
             .perform(
@@ -181,7 +193,7 @@ class PublicMemberActivityControllerTest {
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
-                        "{\"email\":\"demo-member-2@townpet.local\",\"password\":\"townpet-demo-123!\"}"))
+                        "{\"email\":\"" + email + "\",\"password\":\"townpet-demo-123!\"}"))
             .andExpect(status().isCreated())
             .andReturn();
     return Objects.requireNonNull(result.getResponse().getCookie("SESSION"));

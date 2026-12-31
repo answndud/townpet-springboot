@@ -30,7 +30,7 @@ class GatheringServiceClockTest {
       mock(GatheringParticipantRepository.class);
   private final ExampleMembers examples = mock(ExampleMembers.class);
   private final GatheringService service =
-      new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), examples);
+      new GatheringService(gatherings, participants, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), examples, mock(com.townpet.relationship.api.BlockDirectory.class));
 
   @Test
   void rejectsJoiningAtTheStartInstantAndAllowsOneSecondBefore() {

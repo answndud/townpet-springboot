@@ -4,6 +4,7 @@ import com.townpet.common.DomainProblemException;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.relationship.api.BlockDirectory;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -35,6 +36,7 @@ class LostFoundSightingService {
   private final LostFoundAlertService alerts;
   private final ApplicationEventPublisher events;
   private final ExampleMembers examples;
+  private final BlockDirectory blocks;
   private final Clock clock;
 
   LostFoundSightingService(
@@ -42,7 +44,9 @@ class LostFoundSightingService {
       LostFoundAlertService alerts,
       ApplicationEventPublisher events,
       ExampleMembers examples,
-      Clock clock) {
+      Clock clock,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     this.clock = clock;
     this.jdbc = jdbc;
     this.alerts = alerts;
@@ -66,6 +70,9 @@ class LostFoundSightingService {
     alerts.requirePast(seenAt);
     LostFoundAlertService.AlertView alert =
         alerts.find(alertId).orElseThrow(LostFoundAlertNotFoundException::new);
+    if (blocks.isBlocked(reporterMemberId, alert.reporterMemberId())) {
+      throw new LostFoundAlertNotFoundException();
+    }
     examples.requireReal(alert.reporterMemberId());
     if (alert.status() != LostFoundAlertStatus.ACTIVE) {
       throw new LostFoundAlertStateException();

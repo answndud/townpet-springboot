@@ -3,6 +3,7 @@ package com.townpet.care;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -18,9 +19,12 @@ class CareApplicationService {
   private final CareApplicationRepository applications;
   private final ApplicationEventPublisher events;
   private final ExampleMembers examples;
+  private final BlockDirectory blocks;
 
   CareApplicationService(CareRequestRepository requests, CareApplicationRepository applications,
-      ApplicationEventPublisher events, Clock clock, ExampleMembers examples) {
+      ApplicationEventPublisher events, Clock clock, ExampleMembers examples,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     this.requests = requests;
     this.applications = applications;
     this.events = events;
@@ -34,6 +38,8 @@ class CareApplicationService {
         requests
             .findByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
+    if (blocks.isBlocked(applicant, request.getRequesterMemberId()))
+      throw new CareNotFoundException();
     examples.requireReal(request.getRequesterMemberId());
     if (!request.getStartsAt().isAfter(Instant.now(clock)))
       throw new CareStateConflictException("Request has expired");

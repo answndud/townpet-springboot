@@ -6,6 +6,7 @@ import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.relationship.api.BlockDirectory;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -27,13 +28,16 @@ class GatheringService {
   private final ApplicationEventPublisher events;
   private final Clock clock;
   private final ExampleMembers examples;
+  private final BlockDirectory blocks;
 
   GatheringService(
       GatheringRepository gatherings,
       GatheringParticipantRepository participants,
       ApplicationEventPublisher events,
       Clock clock,
-      ExampleMembers examples) {
+      ExampleMembers examples,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     this.gatherings = gatherings;
     this.participants = participants;
     this.events = events;
@@ -159,6 +163,8 @@ class GatheringService {
         gatherings
             .findForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    if (blocks.isBlocked(member, gathering.getHostMemberId()))
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     examples.requireReal(gathering.getHostMemberId());
     if (gathering.getStatus() != GatheringStatus.ACTIVE)
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is cancelled");

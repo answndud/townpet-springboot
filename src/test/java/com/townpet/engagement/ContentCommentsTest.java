@@ -26,6 +26,8 @@ class ContentCommentsTest {
   private static final UUID OWNER = UUID.fromString("00000000-0000-4000-8000-000000000201");
   private static final UUID OTHER = UUID.fromString("00000000-0000-4000-8000-000000000202");
 
+  private static final UUID THIRD = UUID.fromString("00000000-0000-4000-8000-000000000203");
+
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
 
@@ -34,7 +36,7 @@ class ContentCommentsTest {
 
   @BeforeEach
   void createListing() {
-    jdbc.update("DELETE FROM relationship_block WHERE blocker_member_id = ?", OWNER);
+    jdbc.update("DELETE FROM relationship_block WHERE created_at <= now()");
     listing = UUID.randomUUID();
     comments = "/api/v1/contents/MARKETPLACE/" + listing + "/comments";
     jdbc.update(
@@ -114,6 +116,80 @@ class ContentCommentsTest {
         .perform(as(OTHER, post(comments)).content("{\"body\":\"차단된 회원\"}"))
         .andExpect(status().isNotFound());
     mockMvc.perform(get(comments)).andExpect(jsonPath("$.items.length()").value(1));
+  }
+
+  @Test
+  void blockedMembersNeitherSeeNorAnswerEachOther() throws Exception {
+    String first = write(comments, OTHER, "{\"body\":\"먼저 쓴 댓글\"}");
+    write(comments, THIRD, "{\"body\":\"다른 회원\"}");
+    write(comments, OWNER, "{\"body\":\"글쓴이\"}");
+    mockMvc
+        .perform(
+            post("/api/guest/contents/MARKETPLACE/" + listing + "/comments")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"guest-password\",\"body\":\"비회원\"}"))
+        .andExpect(status().isCreated());
+    block(OTHER, THIRD);
+
+    // Pages stay full: the hidden comment is left out before the page is cut.
+    String page =
+        mockMvc
+            .perform(as(THIRD, get(comments).param("limit", "2")))
+            .andExpect(jsonPath("$.items[0].body").value("다른 회원"))
+            .andExpect(jsonPath("$.items[1].body").value("글쓴이"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    mockMvc
+        .perform(as(THIRD, get(comments).param("cursor", JsonPath.<String>read(page, "$.nextCursor"))))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].body").value("비회원"));
+    mockMvc
+        .perform(as(OTHER, get(comments)))
+        .andExpect(jsonPath("$.items.length()").value(3))
+        .andExpect(jsonPath("$.items[?(@.body == '다른 회원')]").isEmpty());
+    mockMvc.perform(get(comments)).andExpect(jsonPath("$.items.length()").value(4));
+    mockMvc
+        .perform(
+            as(THIRD, post(comments))
+                .content("{\"body\":\"답글\",\"parentCommentId\":\"" + first + "\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+  }
+
+  @Test
+  void aBlockedMemberCanStillDeleteTheirOwnComments() throws Exception {
+    UUID publication = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO publication (id, author_member_id, type, title, body, lifecycle, created_at,"
+            + " updated_at, version) VALUES (?, ?, 'FREE_BOARD', '글', '내용', 'ACTIVE', now(), now(), 0)",
+        publication,
+        OWNER);
+    String onListing = write(comments, OTHER, "{\"body\":\"거래 댓글\"}");
+    String onPost =
+        write("/api/v1/publications/" + publication + "/comments", OTHER, "{\"body\":\"글 댓글\"}");
+    String ofOwner = write(comments, OWNER, "{\"body\":\"글쓴이\"}");
+    block(OWNER, OTHER);
+
+    mockMvc
+        .perform(as(OTHER, get("/api/v1/members/" + OTHER + "/comments")))
+        .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.hasItems(onListing, onPost)));
+    mockMvc
+        .perform(as(OTHER, delete("/api/comments/" + ofOwner)).content("{\"version\":0}"))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(as(OTHER, delete("/api/comments/" + onPost)).content("{\"version\":0}"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(as(OTHER, delete(comments + "/" + onListing)).content("{\"version\":0}"))
+        .andExpect(status().isNoContent());
+    mockMvc.perform(get(comments)).andExpect(jsonPath("$.items.length()").value(1));
+  }
+
+  private void block(UUID blocker, UUID blocked) {
+    jdbc.update(
+        "INSERT INTO relationship_block VALUES (gen_random_uuid(), ?, ?, now())", blocker, blocked);
   }
 
   private String write(String path, UUID member, String body) throws Exception {

@@ -26,10 +26,8 @@ class LegacyMemberProfileController {
   }
 
   @GetMapping
-  ProfileSummary get(
-      @CurrentMember(required = false) @Nullable UUID currentMemberId,
-      @PathVariable UUID memberId) {
-    if (currentMemberId != null && blocks.isBlocked(currentMemberId, memberId)) {
+  ProfileSummary get(@CurrentMember UUID currentMemberId, @PathVariable UUID memberId) {
+    if (blocks.isBlocked(currentMemberId, memberId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     PublicProfile profile =

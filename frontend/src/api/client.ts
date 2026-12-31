@@ -49,7 +49,7 @@ export type Member = {
 
 export type PublicMember = Omit<Member, "role">;
 export type PublicMemberPublication = { id: string; title: string; body: string; createdAt: string; updatedAt: string };
-export type PublicMemberComment = { id: string; path: string; body: string; createdAt: string };
+export type PublicMemberComment = { id: string; path: string; body: string; createdAt: string; version: number };
 export type PublicMemberReaction = { publicationId: string; title: string; type: string; createdAt: string };
 
 export type OnboardingInput = {

@@ -706,7 +706,7 @@ class IdentityMemberControllerTest {
         .andExpect(status().isOk());
 
     mockMvc
-        .perform(get("/api/users/" + MEMBER_ID + "/profile-summary"))
+        .perform(get("/api/users/" + MEMBER_ID + "/profile-summary").cookie(sessionCookie(login)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.pets").isEmpty());
   }
