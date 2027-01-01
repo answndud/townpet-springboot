@@ -32,7 +32,8 @@ services:
 
   minio:
     # Its maker no longer offers this image or the one of minio-init anywhere (2027-01-01). Never
-    # remove them from the server: they cannot be downloaded again.
+    # remove them from the server. Private copies for a new one: ghcr.io/answndud/townpet-minio and
+    # townpet-minio-mc.
     image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     container_name: townpet-minio
     restart: unless-stopped
