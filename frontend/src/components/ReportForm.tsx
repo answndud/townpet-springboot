@@ -6,7 +6,7 @@ interface ReportFormProps {
   targetType: "PUBLICATION" | "COMMENT" | "MEMBER" | ContentKind;
   targetId: string;
   targetName: string;
-  onMessage: (message: string) => void;
+  onMessage: (message: string, accepted: boolean) => void;
   onClose: () => void;
 }
 
@@ -18,14 +18,14 @@ export function ReportForm({ heading, targetType, targetId, targetName, onMessag
     event.preventDefault();
     try {
       await trustApi.report({ targetType, targetId, reason, detail: detail.trim() || undefined });
-      onMessage(targetType === "COMMENT" ? "댓글 신고를 접수했습니다." : "신고 접수 · 운영 검토 예정");
+      onMessage(targetType === "COMMENT" ? "댓글 신고를 접수했습니다." : "신고를 접수했습니다. 운영자가 확인합니다.", true);
       onClose();
     } catch (requestError) {
       const duplicate = requestError instanceof ApiError && requestError.status === 409;
       const tooMany = requestError instanceof ApiError && requestError.status === 429;
-      if (tooMany) onMessage("신고를 너무 많이 보냈습니다. 잠시 후 다시 시도해 주세요.");
-      else if (duplicate) onMessage(`이미 신고한 ${targetName}입니다.`);
-      else onMessage(targetType === "COMMENT" ? "댓글 신고를 접수하지 못했습니다." : "신고를 접수하지 못했습니다.");
+      if (tooMany) onMessage("신고를 너무 많이 보냈습니다. 잠시 후 다시 시도해 주세요.", false);
+      else if (duplicate) onMessage(`이미 신고한 ${targetName}입니다.`, false);
+      else onMessage(targetType === "COMMENT" ? "댓글 신고를 접수하지 못했습니다." : "신고를 접수하지 못했습니다.", false);
     }
   }
 

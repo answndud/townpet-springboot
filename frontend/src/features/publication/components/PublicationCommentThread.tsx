@@ -26,6 +26,8 @@ type PublicationCommentThreadProps = {
   onCancelManage: () => void;
   onSubmitManage: (event: FormEvent<HTMLFormElement>, comment: Comment) => Promise<void>;
   onReport: (comment: Comment) => void;
+  /** What belongs under one comment: its report form and the answer to the last action on it. */
+  below: (comment: Comment) => ReactNode;
   onChangeGuestPassword: (value: string) => void;
   onReply: (comment: Comment) => void;
   onCancelReply: () => void;
@@ -62,6 +64,7 @@ function CommentItem({
   onCancelManage,
   onSubmitManage,
   onReport,
+  below,
   onChangeGuestPassword,
   onReply,
   onCancelReply,
@@ -118,6 +121,7 @@ function CommentItem({
           <button className="button button-soft" type="button" onClick={onCancelReply}>취소</button>
         </CommentForm>
       ) : null}
+      {below(comment)}
       {children}
     </article>
   );

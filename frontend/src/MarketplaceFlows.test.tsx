@@ -162,7 +162,7 @@ describe("Marketplace journeys", () => {
     fireEvent.change(screen.getByLabelText("사유"), { target: { value: "SPAM" } });
     fireEvent.click(screen.getByRole("button", { name: "신고 접수" }));
 
-    expect(await screen.findByText("신고 접수 · 운영 검토 예정")).toBeInTheDocument();
+    expect(await screen.findByText("신고를 접수했습니다. 운영자가 확인합니다.")).toBeInTheDocument();
     const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/api/v1/trust-reports"));
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ targetType: "MARKETPLACE", targetId: listing.id, reason: "SPAM" });
   });

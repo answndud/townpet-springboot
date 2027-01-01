@@ -10,6 +10,8 @@ import { ReportForm } from "../../../components/ReportForm";
 import { postingError, WRITING_OFF } from "../../../utils/postingError";
 import { useDraft } from "../../../hooks/useDraft";
 
+const NEW = "new";
+
 export function PublicationComments({ target, list }: { target: CommentTarget; list: PublicationCommentList }) {
   const navigate = useNavigate();
   const { member, status } = useAuth();
@@ -18,7 +20,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   const section = useRef<HTMLElement>(null);
   // The comments exist only after the post is loaded, so the browser cannot follow the address by itself.
   useEffect(() => { if (hash === "#comments") section.current?.scrollIntoView?.(); }, [hash, target.id]);
-  const { comments, setComments, nextCursor, loading, loadingMore, loadMore, error: commentError, setError: setCommentError } = list;
+  const { comments, setComments, nextCursor, loading, loadingMore, loadMore, error: listError } = list;
   const viewerId = member?.id ?? null;
   const memberViewer = member?.role === "MEMBER";
   const moderatorViewer = member?.role === "MODERATOR";
@@ -36,6 +38,8 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   const setCommentBody = (body: string) => setComment({ body });
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
+  // Under the comment it is about, or at the form for a new comment.
+  const [notice, setNotice] = useState<{ at: string; text: string; accepted?: boolean } | null>(null);
   const [reportingComment, setReportingComment] = useState<Comment | null>(null);
   const [guestPassword, setGuestPassword] = useState("");
   const [managedComment, setManagedComment] = useState<Comment | null>(null);
@@ -43,10 +47,12 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   const [managePassword, setManagePassword] = useState("");
   const [editBody, setEditBody] = useState("");
 
+  const fail = (at: string, text: string) => setNotice({ at, text });
+
   async function createComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCommentSubmitting(true);
-    setCommentError(null);
+    setNotice(null);
     try {
       let created: Comment;
       if (guestViewer) {
@@ -68,13 +74,13 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       if (requestError instanceof ApiError && requestError.status === 401 && !guestViewer) {
         navigate(loginPath, { replace: true });
       } else if (requestError instanceof ApiError && requestError.status === 401 && guestViewer) {
-        setCommentError("비회원 댓글 등록 실패 · 입력값 오류");
+        fail(replyingTo?.id ?? NEW, "비회원 댓글 등록 실패 · 입력값 오류");
       } else if (requestError instanceof ApiError && requestError.status === 400) {
-        setCommentError(postingError(requestError, "댓글을 등록하지 못했습니다."));
+        fail(replyingTo?.id ?? NEW, postingError(requestError, "댓글을 등록하지 못했습니다."));
       } else if (requestError instanceof ApiError && requestError.status === 404) {
-        setCommentError("댓글 작성 불가 게시글");
+        fail(replyingTo?.id ?? NEW, "댓글 작성 불가 게시글");
       } else {
-        setCommentError(postingError(requestError, "댓글을 등록하지 못했습니다."));
+        fail(replyingTo?.id ?? NEW, postingError(requestError, "댓글을 등록하지 못했습니다."));
       }
     } finally {
       setCommentSubmitting(false);
@@ -86,11 +92,11 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       setManagedComment(comment);
       setManageMode("delete");
       setManagePassword("");
-      setCommentError(null);
+      setNotice(null);
       return;
     }
     if (!window.confirm(moderatorViewer ? "운영자 권한으로 이 댓글을 삭제할까요?" : "이 댓글을 삭제할까요?")) return;
-    setCommentError(null);
+    setNotice(null);
     try {
       if (moderatorViewer) await adminModerationApi.moderateComment(comment.id, "DELETE", "운영자 판단");
       else await publicationApi.deleteComment(target, comment.id, comment.version);
@@ -103,9 +109,9 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
         // A moderator who has not entered the code of the second sign-in step.
         navigate(`/admin/mfa?next=${target.path}`);
       } else if (failed === 409) {
-        setCommentError("댓글 변경됨 · 새로고침 필요");
+        fail(comment.id, "댓글 변경됨 · 새로고침 필요");
       } else {
-        setCommentError("댓글을 삭제하지 못했습니다.");
+        fail(comment.id, "댓글을 삭제하지 못했습니다.");
       }
     }
   }
@@ -115,7 +121,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
     setManageMode("edit");
     setManagePassword("");
     setEditBody(comment.body);
-    setCommentError(null);
+    setNotice(null);
   }
 
   function cancelManage() {
@@ -139,31 +145,37 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
         setComments((current) => current.map((item) => item.id === comment.id ? updated : item));
       }
       cancelManage();
-      setCommentError(null);
+      setNotice(null);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401 && !guestViewer) navigate(loginPath, { replace: true });
-      else if (requestError instanceof ApiError && requestError.status === 401) setCommentError("댓글 비밀번호가 일치하지 않습니다.");
-      else if (requestError instanceof ApiError && requestError.status === 429) setCommentError("비밀번호 확인 횟수 초과 · 잠시 후 재시도");
-      else if (requestError instanceof ApiError && requestError.status === 409) setCommentError("댓글 변경됨 · 새로고침 필요");
-      else setCommentError(manageMode === "delete" ? "댓글을 삭제하지 못했습니다." : postingError(requestError, "댓글을 수정하지 못했습니다."));
+      else if (requestError instanceof ApiError && requestError.status === 401) fail(comment.id, "댓글 비밀번호가 일치하지 않습니다.");
+      else if (requestError instanceof ApiError && requestError.status === 429) fail(comment.id, "비밀번호 확인 횟수 초과 · 잠시 후 재시도");
+      else if (requestError instanceof ApiError && requestError.status === 409) fail(comment.id, "댓글 변경됨 · 새로고침 필요");
+      else fail(comment.id, manageMode === "delete" ? "댓글을 삭제하지 못했습니다." : postingError(requestError, "댓글을 수정하지 못했습니다."));
     }
   }
+
+  const noticeAt = (at: string) => notice?.at === at ? <p className={notice.accepted ? "action-notice" : "form-error"} role={notice.accepted ? "status" : "alert"}>{notice.text}</p> : null;
+  const below = (comment: Comment) => (
+    <>
+      {noticeAt(comment.id)}
+      {reportingComment?.id === comment.id ? (
+        <ReportForm
+          heading={<h3>댓글 신고</h3>}
+          targetType="COMMENT"
+          targetId={comment.id}
+          targetName="댓글"
+          onMessage={(text, accepted) => setNotice({ at: comment.id, text, accepted })}
+          onClose={() => setReportingComment(null)}
+        />
+      ) : null}
+    </>
+  );
 
   return (
     <section ref={section} className="publication-comments" id="comments" aria-labelledby="comments-heading" aria-busy={loading}>
       <SectionHeading id="comments-heading" title={<>댓글 <span className="comment-count">{comments.length}{nextCursor ? "+" : ""}</span></>} />
-      {commentError ? <p className="form-error" role="alert">{commentError}</p> : null}
-      {reportingComment ? (
-        <ReportForm
-          key={reportingComment.id}
-          heading={<><h3>댓글 신고</h3><p>{reportingComment.body}</p></>}
-          targetType="COMMENT"
-          targetId={reportingComment.id}
-          targetName="댓글"
-          onMessage={setCommentError}
-          onClose={() => setReportingComment(null)}
-        />
-      ) : null}
+      {listError ? <p className="form-error" role="alert">{listError}</p> : null}
       {loading ? (
         <p className="publication-comments-state" role="status">댓글을 불러오는 중...</p>
       ) : comments.length > 0 ? (
@@ -189,7 +201,8 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
             onChangeEditBody={setEditBody}
             onCancelManage={cancelManage}
             onSubmitManage={submitManage}
-            onReport={setReportingComment}
+            onReport={(comment) => { setNotice(null); setReportingComment((current) => current?.id === comment.id ? null : comment); }}
+            below={below}
             onChangeGuestPassword={setGuestPassword}
             onReply={setReplyingTo}
             onCancelReply={() => setReplyingTo(null)}
@@ -203,6 +216,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
           ) : null}
         </div>
       ) : null}
+      {noticeAt(NEW)}
       {!replyingTo && canComment ? (
         <CommentForm
           className="form-box"

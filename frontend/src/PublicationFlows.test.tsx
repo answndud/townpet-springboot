@@ -410,6 +410,20 @@ describe("Publication journeys", () => {
       expect(sent).toEqual([[expect.stringMatching(/\/comments\/c1$/), { version: 0, body: "고친 댓글" }]]);
     });
 
+    it("answers a report and a failed delete under the comment it is about", async () => {
+      open([comment("c1", "내 댓글"), comment("c2", "광고 댓글", { authorId: "someone" })]);
+      vi.stubGlobal("confirm", () => true);
+
+      const mine = (await screen.findByText("내 댓글")).closest("article")!;
+      fireEvent.click(within(mine).getByRole("button", { name: "삭제" }));
+      expect(await within(mine).findByRole("alert")).toHaveTextContent("댓글을 삭제하지 못했습니다.");
+
+      const other = screen.getByText("광고 댓글").closest("article")!;
+      fireEvent.click(within(other).getByRole("button", { name: "신고" }));
+      fireEvent.click(within(other).getByRole("button", { name: "신고 접수" }));
+      expect(await within(other).findByRole("alert")).toHaveTextContent("댓글 신고를 접수하지 못했습니다.");
+    });
+
     it("offers no edit but still a delete once a comment is seven days old", async () => {
       open([comment("c1", "오래된 댓글", { createdAt: "2026-08-10T09:00:00Z" })]);
 
