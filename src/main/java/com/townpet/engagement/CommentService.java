@@ -61,14 +61,14 @@ class CommentService {
       CommentTarget target,
       @Nullable UUID parentCommentId,
       String body) {
-    UUID postAuthor = requireAccessiblePost(target, null);
+    Post post = requireAccessiblePost(target, null);
     CommentEntity parent = findParent(target, parentCommentId, null);
     GuestDirectory.GuestIdentity guest = guests.createAuthor(password, sender);
     CommentEntity comment =
         comments.saveAndFlush(
             CommentEntity.forGuest(
                 target, guest.internalId(), threadOf(parent), body, Instant.now(clock)));
-    notifyOfComment(target, postAuthor, parent, null);
+    notifyOfComment(target, post, parent, null);
     return comment;
   }
 
@@ -152,14 +152,14 @@ class CommentService {
   @Transactional
   CommentEntity create(
       UUID memberId, CommentTarget target, @Nullable UUID parentCommentId, String body) {
-    UUID postAuthor = requireAccessiblePost(target, memberId);
+    Post post = requireAccessiblePost(target, memberId);
     CommentEntity parent = findParent(target, parentCommentId, memberId);
     try {
       CommentEntity comment =
           comments.saveAndFlush(
               new CommentEntity(
                   target, memberId, threadOf(parent), body.trim(), Instant.now(clock)));
-      notifyOfComment(target, postAuthor, parent, memberId);
+      notifyOfComment(target, post, parent, memberId);
       return comment;
     } catch (DataIntegrityViolationException exception) {
       throw new CommentPublicationNotFoundException();
@@ -250,10 +250,12 @@ class CommentService {
   /** Tells the author of the post, and for a reply also those who were answered. */
   private void notifyOfComment(
       CommentTarget target,
-      @Nullable UUID author,
+      Post post,
       @Nullable CommentEntity parent,
       @Nullable UUID actor) {
     String path = target.path() + "#comments";
+    String body = "글 제목: " + post.title();
+    UUID author = post.author();
     if (author != null) {
       events.publishEvent(
           new NotificationEvent(
@@ -262,7 +264,7 @@ class CommentService {
               actor,
               "COMMENT",
               "새 댓글이 달렸습니다",
-              "게시글에 새로운 댓글이 등록되었습니다.",
+              body,
               path));
     }
     if (parent == null) return;
@@ -275,7 +277,7 @@ class CommentService {
               actor,
               "REPLY",
               "새 답글이 달렸습니다",
-              "내 댓글에 새로운 답글이 등록되었습니다.",
+              body,
               path));
     }
   }
@@ -292,32 +294,32 @@ class CommentService {
     if (comment.getVersion() != expectedVersion) throw new CommentVersionConflictException();
   }
 
-  /** Returns the member who wrote the post, or null for a guest's post. */
-  @Nullable
-  private UUID requireAccessiblePost(CommentTarget target, @Nullable UUID viewerMemberId) {
-    UUID authorId = findPostAuthor(target, viewerMemberId);
+  /** The author is null for a guest's post. */
+  private record Post(@Nullable UUID author, String title) {}
+
+  private Post requireAccessiblePost(CommentTarget target, @Nullable UUID viewerMemberId) {
+    Post post = findPost(target, viewerMemberId);
     if (viewerMemberId != null
-        && authorId != null
-        && blocks.isBlocked(viewerMemberId, authorId)) {
+        && post.author() != null
+        && blocks.isBlocked(viewerMemberId, post.author())) {
       throw new CommentPublicationNotFoundException();
     }
-    return authorId;
+    return post;
   }
 
-  @Nullable
-  private UUID findPostAuthor(CommentTarget target, @Nullable UUID viewerMemberId) {
+  private Post findPost(CommentTarget target, @Nullable UUID viewerMemberId) {
     if (target.kind() == null) {
       return publications
           .findActive(target.id())
-          .orElseThrow(CommentPublicationNotFoundException::new)
-          .authorMemberId();
+          .map(publication -> new Post(publication.authorMemberId(), publication.title()))
+          .orElseThrow(CommentPublicationNotFoundException::new);
     }
     return contents.stream()
         .filter(content -> content.kind().equals(target.kind()))
         .findFirst()
         .flatMap(content -> content.findReadable(target.id(), viewerMemberId))
-        .orElseThrow(CommentPublicationNotFoundException::new)
-        .authorMemberId();
+        .map(item -> new Post(item.authorMemberId(), item.title()))
+        .orElseThrow(CommentPublicationNotFoundException::new);
   }
 }
 

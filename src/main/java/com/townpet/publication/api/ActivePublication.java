@@ -9,4 +9,4 @@ import org.springframework.lang.Nullable;
  *
  * @param authorMemberId the member author, or {@code null} when a guest wrote the publication
  */
-public record ActivePublication(UUID id, @Nullable UUID authorMemberId, Instant createdAt) {}
+public record ActivePublication(UUID id, @Nullable UUID authorMemberId, String title, Instant createdAt) {}

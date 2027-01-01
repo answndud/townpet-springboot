@@ -29,7 +29,7 @@ class CommentServiceClockTest {
   @Test
   void stampsCreationAndEditsWithTheInjectedClock() {
     when(publications.findActive(PUBLICATION))
-        .thenReturn(Optional.of(new ActivePublication(PUBLICATION, null, Instant.EPOCH)));
+        .thenReturn(Optional.of(new ActivePublication(PUBLICATION, null, "글", Instant.EPOCH)));
     when(comments.saveAndFlush(any(CommentEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 

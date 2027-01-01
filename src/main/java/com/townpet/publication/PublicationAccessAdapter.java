@@ -82,6 +82,7 @@ class PublicationAccessAdapter implements PublicationAccess {
                 new ActivePublication(
                     publication.getId(),
                     publication.getAuthorMemberId(),
+                    publication.getTitle(),
                     publication.getCreatedAt()));
   }
 

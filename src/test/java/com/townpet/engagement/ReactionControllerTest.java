@@ -99,7 +99,7 @@ class ReactionControllerTest {
     setReaction(publicationId, other, true, 1);
 
     assertThat(SentNotifications.titles(jdbc, "demo-member-1@townpet.local", "/posts/" + publicationId))
-        .containsExactly("새 공감이 도착했습니다");
+        .containsExactly("새 추천이 도착했습니다");
   }
 
   private void setReaction(String publicationId, Cookie session, boolean active, int count)

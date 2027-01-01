@@ -527,6 +527,12 @@ class CommentControllerTest {
             "demo-member-1@townpet.local COMMENT",
             "demo-member-1@townpet.local COMMENT",
             "demo-member-2@townpet.local REPLY");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT DISTINCT body FROM notification WHERE target_path = ?",
+                String.class,
+                "/posts/" + publicationId + "#comments"))
+        .containsExactly("글 제목: 댓글 대상 글");
   }
 
   @Test

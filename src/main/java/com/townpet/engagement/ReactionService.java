@@ -68,8 +68,8 @@ class ReactionService {
                             likeEventId(publicationId, memberId),
                             memberId,
                             "REACTION",
-                            "새 공감이 도착했습니다",
-                            "게시글에 새로운 공감이 등록되었습니다.",
+                            "새 추천이 도착했습니다",
+                            "글 제목: " + publication.title(),
                             "/posts/" + publicationId)));
       } catch (DataIntegrityViolationException exception) {
         throw new ReactionPublicationNotFoundException();
