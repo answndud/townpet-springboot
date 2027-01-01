@@ -76,7 +76,6 @@ const AdoptionDetailPage = lazy(() => import("./AdoptionDetailPage"));
 const TownLandingPage = lazy(() => import("./TownLandingPage"));
 const BreedLoungePage = lazy(() => import("./BreedLoungePage"));
 const NeighborhoodMapPage = lazy(() => import("./NeighborhoodMapPage"));
-const TownSectionPage = lazy(() => import("./TownSectionPage"));
 const PostSightingsPage = lazy(() => import("./PostSightingsPage"));
 const BestPage = lazy(() => import("./BestPage"));
 const CareEditPage = lazy(() => import("./features/care/CarePages").then(({ CareEditPage }) => ({ default: CareEditPage })));
@@ -372,7 +371,7 @@ function AppShell() {
         <Route path="/hospital-reviews/:reviewId/edit" element={<MemberRoute><HospitalReviewEditPage /></MemberRoute>} />
         <Route path="/hospital-reviews/:reviewId" element={<HospitalReviewDetailPage />} />
         <Route path="/towns/:townSlug" element={<TownLandingPage />} />
-        <Route path="/towns/:townSlug/:sectionSlug" element={<TownSectionPage />} />
+        <Route path="/towns/:townSlug/:sectionSlug" element={<Navigate to=".." relative="path" replace />} />
         <Route path="/lounges/breeds/:breedCode" element={<BreedLoungePage />} />
         <Route path="/admin/reports" element={<ModeratorRoute><AdminReportsPage /></ModeratorRoute>} />
         <Route path="/admin/reports/:reportId" element={<ModeratorRoute><AdminReportsPage /></ModeratorRoute>} />

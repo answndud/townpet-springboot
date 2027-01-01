@@ -41,7 +41,7 @@ export function GatheringListPage() {
       </BoardHeading>
       <section className={near.available ? undefined : "ruled-list"} aria-busy={loading}>
         <MyNeighborhoodToolbar filter={near} />
-        <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : near.on ? "내 동네로 올린 모임이 없습니다." : "예정된 모임이 없습니다."}>
+        <ListState loading={loading} loadingText="모임을 불러오는 중..." error={requestError ? "모임을 불러오지 못했습니다." : null} onRetry={retry} empty={gatherings.length ? null : near.on ? `${near.label}로 올린 모임이 없습니다.` : "예정된 모임이 없습니다."}>
           <DataRows label="모임 목록" lead={{ label: "상태", width: "72px" }} columns={[{ label: "일시", width: "148px" }, { label: "장소", width: "132px" }, { label: "인원", width: "52px", number: true }]}
             rows={gatherings.map((item) => ({ key: item.id, href: `/gatherings/${item.id}`, lead: <GatheringState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, `${item.participantCount}/${item.capacity}`] }))} />
         </ListState>

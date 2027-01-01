@@ -55,7 +55,7 @@ export function CareListPage() {
       </BoardHeading>
       <section className={near.available ? undefined : "ruled-list"} aria-busy={loading}>
         <MyNeighborhoodToolbar filter={near} />
-        <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : near.on ? "내 동네로 올린 돌봄 요청이 없습니다." : "열린 돌봄 요청이 없습니다."}>
+        <ListState loading={loading} loadingText="돌봄 요청을 불러오는 중..." error={requestError ? "돌봄 요청을 불러오지 못했습니다." : null} onRetry={retry} empty={requests.length ? null : near.on ? `${near.label}로 올린 돌봄 요청이 없습니다.` : "열린 돌봄 요청이 없습니다."}>
           <DataRows label="돌봄 요청 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "시작", width: "148px" }, { label: "장소", width: "112px" }, { label: "사례", width: "104px" }]}
             rows={requests.map((item) => ({ key: item.id, href: `/care/${item.id}`, lead: <CareState item={item} />, title: item.title, cells: [<time dateTime={item.startsAt}>{formatDateCompactTime(item.startsAt)}</time>, item.location, item.rewardHint] }))} />
         </ListState>

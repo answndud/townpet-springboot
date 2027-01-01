@@ -4,12 +4,13 @@ import BoardPage, { BoardHeading, DataRows } from "./components/BoardPage";
 import PageState from "./components/PageState";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 
-export const TOWN_SECTIONS: Record<string, { title: string; href: string; note: string }> = {
-  community: { title: "동네 게시판", href: "/", note: "이웃이 쓴 최신 글" },
-  adoption: { title: "입양 정보", href: "/boards/adoption", note: "가족을 찾는 동물" },
-  marketplace: { title: "동네 거래", href: "/marketplace", note: "용품 판매·대여·나눔" },
-  guides: { title: "지역 가이드", href: "/guides", note: "병원·산책·복지 안내" },
-};
+/** The boards that can be narrowed to one neighborhood. */
+const BOARDS = [
+  { href: "/marketplace", title: "동네 거래", note: "용품 판매·대여·나눔" },
+  { href: "/lost-found", title: "찾습니다", note: "10km 안에서 잃어버리거나 보호 중인 동물" },
+  { href: "/gatherings", title: "모임", note: "산책과 만남" },
+  { href: "/care", title: "돌봄", note: "돌봄을 부탁하는 글" },
+];
 
 export default function TownLandingPage() {
   const { townSlug = "" } = useParams();
@@ -19,10 +20,10 @@ export default function TownLandingPage() {
   if (!town) return <PageState loading message="지역 정보를 불러오는 중..." />;
   return (
     <BoardPage>
-      <BoardHeading title={town.name} note="이 동네에서 볼 수 있는 게시판입니다." />
+      <BoardHeading title={town.name} note="게시판을 누르면 이 동네 글만 나옵니다." />
       <section className="ruled-list">
         <DataRows label={`${town.name} 게시판`} title="게시판" columns={[{ label: "내용", width: "minmax(0,1fr)" }]}
-          rows={Object.entries(TOWN_SECTIONS).map(([slug, section]) => ({ key: slug, href: section.href, title: section.title, cells: [section.note] }))} />
+          rows={BOARDS.map((board) => ({ key: board.href, href: `${board.href}?town=${town.id}`, title: board.title, cells: [board.note] }))} />
       </section>
     </BoardPage>
   );

@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostAnimalKind, type LostFoundAlert, type LostFoundAlertKind } from "../../api/client";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
@@ -12,6 +12,7 @@ import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatListTime, toDateTimeLocalValue } from "../../utils/date";
 import { ANIMAL_KINDS, AlertState, animalKindLabel } from "./LostFoundRows";
 import NeighborhoodSelect from "../neighborhood/NeighborhoodSelect";
+import { townOf } from "../neighborhood/MyNeighborhoodFilter";
 import { useNeighborhoods } from "../neighborhood/NeighborhoodField";
 import PlaceSelect, { EMPTY_PLACE, placeInput } from "./PlaceSelect";
 import { placeName } from "./regions";
@@ -23,10 +24,11 @@ const KIND_TABS = [["", "전체"], ["LOST", "찾는 중"], ["FOUND", "보호 중
 export function LostFoundListPage() {
   const [kind, setKind] = useState<LostFoundAlertKind | "">("");
   const { data: neighborhoods } = useNeighborhoods();
-  const [neighborhoodId, setNeighborhoodId] = useState("");
+  const town = townOf(useSearchParams()[0]);
+  const [neighborhoodId, setNeighborhoodId] = useState(town);
   const [radius, setRadius] = useState("10000");
   const [animal, setAnimal] = useState<LostAnimalKind | "">("");
-  const [submitted, setSubmitted] = useState({ neighborhoodId: "", radius: "10000", animal: "" as LostAnimalKind | "" });
+  const [submitted, setSubmitted] = useState({ neighborhoodId: town, radius: "10000", animal: "" as LostAnimalKind | "" });
   const [query, setQuery] = useState("");
   const { items: alerts, error: requestError, loading, retry, more } = useLoadMore<LostFoundAlert>((cursor, signal) =>
     lostFoundApi.list({ kind: kind || undefined, animalKind: submitted.animal || undefined, q: query, neighborhoodId: submitted.neighborhoodId || undefined, radiusMeters: submitted.neighborhoodId ? Number(submitted.radius) : undefined, limit: 30, cursor }, signal),
