@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { inquiryApi, type Inquiry } from "./api/client";
-import AdminPage, { ReviewState, useModeratorRedirect } from "./components/AdminPage";
+import AdminPage, { ReviewState, useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
 import { Entry, ListState } from "./components/BoardPage";
 import { Answer } from "./MyInquiriesPage";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { useDraft } from "./hooks/useDraft";
 import { formatDateTime } from "./utils/date";
 
 const MAIL_STATES = { WAITING: "메일을 보내는 중입니다. 잠시 뒤 새로고침하면 결과가 나옵니다.", SENT: "메일로 보냈습니다.", FAILED: "메일을 보내지 못했습니다." };
@@ -12,17 +13,25 @@ const MAIL_STATES = { WAITING: "메일을 보내는 중입니다. 잠시 뒤 새
 export default function AdminCorrectionPage() {
   const { data, error, loading, retry } = useAbortableRequest<Inquiry[]>((signal) => inquiryApi.list(signal), []);
   const [handled, setHandled] = useState<Record<string, Inquiry>>({});
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  // A draft has fixed fields, so the answers of all the inquiries share one.
+  const [{ all }, setAll] = useDraft("admin-answers", { all: "{}" });
+  const answers = JSON.parse(all) as Record<string, string>;
+  function setAnswer(id: string, text: string) {
+    const next = { ...answers };
+    if (text) next[id] = text; else delete next[id];
+    setAll({ all: JSON.stringify(next) });
+  }
   const [pending, setPending] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ReactNode>(null);
+  const saveFailure = useSaveFailure();
   useModeratorRedirect(error);
   const items = (data ?? []).map((item) => handled[item.id] ?? item);
 
   async function handle(id: string, status: "REVIEWED" | "REJECTED") {
     if (pending) return;
     setPending(true); setActionError(null);
-    try { const saved = await inquiryApi.handle(id, status, answers[id]?.trim() || undefined); setHandled((current) => ({ ...current, [id]: saved })); }
-    catch { setActionError("처리하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요."); }
+    try { const saved = await inquiryApi.handle(id, status, answers[id]?.trim() || undefined); setHandled((current) => ({ ...current, [id]: saved })); setAnswer(id, ""); }
+    catch (requestError) { setActionError(saveFailure(requestError, "처리하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.")); }
     finally { setPending(false); }
   }
 
@@ -30,7 +39,7 @@ export default function AdminCorrectionPage() {
     if (pending) return;
     setPending(true); setActionError(null);
     try { const saved = await inquiryApi.mailAgain(id); setHandled((current) => ({ ...current, [id]: saved })); }
-    catch { setActionError("메일을 다시 보내지 못했습니다. 새로고침한 뒤 다시 시도해 주세요."); }
+    catch (requestError) { setActionError(saveFailure(requestError, "메일을 다시 보내지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.")); }
     finally { setPending(false); }
   }
 
@@ -43,7 +52,7 @@ export default function AdminCorrectionPage() {
               <Entry key={item.id} title={item.title} state={<ReviewState status={item.status} rejected="반영 안 함" />}
                 meta={<><span>{item.kind === "INQUIRY" ? "문의" : "정정"}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.memberId ? <Link to={`/admin/members/${item.memberId}`}>{item.memberNickname ?? "회원"}</Link> : <span>비회원</span>}</>}
                 below={item.answer ? <><Answer text={item.answer} />{item.replyStatus ? <p className="field-help">{MAIL_STATES[item.replyStatus]}</p> : null}{item.replyStatus === "FAILED" && item.answerable ? <div className="entry-actions"><button className="button button-soft" type="button" disabled={pending} onClick={() => void mailAgain(item.id)}>메일 다시 보내기</button></div> : null}</> : item.status === "OPEN" ? <>
-                  {item.answerable ? <label className="inquiry-reply">{item.memberId ? "답변 (선택)" : "메일로 보낼 답변 (선택)"}<textarea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswers((current) => ({ ...current, [item.id]: event.target.value }))} /></label> : null}
+                  {item.answerable ? <label className="inquiry-reply">{item.memberId ? "답변 (선택)" : "메일로 보낼 답변 (선택)"}<textarea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswer(item.id, event.target.value)} /></label> : null}
                   <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void handle(item.id, "REVIEWED")}>처리 완료</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void handle(item.id, "REJECTED")}>반영 안 함</button></div>
                 </> : undefined}>{item.body}</Entry>
             ))}

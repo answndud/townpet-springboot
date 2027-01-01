@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { adminModerationApi, apiFetch, type ContentKind } from "./api/client";
-import AdminPage, { ReviewState, targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import AdminPage, { ReviewState, targetLabel, useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
 import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState, ListTabs } from "./components/BoardPage";
 import { useLoadMore } from "./hooks/useLoadMore";
@@ -34,7 +34,8 @@ export default function AdminReportsPage() {
     ? { items: [await apiFetch<Report>(`/api/admin/reports/${encodeURIComponent(reportId)}`, { signal })], nextCursor: null }
     : apiFetch(`/api/admin/reports?status=${status}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }), [reportId, status]);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ReactNode>(null);
+  const saveFailure = useSaveFailure();
   const [notice, setNotice] = useState<string | null>(null);
   const detail = reportId ? content[0] ?? null : null;
   const [selected, setSelected] = useState<string[]>([]);
@@ -71,7 +72,7 @@ export default function AdminReportsPage() {
       if (done.length) setNotice(status === "REVIEWED" ? `신고 ${done.length}건을 처리했습니다. 신고한 회원에게 알립니다.` : `신고 ${done.length}건을 문제 없음으로 끝냈습니다.`);
     } catch (requestError) { failure = requestError; done.length = 0; }
     setSelected((current) => current.filter((id) => !done.includes(id)));
-    if (failure) setActionError(`신고 ${reports.length - done.length}건을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
+    if (failure) setActionError(saveFailure(failure, `신고 ${reports.length - done.length}건을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.`));
     setPendingAction(null);
     retry();
   }

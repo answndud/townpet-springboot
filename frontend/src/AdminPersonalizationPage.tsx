@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { apiFetch, apiMutate } from "./api/client";
-import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
+import AdminPage, { useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
 import { DataRows, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
 import { animalLabel } from "./features/community/boards";
@@ -21,7 +21,8 @@ export default function AdminPersonalizationPage() {
   const [saved, setSaved] = useState<Thresholds | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ReactNode>(null);
+  const saveFailure = useSaveFailure();
   const [notice, setNotice] = useState<string | null>(null);
   useModeratorRedirect(error ?? popular.error);
   const thresholds = (saved ?? data)?.items ?? [];
@@ -39,7 +40,7 @@ export default function AdminPersonalizationPage() {
       setEdits({});
       setNotice("인기글 기준을 저장했습니다.");
       popular.retry();
-    } catch { setActionError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요."); }
+    } catch (requestError) { setActionError(saveFailure(requestError, "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")); }
     finally { setPending(false); }
   }
 

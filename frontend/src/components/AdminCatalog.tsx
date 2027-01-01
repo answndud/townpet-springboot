@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, catalogAdminApi } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
-import AdminPage, { useModeratorRedirect } from "./AdminPage";
+import { useDraft } from "../hooks/useDraft";
+import AdminPage, { useModeratorRedirect, useSaveFailure } from "./AdminPage";
 import { Entry, ListState } from "./BoardPage";
 import { BoardForm } from "./FormPage";
 import { SectionHeading } from "./PostRows";
@@ -15,18 +16,20 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
   idOf: (item: T) => string; valuesOf: (item: T) => Values; entry: (item: T) => { title: ReactNode; state?: ReactNode; body?: ReactNode };
 }) {
   const { data, error, loading, retry } = useAbortableRequest<T[]>(load, []);
-  const empty = Object.fromEntries(fields.map((field) => [field.name, field.options?.[0][0] ?? ""]));
-  const [values, setValues] = useState<Values>(empty);
-  const [editing, setEditing] = useState<string | null>(null);
+  // `editing` is the item being changed, or empty for a new one.
+  const empty: Values = { editing: "", ...Object.fromEntries(fields.map((field) => [field.name, field.options?.[0][0] ?? ""])) };
+  const [values, setValues] = useDraft<Values>(`admin-${path}`, empty);
+  const { editing } = values;
   const [pending, setPending] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ReactNode>(null);
+  const saveFailure = useSaveFailure();
   const [notice, setNotice] = useState<string | null>(null);
   useModeratorRedirect(error);
   const [filter, setFilter] = useState("");
   const all = data ?? [];
   const items = filter.trim() ? all.filter((item) => Object.values(valuesOf(item)).join(" ").includes(filter.trim())) : all;
 
-  function close() { setEditing(null); setValues(empty); }
+  function close() { setValues(empty); }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
@@ -38,7 +41,7 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
       close(); retry();
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : 0;
-      setActionError(status === 409 ? "이미 있는 주소 이름입니다." : status === 400 ? "입력한 내용을 확인해 주세요." : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      setActionError(status === 409 ? "이미 있는 주소 이름입니다." : status === 400 ? "입력한 내용을 확인해 주세요." : saveFailure(requestError, "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally { setPending(false); }
   }
 
@@ -48,7 +51,7 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
         <SectionHeading title={editing ? `${noun} 수정` : `${noun} 추가`} />
         <BoardForm label={noun} onSubmit={submit} submitLabel={editing ? "수정 저장" : "추가"} pendingLabel="저장 중..." pending={pending} disabled={fields.some((field) => !field.optional && !values[field.name].trim())}>
           {fields.map((field) => {
-            const change = (value: string) => setValues((current) => ({ ...current, [field.name]: value }));
+            const change = (value: string) => setValues({ ...values, [field.name]: value });
             return (
               <label key={field.name}>{field.label}
                 {field.options ? <select value={values[field.name]} onChange={(event) => change(event.target.value)}>{field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
@@ -68,7 +71,7 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
           <ul className="entry-list" aria-label={`${noun} 목록`}>
             {items.map((item) => {
               const shown = entry(item);
-              return <Entry key={idOf(item)} title={shown.title} state={shown.state} actions={<button className="button button-soft" type="button" onClick={() => { setEditing(idOf(item)); setValues(valuesOf(item)); setNotice(null); window.scrollTo?.(0, 0); }}>수정</button>}>{shown.body}</Entry>;
+              return <Entry key={idOf(item)} title={shown.title} state={shown.state} actions={<button className="button button-soft" type="button" onClick={() => { setValues({ ...valuesOf(item), editing: idOf(item) }); setNotice(null); window.scrollTo?.(0, 0); }}>수정</button>}>{shown.body}</Entry>;
             })}
           </ul>
         </ListState>

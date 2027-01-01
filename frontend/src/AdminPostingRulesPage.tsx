@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { apiFetch, apiMutate, type PostingSwitches } from "./api/client";
-import AdminPage, { targetLabel, useModeratorRedirect } from "./components/AdminPage";
+import AdminPage, { targetLabel, useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
 import { Entry, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
@@ -26,7 +26,8 @@ export default function AdminPostingRulesPage() {
   const [changed, setChanged] = useState<PostingRules | null>(null);
   const [word, setWord] = useState("");
   const [pending, setPending] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ReactNode>(null);
+  const saveFailure = useSaveFailure();
   useModeratorRedirect(error);
   const rules = changed ?? data;
 
@@ -34,7 +35,7 @@ export default function AdminPostingRulesPage() {
     if (pending) return false;
     setPending(true); setActionError(null);
     try { setChanged(await change()); return true; }
-    catch { setActionError("저장하지 못했습니다. 잠시 후 다시 시도해 주세요."); return false; }
+    catch (requestError) { setActionError(saveFailure(requestError, "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")); return false; }
     finally { setPending(false); }
   }
 

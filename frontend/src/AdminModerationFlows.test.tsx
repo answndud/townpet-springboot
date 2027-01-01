@@ -189,6 +189,25 @@ describe("Admin moderation", () => {
     confirm.mockRestore();
   });
 
+  it("keeps a notice being written when the sign-in has ended", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (init?.method === "POST") return Promise.resolve(new Response("{}", { status: 401, headers: { "content-type": "application/json" } }));
+      return Promise.resolve(response(url.endsWith("/members/me") ? { id: "moderator-id", nickname: "운영자", role: "MODERATOR" } : url.endsWith("/csrf") ? { token: "csrf-token" } : []));
+    }));
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    const first = render(<MemoryRouter initialEntries={["/admin/notices"]}><App /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "점검 안내" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "새벽에 멈춥니다" } });
+    fireEvent.click(screen.getByRole("button", { name: "올리기" }));
+    expect(await screen.findByRole("link", { name: "다시 로그인" })).toHaveAttribute("href", "/login?next=%2Fadmin%2Fnotices");
+    first.unmount();
+
+    render(<MemoryRouter initialEntries={["/admin/notices"]}><App /></MemoryRouter>);
+    expect(await screen.findByLabelText("내용")).toHaveValue("새벽에 멈춥니다");
+    localStorage.clear();
+  });
+
   it("sends an operator without the second sign-in step to it", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
       String(input).endsWith("/api/v1/members/me") ? response({ id: "moderator-id", nickname: "운영자", role: "MODERATOR" })

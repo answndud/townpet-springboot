@@ -30,7 +30,7 @@ it("publishes a saved draft only when no value is left open", async () => {
   });
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("confirm", () => true);
-  render(<MemoryRouter><AdminPoliciesPage /></MemoryRouter>);
+  render(<MemoryRouter><AuthProvider><AdminPoliciesPage /></AuthProvider></MemoryRouter>);
 
   expect(await screen.findByRole("button", { name: "공개하기" })).toBeDisabled();
   // The draft fills the field just after the page appears, and would replace an earlier edit.

@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { BoardHeading } from "./BoardPage";
 
 export default function AdminPage({ title, note, action, error, notice, back = { label: "운영 콘솔", href: "/admin" }, children }: {
-  title: ReactNode; note?: ReactNode; action?: ReactNode; error?: string | null; notice?: string | null; back?: { label: string; href: string } | null; children: ReactNode;
+  title: ReactNode; note?: ReactNode; action?: ReactNode; error?: ReactNode; notice?: string | null; back?: { label: string; href: string } | null; children: ReactNode;
 }) {
   return (
     <main className="page admin-page">
@@ -32,6 +32,16 @@ export function useModeratorRedirect(error: unknown) {
     if (path) navigate(path, { replace: true });
     // Only a new error sends the operator away, not the change of address that follows.
   }, [navigate, error]);
+}
+
+/** Says what went wrong with a change, and after an ended sign-in where to sign in and come back. */
+export function useSaveFailure() {
+  const { pathname, search } = useLocation();
+  return (error: unknown, message: string): ReactNode => {
+    const path = moderatorSignIn(error, pathname + search);
+    if (!path) return message;
+    return <>운영자 로그인 시간이 끝나 저장하지 못했습니다. <Link to={path}>다시 로그인</Link>하면 이 화면으로 돌아옵니다.</>;
+  };
 }
 
 const TARGETS: Record<string, string> = {
