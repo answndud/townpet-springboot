@@ -22,6 +22,12 @@ public final class PublicIngressRateLimiter {
         "public-telemetry", clientAddress.resolve(request), 600, Duration.ofMinutes(1));
   }
 
+  /** A few addresses together must not fill the statistics either. */
+  void requireStatisticsCapacity(HttpServletRequest request) {
+    requireCapacity(request);
+    limiter.requireCapacity("public-statistics-global", "all", 10_000, Duration.ofHours(1));
+  }
+
   /** A page breaks rarely, and what is stored here is read by a person. */
   void requireClientErrorCapacity(HttpServletRequest request) {
     limiter.requireCapacity(
@@ -31,7 +37,7 @@ public final class PublicIngressRateLimiter {
 
   public void requireSearchCapacity(HttpServletRequest request) {
     limiter.requireCapacity(
-        "public-search", clientAddress.resolve(request), 120, Duration.ofMinutes(1));
+        "public-search", clientAddress.resolve(request), 20, Duration.ofMinutes(1));
     limiter.requireCapacity("public-search-global", "all", 10_000, Duration.ofHours(1));
   }
 }

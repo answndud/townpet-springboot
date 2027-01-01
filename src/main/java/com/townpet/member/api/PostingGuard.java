@@ -73,6 +73,12 @@ public class PostingGuard {
     checkText(!established, texts);
   }
 
+  /** Changing the time or place of a plan tells everyone who joined, so it is counted. */
+  public void changePlan(UUID memberId, @Nullable String... texts) {
+    edit(memberId, texts);
+    limiter.requireCapacity("member-plan-change", memberId.toString(), 10, HOUR);
+  }
+
   public void guestPost(GuestSender sender, @Nullable String... texts) {
     if (!rules.switches().posts()) throw new GuestWritingOffException();
     if (blocks.isBlocked(sender)) throw new GuestBlockedException();

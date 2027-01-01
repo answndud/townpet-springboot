@@ -27,7 +27,7 @@ class WebVitalMetricController {
   @PostMapping({"/api/v1/operations/web-vitals", "/api/metrics/web-vitals"})
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void record(@Valid @RequestBody RecordRequest request, HttpServletRequest httpRequest) {
-    rateLimiter.requireCapacity(httpRequest);
+    rateLimiter.requireStatisticsCapacity(httpRequest);
     metrics.save(
         new WebVitalMetricEntity(
             UuidV7.randomUuid(), request.metricName(), request.metricValue(), request.route(), Instant.now(clock)));

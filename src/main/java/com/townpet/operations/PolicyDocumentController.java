@@ -77,6 +77,7 @@ class PolicyDocumentController {
   }
 
   @PutMapping("/api/admin/policies")
+  @Transactional
   @PreAuthorize("hasRole('MODERATOR')")
   Draft save(@CurrentMember UUID currentMemberId, @Valid @RequestBody SaveRequest request) {
     int count =
@@ -89,14 +90,25 @@ class PolicyDocumentController {
             currentMemberId,
             request.key());
     if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    record(currentMemberId, "POLICY_SAVED", request.title());
     return draft(request.key());
+  }
+
+  private void record(UUID moderator, String action, String title) {
+    jdbc.update(
+        "INSERT INTO moderation_action (id, actor_member_id, target_type, action, reason)"
+            + " VALUES (?, ?, 'POLICY', ?, ?)",
+        UUID.randomUUID(),
+        moderator,
+        action,
+        title);
   }
 
   /** Keeps every published text, because members agreed to it. */
   @PostMapping("/api/admin/policies/{key}/publish")
   @Transactional
   @PreAuthorize("hasRole('MODERATOR')")
-  Draft publish(@PathVariable String key) {
+  Draft publish(@CurrentMember UUID currentMemberId, @PathVariable String key) {
     int count =
         jdbc.update(
             "UPDATE policy_document SET title = draft_title, body = draft_body, published_at = ?,"
@@ -114,6 +126,7 @@ class PolicyDocumentController {
               + " SELECT policy_key, version, title, body, published_at FROM policy_document"
               + " WHERE policy_key = ?",
           key);
+      record(currentMemberId, "POLICY_PUBLISHED", draft.title());
     }
     return draft;
   }

@@ -9,7 +9,7 @@ export default function OwnApplication({ application, pending, onWithdraw }: { a
     <section className="form-box" aria-label="내 신청">
       <p className="comment-meta"><strong>내 신청</strong><span>{LABELS[application.status]}</span><time dateTime={application.createdAt}>{formatDateTimeLong(application.createdAt)}</time></p>
       <p className="entry-body">{application.message}</p>
-      {application.status === "PENDING" && onWithdraw ? <div className="entry-actions"><button className="button button-soft" type="button" disabled={pending} onClick={onWithdraw}>신청 취소</button></div> : null}
+      {["PENDING", "ACCEPTED"].includes(application.status) && onWithdraw ? <div className="entry-actions"><button className="button button-soft" type="button" disabled={pending} onClick={onWithdraw}>신청 취소</button></div> : null}
     </section>
   );
 }

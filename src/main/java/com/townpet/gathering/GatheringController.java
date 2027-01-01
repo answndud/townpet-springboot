@@ -82,7 +82,7 @@ class GatheringController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest r) {
-    guard.edit(currentMemberId, r.title(), r.description(), r.location());
+    guard.changePlan(currentMemberId, r.title(), r.description(), r.location());
     neighborhoods.requireKnown(r.neighborhoodId());
     return withAuthor(
         service.update(

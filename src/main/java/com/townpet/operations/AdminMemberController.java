@@ -1,5 +1,7 @@
 package com.townpet.operations;
 
+import com.townpet.common.CurrentMember;
+import com.townpet.common.LikePattern;
 import com.townpet.common.PageCursor;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -51,8 +53,18 @@ class AdminMemberController {
 
   /** A POST, because an email address in the URL would end up in the access log. */
   @PostMapping("/search")
-  MemberPage search(@Valid @RequestBody SearchRequest request) {
-    String text = "%" + request.query().trim().replaceAll("([\\\\%_])", "\\\\$1") + "%";
+  MemberPage search(
+      @CurrentMember UUID moderator, @Valid @RequestBody SearchRequest request) {
+    boolean firstPage = request.cursor() == null || request.cursor().isBlank();
+    // Who looked for a member is kept, but not for whom: that may be an email address.
+    if (firstPage && !request.query().isBlank()) {
+      jdbc.update(
+          "INSERT INTO moderation_action (id, actor_member_id, target_type, action)"
+              + " VALUES (?, ?, 'MEMBER', 'SEARCHED')",
+          UUID.randomUUID(),
+          moderator);
+    }
+    String text = LikePattern.containing(request.query().trim());
     Timestamp now = Timestamp.from(Instant.now(clock));
     String sql = MEMBER + " WHERE (a.nickname ILIKE ? OR c.email::text ILIKE ?)";
     List<Object> arguments = new ArrayList<>(List.of(now, text, text));
@@ -62,7 +74,7 @@ class AdminMemberController {
               + " AND (c.suspended_until IS NULL OR c.suspended_until > ?)";
       arguments.add(now);
     }
-    if (request.cursor() != null && !request.cursor().isBlank()) {
+    if (request.cursor() != null && !firstPage) {
       PageCursor position = PageCursor.decode(request.cursor());
       sql += " AND (a.created_at, a.id) < (?, ?)";
       arguments.add(Timestamp.from(position.createdAt()));

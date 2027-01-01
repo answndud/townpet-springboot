@@ -8,6 +8,7 @@ import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.table;
 
+import com.townpet.common.LikePattern;
 import com.townpet.common.PageCursor;
 import com.townpet.relationship.api.BlockDirectory;
 import java.time.Instant;
@@ -166,7 +167,7 @@ public class PublicationFeed {
   private static Condition popularCondition(@Nullable String searchQuery, String searchField) {
     Condition condition = LIFECYCLE.eq("ACTIVE");
     if (searchQuery != null && !searchQuery.isBlank()) {
-      String term = "%" + searchQuery.trim().toLowerCase(Locale.ROOT) + "%";
+      String term = LikePattern.containing(searchQuery.trim().toLowerCase(Locale.ROOT));
       if (searchField.equalsIgnoreCase("TITLE"))
         condition = condition.and(TITLE.likeIgnoreCase(term));
       else if (searchField.equalsIgnoreCase("BODY"))
@@ -254,7 +255,7 @@ public class PublicationFeed {
     if (from != null) condition = condition.and(CREATED_AT.ge(from.atOffset(ZoneOffset.UTC)));
     if (to != null) condition = condition.and(CREATED_AT.lt(to.atOffset(ZoneOffset.UTC)));
     if (searchQuery != null && !searchQuery.isBlank()) {
-      String term = "%" + searchQuery.trim().toLowerCase(Locale.ROOT) + "%";
+      String term = LikePattern.containing(searchQuery.trim().toLowerCase(Locale.ROOT));
       condition = condition.and(TITLE.likeIgnoreCase(term).or(BODY.likeIgnoreCase(term)));
     }
     if (publicationType != null && !publicationType.isBlank()) {

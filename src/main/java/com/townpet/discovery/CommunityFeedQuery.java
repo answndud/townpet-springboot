@@ -1,5 +1,6 @@
 package com.townpet.discovery;
 
+import com.townpet.common.LikePattern;
 import com.townpet.publication.api.PublicationFeed;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -109,7 +110,8 @@ final class CommunityFeedQuery {
     if (params.from() != null) condition = condition.and(CREATED_AT.ge(utc(params.from())));
     if (params.to() != null) condition = condition.and(CREATED_AT.lt(utc(params.to())));
     if (params.searchQuery() != null && !params.searchQuery().isBlank()) {
-      String term = "%" + params.searchQuery().trim().toLowerCase(java.util.Locale.ROOT) + "%";
+      String term =
+          LikePattern.containing(params.searchQuery().trim().toLowerCase(java.util.Locale.ROOT));
       condition = condition.and(searchCondition(term, params.searchField()));
     }
     if (params.itemTypes() != null) {

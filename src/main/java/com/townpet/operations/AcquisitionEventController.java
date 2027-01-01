@@ -34,7 +34,7 @@ class AcquisitionEventController {
   @PostMapping("/api/acquisition/events")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void record(@Valid @RequestBody EventRequest request, HttpServletRequest httpRequest) {
-    rateLimiter.requireCapacity(httpRequest);
+    rateLimiter.requireStatisticsCapacity(httpRequest);
     try {
       events.save(
           new AcquisitionEventEntity(

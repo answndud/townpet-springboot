@@ -139,7 +139,8 @@ class OwnPostEditingTest {
             "$[0].id");
     send(author, patch(volunteer + "/applications/" + answered), "{\"status\":\"ACCEPTED\"}")
         .andExpect(status().isOk());
-    send(guest, delete(volunteer + "/applications/me"), "{}").andExpect(status().isConflict());
+    send(guest, delete(volunteer + "/applications/me"), "{}").andExpect(status().isNoContent());
+    send(author, get(volunteer), "").andExpect(jsonPath("$.status").value("OPEN"));
   }
 
   @Test

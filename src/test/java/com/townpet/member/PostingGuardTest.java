@@ -47,12 +47,12 @@ class PostingGuardTest {
   @Test
   void aBannedWordIsFoundThroughSpacesAndSymbols() {
     UUID member = member(30);
-    rules.addWord(PostingRules.normalize("Bad Casino"));
+    rules.addWord(PostingRules.normalize("Bad Casino"), member);
     try {
       assertRefused("BANNED_WORD", () -> guard.edit(member, "제목", "best b.a-d c a s i n o here"));
       assertThatCode(() -> guard.edit(member, "제목", "a normal text")).doesNotThrowAnyException();
     } finally {
-      rules.removeWord("badcasino");
+      rules.removeWord("badcasino", member);
     }
   }
 

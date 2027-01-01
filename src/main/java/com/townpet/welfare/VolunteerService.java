@@ -244,17 +244,32 @@ class VolunteerService {
         .findFirst();
   }
 
-  /** Only until the publisher has answered. */
+  /** Also after the publisher has accepted, as long as it has not started. */
   @Transactional
   void withdraw(UUID applicant, UUID id) {
-    lock(id);
+    Opportunity opportunity = lock(id);
+    boolean accepted =
+        ownApplication(applicant, id)
+            .filter(application -> application.status().equals("ACCEPTED"))
+            .isPresent();
+    if (accepted && !opportunity.startsAt().isAfter(Instant.now(clock))) {
+      throw new VolunteerStateException("Opportunity has already started");
+    }
     int updated =
         jdbc.update(
-            "UPDATE volunteer_application SET status='WITHDRAWN' WHERE opportunity_id=? AND applicant_member_id=? AND status='PENDING'",
+            "UPDATE volunteer_application SET status='WITHDRAWN' WHERE opportunity_id=? AND applicant_member_id=? AND status IN ('PENDING','ACCEPTED')",
             id,
             applicant);
-    if (updated != 1) throw new VolunteerStateException("No unanswered application");
+    if (updated != 1) throw new VolunteerStateException("No application to take back");
     reopen(id);
+    if (accepted) {
+      notifyAll(
+          List.of(opportunity.publisherMemberId()),
+          applicant,
+          id,
+          "수락한 봉사자가 신청을 취소했습니다",
+          "등록한 봉사 \"" + opportunity.title() + "\"에 빈자리가 생겼습니다.");
+    }
   }
 
   private void reopen(UUID id) {

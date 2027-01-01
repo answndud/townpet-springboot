@@ -1,5 +1,6 @@
 package com.townpet.localguide;
 
+import com.townpet.common.LikePattern;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -29,7 +30,13 @@ class LocalResourceController {
       @RequestParam(defaultValue = "") String query) {
     if (query.length() > 80)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "query is too long");
-    return resources.search(kind, query.trim(), PageRequest.of(0, PUBLIC_LIMIT)).stream()
+    return resources
+        .search(
+            kind,
+            query.trim(),
+            LikePattern.containing(query.trim()),
+            PageRequest.of(0, PUBLIC_LIMIT))
+        .stream()
         .map(LocalResourceController::toResponse)
         .toList();
   }

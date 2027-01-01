@@ -92,7 +92,7 @@ export function VolunteerDetailPage() {
     if (message?.trim()) void run(() => volunteerApi.apply(opportunityId, message.trim()), "봉사 신청이 접수되었습니다.", (requestError) => postingError(requestError, "신청하지 못했습니다. 이미 신청했거나 모집이 끝난 봉사일 수 있습니다."));
   }
   function withdraw() {
-    if (window.confirm("신청을 취소할까요?")) void run(() => volunteerApi.withdraw(opportunityId), "신청을 취소했습니다.", (requestError) => postingError(requestError, "신청을 취소하지 못했습니다. 이미 답이 왔을 수 있습니다."));
+    if (window.confirm(applied?.status === "ACCEPTED" ? "수락된 신청입니다. 취소하면 모집한 사람에게 알림이 갑니다. 취소할까요?" : "신청을 취소할까요?")) void run(() => volunteerApi.withdraw(opportunityId), "신청을 취소했습니다.", (requestError) => postingError(requestError, "신청을 취소하지 못했습니다. 이미 시작했거나 거절된 신청일 수 있습니다."));
   }
   function close(version: number) {
     if (window.confirm("모집을 취소할까요? 신청한 사람에게 알림이 가고 되돌릴 수 없습니다.")) void run(() => volunteerApi.close(opportunityId, version), "모집을 취소했습니다.", (requestError) => editingError(requestError, "모집을 취소하지 못했습니다."));

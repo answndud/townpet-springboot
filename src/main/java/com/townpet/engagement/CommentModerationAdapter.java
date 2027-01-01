@@ -1,5 +1,6 @@
 package com.townpet.engagement;
 
+import com.townpet.common.LikePattern;
 import com.townpet.engagement.api.CommentModeration;
 import com.townpet.member.api.MemberDirectory;
 import java.time.Instant;
@@ -47,7 +48,7 @@ class CommentModerationAdapter implements CommentModeration {
     var predicates = new ArrayList<Predicate>();
     if (text != null && !text.isBlank()) {
       String part = text.trim();
-      String pattern = "%" + part.toLowerCase(Locale.ROOT).replaceAll("([\\\\%_])", "\\\\$1") + "%";
+      String pattern = LikePattern.containing(part.toLowerCase(Locale.ROOT));
       Predicate inBody = builder.like(builder.lower(comment.get("body")), pattern, '\\');
       List<UUID> authors = members.findIdsByNickname(part);
       predicates.add(

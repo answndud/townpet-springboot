@@ -22,7 +22,7 @@ class PolicyDocumentControllerTest {
   @ValueSource(strings = {"TERMS", "PRIVACY", "RULES"})
   void theFirstDraftStaysPrivateWhileValuesAreOpen(String key) {
     assertThat(policies.draft(key).body()).contains(PolicyDocumentController.OPEN_VALUE);
-    assertThatThrownBy(() -> policies.publish(key)).isInstanceOf(PolicyNotReadyException.class);
+    assertThatThrownBy(() -> policies.publish(UUID.randomUUID(), key)).isInstanceOf(PolicyNotReadyException.class);
     assertThat(policies.published(key).body())
         .startsWith("TownPet")
         .doesNotContain(PolicyDocumentController.OPEN_VALUE);
@@ -41,19 +41,25 @@ class PolicyDocumentControllerTest {
     assertThat(policies.published("TERMS")).isEqualTo(before);
     assertThat(policies.draft("TERMS").published()).isFalse();
 
-    assertThat(policies.publish("TERMS").published()).isTrue();
+    assertThat(policies.publish(moderator, "TERMS").published()).isTrue();
     assertThat(policies.published("TERMS").body()).isEqualTo("새 약관");
     assertThat(policies.published("TERMS").publishedAt()).isNotNull();
     assertThat(policies.published("TERMS").version()).isEqualTo(before.version() + 1);
-    policies.publish("TERMS");
+    policies.publish(moderator, "TERMS");
     assertThat(
             jdbc.queryForList(
                 "SELECT body FROM policy_version WHERE policy_key = 'TERMS' ORDER BY version",
                 String.class))
         .containsExactly(before.body(), "새 약관");
 
+    assertThat(
+            jdbc.queryForList(
+                "SELECT action FROM moderation_action WHERE target_type = 'POLICY' ORDER BY created_at",
+                String.class))
+        .containsExactly("POLICY_SAVED", "POLICY_PUBLISHED");
+
     policies.save(moderator, request(before.body()));
-    policies.publish("TERMS");
+    policies.publish(moderator, "TERMS");
     policies.save(moderator, request(first.body()));
   }
 

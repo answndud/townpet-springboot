@@ -46,25 +46,34 @@ public class PostingRules {
                 + " <> ?",
             on,
             on);
-    if (changed == 0) return;
+    if (changed > 0) record(moderator, "POSTING_SWITCH", which.name() + (on ? "_ON" : "_OFF"));
+  }
+
+  private void record(UUID moderator, String target, String action) {
     jdbc.update(
         "INSERT INTO moderation_action (id, actor_member_id, target_type, action)"
-            + " VALUES (?, ?, 'POSTING_SWITCH', ?)",
+            + " VALUES (?, ?, ?, ?)",
         UUID.randomUUID(),
         moderator,
-        which.name() + (on ? "_ON" : "_OFF"));
+        target,
+        action);
   }
 
   List<String> words() {
     return jdbc.queryForList("SELECT word FROM banned_word ORDER BY word", String.class);
   }
 
-  void addWord(String normalized) {
-    jdbc.update("INSERT INTO banned_word (word) VALUES (?) ON CONFLICT DO NOTHING", normalized);
+  @Transactional
+  void addWord(String normalized, UUID moderator) {
+    int added =
+        jdbc.update("INSERT INTO banned_word (word) VALUES (?) ON CONFLICT DO NOTHING", normalized);
+    if (added > 0) record(moderator, "BANNED_WORD", "WORD_ADDED");
   }
 
-  void removeWord(String normalized) {
-    jdbc.update("DELETE FROM banned_word WHERE word = ?", normalized);
+  @Transactional
+  void removeWord(String normalized, UUID moderator) {
+    int removed = jdbc.update("DELETE FROM banned_word WHERE word = ?", normalized);
+    if (removed > 0) record(moderator, "BANNED_WORD", "WORD_REMOVED");
   }
 
   public boolean hasBannedWord(String text) {

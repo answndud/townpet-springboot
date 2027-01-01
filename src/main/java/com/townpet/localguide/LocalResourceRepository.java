@@ -8,6 +8,6 @@ import org.springframework.data.jpa.repository.Query;
 
 interface LocalResourceRepository extends JpaRepository<LocalResourceEntity, UUID> {
   @Query(
-      "select r from LocalResourceEntity r where (:kind is null or r.kind = :kind) and (:query = '' or lower(r.title) like lower(concat('%', :query, '%')) or lower(r.summary) like lower(concat('%', :query, '%'))) order by r.updatedAt desc, r.id desc")
-  List<LocalResourceEntity> search(LocalResourceKind kind, String query, Pageable pageable);
+      "select r from LocalResourceEntity r where (:kind is null or r.kind = :kind) and (:query = '' or lower(r.title) like lower(:pattern) escape '\\' or lower(r.summary) like lower(:pattern) escape '\\') order by r.updatedAt desc, r.id desc")
+  List<LocalResourceEntity> search(LocalResourceKind kind, String query, String pattern, Pageable pageable);
 }

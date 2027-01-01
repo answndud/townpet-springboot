@@ -1,6 +1,7 @@
 package com.townpet.welfare;
 
 import com.townpet.common.ItemPage;
+import com.townpet.common.LikePattern;
 import com.townpet.common.ListFilter;
 import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
@@ -25,7 +26,7 @@ class HospitalReviewService {
       @Nullable String hospital, Set<UUID> blocked, @Nullable String cursor, int limit) {
     PageCursor.requireLimit(limit, 100);
     ListFilter filter = new ListFilter("hidden_at IS NULL").without("author_member_id", blocked);
-    if (hospital != null) filter.and("hospital_name ILIKE ?", "%" + hospital + "%");
+    if (hospital != null) filter.and("hospital_name ILIKE ?", LikePattern.containing(hospital));
     String sql =
         "SELECT id,author_member_id,hospital_name,address,rating,body,created_at,updated_at,version FROM hospital_review"
             + filter.newestFirst("created_at", cursor, limit);
@@ -89,7 +90,10 @@ class HospitalReviewService {
   @Transactional
   void delete(UUID member, UUID id) {
     requireOwned(member, id);
-    jdbc.update("DELETE FROM hospital_review WHERE id = ?", id);
+    jdbc.update(
+        "UPDATE hospital_review SET hidden_at = CURRENT_TIMESTAMP, deleted_at = CURRENT_TIMESTAMP,"
+            + " version = version + 1 WHERE id = ? AND hidden_at IS NULL",
+        id);
   }
 
   private void requireOwned(UUID member, UUID id) {

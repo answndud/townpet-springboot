@@ -1,7 +1,10 @@
 package com.townpet.publication;
 
+import com.townpet.common.CurrentMember;
 import com.townpet.publication.api.PublicationFeed;
 import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,8 +19,9 @@ class LegacySuggestionController {
   }
 
   @GetMapping
-  List<PublicationController.PublicationResponse> list() {
-    return feed.list(null, false, null, 10).items().stream()
+  List<PublicationController.PublicationResponse> list(
+      @CurrentMember(required = false) @Nullable UUID viewer) {
+    return feed.list(viewer, viewer != null, null, 10).items().stream()
         .map(
             item ->
                 new PublicationController.PublicationResponse(

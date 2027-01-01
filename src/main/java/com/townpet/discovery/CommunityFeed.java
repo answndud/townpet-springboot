@@ -1,5 +1,6 @@
 package com.townpet.discovery;
 
+import com.townpet.common.LikePattern;
 import com.townpet.common.PageCursor;
 import com.townpet.publication.api.PopularThresholds;
 import com.townpet.publication.api.PublicationFeed;
@@ -351,7 +352,7 @@ class CommunityFeed {
               : condition.and(POST_TYPE.in(publicationTypes));
     }
     if (searchQuery != null && !searchQuery.isBlank()) {
-      String term = "%" + searchQuery.trim().toLowerCase(Locale.ROOT) + "%";
+      String term = LikePattern.containing(searchQuery.trim().toLowerCase(Locale.ROOT));
       condition = condition.and(searchCondition(POST_TITLE, POST_BODY, term, searchField));
     }
     if (viewerMemberId != null && includeViewerNeighborhood) {

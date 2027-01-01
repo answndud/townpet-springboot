@@ -210,11 +210,11 @@ class RetentionCleanup {
     return posts.size();
   }
 
-  /** Authors delete these at once, so only those that an operator took down are left. */
   private int hospitalReviews(MapSqlParameterSource times) {
     List<UUID> reviews =
         jdbc.queryForList(
-            "DELETE FROM hospital_review WHERE hidden_at < :takenDown RETURNING id",
+            "DELETE FROM hospital_review WHERE deleted_at < :deleted"
+                + " OR (deleted_at IS NULL AND hidden_at < :takenDown) RETURNING id",
             times,
             UUID.class);
     forgetAround(reviews);

@@ -46,18 +46,18 @@ class PostingRuleController {
   }
 
   @PostMapping("/api/admin/posting-rules/words")
-  Response addWord(@Valid @RequestBody WordRequest request) {
+  Response addWord(@Valid @RequestBody WordRequest request, @CurrentMember UUID moderator) {
     String word = PostingRules.normalize(request.word());
     if (word.length() < 2) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Word is too short");
     }
-    rules.addWord(word);
+    rules.addWord(word, moderator);
     return rules();
   }
 
   @DeleteMapping("/api/admin/posting-rules/words")
-  Response removeWord(@RequestParam String word) {
-    rules.removeWord(word);
+  Response removeWord(@RequestParam String word, @CurrentMember UUID moderator) {
+    rules.removeWord(word, moderator);
     return rules();
   }
 

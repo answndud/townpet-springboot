@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Lets members delete their own posts other than publications, reviews and sightings. */
+/** Lets members delete their own posts other than publications and sightings. */
 @RestController
 @RequestMapping("/api/v1/contents")
 class OwnContentController {
