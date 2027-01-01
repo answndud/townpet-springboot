@@ -103,8 +103,9 @@ class VolunteerService {
     Opportunity current = lockOwned(member, id, version);
     requireFuture(startsAt);
     List<UUID> applicants = applicants(id);
-    if (applicants.size() > capacity) {
-      throw new VolunteerStateException("More members have already applied");
+    int accepted = accepted(id);
+    if (accepted > capacity) {
+      throw new VolunteerStateException("More members have already been accepted");
     }
     jdbc.update(
         "UPDATE volunteer_opportunity SET title=?,description=?,organization=?,location=?,starts_at=?,capacity=?,status=?,updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?",
@@ -114,7 +115,7 @@ class VolunteerService {
         location.trim(),
         Timestamp.from(startsAt),
         capacity,
-        applicants.size() >= capacity ? "FULL" : "OPEN",
+        accepted >= capacity ? "FULL" : "OPEN",
         id);
     if (!current.startsAt().equals(startsAt) || !current.location().equals(location.trim())) {
       notifyAll(applicants, member, id, "봉사 일시나 장소가 바뀌었습니다", "신청한 봉사의 바뀐 내용을 확인해 주세요.");
@@ -198,16 +199,7 @@ class VolunteerService {
     if (!opportunity.startsAt().isAfter(Instant.now(clock))) {
       throw new VolunteerStateException("Opportunity has already started");
     }
-    Integer applicationCountValue =
-        jdbc.queryForObject(
-            "SELECT COUNT(*) FROM volunteer_application WHERE opportunity_id = ? AND status IN ('PENDING', 'ACCEPTED')",
-            Integer.class,
-            id);
-    int applicationCount = Objects.requireNonNullElse(applicationCountValue, 0);
-    if (applicationCount >= opportunity.capacity()) {
-      jdbc.update(
-          "UPDATE volunteer_opportunity SET status = 'FULL', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-          id);
+    if (accepted(id) >= opportunity.capacity()) {
       throw new VolunteerStateException("Opportunity is full");
     }
     // Whoever took an application back may apply again.
@@ -222,11 +214,6 @@ class VolunteerService {
             applicant,
             message.trim());
     if (applied != 1) throw new VolunteerStateException("Already applied");
-    if (applicationCount + 1 >= opportunity.capacity()) {
-      jdbc.update(
-          "UPDATE volunteer_opportunity SET status = 'FULL', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-          id);
-    }
     events.publishEvent(
         notification(
             opportunity.publisherMemberId(),
@@ -266,7 +253,7 @@ class VolunteerService {
             id,
             applicant);
     if (updated != 1) throw new VolunteerStateException("No application to take back");
-    reopen(id);
+    countPlaces(id);
     if (accepted && !opportunity.status().equals("CLOSED")) {
       notifyAll(
           List.of(opportunity.publisherMemberId()),
@@ -277,9 +264,22 @@ class VolunteerService {
     }
   }
 
-  private void reopen(UUID id) {
+  private int accepted(UUID id) {
+    Integer count =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM volunteer_application WHERE opportunity_id = ? AND status = 'ACCEPTED'",
+            Integer.class,
+            id);
+    return Objects.requireNonNullElse(count, 0);
+  }
+
+  /** Full once every place is taken by someone accepted, open again when one is given back. */
+  private void countPlaces(UUID id) {
+    int accepted = accepted(id);
     jdbc.update(
-        "UPDATE volunteer_opportunity SET status='OPEN',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='FULL'",
+        "UPDATE volunteer_opportunity SET status = CASE WHEN capacity <= ? THEN 'FULL' ELSE 'OPEN' END,"
+            + " updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('OPEN', 'FULL')",
+        accepted,
         id);
   }
 
@@ -294,12 +294,21 @@ class VolunteerService {
         id);
   }
 
+  /** Declining also takes an acceptance back, until the activity starts. */
   @Transactional
   Application decide(UUID member, UUID id, UUID applicationId, String status) {
     Opportunity opportunity = lock(id);
     if (!opportunity.publisherMemberId().equals(member)) throw new WelfareOwnershipException();
     boolean accepted = status.equals("ACCEPTED");
     if (accepted) requireAcceptable(opportunity, applicationId);
+    boolean takenBack =
+        !accepted
+            && opportunity.startsAt().isAfter(Instant.now(clock))
+            && jdbc.update(
+                    "UPDATE volunteer_application SET status='PENDING' WHERE id=? AND opportunity_id=? AND status='ACCEPTED'",
+                    applicationId,
+                    id)
+                == 1;
     int updated =
         jdbc.update(
             "UPDATE volunteer_application SET status=? WHERE id=? AND opportunity_id=? AND status='PENDING'",
@@ -307,7 +316,7 @@ class VolunteerService {
             applicationId,
             id);
     if (updated != 1) throw new WelfareEditConflictException();
-    if (!accepted) reopen(id);
+    countPlaces(id);
     Application application =
         jdbc.query(
                 "SELECT id,applicant_member_id,message,status,created_at FROM volunteer_application WHERE id=?",
@@ -318,7 +327,7 @@ class VolunteerService {
         List.of(application.applicantMemberId()),
         member,
         id,
-        accepted ? "봉사 신청이 수락되었습니다" : "봉사 신청이 거절되었습니다",
+        accepted ? "봉사 신청이 수락되었습니다" : takenBack ? "봉사 수락이 취소되었습니다" : "봉사 신청이 거절되었습니다",
         "신청한 봉사 \"" + opportunity.title() + "\"의 결과입니다.");
     return application;
   }
@@ -337,6 +346,9 @@ class VolunteerService {
     }
     if (!opportunity.startsAt().isAfter(Instant.now(clock))) {
       throw new VolunteerStateException("Opportunity has already started");
+    }
+    if (accepted(opportunity.id()) >= opportunity.capacity()) {
+      throw new VolunteerStateException("Opportunity is full");
     }
   }
 

@@ -89,6 +89,8 @@ class CareControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"message\":\"참여할게요\"}"))
         .andExpect(status().isCreated());
+    jdbc.update(
+        "UPDATE volunteer_application SET status = 'ACCEPTED' WHERE opportunity_id = ?::uuid", id);
     mockMvc.perform(
             post("/api/v1/volunteer/{id}/applications", id)
                 .cookie(login("demo-member-1@townpet.local"))

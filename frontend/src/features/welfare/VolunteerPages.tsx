@@ -129,7 +129,7 @@ export function VolunteerDetailPage() {
         )}
         <PostTools kind="VOLUNTEER" id={item.id} path={path} authorMemberId={item.publisherMemberId} editable={upcoming} onRemoved={() => navigate("/volunteer", { replace: true })} />
       </article>
-      {publisher ? <VolunteerApplications opportunityId={item.id} answerable={upcoming} onDecided={retry} /> : null}
+      {publisher ? <VolunteerApplications opportunityId={item.id} capacity={item.capacity} answerable={upcoming} onDecided={retry} /> : null}
       <ContentComments kind="VOLUNTEER" id={item.id} path={path} />
     </BoardPage>
   );

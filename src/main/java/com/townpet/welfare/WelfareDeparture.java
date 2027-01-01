@@ -56,7 +56,7 @@ class WelfareDeparture implements MemberDeparture {
         "UPDATE volunteer_opportunity o SET status = 'OPEN', updated_at = ?, version = version + 1"
             + " WHERE o.status = 'FULL' AND o.starts_at > ? AND EXISTS (SELECT 1"
             + " FROM volunteer_application a WHERE a.opportunity_id = o.id"
-            + " AND a.applicant_member_id = ? AND a.status IN ('PENDING', 'ACCEPTED'))",
+            + " AND a.applicant_member_id = ? AND a.status = 'ACCEPTED')",
         now,
         now,
         memberId);

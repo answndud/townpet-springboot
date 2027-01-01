@@ -108,7 +108,7 @@ class OwnPostEditingTest {
     String id = create("/api/v1/volunteer", volunteer("보호소", "").replace("\"capacity\":4", "\"capacity\":1"));
     String path = "/api/v1/volunteer/" + id;
     send(guest, post(path + "/applications"), "{\"message\":\"갈게요\"}").andExpect(status().isCreated());
-    send(author, get(path), "").andExpect(jsonPath("$.status").value("FULL"));
+    send(author, get(path), "").andExpect(jsonPath("$.status").value("OPEN"));
     send(guest, get(path + "/applications"), "").andExpect(status().isForbidden());
     String application =
         JsonPath.read(
@@ -125,6 +125,29 @@ class OwnPostEditingTest {
     send(author, patch(decision), "{\"status\":\"ACCEPTED\"}").andExpect(status().isConflict());
     send(author, get(path), "").andExpect(jsonPath("$.status").value("OPEN"));
     send(member(), post(path + "/applications"), "{\"message\":\"저요\"}").andExpect(status().isCreated());
+  }
+
+  @Test
+  void onlyAcceptedPeopleTakeAPlaceAndAnAcceptanceIsTakenBack() throws Exception {
+    String path =
+        "/api/v1/volunteer/"
+            + create("/api/v1/volunteer", volunteer("보호소", "").replace("\"capacity\":4", "\"capacity\":1"));
+    send(guest, post(path + "/applications"), "{\"message\":\"첫째\"}").andExpect(status().isCreated());
+    send(member(), post(path + "/applications"), "{\"message\":\"둘째\"}").andExpect(status().isCreated());
+    String found =
+        send(author, get(path + "/applications"), "").andReturn().getResponse().getContentAsString();
+    String first = path + "/applications/" + JsonPath.read(found, "$[0].id");
+    String second = path + "/applications/" + JsonPath.read(found, "$[1].id");
+
+    send(author, patch(first), "{\"status\":\"ACCEPTED\"}").andExpect(status().isOk());
+    send(author, get(path), "").andExpect(jsonPath("$.status").value("FULL"));
+    send(author, patch(second), "{\"status\":\"ACCEPTED\"}").andExpect(status().isConflict());
+
+    send(author, patch(first), "{\"status\":\"DECLINED\"}").andExpect(status().isOk());
+    assertThat(SentNotifications.titles(jdbc, email(guest), path.substring("/api/v1".length())))
+        .containsExactly("봉사 신청이 수락되었습니다", "봉사 수락이 취소되었습니다");
+    send(author, get(path), "").andExpect(jsonPath("$.status").value("OPEN"));
+    send(author, patch(second), "{\"status\":\"ACCEPTED\"}").andExpect(status().isOk());
   }
 
   @Test

@@ -74,8 +74,8 @@ class AccountDeletionTest {
         volunteering,
         other);
     jdbc.update(
-        "INSERT INTO volunteer_application (id, opportunity_id, applicant_member_id, message)"
-            + " VALUES (?, ?, ?, '신청합니다')",
+        "INSERT INTO volunteer_application (id, opportunity_id, applicant_member_id, message, status)"
+            + " VALUES (?, ?, ?, '신청합니다', 'ACCEPTED')",
         UUID.randomUUID(),
         volunteering,
         leaver);
