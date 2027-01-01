@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -27,22 +27,56 @@ const neighborhoods = [["busan-haeundaegu", "부산 해운대구"], ["seoul-mapo
 
 afterEach(() => vi.unstubAllGlobals());
 
+const MAPO = "00000000-0000-4000-8000-000000000101";
+let goBack: () => void = () => undefined;
+function Back() {
+  const navigate = useNavigate();
+  goBack = () => void navigate(-1);
+  return null;
+}
+
 describe("LostFound journeys", () => {
   it("searches a named region without requesting or exposing exact coordinates", async () => {
     const fetchMock = vi.fn<typeof fetch>(input => String(input).endsWith("/api/v1/members/me")
-      ? Promise.resolve(response({detail:"Unauthorized"},401)) : Promise.resolve(response(String(input).endsWith("/neighborhoods") ? neighborhoods : String(input).includes("/lost-found/") ? { items: [alert], nextCursor: String(input).includes("cursor=") ? null : "more" } : [])));
+      ? Promise.resolve(response({detail:"Unauthorized"},401)) : Promise.resolve(response(String(input).endsWith("/neighborhoods") ? neighborhoods.map((item) => item.slug === "seoul-mapogu" ? { ...item, id: MAPO } : item) : String(input).endsWith(alert.id) ? alert : String(input).includes("/lost-found/alerts?") ? { items: [alert], nextCursor: String(input).includes("cursor=") ? null : "more" } : [])));
     vi.stubGlobal("fetch",fetchMock);
-    render(<MemoryRouter initialEntries={["/lost-found"]}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/lost-found"]}><App /><Back /></MemoryRouter>);
     expect(await screen.findByRole("link",{name:"Mango를 찾습니다"})).toBeInTheDocument();
     expect(screen.queryByLabelText("위도")).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button",{name:"더 보기"}));
     await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith("/api/v1/lost-found/alerts?limit=30&cursor=more",expect.anything()));
     fireEvent.change(screen.getByRole("combobox",{name:"동물"}),{target:{value:"CAT"}});
     fireEvent.change(await screen.findByRole("combobox",{name:"동네"}),{target:{value:"서울"}});
-    fireEvent.change(screen.getByRole("combobox",{name:"시·군·구"}),{target:{value:"seoul-mapogu"}});
+    fireEvent.change(screen.getByRole("combobox",{name:"시·군·구"}),{target:{value:MAPO}});
     fireEvent.change(screen.getByRole("combobox",{name:"검색 거리"}),{target:{value:"5000"}});
     fireEvent.click(screen.getByRole("button",{name:"찾기"}));
-    await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("animalKind=CAT&neighborhoodId=seoul-mapogu&radiusMeters=5000"),expect.anything()));
+    await waitFor(()=>expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`animalKind=CAT&neighborhoodId=${MAPO}&radiusMeters=5000`),expect.anything()));
+
+    // The post and back again: the same search.
+    fireEvent.click(await screen.findByRole("link",{name:"Mango를 찾습니다"}));
+    await waitFor(()=>expect(screen.queryByRole("combobox",{name:"동물"})).not.toBeInTheDocument());
+    act(()=>goBack());
+    expect(await screen.findByRole("combobox",{name:"동물"})).toHaveValue("CAT");
+    expect(await screen.findByRole("combobox",{name:"시·군·구"})).toHaveValue(MAPO);
+    expect(screen.getByRole("combobox",{name:"검색 거리"})).toHaveValue("5000");
+  });
+
+  it("starts with the member's own neighborhood until they ask for everywhere", async () => {
+    const searches: string[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: alert.reporterMemberId, nickname: "demo", role: "MEMBER", neighborhoodId: MAPO, pets: [] }));
+      if (path.endsWith("/neighborhoods")) return Promise.resolve(response([{ id: MAPO, slug: "seoul-mapogu", name: "서울 마포구" }]));
+      if (path.includes("/lost-found/alerts?")) { searches.push(path.split("?")[1]); return Promise.resolve(response({ items: [alert], nextCursor: null })); }
+      return Promise.resolve(response([]));
+    }));
+    render(<MemoryRouter initialEntries={["/lost-found"]}><App /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByRole("combobox", { name: "동네" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "찾기" }));
+    await waitFor(() => expect(searches).toHaveLength(2));
+    expect(searches[0]).toContain(`neighborhoodId=${MAPO}&radiusMeters=10000`);
+    expect(searches[1]).not.toContain("neighborhoodId");
   });
 
   const sighting = { id: "0198f342-13d7-7000-8000-000000000501", alertId: alert.id, reporterMemberId: "00000000-0000-4000-8000-000000000202", reporterNickname: "demo", version: 0, seenAt: "2026-08-10T10:00:00Z", description: "골목에서 걸어갔어요.", approximateLocation: { latitude: 37.555, longitude: 126.905 }, createdAt: "2026-08-10T10:05:00Z" };

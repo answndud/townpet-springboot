@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, hospitalReviewApi, type HospitalReview } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
@@ -21,7 +21,8 @@ function Rating({ value }: { value: number }) {
 }
 
 export function HospitalReviewListPage() {
-  const [query, setQuery] = useState("");
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
   const { items: reviews, error, loading, retry, more } = useLoadMore<HospitalReview>((cursor, signal) => hospitalReviewApi.list({ hospital: query, cursor }, signal), [query]);
   return (
     <BoardPage>
@@ -34,7 +35,7 @@ export function HospitalReviewListPage() {
             rows={reviews.map((item) => ({ key: item.id, href: `/hospital-reviews/${item.id}`, lead: <Rating value={item.rating} />, title: item.hospitalName, cells: [item.address, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
         {more}
-        <BoardSearch label="동물병원 후기 검색" inputLabel="병원 검색" query={query} onSearch={setQuery} />
+        <BoardSearch label="동물병원 후기 검색" inputLabel="병원 검색" query={query} onSearch={(q) => setParams(q ? { q } : {})} />
       </section>
     </BoardPage>
   );

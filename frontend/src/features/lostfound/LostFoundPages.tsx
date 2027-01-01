@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostAnimalKind, type LostFoundAlert, type LostFoundAlertKind } from "../../api/client";
+import { useAuth } from "../../auth/AuthContext";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
@@ -21,40 +22,66 @@ import { draftName, useDraft } from "../../hooks/useDraft";
 
 const KIND_TABS = [["", "전체"], ["LOST", "찾는 중"], ["FOUND", "보호 중"]] as const;
 
+const RADII = ["5000", "10000", "20000", "50000"];
+const DEFAULT_RADIUS = "10000";
+/** In the address of a member who asked for every neighborhood, where nothing means their own. */
+const EVERYWHERE = "all";
+
+type Filter = { neighborhoodId: string; radius: string; animal: LostAnimalKind | "" };
+
 export function LostFoundListPage() {
-  const [kind, setKind] = useState<LostFoundAlertKind | "">("");
-  const { data: neighborhoods } = useNeighborhoods();
-  const town = townOf(useSearchParams()[0]);
-  const [neighborhoodId, setNeighborhoodId] = useState(town);
-  const [radius, setRadius] = useState("10000");
-  const [animal, setAnimal] = useState<LostAnimalKind | "">("");
-  const [submitted, setSubmitted] = useState({ neighborhoodId: town, radius: "10000", animal: "" as LostAnimalKind | "" });
-  const [query, setQuery] = useState("");
-  const { items: alerts, error: requestError, loading, retry, more } = useLoadMore<LostFoundAlert>((cursor, signal) =>
-    lostFoundApi.list({ kind: kind || undefined, animalKind: submitted.animal || undefined, q: query, neighborhoodId: submitted.neighborhoodId || undefined, radiusMeters: submitted.neighborhoodId ? Number(submitted.radius) : undefined, limit: 30, cursor }, signal),
-  [kind, submitted.neighborhoodId, submitted.radius, submitted.animal, query]);
+  const { member, status } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const own = member?.role === "MEMBER" ? member.neighborhoodId ?? "" : "";
+  const neighborhoodId = townOf(params) || (params.get("town") === EVERYWHERE ? "" : own);
+  // Whose neighborhood it is must be known before the first search, unless the address names one.
+  const waiting = status === "loading" && !params.get("town");
+  const radius = RADII.find((value) => value === params.get("radius")) ?? DEFAULT_RADIUS;
+  const animal = ANIMAL_KINDS.find(([code]) => code === params.get("animal"))?.[0] ?? "";
+  const kind = KIND_TABS.find(([code]) => code === params.get("kind"))?.[0] ?? "";
+  const query = params.get("q") ?? "";
+  function change(values: Record<string, string>) {
+    const next = new URLSearchParams(params);
+    for (const [name, value] of Object.entries(values)) if (value) next.set(name, value); else next.delete(name);
+    setParams(next);
+  }
+  const { items: alerts, error: requestError, loading, retry, more } = useLoadMore<LostFoundAlert>((cursor, signal) => waiting ? new Promise(() => undefined) :
+    lostFoundApi.list({ kind: kind || undefined, animalKind: animal || undefined, q: query, neighborhoodId: neighborhoodId || undefined, radiusMeters: neighborhoodId ? Number(radius) : undefined, limit: 30, cursor }, signal),
+  [waiting, kind, neighborhoodId, radius, animal, query]);
 
   return (
     <BoardPage>
       <BoardHeading title="찾습니다" note="잃어버린 동물과 보호 중인 동물을 알리는 게시판입니다.">
         <WriteLink to="/lost-found/new">글 올리기</WriteLink>
       </BoardHeading>
-      <form className="filter-form narrow-filter" aria-label="동물과 동네로 찾기" onSubmit={(event) => { event.preventDefault(); setSubmitted({ neighborhoodId, radius, animal }); }}>
-        <label><span>동물</span><select value={animal} onChange={(event) => setAnimal(event.target.value as LostAnimalKind | "")}><option value="">모든 동물</option>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-        {neighborhoods?.length ? <NeighborhoodSelect label="동네" filter neighborhoods={neighborhoods} value={neighborhoodId} onChange={setNeighborhoodId} /> : null}
-        {neighborhoodId ? <label><span>거리</span><select aria-label="검색 거리" value={radius} onChange={(event) => setRadius(event.target.value)}><option value="5000">5km 이내</option><option value="10000">10km 이내</option><option value="20000">20km 이내</option><option value="50000">50km 이내</option></select></label> : null}
-        <button className="button button-soft" type="submit">찾기</button>
-      </form>
+      <PlaceFilter key={`${neighborhoodId}|${radius}|${animal}`} applied={{ neighborhoodId, radius, animal }}
+        onSearch={(next) => change({ town: next.neighborhoodId || (own ? EVERYWHERE : ""), radius: next.neighborhoodId && next.radius !== DEFAULT_RADIUS ? next.radius : "", animal: next.animal })} />
       <section aria-busy={loading}>
-        <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={setKind}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
-        <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : query || submitted.animal ? "맞는 글이 없습니다. 조건을 바꿔 찾아보세요." : submitted.neighborhoodId ? "이 근처에는 등록된 글이 없습니다. 거리를 넓혀 보세요." : "등록된 글이 없습니다."}>
+        <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={(next) => change({ kind: next })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
+        <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : query || animal ? "맞는 글이 없습니다. 조건을 바꿔 찾아보세요." : neighborhoodId ? "이 근처에는 등록된 글이 없습니다. 거리를 넓히거나 전체 지역으로 찾아보세요." : "등록된 글이 없습니다."}>
           <DataRows label="찾습니다 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "동물", width: "96px" }, { label: "장소", width: "128px" }, { label: "마지막 확인", width: "76px", number: true }]}
             rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, photo: item.imageUrl, cells: [animalKindLabel(item.animalKind), placeName(item), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
         </ListState>
         {more}
-        <BoardSearch label="찾습니다 검색" inputLabel="제목과 내용에서 검색" query={query} onSearch={setQuery} />
+        <BoardSearch label="찾습니다 검색" inputLabel="제목과 내용에서 검색" query={query} onSearch={(q) => change({ q })} />
       </section>
     </BoardPage>
+  );
+}
+
+/** What is chosen here counts only after the button, so it starts again from every search that was made. */
+function PlaceFilter({ applied, onSearch }: { applied: Filter; onSearch: (filter: Filter) => void }) {
+  const { data: neighborhoods } = useNeighborhoods();
+  const [neighborhoodId, setNeighborhoodId] = useState(applied.neighborhoodId);
+  const [radius, setRadius] = useState(applied.radius);
+  const [animal, setAnimal] = useState(applied.animal);
+  return (
+    <form className="filter-form narrow-filter" aria-label="동물과 동네로 찾기" onSubmit={(event) => { event.preventDefault(); onSearch({ neighborhoodId, radius, animal }); }}>
+      <label><span>동물</span><select value={animal} onChange={(event) => setAnimal(event.target.value as LostAnimalKind | "")}><option value="">모든 동물</option>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+      {neighborhoods?.length ? <NeighborhoodSelect label="동네" filter neighborhoods={neighborhoods} value={neighborhoodId} onChange={setNeighborhoodId} /> : null}
+      {neighborhoodId ? <label><span>거리</span><select aria-label="검색 거리" value={radius} onChange={(event) => setRadius(event.target.value)}><option value="5000">5km 이내</option><option value="10000">10km 이내</option><option value="20000">20km 이내</option><option value="50000">50km 이내</option></select></label> : null}
+      <button className="button button-soft" type="submit">찾기</button>
+    </form>
   );
 }
 
