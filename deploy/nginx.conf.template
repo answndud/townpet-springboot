@@ -87,9 +87,11 @@ map $http_x_forwarded_for $townpet_visitor {
     "~^(?<v6_short>[0-9a-fA-F:]+?)::" $v6_short;
 }
 
-# An opened page makes up to about ten requests. Requests without the header, such as health checks,
-# have an empty key and are not counted.
+# An opened page makes up to about ten requests, and a list one more for each picture, which has a
+# limit of its own. Requests without the header, such as health checks, have an empty key and are
+# not counted.
 limit_req_zone $townpet_visitor zone=townpet_backend:10m rate=10r/s;
+limit_req_zone $townpet_visitor zone=townpet_pictures:10m rate=50r/s;
 limit_req_status 429;
 limit_req_log_level warn;
 
@@ -126,6 +128,18 @@ server {
         internal;
         default_type application/problem+json;
         return 429 '{"status":429,"code":"TOO_MANY_REQUESTS"}';
+    }
+
+    location ~ ^/api/v1/.+/share-image$ {
+        limit_req zone=townpet_pictures burst=300 nodelay;
+        error_page 429 @too_many_requests;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # The backend does not read this header today; never forward one a client sent, in case it starts to.
+        proxy_set_header Forwarded "";
+        proxy_pass http://$townpet_backend_upstream;
     }
 
     location /api/ {
