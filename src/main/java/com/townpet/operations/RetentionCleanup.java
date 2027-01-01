@@ -141,7 +141,14 @@ class RetentionCleanup {
   /** One step that fails must not keep the others from running. */
   private void run(String step, IntSupplier work) {
     try {
-      int deleted = Objects.requireNonNull(transaction.execute(status -> work.getAsInt()));
+      int deleted =
+          Objects.requireNonNull(
+              transaction.execute(
+                  status -> {
+                    // Production ends every other query after 10 seconds.
+                    jdbc.getJdbcOperations().execute("SET LOCAL statement_timeout = 0");
+                    return work.getAsInt();
+                  }));
       log.info(
           "event=scheduled_job job=retention_cleanup step={} outcome=success deleted={}",
           step,

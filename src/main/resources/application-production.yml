@@ -10,6 +10,11 @@ server:
         same-site: lax
 
 spring:
+  datasource:
+    hikari:
+      # One slow query must not hold a connection. Flyway signs in by itself, as another user, and
+      # RetentionCleanup lifts the limit for its own work.
+      connection-init-sql: SET statement_timeout = '10s'
   flyway:
     user: ${TOWNPET_MIGRATION_DB_USERNAME}
     password: ${TOWNPET_MIGRATION_DB_PASSWORD}

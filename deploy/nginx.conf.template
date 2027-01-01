@@ -79,6 +79,20 @@ map $request_uri $townpet_page_description {
     ~^/lounges/breeds(?:/|\?|$) "품종별 반려생활 글을 모았습니다.";
 }
 
+# The address of the visitor as the entrance (compose/Caddyfile.netcup) found it: $remote_addr is the
+# entrance itself. One person can use a whole IPv6 /64, so its first four groups count as one.
+map $http_x_forwarded_for $townpet_visitor {
+    default $http_x_forwarded_for;
+    "~^(?<v6_network>[0-9a-fA-F]+:[0-9a-fA-F]+:[0-9a-fA-F]+:[0-9a-fA-F]+):" $v6_network;
+    "~^(?<v6_short>[0-9a-fA-F:]+?)::" $v6_short;
+}
+
+# An opened page makes up to about ten requests. Requests without the header, such as health checks,
+# have an empty key and are not counted.
+limit_req_zone $townpet_visitor zone=townpet_backend:10m rate=10r/s;
+limit_req_status 429;
+limit_req_log_level warn;
+
 resolver 127.0.0.11 valid=30s ipv6=off;
 
 server {
@@ -108,7 +122,15 @@ server {
     sub_filter 'href="https://townpet.cloud/"' 'href="https://townpet.cloud$townpet_canonical_path"';
     sub_filter 'content="https://townpet.cloud/"' 'content="https://townpet.cloud$townpet_canonical_path"';
 
+    location @too_many_requests {
+        internal;
+        default_type application/problem+json;
+        return 429 '{"status":429,"code":"TOO_MANY_REQUESTS"}';
+    }
+
     location /api/ {
+        limit_req zone=townpet_backend burst=60 nodelay;
+        error_page 429 @too_many_requests;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -128,6 +150,7 @@ server {
     location = /assets/index.js { add_header Cache-Control "no-cache" always; try_files $uri =404; }
 
     location ~ "^/(?:sitemap-posts\.xml|(?:posts|adoptions|marketplace|lost-found|gatherings|care|volunteer|hospital-reviews|guides)/[0-9a-fA-F-]{36}/?)$" {
+        limit_req zone=townpet_backend burst=60 nodelay;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
