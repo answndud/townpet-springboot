@@ -60,6 +60,20 @@ class OwnPostEditingTest {
   }
 
   @Test
+  void aPlanCannotStartInThePastButAnExpiredCareRequestMovesForward() throws Exception {
+    String past = "2020-05-01T05:00:00Z";
+    send(author, post("/api/v1/gatherings"), gathering(past, "공원", "")).andExpect(status().isBadRequest());
+    send(author, post("/api/v1/volunteer"), volunteer("보호소", "").replace(LATER, past)).andExpect(status().isBadRequest());
+    send(author, post("/api/v1/care/requests"), care("집", "").replace(LATER, past)).andExpect(status().isBadRequest());
+
+    String id = create("/api/v1/care/requests", care("집", ""));
+    jdbc.update("UPDATE care_request SET starts_at = '2020-05-01' WHERE id = ?::uuid", id);
+    send(author, put("/api/v1/care/requests/" + id), care("집", ",\"version\":0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startsAt").value(LATER));
+  }
+
+  @Test
   void aMovedCareRequestTellsItsApplicants() throws Exception {
     String id = create("/api/v1/care/requests", care("공원", ""));
     send(guest, post("/api/v1/care/requests/" + id + "/applications"), "{\"message\":\"할게요\"}")

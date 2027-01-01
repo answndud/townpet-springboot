@@ -138,6 +138,18 @@ describe("Care detail journeys", () => {
     expect(sent).toEqual([{ body: "후문에서 만나요", version: 0 }, { body: "후문에서 만나요", version: 1 }]);
   });
 
+  it("lets the owner move or cancel a request whose start has passed", async () => {
+    openDetail({
+      "GET /api/v1/members/me": () => response(member(ownerId)),
+      [`GET ${detailPath}`]: () => response({ ...careRequest(), startsAt: at }),
+      [`GET ${detailPath}/applications`]: () => response([]),
+    });
+
+    expect(await screen.findByText(/날짜를 고치면 다시 모집합니다/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "수정" })).toHaveAttribute("href", `/care/${requestId}/edit`);
+    expect(screen.getByRole("button", { name: "요청 취소" })).toBeInTheDocument();
+  });
+
   it("does not ask for the assignment as a moderator", async () => {
     const me = deferred();
     const { count } = openDetail({

@@ -71,8 +71,7 @@ class CareRequestService {
       Instant endsAt,
       String rewardHint,
       @Nullable UUID neighborhoodId) {
-    if (!endsAt.isAfter(startsAt))
-      throw new CareInvalidRequestException("endsAt must be after startsAt");
+    requireFuture(startsAt, endsAt);
     CareRequestEntity request =
         new CareRequestEntity(
             memberId,
@@ -107,8 +106,7 @@ class CareRequestService {
     if (!request.getRequesterMemberId().equals(memberId)) throw new CareAccessDeniedException();
     if (request.getVersion() != version) throw new CareVersionConflictException();
     Instant now = Instant.now(clock);
-    if (!endsAt.isAfter(startsAt) || !startsAt.isAfter(now))
-      throw new CareInvalidRequestException("The care period must be in the future");
+    requireFuture(startsAt, endsAt);
     boolean moved =
         !request.getStartsAt().equals(startsAt)
             || !request.getEndsAt().equals(endsAt)
@@ -117,6 +115,11 @@ class CareRequestService {
     request.setNeighborhoodId(neighborhoodId);
     requests.saveAndFlush(request);
     if (moved) notifyPending(request, "돌봄 일시나 장소가 바뀌었습니다", "지원한 돌봄 요청의 바뀐 내용을 확인해 주세요.");
+  }
+
+  private void requireFuture(Instant startsAt, Instant endsAt) {
+    if (!endsAt.isAfter(startsAt) || !startsAt.isAfter(Instant.now(clock)))
+      throw new CareInvalidRequestException("The care period must be in the future");
   }
 
   private void notifyPending(CareRequestEntity request, String title, String body) {

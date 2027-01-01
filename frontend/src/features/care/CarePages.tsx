@@ -189,10 +189,11 @@ export function CareDetailPage() {
         <div className="post-body">{request.description}</div>
         {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
         {open && !example && authStatus === "anonymous" ? <div className="post-actions post-actions-start"><Link className="button button-primary" to={`/login?next=/care/${request.id}`}>로그인하고 지원하기</Link></div> : null}
-        {open && owner ? <div className="post-actions post-actions-start"><button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={() => void cancelRequest()}>요청 취소</button></div> : null}
+        {owner && request.status === "OPEN" && !open ? <p className="post-note" role="note">시작 시각이 지나 모집이 끝났습니다. 아래 "수정"에서 날짜를 고치면 다시 모집합니다.</p> : null}
+        {owner && request.status === "OPEN" ? <div className="post-actions post-actions-start"><button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={() => void cancelRequest()}>요청 취소</button></div> : null}
         {notice ? <p className="action-notice start" role="status">{notice}</p> : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
-        <PostTools kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} authorMemberId={request.requesterMemberId} editable={open} onRemoved={() => navigate("/care", { replace: true })} />
+        <PostTools kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} authorMemberId={request.requesterMemberId} editable={request.status === "OPEN"} onRemoved={() => navigate("/care", { replace: true })} />
       </article>
       {member?.role === "MEMBER" && assignment ? (
         <section>
@@ -272,8 +273,8 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
-          <label>시작 시각<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
-          <label>종료 시각<input required type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
+          <label>시작 시각<input required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
+          <label>종료 시각<input required min={form.startsAt || toDateTimeLocalValue(new Date())} type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
         </div>
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required maxLength={200} placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>

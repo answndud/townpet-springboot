@@ -74,6 +74,7 @@ class VolunteerService {
       String location,
       Instant startsAt,
       int capacity) {
+    requireFuture(startsAt);
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO volunteer_opportunity(id,publisher_member_id,title,description,organization,location,starts_at,capacity) VALUES(?,?,?,?,?,?,?,?)",
@@ -100,9 +101,7 @@ class VolunteerService {
       Instant startsAt,
       int capacity) {
     Opportunity current = lockOwned(member, id, version);
-    if (!startsAt.isAfter(Instant.now(clock))) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startsAt must be in the future");
-    }
+    requireFuture(startsAt);
     List<UUID> applicants = applicants(id);
     if (applicants.size() > capacity) {
       throw new VolunteerStateException("More members have already applied");
@@ -131,6 +130,12 @@ class VolunteerService {
         id);
     for (UUID applicant : applicants(id)) events.publishEvent(closed(applicant, member, id));
     return find(id).orElseThrow();
+  }
+
+  private void requireFuture(Instant startsAt) {
+    if (!startsAt.isAfter(Instant.now(clock))) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startsAt must be in the future");
+    }
   }
 
   static NotificationEvent closed(UUID applicant, UUID publisher, UUID opportunity) {

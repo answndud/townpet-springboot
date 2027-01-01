@@ -98,6 +98,7 @@ class GatheringService {
       Instant startsAt,
       int capacity,
       @Nullable UUID neighborhoodId) {
+    requireFuture(startsAt);
     GatheringEntity gathering =
         new GatheringEntity(
             UuidV7.randomUuid(),
@@ -134,8 +135,7 @@ class GatheringService {
         || gathering.getStatus() != GatheringStatus.ACTIVE
         || !gathering.getStartsAt().isAfter(now))
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering cannot be edited");
-    if (!startsAt.isAfter(now))
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startsAt must be in the future");
+    requireFuture(startsAt);
     if (participants.countByGatheringId(id) > capacity)
       throw new ResponseStatusException(HttpStatus.CONFLICT, "More members have already joined");
     boolean moved =
@@ -145,6 +145,11 @@ class GatheringService {
     gatherings.saveAndFlush(gathering);
     if (moved) notifyParticipants(gathering, "모임 일시나 장소가 바뀌었습니다", "참여한 모임의 바뀐 내용을 확인해 주세요.");
     return view(gathering, member);
+  }
+
+  private void requireFuture(Instant startsAt) {
+    if (!startsAt.isAfter(Instant.now(clock)))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startsAt must be in the future");
   }
 
   private void notifyParticipants(GatheringEntity gathering, String title, String body) {
