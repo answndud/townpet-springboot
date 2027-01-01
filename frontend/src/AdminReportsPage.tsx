@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { adminModerationApi, ApiError, apiFetch, type ContentKind } from "./api/client";
+import { adminModerationApi, apiFetch, type ContentKind } from "./api/client";
 import AdminPage, { ReviewState, targetLabel, useModeratorRedirect } from "./components/AdminPage";
 import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState, ListTabs } from "./components/BoardPage";
 import { useLoadMore } from "./hooks/useLoadMore";
 import { formatDateTime } from "./utils/date";
 
-/** The list leaves out the last two, which only the page of one report shows. */
+/** The list leaves out `openReports`, which only the page of one report shows. */
 type Report = {
   id: string; targetType: string; targetId: string; reason: string; detail: string | null; status: string; createdAt: string; openReports?: number;
   target?: { title: string | null; excerpt: string; authorMemberId: string | null; authorNickname: string | null; path: string | null; visible: boolean } | null;
 };
-type Status = "OPEN" | "REVIEWED" | "REJECTED";
-const TABS = [["OPEN", "처리 대기"], ["REVIEWED", "검토 완료"], ["REJECTED", "기각"]] as const;
+type Settled = "REVIEWED" | "REJECTED";
+type Status = "OPEN" | Settled;
+const TABS = [["OPEN", "처리 대기"], ["REVIEWED", "처리 완료"], ["REJECTED", "문제 없음"]] as const;
 
 /** Where a moderator reads the reported post. The server says it for a sighting and a member. */
 const TARGET_PATHS: Record<"PUBLICATION" | Exclude<ContentKind, "SIGHTING">, (id: string) => string> = {
@@ -42,38 +43,42 @@ export default function AdminReportsPage() {
   function toggle(id: string) {
     setSelected((current) => current.includes(id) ? current.filter((other) => other !== id) : [...current, id]);
   }
-  async function reviewSelected(status: "REVIEWED" | "REJECTED") {
-    if (!selected.length || pendingAction) return;
-    setPendingAction(`bulk:${status}`); setActionError(null); setNotice(null);
+  async function takeDown({ targetType, targetId, id, target }: Report) {
+    const reason = `신고 ${id} 검토 결과`;
+    if (target?.visible === false) return;
+    if (targetType === "COMMENT") await adminModerationApi.moderateComment(targetId, "DELETE", reason);
+    else if (targetType === "PUBLICATION") await adminModerationApi.setPublicationVisibility(targetId, false, reason);
+    else await adminModerationApi.setContentVisibility(targetType as ContentKind, targetId, false, reason);
+  }
+  /** Takes down what was reported first, so that nobody is told of something that did not happen. */
+  async function settle(reports: Report[], status: Settled) {
+    if (!reports.length || pendingAction) return;
+    setPendingAction(status); setActionError(null); setNotice(null);
+    const done: string[] = [];
+    const handled = new Set<string>();
+    let failure: unknown = null;
     try {
-      let updated = 0;
+      for (const report of reports) {
+        const target = `${report.targetType}:${report.targetId}`;
+        try {
+          if (status === "REVIEWED" && canHide(report.targetType) && !handled.has(target)) await takeDown(report);
+          handled.add(target);
+          done.push(report.id);
+        } catch (requestError) { failure = requestError; }
+      }
       // The server takes 100 at a time.
-      for (let from = 0; from < selected.length; from += 100) updated += (await adminModerationApi.reviewReports(selected.slice(from, from + 100), status)).updated;
-      setNotice(status === "REVIEWED" ? `신고 ${updated}건을 검토 완료 처리했습니다.` : `신고 ${updated}건을 기각했습니다.`);
-      setSelected([]);
-      retry();
-    } catch { setActionError("선택한 신고를 처리하지 못했습니다."); }
-    finally { setPendingAction(null); }
+      for (let from = 0; from < done.length; from += 100) await adminModerationApi.reviewReports(done.slice(from, from + 100), status);
+      if (done.length) setNotice(status === "REVIEWED" ? `신고 ${done.length}건을 처리했습니다. 신고한 회원에게 알립니다.` : `신고 ${done.length}건을 문제 없음으로 끝냈습니다.`);
+    } catch (requestError) { failure = requestError; done.length = 0; }
+    setSelected((current) => current.filter((id) => !done.includes(id)));
+    if (failure) setActionError(`신고 ${reports.length - done.length}건을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
+    setPendingAction(null);
+    retry();
   }
-
-  async function act(item: Report, status: "REVIEWED" | "REJECTED") {
-    if (pendingAction) return;
-    setPendingAction(`${item.id}:${status}`); setActionError(null); setNotice(null);
-    try { await adminModerationApi.reviewReport(item.id, status); setNotice(status === "REVIEWED" ? "신고를 검토 완료 처리했습니다." : "신고를 기각했습니다."); retry(); }
-    catch (requestError) { setActionError(requestError instanceof ApiError ? "신고 상태를 변경하지 못했습니다." : "처리 중 오류가 발생했습니다."); }
-    finally { setPendingAction(null); }
-  }
-  async function hide(item: Report) {
-    if (pendingAction) return;
-    const reason = `신고 ${item.id} 검토 결과`;
-    setPendingAction(`${item.id}:hide`); setActionError(null); setNotice(null);
-    try {
-      if (item.targetType === "COMMENT") await adminModerationApi.moderateComment(item.targetId, "DELETE", reason);
-      else if (item.targetType === "PUBLICATION") await adminModerationApi.setPublicationVisibility(item.targetId, false, reason);
-      else if (canHide(item.targetType)) await adminModerationApi.setContentVisibility(item.targetType as ContentKind, item.targetId, false, reason);
-      setNotice(item.targetType === "COMMENT" ? "댓글을 삭제했습니다." : "게시글을 숨겼습니다."); retry(); }
-    catch { setActionError(item.targetType === "COMMENT" ? "댓글을 삭제하지 못했습니다." : "게시글을 숨기지 못했습니다."); }
-    finally { setPendingAction(null); }
+  function settleSelected(status: Settled) {
+    const reports = content.filter((item) => selected.includes(item.id));
+    if (status === "REVIEWED" && !window.confirm(`선택한 신고 ${reports.length}건의 글과 댓글을 숨기고 처리를 끝낼까요?`)) return;
+    void settle(reports, status);
   }
   return (
     <AdminPage title={reportId ? "신고 상세" : "신고 큐"} back={reportId ? { label: "신고 큐", href: "/admin/reports" } : undefined} error={actionError} notice={notice}>
@@ -83,8 +88,8 @@ export default function AdminReportsPage() {
           {detail || status !== "OPEN" ? null : (
             <div className="bulk-actions">
               <label><input type="checkbox" checked={selected.length === content.length} onChange={(event) => setSelected(event.target.checked ? content.map((item) => item.id) : [])} />모두 선택 ({selected.length}/{content.length})</label>
-              <button className="button button-soft" type="button" aria-label="선택한 신고 검토 완료" disabled={!selected.length || Boolean(pendingAction)} onClick={() => void reviewSelected("REVIEWED")}>{pendingAction === "bulk:REVIEWED" ? "처리 중..." : "검토 완료"}</button>
-              <button className="button button-soft" type="button" aria-label="선택한 신고 기각" disabled={!selected.length || Boolean(pendingAction)} onClick={() => void reviewSelected("REJECTED")}>{pendingAction === "bulk:REJECTED" ? "처리 중..." : "기각"}</button>
+              <button className="button button-soft" type="button" aria-label="선택한 신고 숨기고 처리 완료" disabled={!selected.length || Boolean(pendingAction) || content.some((item) => selected.includes(item.id) && item.targetType === "MEMBER")} onClick={() => settleSelected("REVIEWED")}>{pendingAction === "REVIEWED" ? "처리 중..." : "숨기고 처리 완료"}</button>
+              <button className="button button-soft" type="button" aria-label="선택한 신고 문제 없음" disabled={!selected.length || Boolean(pendingAction)} onClick={() => settleSelected("REJECTED")}>{pendingAction === "REJECTED" ? "처리 중..." : "문제 없음"}</button>
             </div>
           )}
           <ul className="entry-list" aria-label="신고 목록">
@@ -95,11 +100,10 @@ export default function AdminReportsPage() {
                   meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{isPost(item.targetType) ? <Link to={TARGET_PATHS[item.targetType](item.targetId)}>신고된 글 보기</Link> : item.target?.path ? <Link to={item.target.path}>신고된 {targetLabel(item.targetType)} 보기</Link> : <span className="entry-id">{item.targetId}</span>}</>}
                   actions={detail && item.status === "OPEN" ? <>
                     {item.target && !item.target.authorMemberId && (item.targetType === "PUBLICATION" || item.targetType === "COMMENT") ? <GuestBlockButton kind={item.targetType} id={item.targetId} onResult={(next, failed) => { setNotice(next); setActionError(failed); }} /> : null}
-                    <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REVIEWED")}>{pendingAction === `${item.id}:REVIEWED` ? "처리 중..." : "검토 완료"}</button>
-                    <button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void act(item, "REJECTED")}>{pendingAction === `${item.id}:REJECTED` ? "처리 중..." : "기각"}</button>
-                    {canHide(item.targetType) && item.target?.visible !== false ? <button className="button button-danger" disabled={Boolean(pendingAction)} type="button" onClick={() => void hide(item)}>{pendingAction === `${item.id}:hide` ? "처리 중..." : item.targetType === "COMMENT" ? "댓글 삭제" : "게시글 숨김"}</button> : null}
+                    <button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void settle([item], "REVIEWED")}>{pendingAction === "REVIEWED" ? "처리 중..." : canHide(item.targetType) && item.target?.visible ? "숨기고 처리 완료" : "처리 완료"}</button>
+                    <button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void settle([item], "REJECTED")}>{pendingAction === "REJECTED" ? "처리 중..." : "문제 없음"}</button>
                   </> : null}
-                  below={detail ? <ReportedTarget report={detail} /> : null}>
+                  below={detail ? <ReportedTarget report={detail} /> : item.target ? <p className="entry-meta"><span>{[item.target.title, item.target.excerpt].filter(Boolean).join(": ").slice(0, 120)}</span>{item.target.visible ? null : <span>이미 내려감</span>}</p> : <p className="entry-meta">신고된 내용을 찾을 수 없습니다.</p>}>
                   {item.detail ?? "상세 설명 없음"}
                 </Entry>
               );
@@ -123,6 +127,7 @@ function ReportedTarget({ report: { target, targetType, openReports } }: { repor
         {targetType === "MEMBER" ? null : <span>{target.visible ? "공개 중" : "이미 내려감"}</span>}
         <span>처리 안 된 신고 {openReports}건</span>
       </p>
+      {targetType === "MEMBER" ? <p className="field-help">경고나 정지는 회원 화면에서 먼저 한 뒤 처리 완료를 눌러 주세요.</p> : null}
     </section>
   );
 }

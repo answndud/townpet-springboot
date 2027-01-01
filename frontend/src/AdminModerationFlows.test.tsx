@@ -65,14 +65,15 @@ describe("Admin moderation", () => {
   });
 
   it("hides a reported listing from the report", async () => {
-    const report = { id: "report-1", targetType: "MARKETPLACE", targetId: "listing-1", reason: "SPAM", detail: null, status: "OPEN", createdAt: "2026-12-30T09:00:00Z" };
-    const sent = open("/admin/reports/report-1", (path) => path.endsWith("/api/admin/reports/report-1") ? report : path.endsWith("/content/MARKETPLACE/listing-1/visibility") ? {} : undefined);
+    const report = { id: "report-1", targetType: "MARKETPLACE", targetId: "listing-1", reason: "SPAM", detail: null, status: "OPEN", createdAt: "2026-12-30T09:00:00Z", openReports: 1, target: { title: "광고 글", excerpt: "본문", authorMemberId: "member-9", authorNickname: "두부네", path: null, visible: true } };
+    const sent = open("/admin/reports/report-1", (path) => path.endsWith("/api/admin/reports/report-1") ? report : path.endsWith("/content/MARKETPLACE/listing-1/visibility") ? {} : path.endsWith("/api/reports/bulk") ? { updated: 1, status: "REVIEWED" } : undefined);
 
     expect(await screen.findByRole("link", { name: "신고된 글 보기" })).toHaveAttribute("href", "/marketplace/listing-1");
-    fireEvent.click(screen.getByRole("button", { name: "게시글 숨김" }));
+    fireEvent.click(screen.getByRole("button", { name: "숨기고 처리 완료" }));
 
-    expect(await screen.findByText("게시글을 숨겼습니다.")).toBeInTheDocument();
+    expect(await screen.findByText(/신고 1건을 처리했습니다/)).toBeInTheDocument();
     expect(sent("/visibility")).toMatchObject({ visible: false });
+    expect(sent("/api/reports/bulk")).toEqual({ ids: ["report-1"], status: "REVIEWED" });
   });
 
   it("shows a reported comment and deletes it from the report", async () => {
@@ -84,8 +85,9 @@ describe("Admin moderation", () => {
         sent.push(JSON.parse(String(init?.body)));
         return {};
       }
+      if (path.endsWith("/api/reports/bulk")) return { updated: 1, status: "REVIEWED" };
       if (path.endsWith("/api/admin/reports/report-1")) return {
-        id: "report-1", targetType: "COMMENT", targetId: "comment-1", reason: "ABUSE", detail: null, status: "OPEN", createdAt: "2026-12-30T09:00:00Z", openReports: 2,
+        id: "report-1", targetType: "COMMENT", targetId: "comment-1", reason: "ABUSE", detail: null, status: visible ? "OPEN" : "REVIEWED", createdAt: "2026-12-30T09:00:00Z", openReports: 2,
         target: { title: null, excerpt: "나쁜 말", authorMemberId: "member-9", authorNickname: "두부네", path: "/posts/post-1#comments", visible },
       };
     });
@@ -94,11 +96,11 @@ describe("Admin moderation", () => {
     expect(screen.getByText("처리 안 된 신고 2건")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "두부네" })).toHaveAttribute("href", "/admin/members/member-9");
     expect(screen.getByRole("link", { name: "신고된 댓글 보기" })).toHaveAttribute("href", "/posts/post-1#comments");
-    fireEvent.click(screen.getByRole("button", { name: "댓글 삭제" }));
+    fireEvent.click(screen.getByRole("button", { name: "숨기고 처리 완료" }));
 
     expect(await screen.findByText("이미 내려감")).toBeInTheDocument();
-    expect(screen.getByText("댓글을 삭제했습니다.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "댓글 삭제" })).not.toBeInTheDocument();
+    expect(screen.getByText(/신고 1건을 처리했습니다/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "숨기고 처리 완료" })).not.toBeInTheDocument();
     expect(sent).toEqual([{ action: "DELETE", reason: "신고 report-1 검토 결과" }]);
   });
 
@@ -118,12 +120,12 @@ describe("Admin moderation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
     await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /신고 선택/ })).toHaveLength(3));
     const boxes = screen.getAllByRole("checkbox", { name: /신고 선택/ });
-    expect(screen.getByRole("button", { name: "선택한 신고 기각" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "선택한 신고 문제 없음" })).toBeDisabled();
     fireEvent.click(boxes[0]);
     fireEvent.click(boxes[1]);
-    fireEvent.click(screen.getByRole("button", { name: "선택한 신고 기각" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 신고 문제 없음" }));
 
-    expect(await screen.findByText("신고 2건을 기각했습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("신고 2건을 문제 없음으로 끝냈습니다.")).toBeInTheDocument();
     expect(sent("/api/reports/bulk")).toEqual({ ids: ["report-1", "report-2"], status: "REJECTED" });
     await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /신고 선택/ })).toHaveLength(1));
   });

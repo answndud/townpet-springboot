@@ -40,7 +40,7 @@ export default function AdminCorrectionPage() {
         <ListState loading={loading} loadingText="문의를 불러오는 중..." error={error ? "문의를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "받은 문의가 없습니다."}>
           <ul className="entry-list" aria-label="문의 목록">
             {items.map((item) => (
-              <Entry key={item.id} title={item.title} state={<ReviewState status={item.status} />}
+              <Entry key={item.id} title={item.title} state={<ReviewState status={item.status} rejected="반영 안 함" />}
                 meta={<><span>{item.kind === "INQUIRY" ? "문의" : "정정"}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.memberId ? <Link to={`/admin/members/${item.memberId}`}>{item.memberNickname ?? "회원"}</Link> : <span>비회원</span>}</>}
                 below={item.answer ? <><Answer text={item.answer} />{item.replyStatus ? <p className="field-help">{MAIL_STATES[item.replyStatus]}</p> : null}{item.replyStatus === "FAILED" && item.answerable ? <div className="entry-actions"><button className="button button-soft" type="button" disabled={pending} onClick={() => void mailAgain(item.id)}>메일 다시 보내기</button></div> : null}</> : item.status === "OPEN" ? <>
                   {item.answerable ? <label className="inquiry-reply">{item.memberId ? "답변 (선택)" : "메일로 보낼 답변 (선택)"}<textarea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswers((current) => ({ ...current, [item.id]: event.target.value }))} /></label> : null}

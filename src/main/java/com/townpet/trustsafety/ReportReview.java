@@ -4,27 +4,43 @@ import com.townpet.notification.api.NotificationEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Settles reports and tells each member who reported, once. */
+/**
+ * Settles reports and tells each member who reported, once. Something was done about the target of
+ * a reviewed report, so the other open reports about it are settled with it.
+ */
 @Component
 class ReportReview {
   private final ApplicationEventPublisher events;
   private final Clock clock;
+  private final TrustReportRepository reports;
 
-  ReportReview(ApplicationEventPublisher events, Clock clock) {
+  ReportReview(
+      ApplicationEventPublisher events, Clock clock, TrustReportRepository reports) {
+    this.reports = reports;
     this.events = events;
     this.clock = clock;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  void review(Collection<TrustReportEntity> reports, String status, UUID reviewer) {
+  void review(Collection<TrustReportEntity> chosen, String status, UUID reviewer) {
     Instant now = Instant.now(clock);
-    for (TrustReportEntity report : reports) {
+    Set<TrustReportEntity> settled = new LinkedHashSet<>(chosen);
+    if ("REVIEWED".equals(status)) {
+      for (TrustReportEntity report : chosen) {
+        settled.addAll(
+            reports.findByTargetTypeAndTargetIdAndStatus(
+                report.getTargetType(), report.getTargetId(), "OPEN"));
+      }
+    }
+    for (TrustReportEntity report : settled) {
       boolean first = "OPEN".equals(report.getStatus());
       report.review(status, reviewer, now);
       UUID reporter = report.getReporterMemberId();

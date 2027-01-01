@@ -48,8 +48,8 @@ const ACTIONS: Record<string, string> = {
 export const actionLabel = (action: string) => ACTIONS[action] ?? action.replace(/^SUSPEND_(\d+)_DAYS$/, "$1일 정지");
 export const targetLabel = (type: string) => TARGETS[type] ?? type;
 
-const STATES: Record<string, string> = { OPEN: "대기", REVIEWED: "검토 완료", REJECTED: "기각", DISMISSED: "기각" };
+const STATES: Record<string, string> = { OPEN: "대기", REVIEWED: "처리 완료", REJECTED: "문제 없음", DISMISSED: "문제 없음" };
 
-export function ReviewState({ status }: { status: string }) {
-  return <strong className={status === "OPEN" ? "state-label" : "state-label ended"}>{STATES[status] ?? status}</strong>;
+export function ReviewState({ status, rejected }: { status: string; rejected?: string }) {
+  return <strong className={status === "OPEN" ? "state-label" : "state-label ended"}>{status === "REJECTED" && rejected ? rejected : STATES[status] ?? status}</strong>;
 }

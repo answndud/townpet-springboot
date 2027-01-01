@@ -10,7 +10,9 @@ import com.townpet.publication.api.PublicationModeration;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
@@ -56,7 +58,7 @@ class AdminReportController {
 
   /** Open reports oldest first, settled ones with the last settled first. */
   @GetMapping
-  ItemPage<TrustReportController.ReportResponse> list(
+  ItemPage<ReportDetail> list(
       @RequestParam(defaultValue = "OPEN") @Pattern(regexp = "OPEN|REVIEWED|REJECTED")
           String status,
       @RequestParam(required = false) @Nullable String cursor) {
@@ -76,7 +78,21 @@ class AdminReportController {
             report ->
                 new PageCursor(
                     open ? report.getCreatedAt() : settledAt(report), report.getId()))
-        .convert(page -> page.stream().map(AdminReportController::response).toList());
+        .convert(
+            page -> {
+              // Several reports are often about one post.
+              Map<String, Optional<Target>> targets = new HashMap<>();
+              return page.stream()
+                  .map(
+                      report ->
+                          detail(
+                              report,
+                              null,
+                              targets.computeIfAbsent(
+                                  report.getTargetType() + report.getTargetId(),
+                                  key -> target(report.getTargetType(), report.getTargetId()))))
+                  .toList();
+            });
   }
 
   private static Instant settledAt(TrustReportEntity report) {
@@ -100,6 +116,15 @@ class AdminReportController {
   ReportDetail get(@PathVariable UUID id) {
     TrustReportEntity report =
         reports.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return detail(
+        report,
+        reports.countByTargetTypeAndTargetIdAndStatus(
+            report.getTargetType(), report.getTargetId(), "OPEN"),
+        target(report.getTargetType(), report.getTargetId()));
+  }
+
+  private static ReportDetail detail(
+      TrustReportEntity report, @Nullable Integer openReports, Optional<Target> target) {
     return new ReportDetail(
         report.getId(),
         report.getTargetType(),
@@ -108,9 +133,8 @@ class AdminReportController {
         report.getDetail(),
         report.getStatus(),
         report.getCreatedAt(),
-        reports.countByTargetTypeAndTargetIdAndStatus(
-            report.getTargetType(), report.getTargetId(), "OPEN"),
-        target(report.getTargetType(), report.getTargetId()).orElse(null));
+        openReports,
+        target.orElse(null));
   }
 
   /** Empty when the reported post is gone. */
@@ -185,7 +209,10 @@ class AdminReportController {
     return new Target(title, excerpt, author, nickname, path, visible);
   }
 
-  /** {@code openReports} counts the unsettled reports about the same target, this one included. */
+  /**
+   * {@code openReports} counts the unsettled reports about the same target, this one included. The
+   * list leaves it out.
+   */
   record ReportDetail(
       UUID id,
       String targetType,
@@ -194,7 +221,7 @@ class AdminReportController {
       @Nullable String detail,
       String status,
       Instant createdAt,
-      int openReports,
+      @Nullable Integer openReports,
       @Nullable Target target) {}
 
   /** Only a comment has no title. Only a comment, a sighting or a member says where it is. */

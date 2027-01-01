@@ -32,5 +32,8 @@ interface TrustReportRepository extends JpaRepository<TrustReportEntity, UUID> {
       @Param("unknown") Instant unknown,
       Limit limit);
 
+  List<TrustReportEntity> findByTargetTypeAndTargetIdAndStatus(
+      String type, UUID target, String status);
+
   int countByTargetTypeAndTargetIdAndStatus(String type, UUID target, String status);
 }

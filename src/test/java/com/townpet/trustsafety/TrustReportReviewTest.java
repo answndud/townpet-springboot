@@ -88,6 +88,14 @@ class TrustReportReviewTest {
         .andExpect(jsonPath("$.target.excerpt").value("🐶".repeat(200) + "..."))
         .andExpect(jsonPath("$.target.authorNickname").isNotEmpty())
         .andExpect(jsonPath("$.target.visible").value(true));
+    // The oldest comes first, on the first page whatever the other tests leave.
+    jdbc.update("UPDATE trust_report SET created_at = '2020-01-01' WHERE id = ?", postReport);
+    mockMvc
+        .perform(get("/api/admin/reports").cookie(moderator()))
+        .andExpect(
+            jsonPath("$.items[?(@.id == '" + postReport + "')].target.title").value("글 제목"));
+    review(postReport, moderator(), "{\"status\":\"REVIEWED\"}").andExpect(status().isOk());
+    detail(postReport, moderator()).andExpect(jsonPath("$.openReports").value(0));
     detail(openReport("COMMENT", UUID.fromString(comment)), moderator())
         .andExpect(jsonPath("$.target.excerpt").value("댓글 내용"))
         .andExpect(jsonPath("$.target.path").value("/posts/" + post + "#comments"))
