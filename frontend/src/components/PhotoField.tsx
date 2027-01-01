@@ -34,7 +34,7 @@ function uploadError(error: unknown): string {
   if (code === "MEDIA_DAILY_LIMIT") return "하루에 올릴 수 있는 50장을 모두 올렸습니다. 매일 오전 9시부터 다시 올릴 수 있습니다.";
   if (code === "MEDIA_STORAGE_LIMIT") return "회원 한 명이 올릴 수 있는 100MB를 넘었습니다. 전에 쓴 글에서 사진을 빼거나 글을 지우면 다시 올릴 수 있습니다.";
   if (code === "EDIT_WINDOW_CLOSED") return EDIT_CLOSED;
-  return "사진을 저장하지 못했습니다. 다시 저장해 주세요.";
+  return "사진을 저장하지 못했습니다.";
 }
 
 async function upload(original: File, target: PostTarget) {
@@ -47,6 +47,9 @@ async function upload(original: File, target: PostTarget) {
   await mediaApi.attach(asset.id, target);
 }
 
+/** Photos of a new post that could not be sent, on their way to its edit form. */
+let left: { id: string; files: File[] } | null = null;
+
 /** The photos chosen in a form. They are sent by save(), because a new post has no id before. */
 export function usePhotos(target?: PostTarget) {
   const navigate = useNavigate();
@@ -54,22 +57,25 @@ export function usePhotos(target?: PostTarget) {
   const id = target?.id;
   const kind = target?.kind;
   const { data, error, retry } = useAbortableRequest<PublicationAttachment[]>((signal) => id ? publicationApi.attachments({ id, kind }, signal) : Promise.resolve(NONE), [id, kind]);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(() => left && left.id === id ? left.files : []);
+  useEffect(() => { left = null; }, []);
   const [removed, setRemoved] = useState<string[]>([]);
   const saved = (data ?? NONE).filter((item) => !removed.includes(item.id));
 
   /** What was done before a failure is not done again by the next try. */
   async function save(post: PostTarget) {
+    const waiting = [...files];
     try {
       for (const assetId of removed) {
         if (data?.some((item) => item.id === assetId)) await mediaApi.remove(assetId);
       }
       for (const file of files) {
         await upload(file, post);
+        waiting.shift();
         setFiles((current) => current.filter((item) => item !== file));
       }
     } catch (error) {
-      if (id) retry();
+      if (id) retry(); else left = { id: post.id, files: waiting };
       throw new PhotoError(uploadError(error));
     }
   }
@@ -85,7 +91,7 @@ export function usePhotos(target?: PostTarget) {
   }
 
   const photosFailed = (location.state as { photosFailed?: string } | null)?.photosFailed;
-  return { files, setFiles, saved, remove: (assetId: string) => setRemoved((current) => [...current, assetId]), failed: error ? "올린 사진을 불러오지 못했습니다." : photosFailed ? `글은 등록했지만 사진을 모두 올리지 못했습니다. ${photosFailed}` : null, save, finish };
+  return { files, setFiles, saved, remove: (assetId: string) => setRemoved((current) => [...current, assetId]), failed: error ? "올린 사진을 불러오지 못했습니다." : photosFailed ? `글은 등록했지만 사진을 모두 올리지 못했습니다. 남은 사진은 아래에 있으니 저장을 누르면 다시 올립니다. ${photosFailed}` : null, save, finish };
 }
 
 function Preview({ file }: { file: File }) {

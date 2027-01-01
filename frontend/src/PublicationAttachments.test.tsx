@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PhotoField, { usePhotos } from "./components/PhotoField";
 import { PublicationAttachments } from "./features/publication/components/PublicationAttachments";
 
@@ -55,4 +55,23 @@ it("says which file cannot be used and why before anything is saved", async () =
   expect(screen.getByText(/‘산책.heic’은\(는\) 올릴 수 없는 형식/)).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: /빼기/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["폰사진.jpg 빼기"]);
   vi.restoreAllMocks();
+});
+
+it("keeps the photos that could not be sent for the edit form", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:photo");
+  URL.revokeObjectURL = vi.fn();
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(new Response("[]", { headers: { "content-type": "application/json" } }))));
+  function NewPost() {
+    const photos = usePhotos();
+    return <><PhotoField photos={photos} documents /><button onClick={() => void photos.finish({ id: "post-1" }, "/posts/post-1")}>등록</button></>;
+  }
+  function EditPost() { return <PhotoField photos={usePhotos({ id: "post-1" })} documents />; }
+  render(<MemoryRouter initialEntries={["/new"]}><Routes><Route path="/new" element={<NewPost />} /><Route path="/posts/post-1/edit" element={<EditPost />} /></Routes></MemoryRouter>);
+
+  // Nothing answers the upload, so sending it fails.
+  fireEvent.change(screen.getByLabelText(/사진이나 PDF/), { target: { files: [new File(["x"], "접종표.pdf", { type: "application/pdf" })] } });
+  fireEvent.click(screen.getByRole("button", { name: "등록" }));
+
+  expect(await screen.findByText(/글은 등록했지만/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "접종표.pdf 빼기" })).toBeInTheDocument();
 });
