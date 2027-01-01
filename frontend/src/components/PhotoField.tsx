@@ -84,7 +84,7 @@ export function usePhotos(target?: PostTarget) {
   async function finish(post: PostTarget, path: string) {
     try {
       await save(post);
-      navigate(path);
+      navigate(path, { replace: true });
     } catch (error) {
       navigate(`${path}/edit`, { replace: true, state: { photosFailed: uploadError(error) } });
     }

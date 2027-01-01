@@ -1,5 +1,5 @@
-import type { FormEventHandler, ReactNode } from "react";
-import { Link } from "react-router-dom";
+import type { FormEventHandler, MouseEvent, ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { postingRulesApi } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { WRITING_OFF } from "../utils/postingError";
@@ -19,12 +19,21 @@ export function MemberFormPage(props: { title: string; note?: ReactNode; childre
 export function BoardForm({ label, onSubmit, error, cancelHref, onCancel, submitLabel, pendingLabel, pending, disabled = false, noValidate = false, children }: {
   label?: string; onSubmit: FormEventHandler<HTMLFormElement>; error?: ReactNode; cancelHref?: string; onCancel?: () => void; submitLabel: string; pendingLabel: string; pending: boolean; disabled?: boolean; noValidate?: boolean; children: ReactNode;
 }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  /** A new post was opened from some list, with its filters and page; the router counts the pages before this one. */
+  function cancel(event: MouseEvent) {
+    onCancel?.();
+    if (!pathname.endsWith("/new") || !(window.history.state?.idx > 0)) return;
+    event.preventDefault();
+    navigate(-1);
+  }
   return (
     <form className="board-form" aria-label={label} onSubmit={onSubmit} noValidate={noValidate}>
       {children}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-buttons">
-        {cancelHref ? <Link className="button button-soft" to={cancelHref} onClick={onCancel}>취소</Link> : null}
+        {cancelHref ? <Link className="button button-soft" to={cancelHref} onClick={cancel}>취소</Link> : null}
         <button className="button button-primary" type="submit" disabled={pending || disabled}>{pending ? pendingLabel : submitLabel}</button>
       </div>
     </form>

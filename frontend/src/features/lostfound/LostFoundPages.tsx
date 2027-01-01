@@ -91,7 +91,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
         await photos.save({ id: item.id, kind: "LOST_FOUND" });
         await lostFoundApi.update(item.id, { ...input, ...where, version: item.version });
         clearDraft();
-        navigate(`/lost-found/${item.id}`);
+        navigate(`/lost-found/${item.id}`, { replace: true });
       } else if (where) {
         const created = await lostFoundApi.create({ ...input, ...where, kind });
         clearDraft();

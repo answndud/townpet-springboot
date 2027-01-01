@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -63,4 +63,15 @@ it.each(FORMS)("$path keeps the text after a rejected write, then opens the resu
   status = 201;
   fireEvent.click(screen.getByRole("button", { name: form.submit }));
   await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(new RegExp(`^${form.next}$`)));
+});
+
+it("goes back to the list it was opened from, with its filters, when a new post is cancelled", async () => {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me") ? json({ id: ID, nickname: "회원", role: "MEMBER", pets: [] }) : json([])));
+  window.history.pushState({ idx: 0 }, "", "/marketplace?kind=RENT");
+  const { unmount } = render(<BrowserRouter><App /></BrowserRouter>);
+  fireEvent.click(await screen.findByRole("link", { name: "물품 등록" }));
+  fireEvent.click(await screen.findByRole("link", { name: "취소" }));
+  await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/marketplace?kind=RENT"));
+  unmount();
+  window.history.replaceState(null, "", "/");
 });

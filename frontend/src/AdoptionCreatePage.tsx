@@ -34,7 +34,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
         await photos.save({ id: item.id, kind: "ADOPTION" });
         await adoptionApi.update(item.id, { ...input, version: item.version });
         clearDraft();
-        navigate(`/adoptions/${item.id}`);
+        navigate(`/adoptions/${item.id}`, { replace: true });
       } else {
         const created = await adoptionApi.create(input);
         clearDraft();

@@ -301,7 +301,7 @@ export default function PublicationDetailPage() {
     if (!publication || !window.confirm("비회원 게시글을 삭제할까요?")) return;
     try {
       await guestApi.deletePublication(publication.id, { password: guestManagePassword, version: publication.version });
-      navigate("/", { replace: true });
+      navigate(publicationBoard(publication).path, { replace: true });
     } catch (requestError) {
       setMutationError(guestMutationError(requestError, "비회원 게시글을 삭제하지 못했습니다."));
     }

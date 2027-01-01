@@ -208,7 +208,7 @@ function MarketplaceForm({ item, initialKind }: { item?: MarketplaceListing; ini
         await photos.save({ id: item.id, kind: "MARKETPLACE" });
         await marketplaceApi.update(item.id, { ...input, version: item.version });
         clearDraft();
-        navigate(`/marketplace/${item.id}`);
+        navigate(`/marketplace/${item.id}`, { replace: true });
       } else {
         const created = await marketplaceApi.create(input);
         clearDraft();

@@ -157,7 +157,7 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
       const input = { ...form, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) };
       const saved = item ? await volunteerApi.update(item.id, { ...input, version: item.version }) : await volunteerApi.create(input);
       clearDraft();
-      navigate(`/volunteer/${saved.id}`);
+      navigate(`/volunteer/${saved.id}`, { replace: true });
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/volunteer/${item ? `${item.id}/edit` : "new"}`);
       else setError(item ? editingError(requestError, "봉사 기회를 고치지 못했습니다. 일시가 지금 이후인지 확인해 주세요.") : postingError(requestError, "봉사 기회를 등록하지 못했습니다. 일시가 지금 이후인지 확인해 주세요."));

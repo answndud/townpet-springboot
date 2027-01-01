@@ -102,7 +102,7 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
       const input = { hospitalName: form.hospitalName.trim(), address: form.address.trim(), body: form.body.trim(), rating: Number(form.rating) };
       const saved = item ? await hospitalReviewApi.update(item.id, { ...input, version: item.version }) : await hospitalReviewApi.create(input);
       clearDraft();
-      navigate(`/hospital-reviews/${saved.id}`);
+      navigate(`/hospital-reviews/${saved.id}`, { replace: true });
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) navigate(`/login?next=/hospital-reviews/${item ? `${item.id}/edit` : "new"}`);
       else if (item) setError(editingError(failure, "후기를 고치지 못했습니다."));
