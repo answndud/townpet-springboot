@@ -27,6 +27,10 @@ class BookmarkEntity {
 
   protected BookmarkEntity() {}
 
+  UUID getId() {
+    return id;
+  }
+
   UUID getPublicationId() {
     return publicationId;
   }

@@ -59,6 +59,25 @@ interface PublicationRepository extends JpaRepository<PublicationEntity, UUID> {
       Pageable page);
 
   @Query(
+      """
+      select p from PublicationEntity p
+      where p.authorMemberId = :authorMemberId and p.lifecycle = :lifecycle
+        and (p.createdAt < :createdAt or (p.createdAt = :createdAt and p.id < :id))
+        and ((:inTitle = true and lower(p.title) like :pattern escape '\\')
+          or (:inBody = true and lower(p.body) like :pattern escape '\\'))
+      order by p.createdAt desc, p.id desc
+      """)
+  List<PublicationEntity> searchAuthorPageBefore(
+      @Param("authorMemberId") UUID authorMemberId,
+      @Param("lifecycle") PublicationLifecycle lifecycle,
+      @Param("createdAt") Instant createdAt,
+      @Param("id") UUID id,
+      @Param("pattern") String pattern,
+      @Param("inTitle") boolean inTitle,
+      @Param("inBody") boolean inBody,
+      Pageable page);
+
+  @Query(
       value =
           "SELECT COUNT(*) FROM moderation_action WHERE target_type = 'PUBLICATION'"
               + " AND target_id = :id AND action = 'HIDE_DELETED'",

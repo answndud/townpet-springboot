@@ -1,5 +1,6 @@
 package com.townpet.publication;
 
+import com.townpet.common.TextSearch;
 import com.townpet.catalog.api.ValidAnimalCommunityCodes;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
@@ -78,11 +79,14 @@ class PublicationController {
       @CurrentMember UUID currentMemberId,
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "100") int limit,
-      @RequestParam(defaultValue = "false") boolean deleted) {
+      @RequestParam(defaultValue = "false") boolean deleted,
+      @RequestParam(required = false) @Size(max = 100) @Nullable String query,
+      @RequestParam(required = false) @Nullable String searchField) {
     PublicationService.PublicationPage page =
         publications.mine(
             currentMemberId,
             deleted ? PublicationLifecycle.DELETED : PublicationLifecycle.ACTIVE,
+            TextSearch.of(query, searchField),
             cursor,
             limit);
     Map<UUID, List<String>> tags =

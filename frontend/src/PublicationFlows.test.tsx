@@ -636,7 +636,7 @@ describe("Publication journeys", () => {
     });
   });
 
-  it("loads the saved posts page with a single posts request", async () => {
+  it("loads the saved posts one page at a time and searches all of them", async () => {
     const saved = Array.from({ length: 5 }, (_, index) => ({
       ...publication(),
       id: `0198f342-13d7-7000-8000-00000000010${index}`,
@@ -661,8 +661,10 @@ describe("Publication journeys", () => {
           }),
         );
       }
-      if (path.endsWith("/api/v1/members/me/bookmarks/publications")) {
-        return Promise.resolve(response(saved));
+      if (path.includes("/bookmarks/publications?query=")) return Promise.resolve(response({ items: saved.slice(3, 4), nextCursor: null }));
+      if (path.includes("/bookmarks/publications?cursor=second")) return Promise.resolve(response({ items: saved.slice(3), nextCursor: null }));
+      if (path.includes("/api/v1/members/me/bookmarks/publications")) {
+        return Promise.resolve(response({ items: saved.slice(0, 3), nextCursor: "second" }));
       }
       return Promise.resolve(response({ detail: "not found" }, 404));
     });
@@ -675,13 +677,15 @@ describe("Publication journeys", () => {
     );
 
     const list = await screen.findByRole("region", { name: "저장한 게시글 목록" });
+    fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
+    await screen.findByRole("link", { name: "저장한 산책 글 4" });
     expect((await within(list).findAllByRole("link", { name: /^저장한 산책 글/ })).map((link) => link.textContent)).toEqual(
       saved.map((item) => item.title),
     );
     const postRequests = fetchMock.mock.calls
       .map(([input]) => String(input))
       .filter((path) => path.includes("/bookmarks") || path.includes("/api/v1/publications"));
-    expect(postRequests).toEqual(["/api/v1/members/me/bookmarks/publications"]);
+    expect(postRequests).toEqual(["/api/v1/members/me/bookmarks/publications?", "/api/v1/members/me/bookmarks/publications?cursor=second"]);
 
     fireEvent.change(screen.getByLabelText("검색어"), { target: { value: "본문에만" } });
     fireEvent.submit(screen.getByRole("form", { name: "게시글 검색" }));

@@ -145,6 +145,13 @@ paths:
           in: query
           description: Lists the publications I deleted, which I can restore, instead of the active ones.
           schema: { type: boolean, default: false }
+        - name: query
+          in: query
+          description: Words to find in the title and the body.
+          schema: { type: string, maxLength: 100 }
+        - name: searchField
+          in: query
+          schema: { type: string, enum: [ALL, TITLE, BODY], default: ALL }
       responses:
         "200":
           description: One page of my publications.
@@ -388,16 +395,23 @@ paths:
       tags: [engagement]
       summary: Publications I bookmarked, latest bookmark first
       description: >-
-        Covers my latest 100 bookmarks. Deleted or hidden publications and those written by a
-        member I blocked are left out.
+        Deleted or hidden publications and those written by a member I blocked are left out. A page
+        can be empty while `nextCursor` still leads on.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - name: query
+          in: query
+          description: Words to find in the title and the body.
+          schema: { type: string, maxLength: 100 }
+        - name: searchField
+          in: query
+          schema: { type: string, enum: [ALL, TITLE, BODY], default: ALL }
       responses:
         "200":
           description: My bookmarked publications.
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Publication" }
+              schema: { $ref: "#/components/schemas/PublicationPage" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
   /api/v1/discovery:

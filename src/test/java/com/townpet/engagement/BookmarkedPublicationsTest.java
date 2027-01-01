@@ -61,7 +61,7 @@ class BookmarkedPublicationsTest {
     bookmark(second, 3, 20);
     Cookie session = login();
 
-    JsonNode saved = read(PATH, session);
+    JsonNode saved = items(read(PATH, session));
 
     assertThat(ids(saved)).containsExactly(second, first, third);
     assertThat(saved.get(0).get("animalCommunityCodes")).hasSize(2);
@@ -85,22 +85,22 @@ class BookmarkedPublicationsTest {
     jdbc.update("UPDATE publication SET lifecycle = 'DELETED' WHERE id = ?", deleted);
     jdbc.update("UPDATE publication SET lifecycle = 'HIDDEN' WHERE id = ?", hidden);
     Cookie session = login();
-    assertThat(ids(read(PATH, session))).containsExactly(guest, blocked, visible);
+    assertThat(ids(items(read(PATH, session)))).containsExactly(guest, blocked, visible);
 
     block(AUTHOR, VIEWER);
-    assertThat(ids(read(PATH, session)))
+    assertThat(ids(items(read(PATH, session))))
         .as("a block by the author hides the post too")
         .containsExactly(guest, visible);
 
     jdbc.update("DELETE FROM relationship_block WHERE blocker_member_id = ?", AUTHOR);
     block(VIEWER, AUTHOR);
-    JsonNode saved = read(PATH, session);
+    JsonNode saved = items(read(PATH, session));
     assertThat(ids(saved)).containsExactly(guest, visible);
     assertThat(saved.get(0).get("authorId").isNull()).isTrue();
   }
 
   @Test
-  void statementCountDoesNotGrowWithTheNumberOfBookmarksAndTheListIsCapped() throws Exception {
+  void statementCountDoesNotGrowWithTheNumberOfBookmarksAndEveryOneIsReached() throws Exception {
     insertBookmarkedPublications(1, 2);
     Cookie session = login();
     read(PATH, session);
@@ -111,12 +111,20 @@ class BookmarkedPublicationsTest {
     // Bookmarks, blocked authors, publications, animal tags and nicknames: one statement each.
     assertThat(few).hasSize(5);
     assertThat(statementsFor(session)).hasSameSizeAs(few);
-    assertThat(read(PATH, session)).hasSize(100);
+    JsonNode first = read(PATH, session);
+    assertThat(items(first)).hasSize(100);
+    JsonNode rest = read(PATH + "?cursor=" + first.get("nextCursor").asText(), session);
+    assertThat(ids(items(rest))).containsExactly(new UUID(0x4000L, 0x8000000000000001L));
+    assertThat(rest.get("nextCursor").isNull()).isTrue();
+    // The oldest bookmark is on the second page, and a search still finds it.
+    assertThat(ids(items(read(PATH + "?query=Title 1&searchField=TITLE", session))))
+        .contains(new UUID(0x4000L, 0x8000000000000001L));
+    assertThat(items(read(PATH + "?query=title&searchField=BODY", session))).isEmpty();
   }
 
   @Test
   void returnsAnEmptyListWithoutBookmarks() throws Exception {
-    assertThat(read(PATH, login())).isEmpty();
+    assertThat(items(read(PATH, login()))).isEmpty();
   }
 
   /**
@@ -189,6 +197,10 @@ class BookmarkedPublicationsTest {
             .andReturn()
             .getResponse()
             .getContentAsByteArray());
+  }
+
+  private static JsonNode items(JsonNode page) {
+    return page.get("items");
   }
 
   private static List<UUID> ids(JsonNode items) {

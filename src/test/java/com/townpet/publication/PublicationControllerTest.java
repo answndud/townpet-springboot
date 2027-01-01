@@ -862,6 +862,24 @@ class PublicationControllerTest {
   }
 
   @Test
+  void myPublicationsAreSearchedBeyondTheFirstPage() throws Exception {
+    Cookie session = login();
+    insertPublication(UUID.fromString("00000000-0000-4000-8000-0000000a0011"), "하네스 100% 추천", "ACTIVE", "2026-01-01T00:00:00Z");
+    insertPublication(UUID.fromString("00000000-0000-4000-8000-0000000a0012"), "하네스 1000원", "ACTIVE", "2026-01-02T00:00:00Z");
+    insertPublication(UUID.fromString("00000000-0000-4000-8000-0000000a0013"), "다른 글", "ACTIVE", "2026-01-03T00:00:00Z");
+
+    mockMvc
+        .perform(get("/api/v1/publications/mine").cookie(session).param("limit", "1").param("query", "100%"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].title").value("하네스 100% 추천"))
+        .andExpect(jsonPath("$.nextCursor").isEmpty());
+    mockMvc
+        .perform(get("/api/v1/publications/mine").cookie(session).param("query", "본문").param("searchField", "TITLE"))
+        .andExpect(jsonPath("$.items.length()").value(0));
+  }
+
+  @Test
   void myPublicationsRejectABadCursorOrPageSize() throws Exception {
     Cookie session = login();
     mockMvc

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 
 /**
  * Keyset position {@code (createdAt, id)} of the last row of a page, shared by list endpoints.
@@ -12,6 +13,10 @@ import java.util.UUID;
  */
 public record PageCursor(Instant createdAt, UUID id) {
   public static final int MAX_LIMIT = 500;
+
+  /** Before every row of a list that runs from the newest to the oldest. */
+  public static final PageCursor NEWEST =
+      new PageCursor(Instant.parse("9999-12-31T00:00:00Z"), new UUID(-1, -1));
 
   public String encode() {
     return Base64.getUrlEncoder()
@@ -32,6 +37,11 @@ public record PageCursor(Instant createdAt, UUID id) {
     } catch (RuntimeException exception) {
       throw new InvalidPageRequestException("Invalid cursor");
     }
+  }
+
+  /** The position the client asks for in a list that runs from the newest to the oldest. */
+  public static PageCursor newestUnless(@Nullable String encoded) {
+    return encoded == null || encoded.isBlank() ? NEWEST : decode(encoded);
   }
 
   /** Validates a requested page size. */

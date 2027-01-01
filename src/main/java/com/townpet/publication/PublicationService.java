@@ -2,7 +2,9 @@ package com.townpet.publication;
 
 import com.townpet.common.GuestSender;
 import com.townpet.catalog.api.AnimalCommunityTagger;
+import com.townpet.common.LikePattern;
 import com.townpet.common.PageCursor;
+import com.townpet.common.TextSearch;
 import com.townpet.catalog.api.AnimalInterestCatalog;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.EditWindow;
@@ -160,13 +162,15 @@ class PublicationService implements PublicationModeration {
 
   @Transactional(readOnly = true)
   PublicationPage mine(
-      UUID memberId, PublicationLifecycle lifecycle, @Nullable String cursor, int limit) {
+      UUID memberId,
+      PublicationLifecycle lifecycle,
+      @Nullable TextSearch search,
+      @Nullable String cursor,
+      int limit) {
     PageCursor.requireLimit(limit, 100);
     PageRequest window = PageRequest.of(0, limit + 1);
     List<PublicationEntity> rows =
-        cursor == null || cursor.isBlank()
-            ? publications.findAuthorPage(memberId, lifecycle, window)
-            : before(memberId, lifecycle, PageCursor.decode(cursor), window);
+        before(memberId, lifecycle, search, PageCursor.newestUnless(cursor), window);
     boolean hasMore = rows.size() > limit;
     List<PublicationEntity> page = hasMore ? rows.subList(0, limit) : rows;
     String next =
@@ -177,9 +181,24 @@ class PublicationService implements PublicationModeration {
   }
 
   private List<PublicationEntity> before(
-      UUID memberId, PublicationLifecycle lifecycle, PageCursor cursor, PageRequest window) {
-    return publications.findAuthorPageBefore(
-        memberId, lifecycle, cursor.createdAt(), cursor.id(), window);
+      UUID memberId,
+      PublicationLifecycle lifecycle,
+      @Nullable TextSearch search,
+      PageCursor cursor,
+      PageRequest window) {
+    if (search == null) {
+      return publications.findAuthorPageBefore(
+          memberId, lifecycle, cursor.createdAt(), cursor.id(), window);
+    }
+    return publications.searchAuthorPageBefore(
+        memberId,
+        lifecycle,
+        cursor.createdAt(),
+        cursor.id(),
+        LikePattern.containing(search.text()),
+        search.inTitle(),
+        search.inBody(),
+        window);
   }
 
   record PublicationPage(List<PublicationEntity> items, @Nullable String nextCursor) {}

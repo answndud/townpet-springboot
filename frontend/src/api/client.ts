@@ -649,14 +649,14 @@ export const memberApi = {
   publicPosts(memberId: string, signal?: AbortSignal) {
     return apiFetch<ActivityItem[]>(`/api/v1/members/${encodeURIComponent(memberId)}/activity`, { signal });
   },
-  myPosts(signal?: AbortSignal, cursor?: string | null, deleted = false) {
-    return listPage<Publication>("/api/v1/publications/mine", { deleted: deleted || "", cursor }, signal);
+  myPosts(input: PageRequest & PostSearch & { deleted?: boolean }, signal?: AbortSignal) {
+    return listPage<Publication>("/api/v1/publications/mine", input, signal);
   },
   bookmarks(signal?: AbortSignal) {
     return cachedGet<string[]>("member:bookmarks", "/api/v1/members/me/bookmarks", signal, 15_000);
   },
-  savedPosts(signal?: AbortSignal) {
-    return apiFetch<Publication[]>("/api/v1/members/me/bookmarks/publications", { signal });
+  savedPosts(input: PageRequest & PostSearch, signal?: AbortSignal) {
+    return listPage<Publication>("/api/v1/members/me/bookmarks/publications", input, signal);
   },
   changeNickname(nickname: string) { return mutate<{ nickname: string }>("/api/v1/members/me/nickname", { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ nickname }) }); },
   updateOnboarding(input: OnboardingInput) {
@@ -690,6 +690,7 @@ export const catalogApi = {
 };
 
 type PageRequest = { cursor?: string | null; limit?: number };
+type PostSearch = { query?: string; searchField?: string };
 
 /** Reads one page of a list; what was left empty is not sent. */
 function listPage<T>(path: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<{ items: T[]; nextCursor: string | null }> {

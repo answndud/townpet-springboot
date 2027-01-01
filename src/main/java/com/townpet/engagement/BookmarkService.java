@@ -1,14 +1,19 @@
 package com.townpet.engagement;
 
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.ItemPage;
+import com.townpet.common.PageCursor;
+import com.townpet.common.TextSearch;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.publication.api.PublicationView;
 import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -16,6 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class BookmarkService {
+  private static final int BATCH_SIZE = 100;
+  private static final int ENOUGH_MATCHES = 20;
+
+  /** Ends a search through thousands of bookmarks; the next page goes on from there. */
+  private static final int MAX_BATCHES = 20;
+
   private final BookmarkRepository bookmarks;
   private final PublicationAccess publications;
   private final BlockDirectory blocks;
@@ -62,9 +73,33 @@ class BookmarkService {
         .toList();
   }
 
+  /**
+   * The saved posts that can still be read, one batch of bookmarks at a time. A batch without any
+   * match is followed by the next one, so an empty page means that there is nothing further.
+   */
   @Transactional(readOnly = true)
-  List<PublicationView> listPublications(UUID memberId) {
-    return publications.findVisible(list(memberId), memberId);
+  ItemPage<PublicationView> listPublications(
+      UUID memberId, @Nullable TextSearch search, @Nullable String cursor) {
+    List<PublicationView> found = new ArrayList<>();
+    String next = cursor;
+    for (int batch = 0; batch < MAX_BATCHES; batch++) {
+      PageCursor from = PageCursor.newestUnless(next);
+      ItemPage<BookmarkEntity> page =
+          ItemPage.of(
+              bookmarks.findPageBefore(
+                  memberId, from.createdAt(), from.id(), Limit.of(BATCH_SIZE + 1)),
+              BATCH_SIZE,
+              bookmark -> new PageCursor(bookmark.getCreatedAt(), bookmark.getId()));
+      publications
+          .findVisible(
+              page.items().stream().map(BookmarkEntity::getPublicationId).toList(), memberId)
+          .stream()
+          .filter(post -> search == null || search.matches(post.title(), post.body()))
+          .forEach(found::add);
+      next = page.nextCursor();
+      if (next == null || found.size() >= (search == null ? 1 : ENOUGH_MATCHES)) break;
+    }
+    return new ItemPage<>(found, next);
   }
 
   private void requireAccessiblePublication(UUID publicationId, @Nullable UUID viewerMemberId) {
