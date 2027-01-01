@@ -12,6 +12,7 @@ import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -66,7 +67,7 @@ class CommentService {
     CommentEntity comment =
         comments.saveAndFlush(
             CommentEntity.forGuest(
-                target, guest.internalId(), parentCommentId, body, Instant.now(clock)));
+                target, guest.internalId(), threadOf(parent), body, Instant.now(clock)));
     notifyOfComment(target, postAuthor, parent, null);
     return comment;
   }
@@ -157,7 +158,7 @@ class CommentService {
       CommentEntity comment =
           comments.saveAndFlush(
               new CommentEntity(
-                  target, memberId, parentCommentId, body.trim(), Instant.now(clock)));
+                  target, memberId, threadOf(parent), body.trim(), Instant.now(clock)));
       notifyOfComment(target, postAuthor, parent, memberId);
       return comment;
     } catch (DataIntegrityViolationException exception) {
@@ -221,11 +222,32 @@ class CommentService {
     if (writer != null && commenter != null && blocks.isBlocked(writer, commenter)) {
       throw new CommentNotFoundException();
     }
-    if (parent.getParentCommentId() != null) throw new CommentReplyDepthExceededException();
     return parent;
   }
 
-  /** Tells the author of the post, and for a reply also the author of the comment. */
+  /** Replies stay one level deep: an answer to a reply goes under the same comment. */
+  @Nullable
+  private static UUID threadOf(@Nullable CommentEntity answered) {
+    if (answered == null) return null;
+    UUID thread = answered.getParentCommentId();
+    return thread == null ? answered.getId() : thread;
+  }
+
+  /** Whose comment or reply was answered, and whose comment the thread is under. */
+  private Set<UUID> answeredMembers(CommentEntity answered) {
+    Set<UUID> members = new LinkedHashSet<>();
+    if (answered.getAuthorMemberId() != null) members.add(answered.getAuthorMemberId());
+    UUID thread = answered.getParentCommentId();
+    if (thread != null) {
+      comments
+          .findByIdAndLifecycle(thread, CommentLifecycle.ACTIVE)
+          .map(CommentEntity::getAuthorMemberId)
+          .ifPresent(members::add);
+    }
+    return members;
+  }
+
+  /** Tells the author of the post, and for a reply also those who were answered. */
   private void notifyOfComment(
       CommentTarget target,
       @Nullable UUID author,
@@ -243,17 +265,19 @@ class CommentService {
               "게시글에 새로운 댓글이 등록되었습니다.",
               path));
     }
-    UUID commenter = parent == null ? null : parent.getAuthorMemberId();
-    if (commenter == null || commenter.equals(author)) return;
-    events.publishEvent(
-        new NotificationEvent(
-            commenter,
-            UuidV7.randomUuid(),
-            actor,
-            "REPLY",
-            "새 답글이 달렸습니다",
-            "내 댓글에 새로운 답글이 등록되었습니다.",
-            path));
+    if (parent == null) return;
+    for (UUID commenter : answeredMembers(parent)) {
+      if (commenter.equals(author)) continue;
+      events.publishEvent(
+          new NotificationEvent(
+              commenter,
+              UuidV7.randomUuid(),
+              actor,
+              "REPLY",
+              "새 답글이 달렸습니다",
+              "내 댓글에 새로운 답글이 등록되었습니다.",
+              path));
+    }
   }
 
   private CommentEntity activeComment(UUID commentId) {
@@ -318,11 +342,5 @@ final class CommentOwnershipException extends DomainProblemException {
 final class CommentVersionConflictException extends DomainProblemException {
   CommentVersionConflictException() {
     super(HttpStatus.CONFLICT, "COMMENT_VERSION_CONFLICT");
-  }
-}
-
-final class CommentReplyDepthExceededException extends DomainProblemException {
-  CommentReplyDepthExceededException() {
-    super(HttpStatus.BAD_REQUEST, "COMMENT_REPLY_DEPTH_EXCEEDED");
   }
 }

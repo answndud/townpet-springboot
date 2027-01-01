@@ -163,7 +163,7 @@ class CommentControllerTest {
   }
 
   @Test
-  void guestsCanCommentOnPublicationsAndRepliesAreLimitedToOneLevel() throws Exception {
+  void guestsCanCommentOnPublicationsAndRepliesStayOneLevelDeep() throws Exception {
     String publicationId = createPublication(login("demo-member-1@townpet.local"));
     MvcResult rootResult =
         mockMvc
@@ -213,12 +213,13 @@ class CommentControllerTest {
                         + "\"parentCommentId\":\""
                         + replyId
                         + "\"}"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.parentCommentId").value(rootId));
 
     mockMvc
         .perform(get("/api/v1/publications/{publicationId}/comments", publicationId))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items.length()").value(2))
+        .andExpect(jsonPath("$.items.length()").value(3))
         .andExpect(jsonPath("$.items[0].authorType").value("GUEST"))
         .andExpect(jsonPath("$.items[0].authorId").isEmpty());
     for (int attempt = 0; attempt < 5; attempt++) {
@@ -528,15 +529,38 @@ class CommentControllerTest {
             "demo-member-2@townpet.local REPLY");
   }
 
-  private void reply(String publicationId, Cookie session, String parentId) throws Exception {
-    mockMvc
+  @Test
+  void answeringAReplyTellsItsWriterEvenWhenTheFirstCommentIsGone() throws Exception {
+    String publicationId = createPublication(login("demo-member-3@townpet.local"));
+    Cookie second = login("demo-member-2@townpet.local");
+    Cookie third = login("demo-member-1@townpet.local");
+    String first = createComment(publicationId, second, "첫 댓글");
+    String answer = reply(publicationId, third, first);
+    String path = "/posts/" + publicationId + "#comments";
+
+    reply(publicationId, second, answer);
+    assertThat(SentNotifications.of(jdbc, path)).contains("demo-member-1@townpet.local REPLY");
+
+    jdbc.update("UPDATE engagement_comment SET lifecycle = 'DELETED' WHERE id = ?::uuid", first);
+    reply(publicationId, second, answer);
+    assertThat(SentNotifications.of(jdbc, path).stream().filter("demo-member-1@townpet.local REPLY"::equals))
+        .hasSize(2);
+  }
+
+  private String reply(String publicationId, Cookie session, String parentId) throws Exception {
+    MvcResult result = mockMvc
         .perform(
             post("/api/v1/publications/{publicationId}/comments", publicationId)
                 .cookie(session)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"body\":\"답글\",\"parentCommentId\":\"" + parentId + "\"}"))
-        .andExpect(status().isCreated());
+        .andExpect(status().isCreated())
+        .andReturn();
+    return new com.fasterxml.jackson.databind.ObjectMapper()
+        .readTree(result.getResponse().getContentAsString())
+        .path("id")
+        .asText();
   }
 
   private String createGuestPublication() throws Exception {

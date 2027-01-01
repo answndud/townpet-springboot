@@ -70,7 +70,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       } else if (requestError instanceof ApiError && requestError.status === 401 && guestViewer) {
         setCommentError("비회원 댓글 등록 실패 · 입력값 오류");
       } else if (requestError instanceof ApiError && requestError.status === 400) {
-        setCommentError(postingError(requestError, "답글은 1단계까지"));
+        setCommentError(postingError(requestError, "댓글을 등록하지 못했습니다."));
       } else if (requestError instanceof ApiError && requestError.status === 404) {
         setCommentError("댓글 작성 불가 게시글");
       } else {
