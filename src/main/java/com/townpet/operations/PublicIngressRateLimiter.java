@@ -22,9 +22,11 @@ public final class PublicIngressRateLimiter {
         "public-telemetry", clientAddress.resolve(request), 600, Duration.ofMinutes(1));
   }
 
-  /** A few addresses together must not fill the statistics either. */
+  /** One address must not use up the hour of the whole site, which a few together could fill. */
   void requireStatisticsCapacity(HttpServletRequest request) {
     requireCapacity(request);
+    limiter.requireCapacity(
+        "public-statistics", clientAddress.resolve(request), 2_000, Duration.ofHours(1));
     limiter.requireCapacity("public-statistics-global", "all", 10_000, Duration.ofHours(1));
   }
 

@@ -192,11 +192,9 @@ class LostFoundAlertController {
       @CurrentMember UUID currentMemberId,
       @PathVariable UUID alertId,
       @Valid @RequestBody ChangeStatusRequest request) {
-    guard.edit(
-        currentMemberId,
-        request.resolutionOutcome(),
-        request.closeReason(),
-        request.reopenReason());
+    String[] texts = {request.resolutionOutcome(), request.closeReason(), request.reopenReason()};
+    if (request.status() == LostFoundAlertStatus.ACTIVE) guard.edit(currentMemberId, texts);
+    else guard.close(currentMemberId, texts);
     return toResponse(
         alerts.changeStatus(
             currentMemberId,

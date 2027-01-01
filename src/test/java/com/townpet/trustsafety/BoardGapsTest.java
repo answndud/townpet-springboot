@@ -131,8 +131,16 @@ class BoardGapsTest {
     as(owner, patch(path), "{\"status\":\"CLOSED\",\"closeReason\":\"금지 단어 놀러 오세요\"}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("BANNED_WORD"));
-    as(owner, patch(path), "{\"status\":\"CLOSED\",\"closeReason\":\"찾기를 마칩니다\"}")
-        .andExpect(status().isOk());
+    // A found pet can be marked while writing is off, but the search cannot be opened again.
+    jdbc.update("UPDATE posting_setting SET member_writing_enabled = FALSE");
+    try {
+      as(owner, patch(path), "{\"status\":\"CLOSED\",\"closeReason\":\"찾기를 마칩니다\"}")
+          .andExpect(status().isOk());
+      as(owner, patch(path), "{\"status\":\"ACTIVE\",\"reopenReason\":\"다시 찾습니다\"}")
+          .andExpect(status().isForbidden());
+    } finally {
+      jdbc.update("UPDATE posting_setting SET member_writing_enabled = TRUE");
+    }
   }
 
   @Test

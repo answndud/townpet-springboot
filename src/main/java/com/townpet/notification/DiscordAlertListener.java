@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.web.client.RestClient;
 
 /** Also tells the operators on Discord, so that they learn of it without opening the site. */
@@ -36,8 +37,11 @@ class DiscordAlertListener {
     this.http = RestClient.builder().requestFactory(requests).build();
   }
 
-  /** Never throws: the event would be sent again after every restart. */
-  @ApplicationModuleListener
+  /**
+   * Never throws: the event would be sent again after every restart. Without a transaction, because
+   * a slow Discord would otherwise hold the database connections that visitors need.
+   */
+  @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
   void send(OperatorAlert alert) {
     if (webhook.isEmpty()) return;
     try {

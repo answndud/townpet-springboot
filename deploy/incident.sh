@@ -31,7 +31,8 @@ snapshot() {
       '{{.Name}} image={{.Config.Image}} id={{.Image}} created={{.Created}} started={{.State.StartedAt}} status={{.State.Status}} restarts={{.RestartCount}}' \
       "$container" >> "$folder/container-states.txt"
   done
-  { last -F -n 200 || true; } > "$folder/server-logins.txt" 2>&1
+  # The deploy account may not read these, and then journalctl prints nothing but still succeeds.
+  journalctl --quiet --unit ssh --no-pager --lines 5000 > "$folder/server-logins.txt" 2>/dev/null || true
   run_sql > "$folder/sign-in-records.csv" <<'SQL'
 COPY (SELECT * FROM identity_auth_audit ORDER BY created_at) TO STDOUT WITH (FORMAT csv, HEADER);
 SQL
@@ -44,6 +45,10 @@ COPY (SELECT member_id, email, role, enabled FROM identity_credential WHERE role
 SQL
   echo "증거를 저장했습니다: $folder"
   du -sh "$folder" | cut -f1
+  if [ ! -s "$folder/server-logins.txt" ]; then
+    echo "서버 접속 기록(SSH)은 빠졌습니다. root로 접속해 아래를 실행하세요."
+    echo "journalctl --unit ssh --no-pager --lines 5000 > $folder/server-logins.txt"
+  fi
 }
 
 lock() {

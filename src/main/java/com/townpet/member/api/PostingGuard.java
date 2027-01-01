@@ -65,6 +65,11 @@ public class PostingGuard {
   /** Changing a text that is already up: checked the same way but not counted. */
   public void edit(UUID memberId, @Nullable String... texts) {
     requireMemberWriting();
+    close(memberId, texts);
+  }
+
+  /** The last words of a post. Ending one is allowed while writing is off. */
+  public void close(UUID memberId, @Nullable String... texts) {
     boolean established =
         members
             .findById(memberId)

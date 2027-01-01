@@ -262,7 +262,7 @@ class VolunteerService {
             applicant);
     if (updated != 1) throw new VolunteerStateException("No application to take back");
     reopen(id);
-    if (accepted) {
+    if (accepted && !opportunity.status().equals("CLOSED")) {
       notifyAll(
           List.of(opportunity.publisherMemberId()),
           applicant,

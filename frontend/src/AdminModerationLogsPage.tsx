@@ -18,7 +18,7 @@ export default function AdminModerationLogsPage() {
             {items.map((item) => (
               <Entry key={item.id} title={`${targetLabel(item.targetType)} ${actionLabel(item.action)}`}
                 meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.targetTitle ? <span className="log-title">{item.targetTitle}</span> : null}{item.targetMemberId ? <Link to={`/admin/members/${item.targetMemberId}`}>{item.targetNickname ?? "회원"}</Link> : null}<span>운영자 {item.actorNickname}</span></>}>
-                {item.targetType === "POSTING_SWITCH" ? null : item.reason ?? "사유 없음"}
+                {["POSTING_SWITCH", "BANNED_WORD"].includes(item.targetType) || item.action === "SEARCHED" ? null : item.reason ?? "사유 없음"}
               </Entry>
             ))}
           </ul>

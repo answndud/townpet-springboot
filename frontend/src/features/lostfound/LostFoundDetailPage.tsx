@@ -8,7 +8,7 @@ import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
 import { PublicationAttachments } from "../publication/components/PublicationAttachments";
-import { EXAMPLE_NOTICE } from "../../utils/postingError";
+import { EXAMPLE_NOTICE, postingError } from "../../utils/postingError";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../../utils/date";
@@ -61,7 +61,7 @@ export default function LostFoundDetailPage() {
       retry();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) { navigate(`/login?next=/lost-found/${alert.id}`); return; }
-      setActionError("상태를 변경하지 못했습니다.");
+      setActionError(postingError(error, "상태를 변경하지 못했습니다."));
     } finally {
       setChanging(false);
     }
