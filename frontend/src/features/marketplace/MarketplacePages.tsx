@@ -125,6 +125,16 @@ export function MarketplaceDetailPage() {
     } finally { setChanging(false); }
   }
 
+  async function withdraw() {
+    if (!listing || changing || !window.confirm("예약을 그만둘까요? 글쓴이에게 알림이 가고, 연락 메모는 볼 수 없게 됩니다.")) return;
+    setChanging(true); setActionError(null);
+    try { await marketplaceApi.withdraw(listing.id); retry(); }
+    catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/marketplace/${listing.id}`); return; }
+      setActionError(requestError instanceof ApiError && requestError.status === 409 ? "이미 끝났거나 취소된 예약입니다. 새로고침해 주세요." : "예약을 그만두지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally { setChanging(false); }
+  }
+
   if (loading) return <PageState loading message="거래 정보를 불러오는 중..." />;
   if (!listing) return <PageState title={error ?? "거래 정보를 찾을 수 없습니다."}><Link className="button button-soft" to="/marketplace">거래 목록</Link></PageState>;
   const owner = member?.role === "MEMBER" && member.id === listing.ownerMemberId;
@@ -153,6 +163,7 @@ export function MarketplaceDetailPage() {
             <button className="button button-danger" type="button" disabled={changing} onClick={() => changeStatus("CANCELLED")}>게시글 취소</button>
           </div>
         ) : null}
+        {listing.status === "RESERVED" && listing.viewerIsBuyer ? <div className="post-actions post-actions-start"><button className="button button-soft" type="button" disabled={changing} onClick={() => void withdraw()}>예약 그만두기</button></div> : null}
         {listing.status === "RESERVED" && member?.role === "MEMBER" ? <ContactMemoBox key={listing.version} kind="MARKETPLACE" agreementId={listing.id} /> : null}
         <PostTools kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} authorMemberId={listing.ownerMemberId} onRemoved={() => navigate("/marketplace", { replace: true })} />
       </article>

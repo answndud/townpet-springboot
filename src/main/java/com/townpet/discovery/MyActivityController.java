@@ -54,6 +54,8 @@ class MyActivityController {
              a.created_at, '/volunteer/' || o.id
         FROM volunteer_application a JOIN volunteer_opportunity o ON o.id = a.opportunity_id
         WHERE a.applicant_member_id = ? AND o.hidden_at IS NULL
+      UNION ALL SELECT id, 'MARKETPLACE', title, status, updated_at, '/marketplace/' || id
+        FROM market_listing WHERE buyer_member_id = ? AND hidden_at IS NULL
       """;
 
   private final JdbcTemplate jdbc;

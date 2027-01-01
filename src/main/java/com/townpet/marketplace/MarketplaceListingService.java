@@ -73,10 +73,12 @@ class MarketplaceListingService {
     return jdbc
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-                + "created_at, updated_at, version, neighborhood_id FROM market_listing "
-                + "WHERE hidden_at IS NULL AND id = ? AND (status IN ('AVAILABLE', 'RESERVED') OR owner_member_id = ?)",
+                + "created_at, updated_at, version, neighborhood_id, buyer_member_id FROM market_listing "
+                + "WHERE hidden_at IS NULL AND id = ? AND (status IN ('AVAILABLE', 'RESERVED')"
+                + " OR owner_member_id = ? OR buyer_member_id = ?)",
             (rs, rowNum) -> map(rs),
             id,
+            viewerMemberId,
             viewerMemberId)
         .stream()
         .findFirst();
@@ -87,7 +89,7 @@ class MarketplaceListingService {
     return jdbc
         .query(
             "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-                + "created_at, updated_at, version, neighborhood_id FROM market_listing WHERE id = ? AND hidden_at IS NULL",
+                + "created_at, updated_at, version, neighborhood_id, buyer_member_id FROM market_listing WHERE id = ? AND hidden_at IS NULL",
             (rs, rowNum) -> map(rs),
             id)
         .stream()
@@ -121,7 +123,7 @@ class MarketplaceListingService {
     }
     String sql =
         "SELECT id, owner_member_id, kind, status, title, description, price_krw, "
-            + "created_at, updated_at, version, neighborhood_id FROM market_listing"
+            + "created_at, updated_at, version, neighborhood_id, buyer_member_id FROM market_listing"
             + filter.newestFirst("created_at", cursor, limit);
     return ItemPage.of(
         jdbc.query(sql, (rs, rowNum) -> map(rs), filter.values()),
@@ -142,7 +144,10 @@ class MarketplaceListingService {
         .toList();
   }
 
-  /** {@code buyerMemberId} counts only for a reservation; any other change forgets the buyer. */
+  /**
+   * {@code buyerMemberId} counts only for a reservation. A finished or cancelled listing keeps its
+   * buyer, who can still read it; putting it back on sale forgets them.
+   */
   @Transactional
   ListingView changeStatus(
       UUID ownerMemberId,
@@ -154,11 +159,18 @@ class MarketplaceListingService {
     if (!current.ownerMemberId().equals(ownerMemberId)) {
       throw new MarketplaceListingOwnershipException();
     }
-    if (!isAllowed(current.status(), nextStatus)) {
+    if (current.version() != version || !isAllowed(current.status(), nextStatus)) {
       throw new MarketplaceListingStateException();
     }
-    UUID buyer = nextStatus == MarketplaceListingStatus.RESERVED ? buyerMemberId : null;
-    if (buyer != null && !possibleBuyers(ownerMemberId, listingId).contains(buyer)) {
+    UUID buyer =
+        switch (nextStatus) {
+          case RESERVED -> buyerMemberId;
+          case AVAILABLE -> null;
+          case COMPLETED, CANCELLED -> current.buyerMemberId();
+        };
+    if (nextStatus == MarketplaceListingStatus.RESERVED
+        && buyer != null
+        && !possibleBuyers(ownerMemberId, listingId).contains(buyer)) {
       throw new MarketplaceBuyerException();
     }
     int updated =
@@ -171,26 +183,66 @@ class MarketplaceListingService {
             ownerMemberId,
             version);
     if (updated != 1) throw new MarketplaceListingStateException();
+    recordChange(current, ownerMemberId, nextStatus);
+    String post = "\"" + current.title() + "\" 글";
+    UUID told = nextStatus == MarketplaceListingStatus.RESERVED ? buyer : current.buyerMemberId();
+    if (told != null) {
+      switch (nextStatus) {
+        case RESERVED ->
+            tell(told, ownerMemberId, listingId, "거래 상대로 정해졌습니다", post + "에서 연락 메모를 함께 쓸 수 있습니다.");
+        case AVAILABLE ->
+            tell(told, ownerMemberId, listingId, "거래 예약이 취소되었습니다", post + "이 다시 거래 가능으로 바뀌었습니다.");
+        case COMPLETED ->
+            tell(told, ownerMemberId, listingId, "거래가 완료되었습니다", post + "을 글쓴이가 거래 완료로 바꿨습니다.");
+        case CANCELLED ->
+            tell(told, ownerMemberId, listingId, "거래 글이 취소되었습니다", "글쓴이가 " + post + "을 취소했습니다.");
+      }
+    }
+    return findAny(listingId);
+  }
+
+  /** The buyer steps back, and the listing is on sale again. */
+  @Transactional
+  void withdraw(UUID buyerMemberId, UUID listingId) {
+    ListingView current = findAny(listingId);
+    int updated =
+        jdbc.update(
+            "UPDATE market_listing SET status = 'AVAILABLE', buyer_member_id = NULL,"
+                + " updated_at = CURRENT_TIMESTAMP, version = version + 1"
+                + " WHERE id = ? AND status = 'RESERVED' AND buyer_member_id = ?",
+            listingId,
+            buyerMemberId);
+    if (updated != 1) throw new MarketplaceListingStateException();
+    recordChange(current, buyerMemberId, MarketplaceListingStatus.AVAILABLE);
+    tell(
+        current.ownerMemberId(),
+        buyerMemberId,
+        listingId,
+        "거래 상대가 예약을 그만두었습니다",
+        "\"" + current.title() + "\" 글이 다시 거래 가능으로 바뀌었습니다.");
+  }
+
+  private void recordChange(ListingView current, UUID actor, MarketplaceListingStatus next) {
     jdbc.update(
         "INSERT INTO market_listing_status_history "
             + "(id, listing_id, actor_member_id, from_status, to_status) VALUES (?, ?, ?, ?, ?)",
         UuidV7.randomUuid(),
-        listingId,
-        ownerMemberId,
+        current.id(),
+        actor,
         current.status().name(),
-        nextStatus.name());
-    if (buyer != null) {
-      events.publishEvent(
-          new NotificationEvent(
-              buyer,
-              UuidV7.randomUuid(),
-              ownerMemberId,
-              "MARKETPLACE",
-              "거래 상대로 정해졌습니다",
-              "\"" + current.title() + "\" 글에서 연락 메모를 함께 쓸 수 있습니다.",
-              "/marketplace/" + listingId));
-    }
-    return findAny(listingId);
+        next.name());
+  }
+
+  private void tell(UUID member, UUID actor, UUID listingId, String title, String body) {
+    events.publishEvent(
+        new NotificationEvent(
+            member,
+            UuidV7.randomUuid(),
+            actor,
+            "MARKETPLACE",
+            title,
+            body,
+            "/marketplace/" + listingId));
   }
 
   @Transactional
@@ -249,7 +301,8 @@ class MarketplaceListingService {
         rs.getTimestamp("created_at").toInstant(),
         rs.getTimestamp("updated_at").toInstant(),
         rs.getLong("version"),
-        rs.getObject("neighborhood_id", UUID.class));
+        rs.getObject("neighborhood_id", UUID.class),
+        rs.getObject("buyer_member_id", UUID.class));
   }
 
   record ListingView(
@@ -263,7 +316,8 @@ class MarketplaceListingService {
       Instant createdAt,
       Instant updatedAt,
       long version,
-      @Nullable UUID neighborhoodId) {}
+      @Nullable UUID neighborhoodId,
+      @Nullable UUID buyerMemberId) {}
 }
 
 final class MarketplaceListingNotFoundException extends DomainProblemException {

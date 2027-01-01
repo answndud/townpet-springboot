@@ -3,6 +3,7 @@ package com.townpet.relationship;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -100,6 +103,42 @@ class ContactMemoTest {
     as(second, get(path), "").andExpect(jsonPath("$.body").value(""));
     write(second, path, "새 메모", 0).andExpect(status().isOk());
     as(seller, get(path), "").andExpect(jsonPath("$.body").value("새 메모"));
+  }
+
+  @Test
+  void theBuyerHearsHowTheTradeEndsAndCanStepBack() throws Exception {
+    UUID seller = member();
+    UUID buyer = member();
+    UUID listing = agree(Agreement.MARKETPLACE, seller, buyer);
+    String path = "/api/v1/marketplace/listings/" + listing;
+
+    as(member(), delete(path + "/reservation"), "").andExpect(status().isConflict());
+    as(buyer, get(path), "").andExpect(jsonPath("$.viewerIsBuyer").value(true));
+    as(buyer, delete(path + "/reservation"), "").andExpect(status().isNoContent());
+    as(buyer, get(path), "")
+        .andExpect(jsonPath("$.status").value("AVAILABLE"))
+        .andExpect(jsonPath("$.viewerIsBuyer").value(false));
+
+    changeStatus(seller, listing, "RESERVED", buyer, 2).andExpect(status().isOk());
+    changeStatus(seller, listing, "COMPLETED", null, 3).andExpect(status().isOk());
+    as(buyer, get(path), "").andExpect(jsonPath("$.status").value("COMPLETED"));
+    as(member(), get(path), "").andExpect(status().isNotFound());
+    as(buyer, get("/api/v1/members/me/activity?joined=true"), "")
+        .andExpect(jsonPath("$.items[0].targetPath").value("/marketplace/" + listing));
+
+    assertThat(titlesFor(seller, listing)).contains("거래 상대가 예약을 그만두었습니다");
+    assertThat(titlesFor(buyer, listing))
+        .containsExactly("거래 상대로 정해졌습니다", "거래 상대로 정해졌습니다", "거래가 완료되었습니다");
+  }
+
+  private List<String> titlesFor(UUID member, UUID listing) throws InterruptedException {
+    SentNotifications.of(jdbc, "/marketplace/" + listing);
+    return jdbc.queryForList(
+        "SELECT title FROM notification WHERE recipient_member_id = ? AND target_path = ?"
+            + " ORDER BY created_at, id",
+        String.class,
+        member,
+        "/marketplace/" + listing);
   }
 
   @Test

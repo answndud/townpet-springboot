@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -133,7 +134,12 @@ class MarketplaceListingController {
     }
     return listings
         .find(listingId, currentMemberId)
-        .map(listing -> toResponse(listing))
+        .map(
+            listing ->
+                toResponse(listing)
+                    .forViewer(
+                        currentMemberId != null
+                            && currentMemberId.equals(listing.buyerMemberId())))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
@@ -147,6 +153,14 @@ class MarketplaceListingController {
     return found.stream()
         .map(member -> new PossibleBuyer(member, nicknames.getOrDefault(member, "회원")))
         .toList();
+  }
+
+  /** For the member a listing is reserved for, who no longer wants it. */
+  @DeleteMapping("/{listingId}/reservation")
+  @MemberOnly
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void withdraw(@CurrentMember UUID currentMemberId, @PathVariable UUID listingId) {
+    listings.withdraw(currentMemberId, listingId);
   }
 
   @org.springframework.web.bind.annotation.PatchMapping("/{listingId}/status")
@@ -210,7 +224,8 @@ class MarketplaceListingController {
         imageUrl,
         nicknames.getOrDefault(listing.ownerMemberId(), "회원"),
         listing.neighborhoodId(),
-        listing.neighborhoodId() == null ? null : places.get(listing.neighborhoodId()));
+        listing.neighborhoodId() == null ? null : places.get(listing.neighborhoodId()),
+        false);
   }
 
   record CreateListingRequest(
@@ -248,5 +263,25 @@ class MarketplaceListingController {
       @Nullable String imageUrl,
       String authorNickname,
       @Nullable UUID neighborhoodId,
-      @Nullable String neighborhoodName) {}
+      @Nullable String neighborhoodName,
+      boolean viewerIsBuyer) {
+    ListingResponse forViewer(boolean buyer) {
+      return new ListingResponse(
+          id,
+          ownerMemberId,
+          kind,
+          status,
+          title,
+          description,
+          priceKrw,
+          createdAt,
+          updatedAt,
+          version,
+          imageUrl,
+          authorNickname,
+          neighborhoodId,
+          neighborhoodName,
+          buyer);
+    }
+  }
 }

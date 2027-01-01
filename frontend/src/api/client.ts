@@ -284,6 +284,7 @@ export type MarketplaceListing = {
   id: string;
   ownerMemberId: string;
   authorNickname?: string;
+  viewerIsBuyer?: boolean;
   kind: MarketplaceListingKind;
   status: MarketplaceListingStatus;
   title: string;
@@ -1195,6 +1196,9 @@ export const marketplaceApi = {
   /** Members who commented on the listing; for its seller only. */
   possibleBuyers(listingId: string) {
     return apiFetch<Array<{ id: string; nickname: string }>>(`/api/v1/marketplace/listings/${encodeURIComponent(listingId)}/possible-buyers`);
+  },
+  withdraw(listingId: string) {
+    return mutate<void>(`/api/v1/marketplace/listings/${encodeURIComponent(listingId)}/reservation`, { method: "DELETE" });
   },
   changeStatus(listingId: string, status: MarketplaceListingStatus, version: number, buyerMemberId: string | null = null) {
     return mutate<MarketplaceListing>(
