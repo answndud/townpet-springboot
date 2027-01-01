@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 import { missingField } from "./utils/missingField";
+import { rememberNext, takeNext } from "./utils/nextPath";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
 export default function PasswordResetPage() {
@@ -29,6 +30,7 @@ export default function PasswordResetPage() {
     setError(null);
     try {
       await authApi.requestPasswordReset(email);
+      rememberNext(searchParams.get("next"));
       setRequestSent(true);
     } catch (requestError) {
       const code = requestError instanceof ApiError ? requestError.problem.code : null;
@@ -59,7 +61,7 @@ export default function PasswordResetPage() {
     setConfirming(true);
     try {
       const { signedIn } = await authApi.confirmPasswordReset(token, password);
-      if (signedIn) { navigate("/profile", { replace: true }); return; }
+      if (signedIn) { navigate(takeNext() ?? "/profile", { replace: true }); return; }
       setResetComplete(true);
       setPassword("");
       setPasswordConfirm("");

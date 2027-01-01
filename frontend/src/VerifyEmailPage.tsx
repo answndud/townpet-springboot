@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
+import { takeNext } from "./utils/nextPath";
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
@@ -46,7 +47,7 @@ export default function VerifyEmailPage() {
     setError(null);
     try {
       const { signedIn } = await authApi.confirmEmailVerification(token, givenPassword);
-      if (signedIn) { navigate("/profile", { replace: true }); return; }
+      if (signedIn) { navigate(takeNext() ?? "/profile", { replace: true }); return; }
       setVerified(true);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.problem.code === "PASSWORD_REQUIRED") return;

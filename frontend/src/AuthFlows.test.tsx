@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import PasswordResetPage from "./PasswordResetPage";
+import { rememberNext, takeNext } from "./utils/nextPath";
 import VerifyEmailPage from "./VerifyEmailPage";
 
 function Where() {
@@ -49,7 +50,7 @@ describe("Credentials journeys", () => {
       return Promise.resolve(response({}));
     }));
     document.cookie = "XSRF-TOKEN=test-token; path=/";
-    render(<MemoryRouter initialEntries={["/signup"]}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/signup?next=%2Fposts%2Fp1%23comments"]}><App /></MemoryRouter>);
 
     fireEvent.change(await screen.findByLabelText("이메일"), { target: { value: "new@example.com" } });
     fireEvent.change(screen.getByLabelText("닉네임"), { target: { value: "초코네" } });
@@ -74,6 +75,7 @@ describe("Credentials journeys", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(submit);
     expect(await screen.findByRole("heading", { name: "인증 메일을 확인해 주세요" })).toBeInTheDocument();
+    expect(takeNext()).toBe("/posts/p1#comments");
     expect(bodies[2]).toEqual({ email: "new@example.com", password: "Harbor-lamp-27", nickname: "초코네", agreed: true, termsVersion: 2, privacyVersion: 2 });
   });
 
@@ -182,6 +184,22 @@ describe("Credentials journeys", () => {
     fireEvent.change(screen.getByLabelText("새 비밀번호 확인"), { target: { value: "Fresh-pass-2026!" } });
     fireEvent.click(screen.getByRole("button", { name: "재설정하고 로그인" }));
     expect(await screen.findByText("at /profile")).toBeInTheDocument();
+  });
+
+  it("goes back to the page where the visitor pressed sign in or sign up", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
+      String(input).endsWith("/confirmations") ? response({ signedIn: true }) : response({}, 401),
+    )));
+    const { unmount } = render(<MemoryRouter initialEntries={["/login?next=%2Fposts%2Fp1"]}><App /></MemoryRouter>);
+    expect(await screen.findByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup?next=%2Fposts%2Fp1");
+    unmount();
+
+    rememberNext("/posts/p1");
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+    render(<MemoryRouter initialEntries={["/verify-email?token=abc"]}><VerifyEmailPage /><Where /></MemoryRouter>);
+    expect(await screen.findByText("at /posts/p1")).toBeInTheDocument();
+    rememberNext("//other.example");
+    expect(takeNext()).toBeNull();
   });
 
   it("signs in with the link alone in the browser that signed up", async () => {

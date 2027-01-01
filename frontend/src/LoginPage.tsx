@@ -4,21 +4,23 @@ import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 import { formatDateTimeLong } from "./utils/date";
 import { missingField } from "./utils/missingField";
+import { internalPath, useNextQuery } from "./utils/nextPath";
 
 const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL;
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD;
 const DEMO_DATA_ENABLED = import.meta.env.VITE_DEMO_DATA_ENABLED === "true";
 
 function safeNextPath(candidate: string | null, role: "MEMBER" | "MODERATOR") {
-  const internalPath = candidate?.startsWith("/") && !candidate.startsWith("//") ? candidate : null;
-  if (role === "MEMBER" && internalPath?.startsWith("/admin")) return "/profile";
-  return internalPath ?? (role === "MODERATOR" ? "/admin" : "/profile");
+  const path = internalPath(candidate);
+  if (role === "MEMBER" && path?.startsWith("/admin")) return "/profile";
+  return path ?? (role === "MODERATOR" ? "/admin" : "/profile");
 }
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
+  const next = useNextQuery();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -43,7 +45,7 @@ export default function LoginPage() {
         const mode = session.mfaEnrolled ? "verify" : "enroll";
         navigate(`/admin/mfa?mode=${mode}&next=${encodeURIComponent(nextPath)}`);
       } else {
-        navigate(nextPath);
+        navigate(nextPath, { replace: true });
       }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.problem.code === "ACCOUNT_SUSPENDED") {
@@ -94,7 +96,7 @@ export default function LoginPage() {
         </label>
         <div className="field-heading">
           <span>비밀번호</span>
-          <Link to="/password/reset">비밀번호 재설정</Link>
+          <Link to={`/password/reset${next}`}>비밀번호 재설정</Link>
         </div>
         <div className="password-field">
           <input
@@ -156,7 +158,7 @@ export default function LoginPage() {
       ) : null}
 
       <nav className="auth-form" aria-label="계정 만들기">
-        <Link className="button button-soft" to="/signup">회원가입</Link>
+        <Link className="button button-soft" to={`/signup${next}`}>회원가입</Link>
       </nav>
     </AuthPageLayout>
   );

@@ -4,6 +4,7 @@ import { gatheringApi, marketplaceApi, type MarketplaceListing } from "../api/cl
 import { useAuth } from "../auth/AuthContext";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { formatMonthDay } from "../utils/date";
+import { useNextQuery } from "../utils/nextPath";
 import { SectionHeading } from "./PostRows";
 
 function price(listing: MarketplaceListing) {
@@ -15,6 +16,7 @@ function price(listing: MarketplaceListing) {
 export default function BoardSidebar({ lead }: { lead?: ReactNode }) {
   const { status } = useAuth();
   const { pathname } = useLocation();
+  const next = useNextQuery();
   const onGatherings = pathname === "/gatherings";
   const onMarketplace = pathname === "/marketplace" || pathname === "/commercial";
   const { data: gatherings } = useAbortableRequest((signal) => onGatherings ? Promise.resolve(null) : gatheringApi.list({ limit: 3 }, signal), [onGatherings]);
@@ -25,8 +27,8 @@ export default function BoardSidebar({ lead }: { lead?: ReactNode }) {
     <aside className="board-sidebar" aria-label="모임과 거래">
       {status === "anonymous" ? (
         <section className="login-box">
-          <Link className="button button-soft" to="/login">로그인</Link>
-          <p>로그인하지 않아도 글을 읽고 쓸 수 있어요. <Link to="/signup">회원가입</Link></p>
+          <Link className="button button-soft" to={`/login${next}`}>로그인</Link>
+          <p>로그인하지 않아도 글을 읽고 쓸 수 있어요. <Link to={`/signup${next}`}>회원가입</Link></p>
         </section>
       ) : null}
       {lead}

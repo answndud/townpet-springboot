@@ -1,9 +1,10 @@
 import { FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi, policyApi, postingRulesApi } from "./api/client";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { missingField } from "./utils/missingField";
+import { rememberNext, useNextQuery } from "./utils/nextPath";
 import { NICKNAME, NICKNAME_RULE, nicknameError } from "./utils/nickname";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
@@ -27,6 +28,8 @@ function failureMessage(error: unknown) {
 }
 
 export default function SignUpPage() {
+  const [searchParams] = useSearchParams();
+  const next = useNextQuery();
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
@@ -57,6 +60,7 @@ export default function SignUpPage() {
     setError(null);
     try {
       await authApi.register({ email: email.trim(), password, nickname: name, agreed, termsVersion: policies[0].version, privacyVersion: policies[1].version });
+      rememberNext(searchParams.get("next"));
       setSentTo(email.trim());
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.problem.code === "POLICY_CHANGED") {
@@ -80,7 +84,7 @@ export default function SignUpPage() {
         </div>
         <nav className="auth-links" aria-label="가입 다음 단계">
           <Link to={`/verify-email?email=${encodeURIComponent(sentTo)}`}>인증 메일 다시 받기</Link>
-          <Link to="/login">로그인</Link>
+          <Link to={`/login${next}`}>로그인</Link>
         </nav>
       </AuthPageLayout>
     );
@@ -90,7 +94,7 @@ export default function SignUpPage() {
     return (
       <AuthPageLayout title="회원가입">
         <p role="status">{SIGN_UP_OFF}</p>
-        <nav className="auth-links" aria-label="계정"><Link to="/login">로그인</Link></nav>
+        <nav className="auth-links" aria-label="계정"><Link to={`/login${next}`}>로그인</Link></nav>
       </AuthPageLayout>
     );
   }
@@ -129,7 +133,7 @@ export default function SignUpPage() {
         </button>
       </form>
       <nav className="auth-links" aria-label="계정">
-        <Link to="/login">이미 계정이 있으면 로그인</Link>
+        <Link to={`/login${next}`}>이미 계정이 있으면 로그인</Link>
       </nav>
     </AuthPageLayout>
   );

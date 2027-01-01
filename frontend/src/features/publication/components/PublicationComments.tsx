@@ -14,7 +14,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   const navigate = useNavigate();
   const { member, status } = useAuth();
   const { hash } = useLocation();
-  const loginPath = `/login?next=${target.path}#comments`;
+  const loginPath = `/login?next=${encodeURIComponent(`${target.path}#comments`)}`;
   const section = useRef<HTMLElement>(null);
   // The comments exist only after the post is loaded, so the browser cannot follow the address by itself.
   useEffect(() => { if (hash === "#comments") section.current?.scrollIntoView?.(); }, [hash, target.id]);

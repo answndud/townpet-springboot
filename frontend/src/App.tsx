@@ -9,6 +9,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import PageState from "./components/PageState";
 import PinnedNotices from "./components/PinnedNotices";
 import { installPerformanceObservers, recordRouteTiming } from "./utils/performance";
+import { useNextQuery } from "./utils/nextPath";
 import { applySeo } from "./utils/routeSeo";
 
 const PasswordResetPage = lazy(() => import("./PasswordResetPage"));
@@ -127,6 +128,7 @@ function UnreadCount({ count }: { count: number }) {
 
 function Header() {
   const { status, member } = useAuth();
+  const next = useNextQuery();
   const navigate = useNavigate();
   const location = useLocation();
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -176,7 +178,7 @@ function Header() {
       </form>
       <div className="header-account">
         <button className="search-toggle" type="button" aria-label={searchOpen ? "검색창 닫기" : "검색창 열기"} aria-expanded={searchOpen} aria-controls="site-search" onClick={() => setSearchOpen((current) => !current)}><SearchIcon /></button>
-        {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={accountOpen} aria-controls="account-navigation" onClick={() => setAccountOpen((current) => !current)}>내 계정<UnreadCount count={unread} /></button> : <Link className="account-login" to="/login" data-testid="header-login-link-home">로그인</Link>}
+        {authenticated ? <button ref={accountButton} className="account-toggle" type="button" aria-expanded={accountOpen} aria-controls="account-navigation" onClick={() => setAccountOpen((current) => !current)}>내 계정<UnreadCount count={unread} /></button> : <Link className="account-login" to={`/login${next}`} data-testid="header-login-link-home">로그인</Link>}
         {/* Until the role is known only the button's space is held, so the header does not shift. */}
         {status === "loading"
           ? <span className="button button-primary" aria-hidden="true" style={{ visibility: "hidden" }}>글쓰기</span>
