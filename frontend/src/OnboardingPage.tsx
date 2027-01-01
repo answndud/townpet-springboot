@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, catalogApi, memberApi } from "./api/client";
 import type { Member, Neighborhood } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
@@ -8,6 +8,7 @@ import PageState from "./components/PageState";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
 import NeighborhoodSelect from "./features/neighborhood/NeighborhoodSelect";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { internalPath } from "./utils/nextPath";
 
 type PetDraft = {
   key: string;
@@ -17,6 +18,7 @@ type PetDraft = {
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const next = internalPath(useSearchParams()[0].get("next"));
   const { member, status: authStatus, updateMember } = useAuth();
   const { data: neighborhoods, error: neighborhoodError, loading: neighborhoodsLoading } = useAbortableRequest<Neighborhood[]>((signal) => catalogApi.neighborhoods(signal), []);
   const [bio, setBio] = useState("");
@@ -58,8 +60,9 @@ export default function OnboardingPage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
     setSaved(false);
+    if (pets.some((pet) => !pet.name.trim())) { setError("이름이 빈 반려동물이 있습니다. 이름을 적거나 삭제한 뒤 저장해 주세요."); return; }
+    setSaving(true);
     setError(null);
     try {
       const updated = await memberApi.updateOnboarding({
@@ -69,6 +72,7 @@ export default function OnboardingPage() {
       });
       savedMember.current = updated;
       updateMember(updated);
+      if (next) { navigate(next, { replace: true }); return; }
       setSaved(true);
     } catch (requestError) {
       setError(
@@ -90,7 +94,7 @@ export default function OnboardingPage() {
 
   return (
     <FormPage title="내 동네와 반려동물 설정">
-      <BoardForm onSubmit={save} error={error} submitLabel="설정 저장" pendingLabel="저장 중..." pending={saving} disabled={pets.some((pet) => !pet.name.trim())}>
+      <BoardForm onSubmit={save} error={error} submitLabel="설정 저장" pendingLabel="저장 중..." pending={saving} noValidate>
         <NeighborhoodSelect label="대표 동네" neighborhoods={neighborhoods ?? []} value={neighborhoodId} onChange={(id) => { setNeighborhoodId(id); setSaved(false); }} />
         <label>
           소개 (선택)

@@ -81,6 +81,29 @@ describe("Profile journeys", () => {
     expect(await screen.findByDisplayValue("새 소개")).toBeInTheDocument();
   });
 
+  it("says why an unnamed pet cannot be saved, then goes back to the list it came from", async () => {
+    let stored: object = { ...member, neighborhoodId: null, pets: [] };
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/catalog/neighborhoods")) return Promise.resolve(response([{ id: neighborhoodId, slug: "seoul-mangwon", name: "서울 망원구" }]));
+      if (path.endsWith("/api/v1/members/me/onboarding")) { stored = { ...stored, neighborhoodId }; return Promise.resolve(response(stored)); }
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response(stored));
+      return Promise.resolve(response({ items: [], nextCursor: null }));
+    }));
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+    render(<MemoryRouter initialEntries={["/care"]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("link", { name: "내 동네 정하기" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "대표 동네 (선택)" }), { target: { value: "서울" } });
+    fireEvent.click(screen.getByRole("button", { name: "반려동물 추가" }));
+    fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("이름이 빈 반려동물이 있습니다.");
+    fireEvent.click(screen.getByRole("button", { name: "반려동물 1 삭제" }));
+    fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    expect(await screen.findByRole("button", { name: "내 동네만" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("asks the member to end open activities, then deletes the account with the password", async () => {
     let openActivities = [{ kind: "MARKETPLACE_LISTING", id: "listing-1", title: "캣타워 나눔" }];
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
