@@ -278,6 +278,8 @@ class VolunteerService {
   Application decide(UUID member, UUID id, UUID applicationId, String status) {
     Opportunity opportunity = lock(id);
     if (!opportunity.publisherMemberId().equals(member)) throw new WelfareOwnershipException();
+    boolean accepted = status.equals("ACCEPTED");
+    if (accepted) requireAcceptable(opportunity, applicationId);
     int updated =
         jdbc.update(
             "UPDATE volunteer_application SET status=? WHERE id=? AND opportunity_id=? AND status='PENDING'",
@@ -285,7 +287,6 @@ class VolunteerService {
             applicationId,
             id);
     if (updated != 1) throw new WelfareEditConflictException();
-    boolean accepted = status.equals("ACCEPTED");
     if (!accepted) reopen(id);
     Application application =
         jdbc.query(
@@ -300,6 +301,23 @@ class VolunteerService {
         accepted ? "봉사 신청이 수락되었습니다" : "봉사 신청이 거절되었습니다",
         "신청한 봉사 \"" + opportunity.title() + "\"의 결과입니다.");
     return application;
+  }
+
+  /** Either may have changed since the application. */
+  private void requireAcceptable(Opportunity opportunity, UUID applicationId) {
+    for (UUID applicant :
+        jdbc.queryForList(
+            "SELECT applicant_member_id FROM volunteer_application WHERE id=? AND opportunity_id=?",
+            UUID.class,
+            applicationId,
+            opportunity.id())) {
+      if (blocks.isBlocked(opportunity.publisherMemberId(), applicant)) {
+        throw new VolunteerNotFoundException();
+      }
+    }
+    if (!opportunity.startsAt().isAfter(Instant.now(clock))) {
+      throw new VolunteerStateException("Opportunity has already started");
+    }
   }
 
   private static Application application(ResultSet r) throws SQLException {

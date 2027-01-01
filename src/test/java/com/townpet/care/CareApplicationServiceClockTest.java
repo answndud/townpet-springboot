@@ -28,7 +28,7 @@ class CareApplicationServiceClockTest {
 
   @Test
   void rejectsApplicationsOnceTheRequestHasStarted() {
-    when(requests.findByIdAndStatusAndHiddenAtIsNull(REQUEST_ID, CareRequestStatus.OPEN))
+    when(requests.findForUpdateByIdAndStatusAndHiddenAtIsNull(REQUEST_ID, CareRequestStatus.OPEN))
         .thenReturn(Optional.of(requestStartingAt(NOW)));
 
     assertThatThrownBy(() -> service.apply(APPLICANT, REQUEST_ID, "도와드릴게요"))
@@ -38,7 +38,7 @@ class CareApplicationServiceClockTest {
 
   @Test
   void acceptsApplicationsBeforeTheStartAndStampsThemWithTheClock() {
-    when(requests.findByIdAndStatusAndHiddenAtIsNull(REQUEST_ID, CareRequestStatus.OPEN))
+    when(requests.findForUpdateByIdAndStatusAndHiddenAtIsNull(REQUEST_ID, CareRequestStatus.OPEN))
         .thenReturn(Optional.of(requestStartingAt(NOW.plusSeconds(1))));
     when(applications.findByRequestIdAndApplicantMemberId(REQUEST_ID, APPLICANT))
         .thenReturn(Optional.empty());

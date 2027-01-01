@@ -15,6 +15,10 @@ import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -24,11 +28,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @PostgresSpringTest
 class CareControllerTest {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired CareAssignmentService assignments;
+  @Autowired CareApplicationService applicationService;
+  @Autowired PlatformTransactionManager transactions;
 
   @Test
   void volunteerListIsPublicButCreatingAnOpportunityRequiresMemberAuthentication() throws Exception {
@@ -410,6 +419,140 @@ class CareControllerTest {
     mockMvc
         .perform(get("/api/v1/members/me/activity?joined=true").cookie(second))
         .andExpect(jsonPath("$.items[0].status").value("CANCELLED"));
+  }
+
+  @Test
+  void aBlockOrAStartedRequestStopsTheAcceptanceButNotTheRefusal() throws Exception {
+    Cookie owner = login("demo-member-2@townpet.local");
+    String requestId = createRequest(owner);
+    JsonNode application = applyTo(requestId, login("demo-member-3@townpet.local"));
+    String address = "/api/v1/care/requests/" + requestId + "/applications/" + application.path("id").asText();
+    String version = "\"version\":" + application.path("version");
+    var accept = send(post(address + "/accept"), owner, "{" + version + "}");
+
+    blockOwner();
+    try {
+      mockMvc.perform(accept).andExpect(status().isNotFound());
+    } finally {
+      unblock();
+    }
+    jdbc.update(
+        "UPDATE care_request SET starts_at = now() - interval '1 minute' WHERE id = ?::uuid",
+        requestId);
+    mockMvc.perform(accept).andExpect(status().isConflict());
+    expectRequestStatus(requestId, "OPEN");
+
+    mockMvc
+        .perform(send(patch(address), owner, "{\"status\":\"DECLINED\"," + version + "}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void aBlockOrAStartedOpportunityStopsTheAcceptanceOfAVolunteerButNotTheRefusal()
+      throws Exception {
+    Cookie owner = login("demo-member-2@townpet.local");
+    String id =
+        json(mockMvc.perform(
+                send(
+                    post("/api/v1/volunteer"),
+                    owner,
+                    "{\"title\":\"봉사\",\"description\":\"도움\",\"organization\":\"센터\","
+                        + "\"location\":\"마포\",\"startsAt\":\"2030-01-01T10:00:00Z\",\"capacity\":5}")))
+            .path("id")
+            .asText();
+    String applications = "/api/v1/volunteer/" + id + "/applications";
+    mockMvc
+        .perform(
+            send(post(applications), login("demo-member-3@townpet.local"), "{\"message\":\"할게요\"}"))
+        .andExpect(status().isCreated());
+    String application =
+        json(mockMvc.perform(get(applications).cookie(owner))).path(0).path("id").asText();
+    String address = applications + "/" + application;
+    var accept = send(patch(address), owner, "{\"status\":\"ACCEPTED\"}");
+
+    blockOwner();
+    try {
+      mockMvc.perform(accept).andExpect(status().isNotFound());
+    } finally {
+      unblock();
+    }
+    jdbc.update(
+        "UPDATE volunteer_opportunity SET starts_at = now() - interval '1 minute' WHERE id = ?::uuid",
+        id);
+    mockMvc.perform(accept).andExpect(status().isConflict());
+    mockMvc
+        .perform(send(patch(address), owner, "{\"status\":\"DECLINED\"}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void anApplicationArrivingDuringAnAcceptanceIsNotLeftWithoutAnAnswer() throws Exception {
+    Cookie owner = login("demo-member-2@townpet.local");
+    String id = createRequest(owner);
+    JsonNode chosen = applyTo(id, login("demo-member-1@townpet.local"));
+    UUID ownerId = memberId("demo-member-2@townpet.local");
+    UUID late = memberId("demo-member-3@townpet.local");
+    UUID requestId = UUID.fromString(id);
+
+    CompletableFuture<?> application =
+        Objects.requireNonNull(
+            new TransactionTemplate(transactions)
+                .execute(
+                    status -> {
+                      assignments.accept(
+                          ownerId,
+                          requestId,
+                          UUID.fromString(chosen.path("id").asText()),
+                          chosen.path("version").asLong());
+                      CompletableFuture<?> other =
+                          CompletableFuture.runAsync(
+                              () -> applicationService.apply(late, requestId, "저도요"));
+                      // It waits for this transaction; without the lock it ends here.
+                      try {
+                        other.get(1, TimeUnit.SECONDS);
+                      } catch (Exception waiting) {
+                        assertThat(waiting).isInstanceOf(TimeoutException.class);
+                      }
+                      return other;
+                    }));
+
+    assertThat(application).failsWithin(java.time.Duration.ofSeconds(10));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM care_application WHERE request_id = ? AND status = 'PENDING'",
+                Integer.class,
+                requestId))
+        .isZero();
+  }
+
+  private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder send(
+      org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+      Cookie member,
+      String body) {
+    return request
+        .cookie(member)
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body);
+  }
+
+  private UUID memberId(String email) {
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT member_id FROM identity_credential WHERE email = ?", UUID.class, email));
+  }
+
+  private void blockOwner() {
+    jdbc.update(
+        "INSERT INTO relationship_block VALUES (gen_random_uuid(), ?, ?, now())",
+        memberId("demo-member-3@townpet.local"),
+        memberId("demo-member-2@townpet.local"));
+  }
+
+  private void unblock() {
+    jdbc.update(
+        "DELETE FROM relationship_block WHERE blocker_member_id = ?",
+        memberId("demo-member-3@townpet.local"));
   }
 
   private String createRequest(Cookie owner) throws Exception {

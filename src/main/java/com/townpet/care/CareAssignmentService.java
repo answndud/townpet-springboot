@@ -2,6 +2,7 @@ package com.townpet.care;
 
 import com.townpet.common.UuidV7;
 import com.townpet.notification.api.NotificationEvent;
+import com.townpet.relationship.api.BlockDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -17,6 +18,7 @@ class CareAssignmentService {
   private final Clock clock;
   private final CareFeedbackRepository feedbacks;
   private final ApplicationEventPublisher events;
+  private final BlockDirectory blocks;
 
   CareAssignmentService(
       CareRequestRepository r,
@@ -24,7 +26,9 @@ class CareAssignmentService {
       CareAssignmentRepository s,
       CareFeedbackRepository f,
       ApplicationEventPublisher events,
-      Clock clock) {
+      Clock clock,
+      BlockDirectory blocks) {
+    this.blocks = blocks;
     requests = r;
     applications = a;
     assignments = s;
@@ -58,6 +62,11 @@ class CareAssignmentService {
             .findByIdAndRequestId(applicationId, requestId)
             .orElseThrow(CareNotFoundException::new);
     if (application.getVersion() != appVersion) throw new CareVersionConflictException();
+    // Either may have changed since the application.
+    if (blocks.isBlocked(requester, application.getApplicantMemberId()))
+      throw new CareNotFoundException();
+    if (!request.getStartsAt().isAfter(Instant.now(clock)))
+      throw new CareStateConflictException("Request has expired");
     application.changeStatus(CareApplicationStatus.ACCEPTED, Instant.now(clock));
     applications.save(application);
     for (CareApplicationEntity other :

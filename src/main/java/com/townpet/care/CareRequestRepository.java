@@ -33,6 +33,4 @@ interface CareRequestRepository extends JpaRepository<CareRequestEntity, UUID> {
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<CareRequestEntity> findForUpdateByIdAndStatusAndHiddenAtIsNull(UUID id, CareRequestStatus status);
-
-  Optional<CareRequestEntity> findByIdAndStatusAndHiddenAtIsNull(UUID id, CareRequestStatus status);
 }

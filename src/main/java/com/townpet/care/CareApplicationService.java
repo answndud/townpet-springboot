@@ -32,11 +32,12 @@ class CareApplicationService {
     this.examples = examples;
   }
 
+  /** The lock keeps an acceptance, which answers everyone waiting, from missing this one. */
   @Transactional
   CareApplicationEntity apply(UUID applicant, UUID requestId, String message) {
     CareRequestEntity request =
         requests
-            .findByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
+            .findForUpdateByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
     if (blocks.isBlocked(applicant, request.getRequesterMemberId()))
       throw new CareNotFoundException();
@@ -108,9 +109,6 @@ class CareApplicationService {
     if (!request.getRequesterMemberId().equals(requester)) throw new CareAccessDeniedException();
     if (request.getStatus() != CareRequestStatus.OPEN) {
       throw new CareStateConflictException("Request is no longer open");
-    }
-    if (!request.getStartsAt().isAfter(Instant.now(clock))) {
-      throw new CareStateConflictException("Request has expired");
     }
     // Accepting also creates the assignment, so it only goes through CareAssignmentService.accept.
     if (status != CareApplicationStatus.DECLINED) {

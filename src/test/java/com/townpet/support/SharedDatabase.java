@@ -8,6 +8,7 @@ import javax.sql.DataSource;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.TestExecutionListener;
 
@@ -46,6 +47,15 @@ final class SharedDatabase {
           .unwrap(HikariDataSource.class)
           .getHikariPoolMXBean()
           .softEvictConnections();
+    }
+
+    /** Methods sign in to the same few accounts more often than one visitor may. */
+    @Override
+    public void beforeTestMethod(TestContext testContext) {
+      testContext
+          .getApplicationContext()
+          .getBean(JdbcTemplate.class)
+          .update("DELETE FROM security_rate_limit_window WHERE bucket = 'login-account'");
     }
   }
 }
