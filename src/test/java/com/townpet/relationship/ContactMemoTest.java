@@ -38,7 +38,9 @@ class ContactMemoTest {
   enum Agreement {
     CARE("care_assignment", "status = 'COMPLETED'"),
     VOLUNTEER("volunteer_application", "status = 'DECLINED'"),
-    MARKETPLACE("market_listing", "status = 'COMPLETED'");
+    MARKETPLACE("market_listing", "status = 'COMPLETED'"),
+    ADOPTION("adoption_listing", "status = 'ADOPTED'"),
+    LOST_FOUND("lost_found_alert", "status = 'RESOLVED', resolution_outcome = 'o'");
 
     final String table;
     final String ended;
@@ -161,6 +163,48 @@ class ContactMemoTest {
         .andExpect(status().isNotFound());
   }
 
+  @ParameterizedTest
+  @EnumSource(names = {"ADOPTION", "LOST_FOUND"})
+  void onlyTheAuthorPicksACommenterAndEitherOfThemEndsIt(Agreement kind) throws Exception {
+    UUID owner = member();
+    UUID first = member();
+    UUID second = member();
+    UUID id = agree(kind, owner, first);
+    String memo = "/api/v1/contact-memos/" + kind + "/" + id;
+    write(first, memo, PHONE, 0).andExpect(status().isOk());
+
+    as(first, get(partners(kind, id)), "").andExpect(status().isNotFound());
+    choose(first, kind, id, first).andExpect(status().isNotFound());
+    choose(owner, kind, id, second)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("CONTACT_PARTNER"));
+    as(second, delete(partners(kind, id)), "").andExpect(status().isNotFound());
+
+    comment(second, kind, id);
+    as(owner, get(partners(kind, id)), "").andExpect(jsonPath("$.length()").value(2));
+    choose(owner, kind, id, second).andExpect(status().isNoContent());
+    as(first, get(memo), "").andExpect(status().isNotFound());
+    as(second, get(memo), "").andExpect(jsonPath("$.body").value(""));
+
+    as(second, delete(partners(kind, id)), "").andExpect(status().isNoContent());
+    as(owner, get(memo), "").andExpect(status().isNotFound());
+
+    // Closing the post ends it for good, so that opening it again does not bring the note back.
+    choose(owner, kind, id, first).andExpect(status().isNoContent());
+    if (kind == Agreement.ADOPTION) {
+      String status = "/api/v1/adoptions/" + id + "/status";
+      as(owner, patch(status), "{\"status\":\"ADOPTED\",\"version\":0}").andExpect(status().isOk());
+      as(owner, patch(status), "{\"status\":\"OPEN\",\"version\":1}").andExpect(status().isOk());
+    } else {
+      String status = "/api/v1/lost-found/alerts/" + id + "/status";
+      as(owner, patch(status), "{\"status\":\"CLOSED\",\"closeReason\":\"c\"}")
+          .andExpect(status().isOk());
+      as(owner, patch(status), "{\"status\":\"ACTIVE\",\"reopenReason\":\"r\"}")
+          .andExpect(status().isOk());
+    }
+    as(first, get(memo), "").andExpect(status().isNotFound());
+  }
+
   @Test
   void aBlockClosesTheNoteAndOldNotesAreRemoved() throws Exception {
     UUID owner = member();
@@ -222,6 +266,12 @@ class ContactMemoTest {
         changeStatus(owner, listing, "RESERVED", partner, 0).andExpect(status().isOk());
         yield listing;
       }
+      case ADOPTION, LOST_FOUND -> {
+        UUID id = contactPost(kind, owner);
+        comment(partner, kind, id);
+        choose(owner, kind, id, partner).andExpect(status().isNoContent());
+        yield id;
+      }
     };
   }
 
@@ -235,8 +285,34 @@ class ContactMemoTest {
     return id;
   }
 
+  private UUID contactPost(Agreement kind, UUID owner) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        kind == Agreement.ADOPTION
+            ? "INSERT INTO adoption_listing (id, publisher_member_id, title, description, species)"
+                + " VALUES (?, ?, 't', 'd', 'DOG')"
+            : "INSERT INTO lost_found_alert (id, reporter_member_id, kind, title, description,"
+                + " last_seen_at, neighborhood_id) VALUES (?, ?, 'LOST', 't', 'd', now(),"
+                + " (SELECT id FROM neighborhood ORDER BY id LIMIT 1))",
+        id,
+        owner);
+    return id;
+  }
+
+  private ResultActions choose(UUID owner, Agreement kind, UUID id, UUID member) throws Exception {
+    return as(owner, put(partners(kind, id)), "{\"memberId\":\"" + member + "\"}");
+  }
+
+  private static String partners(Agreement kind, UUID id) {
+    return "/api/v1/contact-partners/" + kind + "/" + id;
+  }
+
   private void comment(UUID member, UUID listing) throws Exception {
-    as(member, post("/api/v1/contents/MARKETPLACE/" + listing + "/comments"), "{\"body\":\"살게요\"}")
+    comment(member, Agreement.MARKETPLACE, listing);
+  }
+
+  private void comment(UUID member, Agreement kind, UUID id) throws Exception {
+    as(member, post("/api/v1/contents/" + kind + "/" + id + "/comments"), "{\"body\":\"살게요\"}")
         .andExpect(status().isCreated());
   }
 

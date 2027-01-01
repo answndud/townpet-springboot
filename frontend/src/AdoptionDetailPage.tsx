@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { adoptionApi, ApiError, type AdoptionListing } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import AuthorName from "./components/AuthorName";
+import ContactPartnerBox from "./components/ContactPartnerBox";
 import BoardPage, { FactList, PostHeader } from "./components/BoardPage";
 import ContentComments from "./components/ContentComments";
 import PostTools from "./components/PostTools";
@@ -63,6 +64,7 @@ export default function AdoptionDetailPage() {
           </div>
         ) : null}
         {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+        {member?.role === "MEMBER" && !example && (item.status === "OPEN" || item.status === "RESERVED") ? <ContactPartnerBox kind="ADOPTION" id={item.id} owner={owner} /> : null}
         <PostTools kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} authorMemberId={item.publisherMemberId} editable={editable} onRemoved={() => navigate("/boards/adoption", { replace: true })} />
       </article>
       <ContentComments kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} />

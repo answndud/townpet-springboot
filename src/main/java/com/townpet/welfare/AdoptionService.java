@@ -4,6 +4,8 @@ import com.townpet.common.ItemPage;
 import com.townpet.common.ListFilter;
 import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
+import com.townpet.engagement.api.ContactPartners;
+import com.townpet.relationship.api.ContactAgreement.Kind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -17,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AdoptionService {
   private final JdbcTemplate jdbc;
+  private final ContactPartners contacts;
 
-  public AdoptionService(JdbcTemplate jdbc) {
+  public AdoptionService(JdbcTemplate jdbc, ContactPartners contacts) {
+    this.contacts = contacts;
     this.jdbc = jdbc;
   }
 
@@ -69,6 +73,7 @@ public class AdoptionService {
   @Transactional
   Listing changeStatus(UUID member, UUID id, long version, String status) {
     requireOwned(member, id);
+    if ("ADOPTED".equals(status)) contacts.end(member, Kind.ADOPTION, id);
     int updated =
         jdbc.update(
             "UPDATE adoption_listing SET status = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ? AND status <> 'CLOSED'",

@@ -18,7 +18,7 @@ export default function MyActivityPage() {
   const title = joined ? "신청·참여" : "거래·모임 등 내 글";
   return (
     <BoardPage>
-      <BoardHeading title={title} note={joined ? "참여한 모임, 신청한 돌봄·봉사, 상대로 정해진 거래입니다." : "거래, 입양, 찾습니다, 모임, 돌봄, 봉사, 병원 후기에 올린 글입니다."} />
+      <BoardHeading title={title} note={joined ? "참여한 모임, 신청한 돌봄·봉사, 상대로 정해진 거래, 연락하기로 한 입양·찾습니다 글입니다." : "거래, 입양, 찾습니다, 모임, 돌봄, 봉사, 병원 후기에 올린 글입니다."} />
       <section aria-label={`${title} 목록`} aria-busy={loading}>
         <MyPostsNav current={joined ? "/my-activity?joined=true" : "/my-activity"} />
         <ListState loading={loading} loadingText="글을 불러오는 중..." error={error ? "글을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : joined ? "아직 신청하거나 참여한 것이 없습니다." : "아직 올린 글이 없습니다."}>

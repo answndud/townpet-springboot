@@ -1,11 +1,11 @@
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, contactMemoApi, type ContactMemo, type ContactMemoKind } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { formatDateTimeLong } from "../utils/date";
 import { postingError } from "../utils/postingError";
 
 /** Shows nothing to anyone but the two members, unless `missing` says what to tell them. */
-export default function ContactMemoBox({ kind, agreementId, missing }: { kind: ContactMemoKind; agreementId: string; missing?: string }) {
+export default function ContactMemoBox({ kind, agreementId, missing, children }: { kind: ContactMemoKind; agreementId: string; missing?: ReactNode; children?: ReactNode }) {
   const { data, error, retry } = useAbortableRequest<ContactMemo>((signal) => contactMemoApi.read(kind, agreementId, signal), [kind, agreementId]);
   const [saved, setSaved] = useState<ContactMemo | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -13,7 +13,7 @@ export default function ContactMemoBox({ kind, agreementId, missing }: { kind: C
   const [failure, setFailure] = useState<string | null>(null);
   const memo = saved ?? data;
 
-  if (error && error instanceof ApiError && error.status === 404) return missing ? <p className="field-help">{missing}</p> : null;
+  if (error && error instanceof ApiError && error.status === 404) return typeof missing === "string" ? <p className="field-help">{missing}</p> : <>{missing}</>;
   if (error) return <p className="form-error" role="alert">연락 메모를 불러오지 못했습니다. <button className="button button-soft" type="button" onClick={retry}>다시 시도</button></p>;
   if (!memo) return null;
 
@@ -43,7 +43,7 @@ export default function ContactMemoBox({ kind, agreementId, missing }: { kind: C
       {written ? <><p className="entry-body">{memo.body}</p><p className="field-help">{memo.writtenByMe ? "내가" : `${memo.partnerNickname}님이`} 고침 <time dateTime={memo.updatedAt!}>{formatDateTimeLong(memo.updatedAt!)}</time></p></> : null}
       {failure ? <p className="form-error" role="alert">{failure}</p> : null}
       {draft === null ? (
-        <div className="entry-actions"><button className="button button-soft" type="button" onClick={() => setDraft(memo.body)}>{written ? "메모 고치기" : "메모 쓰기"}</button></div>
+        <div className="entry-actions"><button className="button button-soft" type="button" onClick={() => setDraft(memo.body)}>{written ? "메모 고치기" : "메모 쓰기"}</button>{children}</div>
       ) : (
         <form className="inline-form" aria-label="연락 메모 쓰기" onSubmit={save}>
           <label>메모<textarea rows={3} maxLength={1000} autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} /></label>

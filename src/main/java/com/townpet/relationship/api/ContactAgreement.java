@@ -13,7 +13,9 @@ public interface ContactAgreement {
   enum Kind {
     CARE,
     VOLUNTEER,
-    MARKETPLACE
+    MARKETPLACE,
+    ADOPTION,
+    LOST_FOUND
   }
 
   /**

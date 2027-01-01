@@ -56,6 +56,10 @@ class MyActivityController {
         WHERE a.applicant_member_id = ? AND o.hidden_at IS NULL
       UNION ALL SELECT id, 'MARKETPLACE', title, status, updated_at, '/marketplace/' || id
         FROM market_listing WHERE buyer_member_id = ? AND hidden_at IS NULL
+      UNION ALL SELECT id, 'ADOPTION', title, status, updated_at, '/adoptions/' || id
+        FROM adoption_listing WHERE contact_member_id = ? AND hidden_at IS NULL
+      UNION ALL SELECT id, 'LOST_FOUND', title, status, updated_at, '/lost-found/' || id
+        FROM lost_found_alert WHERE contact_member_id = ? AND hidden_at IS NULL
       """;
 
   private final JdbcTemplate jdbc;

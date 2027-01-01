@@ -4,6 +4,7 @@ import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundAlertStatus,
 import { useAuth } from "../../auth/AuthContext";
 import AuthorName from "../../components/AuthorName";
 import BoardSidebar from "../../components/BoardSidebar";
+import ContactPartnerBox from "../../components/ContactPartnerBox";
 import ContentComments from "../../components/ContentComments";
 import PostTools from "../../components/PostTools";
 import { SectionHeading } from "../../components/PostRows";
@@ -113,6 +114,7 @@ export default function LostFoundDetailPage() {
           {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
           {notice ? <p className="action-notice" role="status">{notice}</p> : null}
           {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+          {member?.role === "MEMBER" && !example && active ? <ContactPartnerBox key={alert.id} kind="LOST_FOUND" id={alert.id} owner={owner} /> : null}
           <PostTools kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} authorMemberId={alert.reporterMemberId} editable={active} onRemoved={() => navigate("/lost-found", { replace: true })} />
         </article>
 

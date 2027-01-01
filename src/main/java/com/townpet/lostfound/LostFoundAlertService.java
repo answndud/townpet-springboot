@@ -6,6 +6,8 @@ import com.townpet.common.ItemPage;
 import com.townpet.common.ListFilter;
 import com.townpet.common.PageCursor;
 import com.townpet.common.UuidV7;
+import com.townpet.engagement.api.ContactPartners;
+import com.townpet.relationship.api.ContactAgreement.Kind;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,7 +29,11 @@ class LostFoundAlertService {
   private final Clock clock;
   private final Neighborhoods neighborhoods;
 
-  LostFoundAlertService(JdbcTemplate jdbc, Clock clock, Neighborhoods neighborhoods) {
+  private final ContactPartners contacts;
+
+  LostFoundAlertService(
+      JdbcTemplate jdbc, Clock clock, Neighborhoods neighborhoods, ContactPartners contacts) {
+    this.contacts = contacts;
     this.neighborhoods = neighborhoods;
     this.jdbc = jdbc;
     this.clock = clock;
@@ -212,6 +218,7 @@ class LostFoundAlertService {
     if (reopening && (reopenReason == null || reopenReason.isBlank())) {
       throw new LostFoundAlertStateException();
     }
+    contacts.end(ownerMemberId, Kind.LOST_FOUND, alertId);
     int updated =
         jdbc.update(
             "UPDATE lost_found_alert SET status = ?, resolution_outcome = ?, close_reason = ?, "

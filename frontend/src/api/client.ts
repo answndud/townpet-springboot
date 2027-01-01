@@ -1138,7 +1138,16 @@ export const guestApi = {
 
 /** One note that the two members of an agreement share. `version` is 0 while there is none. */
 export type ContactMemo = { partnerNickname: string; body: string; writtenByMe: boolean; updatedAt: string | null; version: number };
-export type ContactMemoKind = "CARE" | "VOLUNTEER" | "MARKETPLACE";
+export type ContactPartnerKind = "ADOPTION" | "LOST_FOUND";
+export type ContactMemoKind = "CARE" | "VOLUNTEER" | "MARKETPLACE" | ContactPartnerKind;
+
+const contactPartnerPath = (kind: ContactPartnerKind, id: string) => `/api/v1/contact-partners/${kind}/${encodeURIComponent(id)}`;
+export const contactPartnerApi = {
+  /** Members who commented on the post; for its author only. */
+  candidates(kind: ContactPartnerKind, id: string) { return apiFetch<Array<{ id: string; nickname: string }>>(contactPartnerPath(kind, id)); },
+  choose(kind: ContactPartnerKind, id: string, memberId: string) { return mutate<void>(contactPartnerPath(kind, id), { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ memberId }) }); },
+  leave(kind: ContactPartnerKind, id: string) { return mutate<void>(contactPartnerPath(kind, id), { method: "DELETE" }); },
+};
 
 /** Everyone but the two members gets a 404, as if there were no agreement. */
 export const contactMemoApi = {

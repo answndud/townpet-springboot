@@ -55,4 +55,30 @@ describe("Adoption journeys", () => {
     const create = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
     expect(JSON.parse(String(create?.[1]?.body))).toMatchObject({ species: "SMALL_ANIMAL" });
   });
+
+  it("shares a contact note with a member who commented", async () => {
+    const post = { id: "adoption-1", publisherMemberId: member.id, authorNickname: member.nickname, title: "고양이 가족", description: "순해요", species: "CAT", breed: null, status: "OPEN", createdAt: "2026-08-11T00:00:00Z", version: 0 };
+    let partner: string | null = null;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response(member));
+      if (path.endsWith("/api/v1/adoptions/adoption-1")) return Promise.resolve(response(post));
+      if (path.endsWith("/api/v1/contact-partners/ADOPTION/adoption-1")) {
+        if (init?.method === "PUT") { partner = JSON.parse(String(init.body)).memberId; return Promise.resolve(response(undefined, 204)); }
+        return Promise.resolve(response([{ id: "member-2", nickname: "보리네" }]));
+      }
+      if (path.endsWith("/api/v1/contact-memos/ADOPTION/adoption-1") && partner) return Promise.resolve(response({ partnerNickname: "보리네", body: "", writtenByMe: false, updatedAt: null, version: 0 }));
+      return Promise.resolve(response({ detail: "not found" }, 404));
+    }));
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+    render(<MemoryRouter initialEntries={["/adoptions/adoption-1"]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "연락할 회원 정하기" }));
+    fireEvent.change(await screen.findByLabelText("연락할 회원"), { target: { value: "member-2" } });
+    fireEvent.click(screen.getByRole("button", { name: "정하기" }));
+
+    expect(await screen.findByText(/보리네님과 둘만 볼 수 있습니다/)).toBeInTheDocument();
+    expect(partner).toBe("member-2");
+    expect(screen.getByRole("button", { name: "연락 끝내기" })).toBeInTheDocument();
+  });
 });
