@@ -302,6 +302,34 @@ describe("Publication journeys", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true));
   });
 
+  it("lets a member manage a comment written before signing in, with its password", async () => {
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    const written = { id: "guest-comment", publicationId: PUBLICATION_ID, authorId: null, authorType: "GUEST", parentCommentId: null, body: "로그인 전에 쓴 댓글", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), version: 0 };
+    let password = "";
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: "00000000-0000-4000-8000-000000000202", nickname: "viewer", role: "MEMBER", pets: [] }));
+      if (init?.method === "DELETE" && path.endsWith(`/api/guest/posts/${PUBLICATION_ID}/comments/guest-comment`)) {
+        password = (JSON.parse(String(init.body)) as { password: string }).password;
+        return Promise.resolve(response(undefined, password === "guest-password" ? 204 : 401));
+      }
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}/comments`)) return Promise.resolve(response({ items: [written] }));
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}`)) return Promise.resolve(response(publication()));
+      return Promise.resolve(response({}, 404));
+    }));
+    render(<MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}><App /></MemoryRouter>);
+
+    const comment = (await screen.findByText("로그인 전에 쓴 댓글")).closest("article")!;
+    fireEvent.click(await within(comment).findByRole("button", { name: "삭제" }));
+    fireEvent.change(within(comment).getByLabelText("댓글 비밀번호"), { target: { value: "wrong-password" } });
+    fireEvent.click(within(comment).getByRole("button", { name: "댓글 삭제" }));
+    expect(await screen.findByText("댓글 비밀번호가 일치하지 않습니다.")).toBeInTheDocument();
+    fireEvent.change(within(comment).getByLabelText("댓글 비밀번호"), { target: { value: "guest-password" } });
+    fireEvent.click(within(comment).getByRole("button", { name: "댓글 삭제" }));
+    await waitFor(() => expect(screen.queryByText("로그인 전에 쓴 댓글")).not.toBeInTheDocument());
+  });
+
   it("shows a guest post author without member links or relationship actions", async () => {
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const path = String(input);

@@ -85,7 +85,7 @@ function CommentItem({
         <strong>{comment.authorType === "GUEST" ? "비회원" : comment.authorNickname ?? "회원"}</strong>
         <time dateTime={comment.createdAt}>{formatDateTimeLong(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? " · 수정됨" : null}</time>
         <span className="comment-actions">
-          {(memberViewer && viewerId === comment.authorId) || (guestViewer && comment.authorType === "GUEST") ? <>
+          {(memberViewer && viewerId === comment.authorId) || ((guestViewer || memberViewer) && comment.authorType === "GUEST") ? <>
             {canStillEdit(comment.createdAt) ? <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button> : null}
             <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>삭제</button>
           </> : null}
@@ -99,10 +99,10 @@ function CommentItem({
       {managedComment?.id === comment.id ? (
         <CommentForm
           className="publication-comment-form-inline"
-          label={manageMode === "delete" ? "비회원 댓글 삭제 확인" : guestViewer ? "비회원 댓글 수정" : "댓글 수정"}
+          label={manageMode === "delete" ? "비회원 댓글 삭제 확인" : comment.authorType === "GUEST" ? "비회원 댓글 수정" : "댓글 수정"}
           onSubmit={(event) => onSubmitManage(event, comment)}
           body={manageMode === "edit" ? { label: "댓글 내용", placeholder: "댓글을 입력하세요", value: editBody, onChange: onChangeEditBody } : undefined}
-          password={guestViewer ? { label: "댓글 비밀번호", value: managePassword, onChange: onChangeManagePassword } : undefined}
+          password={comment.authorType === "GUEST" ? { label: "댓글 비밀번호", value: managePassword, onChange: onChangeManagePassword } : undefined}
           submitLabel={manageMode === "edit" ? "수정 저장" : "댓글 삭제"}
         >
           <button className="button button-soft" type="button" onClick={onCancelManage}>취소</button>

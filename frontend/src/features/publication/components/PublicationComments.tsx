@@ -88,7 +88,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
   }
 
   async function deleteComment(comment: Comment) {
-    if (guestViewer && comment.authorType === "GUEST") {
+    if (!moderatorViewer && comment.authorType === "GUEST") {
       setManagedComment(comment);
       setManageMode("delete");
       setManagePassword("");
@@ -139,7 +139,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
         setComments((current) => current.filter((item) => item.id !== comment.id));
       } else {
         const input = { version: comment.version, body: editBody.trim() };
-        const updated = guestViewer
+        const updated = comment.authorType === "GUEST"
           ? await guestApi.editComment(target, comment.id, { password: managePassword, ...input })
           : await publicationApi.editComment(target, comment.id, input);
         setComments((current) => current.map((item) => item.id === comment.id ? updated : item));
@@ -147,7 +147,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       cancelManage();
       setNotice(null);
     } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.status === 401 && !guestViewer) navigate(loginPath, { replace: true });
+      if (requestError instanceof ApiError && requestError.status === 401 && comment.authorType !== "GUEST") navigate(loginPath, { replace: true });
       else if (requestError instanceof ApiError && requestError.status === 401) fail(comment.id, "댓글 비밀번호가 일치하지 않습니다.");
       else if (requestError instanceof ApiError && requestError.status === 429) fail(comment.id, "비밀번호 확인 횟수 초과 · 잠시 후 재시도");
       else if (requestError instanceof ApiError && requestError.status === 409) fail(comment.id, "댓글 변경됨 · 새로고침 필요");
