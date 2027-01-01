@@ -5,7 +5,6 @@ import com.townpet.common.DomainProblemException;
 import com.townpet.common.RequestRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -25,13 +24,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,9 +38,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class SessionController {
-  /** Counted from the last visit. Moderators keep the short default. */
-  private static final Duration MEMBER_SESSION = Duration.ofDays(14);
-
   private final AuthenticationManager authenticationManager;
   private final CredentialRepository credentials;
   private final boolean secureCookies;
@@ -53,12 +45,10 @@ public class SessionController {
   private final ClientAddress clientAddress;
   private final ModeratorSignInFailures failures;
   private final ModeratorAlerts alerts;
-  private final Duration sessionTimeout;
+  private final SignInSession sessions;
   private final MfaService mfa;
   private final Clock clock;
   private final PasswordEncoder passwords;
-  private final SecurityContextRepository securityContexts =
-      new HttpSessionSecurityContextRepository();
 
   public SessionController(
       AuthenticationManager authenticationManager,
@@ -66,7 +56,7 @@ public class SessionController {
       @Value("${townpet.security.secure-cookies:false}") boolean secureCookies,
       RequestRateLimiter rateLimiter,
       ClientAddress clientAddress,
-      @Value("${spring.session.timeout:30m}") Duration sessionTimeout,
+      SignInSession sessions,
       MfaService mfa,
       Clock clock,
       PasswordEncoder passwords,
@@ -80,7 +70,7 @@ public class SessionController {
     this.secureCookies = secureCookies;
     this.rateLimiter = rateLimiter;
     this.clientAddress = clientAddress;
-    this.sessionTimeout = sessionTimeout;
+    this.sessions = sessions;
     this.mfa = mfa;
     this.clock = clock;
   }
@@ -136,31 +126,8 @@ public class SessionController {
     UUID memberId = credential.getMemberId();
     String role = credential.getRole();
     boolean moderator = "MODERATOR".equals(role);
-    Duration lifetime = moderator ? sessionTimeout : MEMBER_SESSION;
-    HttpSession session = httpRequest.getSession(true);
-    session.setAttribute(MfaService.SESSION_VERIFIED_ATTRIBUTE, !moderator);
-    session.setAttribute(
-        ModeratorMfaFilter.SIGNED_IN_AT_ATTRIBUTE, Instant.now(clock).toEpochMilli());
-    session.setMaxInactiveInterval((int) lifetime.toSeconds());
-    // Spring Session then writes a cookie that outlives the browser window; the server ends it.
-    if (!moderator) {
-      httpRequest.setAttribute(SpringSessionRememberMeServices.REMEMBER_ME_LOGIN_ATTR, true);
-    }
-    httpRequest.changeSessionId();
-    SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(authentication);
-    SecurityContextHolder.setContext(context);
-    securityContexts.saveContext(context, httpRequest, httpResponse);
-    // The session is already stored (flush-mode: immediate). A sanction or password reset that
-    // committed after the password check may have missed it, so check the credential once more.
-    if (credentials
-        .findByMemberId(memberId)
-        .filter(current -> !current.isSuspended(Instant.now(clock)) && current.getPasswordHash().equals(passwordHash))
-        .isEmpty()) {
-      SecurityContextHolder.clearContext();
-      httpRequest.getSession().invalidate();
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
-    }
+    Duration lifetime =
+        sessions.open(credential, passwordHash, authentication, httpRequest, httpResponse);
 
     if (moderator) alerts.send(memberId, "운영자 계정의 비밀번호로 로그인했습니다");
     return ResponseEntity.status(HttpStatus.CREATED)

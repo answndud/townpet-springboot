@@ -74,7 +74,7 @@ export default function SignUpPage() {
       <AuthPageLayout title="인증 메일을 확인해 주세요">
         <div className="auth-form" role="status">
           <p><strong>{sentTo}</strong></p>
-          <p>이 주소로 보낸 메일의 링크를 누르면 가입이 끝납니다. 링크는 1시간 동안 쓸 수 있습니다.</p>
+          <p>이 주소로 보낸 메일의 링크를 이 브라우저에서 열면 바로 로그인됩니다. 링크는 1시간 동안 쓸 수 있습니다.</p>
           <p>7일 안에 인증하지 않으면 다른 사람이 이 닉네임을 쓸 수 있습니다.</p>
           <p>메일이 오지 않으면 스팸함을 확인해 주세요. 이미 가입한 이메일에는 메일을 보내지 않습니다.</p>
         </div>

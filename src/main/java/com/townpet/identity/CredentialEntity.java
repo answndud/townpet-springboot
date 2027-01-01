@@ -43,6 +43,11 @@ public class CredentialEntity {
   @Column(length = 500)
   private String suspensionReason;
 
+  /** Of the cookie in the browser of the last sign-up; null once the email is verified. */
+  @Nullable
+  @Column(length = 64)
+  private String signUpBrowserHash;
+
   protected CredentialEntity() {}
 
   public CredentialEntity(UUID memberId, String email, String passwordHash) {
@@ -132,5 +137,15 @@ public class CredentialEntity {
       throw new IllegalStateException("Credential lifecycle is locked");
     }
     this.emailVerifiedAt = verifiedAt;
+    this.signUpBrowserHash = null;
+  }
+
+  void signedUpIn(String browserHash) {
+    this.signUpBrowserHash = browserHash;
+  }
+
+  @Nullable
+  String getSignUpBrowserHash() {
+    return signUpBrowserHash;
   }
 }

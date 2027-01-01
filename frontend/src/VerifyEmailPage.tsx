@@ -1,14 +1,18 @@
-import { FormEvent, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 
 export default function VerifyEmailPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(() => searchParams.get("email") ?? "");
   const token = searchParams.get("token") ?? "";
   // The link in the email only needs confirming; the request form comes back if that fails.
   const [linked, setLinked] = useState(Boolean(token));
+  // The browser that signed up needs no password, so the page tries without one first.
+  const [opening, setOpening] = useState(Boolean(token));
+  const openedToken = useRef("");
   const [password, setPassword] = useState("");
   const [requesting, setRequesting] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -36,15 +40,16 @@ export default function VerifyEmailPage() {
     }
   }
 
-  async function confirmVerification(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const confirmVerification = useCallback(async (givenPassword?: string) => {
     setConfirming(true);
     setVerified(false);
     setError(null);
     try {
-      await authApi.confirmEmailVerification(token, password);
+      const { signedIn } = await authApi.confirmEmailVerification(token, givenPassword);
+      if (signedIn) { navigate("/profile", { replace: true }); return; }
       setVerified(true);
     } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.problem.code === "PASSWORD_REQUIRED") return;
       const wrong = requestError instanceof ApiError && requestError.problem.code === "PASSWORD_MISMATCH";
       const expired = !wrong && requestError instanceof ApiError && requestError.status === 400;
       if (expired) setLinked(false);
@@ -57,23 +62,33 @@ export default function VerifyEmailPage() {
         : "이메일 인증을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setConfirming(false);
+      setOpening(false);
     }
-  }
+  }, [navigate, token]);
+
+  useEffect(() => {
+    // The link works once, and React may run an effect twice.
+    if (!token || openedToken.current === token) return;
+    openedToken.current = token;
+    void confirmVerification();
+  }, [confirmVerification, token]);
 
   return (
     <AuthPageLayout
       title="이메일 인증"
-      description={verified ? undefined : linked ? "가입할 때 정한 비밀번호를 넣으면 인증이 끝납니다." : "이메일을 인증해야 로그인할 수 있습니다."}
+      description={verified || opening ? undefined : linked ? "가입할 때와 다른 기기나 브라우저입니다. 비밀번호를 한 번 넣으면 바로 로그인됩니다." : "이메일을 인증해야 로그인할 수 있습니다."}
     >
       <div className="auth-steps">
         {error ? <p role="alert" className="form-error">{error}</p> : null}
         {verified ? (
           <p className="action-notice start" role="status">이메일 인증이 완료되었습니다. <Link to="/login">로그인으로 이동</Link></p>
+        ) : opening ? (
+          <p role="status">이메일을 확인하는 중입니다.</p>
         ) : linked ? (
-          <form onSubmit={confirmVerification} className="auth-form auth-step">
+          <form onSubmit={(event) => { event.preventDefault(); void confirmVerification(password); }} className="auth-form auth-step">
             <label>비밀번호<input required type="password" autoComplete="current-password" maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
             <p>비밀번호를 잊었다면 같은 이메일로 <Link to="/signup">다시 가입</Link>해 주세요. 가입한 적이 없다면 이 화면을 닫으세요.</p>
-            <button type="submit" className="button button-primary" disabled={confirming || !password}>{confirming ? "확인 중..." : "이메일 인증 완료"}</button>
+            <button type="submit" className="button button-primary" disabled={confirming || !password}>{confirming ? "확인 중..." : "인증하고 로그인"}</button>
           </form>
         ) : (
           <form onSubmit={requestVerification} className="auth-form auth-step">

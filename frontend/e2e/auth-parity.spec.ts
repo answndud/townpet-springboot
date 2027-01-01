@@ -5,7 +5,7 @@ const INITIAL_PASSWORD = "townpet-demo-123!";
 test("Credentials journeys use the real JDBC session and account tokens", async ({ page }, testInfo) => {
   const unexpectedBrowserErrors: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error" && !message.text().includes("401 (Unauthorized)")) {
+    if (message.type() === "error" && !/401 \(Unauthorized\)|400 \(Bad Request\)/.test(message.text())) {
       unexpectedBrowserErrors.push(message.text());
     }
   });
@@ -70,14 +70,24 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
 
   await page.goto(`/verify-email?token=${encodeURIComponent(verificationToken)}`);
   await page.getByLabel("비밀번호").fill(INITIAL_PASSWORD);
-  await page.getByRole("button", { name: "이메일 인증 완료" }).click();
-  await expect(page.getByText("이메일 인증이 완료되었습니다.")).toBeVisible();
-
-  await page.goto("/login");
-  await page.getByLabel("이메일").fill(verificationEmail);
-  await page.getByLabel("비밀번호", { exact: true }).fill(INITIAL_PASSWORD);
-  await page.getByRole("button", { name: "이메일로 로그인" }).click();
+  await page.getByRole("button", { name: "인증하고 로그인" }).click();
   await expect(page).toHaveURL(/\/profile$/);
+
+  // A new member needs no password at the link in the browser that signed up.
+  const newEmail = `e2e-new-${device}@example.com`;
+  await page.context().clearCookies();
+  await page.goto("/signup");
+  await page.getByLabel("이메일").fill(newEmail);
+  await page.getByLabel("닉네임").fill(`새회원${device}`);
+  await page.getByLabel("비밀번호", { exact: true }).fill("Harbor-lamp-27");
+  await page.getByLabel("비밀번호 확인").fill("Harbor-lamp-27");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "가입하고 인증 메일 받기" }).click();
+  await expect(page.getByText("이 브라우저에서 열면 바로 로그인됩니다.")).toBeVisible();
+  const signUpToken = await capturedToken(page, "EMAIL_VERIFICATION", newEmail);
+  await page.goto(`/verify-email?token=${encodeURIComponent(signUpToken)}`);
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole("heading", { name: new RegExp(`새회원${device}님의 프로필`) })).toBeVisible();
   expect(unexpectedBrowserErrors).toEqual([]);
 });
 

@@ -978,7 +978,7 @@ class IdentityMemberControllerTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\",\"password\":\"password123!\"}"))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isOk());
 
     org.assertj.core.api.Assertions.assertThat(
             credentials.findByEmailIgnoreCase("mango@example.com").orElseThrow().isEmailVerified())

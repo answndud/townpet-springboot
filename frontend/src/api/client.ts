@@ -588,12 +588,15 @@ export const authApi = {
       body: JSON.stringify({ email: email.trim() }),
     });
   },
-  confirmEmailVerification(token: string, password: string) {
-    return mutate<void>("/api/v1/auth/email-verifications/confirmations", {
+  /** Without a password it works only in the browser that signed up. */
+  async confirmEmailVerification(token: string, password?: string) {
+    const result = await mutate<{ signedIn: boolean }>("/api/v1/auth/email-verifications/confirmations", {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({ token: token.trim(), password }),
     });
+    notifyAuthChange();
+    return result;
   },
   startMfaEnrollment() {
     return mutate<{ secret: string; otpauthUri: string; expiresAt: string }>(

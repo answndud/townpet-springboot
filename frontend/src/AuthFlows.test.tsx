@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { StrictMode } from "react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import VerifyEmailPage from "./VerifyEmailPage";
+
+function Where() {
+  return <p>at {useLocation().pathname}</p>;
+}
 
 function response(body: unknown, status = 200) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -166,20 +172,33 @@ describe("Credentials journeys", () => {
     expect(screen.getByRole("button", { name: "재설정 메일 요청" })).toBeInTheDocument();
   });
 
-  it("verifies the email with the password of the sign-up and keeps the link after a wrong one", async () => {
-    const answers = [response({ code: "PASSWORD_MISMATCH" }, 400), response(undefined, 204)];
+  it("signs in with the link alone in the browser that signed up", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input) => Promise.resolve(
+      String(input).endsWith("/confirmations") ? response({ signedIn: true }) : response({ token: "csrf-token" }),
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<StrictMode><MemoryRouter initialEntries={["/verify-email?token=abc"]}><VerifyEmailPage /><Where /></MemoryRouter></StrictMode>);
+
+    expect(await screen.findByText("at /profile")).toBeInTheDocument();
+    const confirmations = fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/confirmations"));
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0][1]).toEqual(expect.objectContaining({ body: JSON.stringify({ token: "abc" }) }));
+  });
+
+  it("asks for the password in another browser and keeps the link after a wrong one", async () => {
+    const answers = [response({ code: "PASSWORD_REQUIRED" }, 400), response({ code: "PASSWORD_MISMATCH" }, 400), response({ signedIn: true })];
     const fetchMock = vi.fn<typeof fetch>((input) => Promise.resolve(
       String(input).endsWith("/confirmations") ? answers.shift()! : response({ token: "csrf-token" }),
     ));
     vi.stubGlobal("fetch", fetchMock);
-    render(<MemoryRouter initialEntries={["/verify-email?token=abc"]}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/verify-email?token=abc"]}><VerifyEmailPage /><Where /></MemoryRouter>);
 
     fireEvent.change(await screen.findByLabelText("비밀번호"), { target: { value: "wrong-one" } });
-    fireEvent.click(screen.getByRole("button", { name: "이메일 인증 완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "인증하고 로그인" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("비밀번호가 맞지 않습니다");
     fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "Right-one-27" } });
-    fireEvent.click(screen.getByRole("button", { name: "이메일 인증 완료" }));
-    expect(await screen.findByText(/인증이 완료되었습니다/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "인증하고 로그인" }));
+    expect(await screen.findByText("at /profile")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/auth/email-verifications/confirmations",
       expect.objectContaining({ body: JSON.stringify({ token: "abc", password: "Right-one-27" }) }),

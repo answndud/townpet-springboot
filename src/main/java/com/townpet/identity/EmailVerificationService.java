@@ -1,9 +1,11 @@
 package com.townpet.identity;
 
+import com.townpet.common.DomainProblemException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -69,11 +71,12 @@ public class EmailVerificationService {
   }
 
   /**
-   * @param password the one chosen at the last sign-up: someone else may have signed up with this
-   *     address, and its owner must not open an account whose password is theirs
+   * Someone else may have signed up with this address, and its owner must not open an account whose
+   * password is theirs. So the link works in the browser of the last sign-up, and elsewhere only
+   * with the password chosen there.
    */
   @Transactional
-  public void confirm(String rawToken, String password) {
+  CredentialEntity confirm(String rawToken, @Nullable String password, @Nullable String browser) {
     Instant now = Instant.now(clock);
     EmailVerificationTokenEntity token =
         tokens
@@ -92,8 +95,13 @@ public class EmailVerificationService {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Credential lifecycle is locked");
     }
 
-    if (!passwords.matches(password, credential.getPasswordHash())) {
-      throw new PasswordMismatchException();
+    boolean sameBrowser =
+        browser != null && SecureToken.hash(browser).equals(credential.getSignUpBrowserHash());
+    if (!sameBrowser) {
+      if (password == null) throw new PasswordRequiredException();
+      if (!passwords.matches(password, credential.getPasswordHash())) {
+        throw new PasswordMismatchException();
+      }
     }
 
     if (!credential.isEmailVerified()) {
@@ -101,5 +109,13 @@ public class EmailVerificationService {
       audit.save(new AuthAuditEntity(credential.getMemberId(), "EMAIL_VERIFIED", Instant.now(clock)));
     }
     tokens.deleteAllByMemberId(credential.getMemberId());
+    return credential;
+  }
+}
+
+/** The link was opened in another browser than the one of the sign-up. */
+final class PasswordRequiredException extends DomainProblemException {
+  PasswordRequiredException() {
+    super(HttpStatus.BAD_REQUEST, "PASSWORD_REQUIRED");
   }
 }

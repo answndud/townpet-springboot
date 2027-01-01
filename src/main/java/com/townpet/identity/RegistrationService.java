@@ -79,6 +79,7 @@ class RegistrationService {
   @Transactional
   void register(
       String clientAddress,
+      String browserHash,
       String rawEmail,
       String password,
       String rawNickname,
@@ -107,7 +108,9 @@ class RegistrationService {
       UUID memberId = UuidV7.randomUuid();
       requireFreeNickname(nickname, memberId, now);
       members.create(memberId, email, nickname, now);
-      credentials.saveAndFlush(new CredentialEntity(memberId, email, passwordHash));
+      CredentialEntity created = new CredentialEntity(memberId, email, passwordHash);
+      created.signedUpIn(browserHash);
+      credentials.saveAndFlush(created);
       consents.record(memberId, agreed, now);
       verifications.issueForRegistration(memberId, email, now);
       return;
@@ -123,7 +126,7 @@ class RegistrationService {
     }
     requireFreeNickname(nickname, memberId, now);
     // Whoever signed up first may not own the address, so the latest sign-up replaces it.
-    if (credentials.replaceUnverifiedPassword(memberId, passwordHash) == 0) return;
+    if (credentials.replaceUnverifiedPassword(memberId, passwordHash, browserHash) == 0) return;
     members.signUpAgain(memberId, nickname, now);
     consents.record(memberId, agreed, now);
     verifications.issueForRegistration(memberId, existing.getEmail(), now);

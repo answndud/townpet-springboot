@@ -23,8 +23,9 @@ public interface CredentialRepository extends JpaRepository<CredentialEntity, UU
    */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(
-      "update CredentialEntity credential set credential.passwordHash = :passwordHash"
+      "update CredentialEntity credential set credential.passwordHash = :passwordHash,"
+          + " credential.signUpBrowserHash = :browserHash"
           + " where credential.memberId = :memberId and credential.emailVerifiedAt is null"
           + " and credential.enabled = true and credential.lifecycleLocked = false")
-  int replaceUnverifiedPassword(UUID memberId, String passwordHash);
+  int replaceUnverifiedPassword(UUID memberId, String passwordHash, String browserHash);
 }
