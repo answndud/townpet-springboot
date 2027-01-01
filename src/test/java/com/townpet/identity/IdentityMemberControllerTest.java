@@ -438,7 +438,7 @@ class IdentityMemberControllerTest {
   void guessingFromOneAddressLeavesTheOwnerAbleToSignInFromAnother() throws Exception {
     verifyCredential();
     for (int attempt = 0; attempt < 25; attempt++) {
-      login("Mango@example.com", "wrong-guess", "198.51.100.1")
+      login(attempt % 2 == 0 ? "Mango@example.com" : "MANGO@example.com", "wrong-guess", "198.51.100.1")
           .andExpect(attempt < 10 ? status().isUnauthorized() : status().isTooManyRequests());
     }
     login("mango@example.com", "password123!", "198.51.100.2").andExpect(status().isCreated());
@@ -446,8 +446,9 @@ class IdentityMemberControllerTest {
 
   @Test
   void guessingOneAccountIsLimitedAcrossAddresses() throws Exception {
+    // The database takes "ı" and "ſ" for I and S, so both spellings are one account.
     for (int attempt = 0; attempt < 101; attempt++) {
-      login("nobody@example.com", "wrong-guess", "203.0.113." + attempt / 10)
+      login(attempt % 2 == 0 ? "ivy.s@example.com" : "ıvy.ſ@example.com", "wrong-guess", "203.0.113." + attempt / 10)
           .andExpect(attempt < 100 ? status().isUnauthorized() : status().isTooManyRequests());
     }
   }

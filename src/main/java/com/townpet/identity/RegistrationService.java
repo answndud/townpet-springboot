@@ -91,6 +91,7 @@ class RegistrationService {
         "registration-accepted-ip", clientAddress, MAX_SIGN_UPS_PER_HOUR, Duration.ofHours(1))) {
       throw new SignUpLimitException();
     }
+    AccountMailLimitException.requireDailyCapacity(rateLimiter, clientAddress);
     String email = rawEmail.trim();
     String nickname = Normalizer.normalize(rawNickname.trim(), Normalizer.Form.NFC);
     requireAllowedNickname(nickname);

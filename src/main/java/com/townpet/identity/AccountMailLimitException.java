@@ -20,10 +20,21 @@ final class AccountMailLimitException extends DomainProblemException {
   /** Counts every address, with an account or not, so that the answer does not tell which it is. */
   static void requireCapacity(
       RequestRateLimiter limiter, String bucket, String email, String clientAddress) {
-    String address = email.trim().toLowerCase(Locale.ROOT);
-    if (!limiter.acquire(bucket, address, MAX_REQUESTS_PER_HOUR, Duration.ofHours(1))) {
+    if (!limiter.acquire(bucket, accountKey(email), MAX_REQUESTS_PER_HOUR, Duration.ofHours(1))) {
       throw new AccountMailLimitException("ACCOUNT_MAIL_LIMIT");
     }
+    requireDailyCapacity(limiter, clientAddress);
+  }
+
+  /**
+   * The same key for every spelling that finds the same account. The database compares upper-case
+   * letters, where the dotless "ı" and the long "ſ" become an ordinary I and S.
+   */
+  static String accountKey(String email) {
+    return email.trim().toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT);
+  }
+
+  static void requireDailyCapacity(RequestRateLimiter limiter, String clientAddress) {
     if (!limiter.acquire(
         "account-mail-ip-day",
         clientAddress,

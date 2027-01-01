@@ -14,7 +14,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -105,7 +104,7 @@ public class SessionController {
     String caller = clientAddress.resolve(httpRequest);
     rateLimiter.requireCapacity("login", caller, 30, Duration.ofMinutes(1));
     String email = request.email().trim();
-    String account = email.toLowerCase(Locale.ROOT);
+    String account = AccountMailLimitException.accountKey(email);
     // First per address, so that one caller cannot use up the account's attempts and lock out its
     // owner. The second limit stops guessing from many addresses.
     rateLimiter.requireCapacity(

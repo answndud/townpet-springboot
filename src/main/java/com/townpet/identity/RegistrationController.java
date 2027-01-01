@@ -11,7 +11,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
-import java.util.Locale;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,7 +42,7 @@ class RegistrationController {
     rateLimiter.requireCapacity("registration-global", "all", 60, Duration.ofMinutes(1));
     rateLimiter.requireCapacity(
         "registration-email",
-        request.email().trim().toLowerCase(Locale.ROOT),
+        AccountMailLimitException.accountKey(request.email()),
         5,
         Duration.ofHours(1));
     registrations.register(

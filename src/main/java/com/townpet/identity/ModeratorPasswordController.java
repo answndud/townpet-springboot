@@ -21,8 +21,16 @@ import org.springframework.web.bind.annotation.RestController;
 class ModeratorPasswordController {
   private final PasswordResetService passwords;
   private final RequestRateLimiter rateLimiter;
+  private final CredentialRepository credentials;
+  private final ModeratorSignInFailures failures;
 
-  ModeratorPasswordController(PasswordResetService passwords, RequestRateLimiter rateLimiter) {
+  ModeratorPasswordController(
+      PasswordResetService passwords,
+      RequestRateLimiter rateLimiter,
+      CredentialRepository credentials,
+      ModeratorSignInFailures failures) {
+    this.credentials = credentials;
+    this.failures = failures;
     this.passwords = passwords;
     this.rateLimiter = rateLimiter;
   }
@@ -36,12 +44,20 @@ class ModeratorPasswordController {
       HttpSession session) {
     rateLimiter.requireCapacity(
         "password-change", memberId.toString(), 10, Duration.ofMinutes(15));
-    passwords.changeModerator(
-        memberId,
-        request.currentPassword(),
-        request.newPassword(),
-        request.code(),
-        session.getId());
+    failures.requireSecondFactorCapacity(memberId);
+    try {
+      passwords.changeModerator(
+          memberId,
+          request.currentPassword(),
+          request.newPassword(),
+          request.code(),
+          session.getId());
+    } catch (MfaCodeInvalidException exception) {
+      credentials
+          .findByMemberId(memberId)
+          .ifPresent(credential -> failures.record(credential, "MFA_FAILED"));
+      throw exception;
+    }
   }
 
   record ChangeRequest(
