@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PostingGuard {
   private static final Pattern LINK =
-      Pattern.compile("https?://|www\\.", Pattern.CASE_INSENSITIVE);
+      Pattern.compile("https?://(?:www\\.)?|www\\.", Pattern.CASE_INSENSITIVE);
   private static final int MAX_LINKS = 1;
   private static final Duration NEW_MEMBER = Duration.ofDays(7);
   private static final Duration HOUR = Duration.ofHours(1);

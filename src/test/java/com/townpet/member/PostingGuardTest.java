@@ -62,7 +62,10 @@ class PostingGuardTest {
     UUID established = member(30);
     assertRefused("TOO_MANY_LINKS", () -> guard.edit(newcomer, TWO_LINKS));
     assertRefused("TOO_MANY_LINKS", () -> guard.guestPost(GUEST, "제목", TWO_LINKS));
+    assertRefused(
+        "TOO_MANY_LINKS", () -> guard.edit(newcomer, "https://www.a.example https://b.example"));
     assertThatCode(() -> guard.edit(newcomer, "https://a.example")).doesNotThrowAnyException();
+    assertThatCode(() -> guard.edit(newcomer, "https://www.a.example/shop")).doesNotThrowAnyException();
     assertThatCode(() -> guard.edit(established, TWO_LINKS)).doesNotThrowAnyException();
   }
 
