@@ -14,8 +14,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class PublicSeoRenderer {
   private static final String ORIGIN = "https://townpet.cloud";
+  private static final int DESCRIPTION_SOURCE = 1_000;
   private static final Pattern EMAIL =
-      Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+      Pattern.compile("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\\.[A-Za-z]{2,}");
   private static final Pattern PHONE =
       Pattern.compile("(?:\\+?82[- ]?)?0?1[0-9][- ]?[0-9]{3,4}[- ]?[0-9]{4}");
   private static final Pattern COORDINATE =
@@ -166,7 +167,10 @@ public class PublicSeoRenderer {
   }
 
   private static String safeDescription(String value) {
-    String cleaned = EMAIL.matcher(value == null ? "" : value).replaceAll("");
+    // The patterns take far longer on a long text, and only its beginning is shown.
+    String start =
+        value == null ? "" : value.substring(0, Math.min(value.length(), DESCRIPTION_SOURCE));
+    String cleaned = EMAIL.matcher(start).replaceAll("");
     cleaned = PHONE.matcher(cleaned).replaceAll("");
     cleaned = COORDINATE.matcher(cleaned).replaceAll("");
     cleaned = cleaned.replaceAll("\\s+", " ").trim();

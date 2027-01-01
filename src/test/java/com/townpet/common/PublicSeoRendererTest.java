@@ -1,8 +1,11 @@
 package com.townpet.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -74,5 +77,25 @@ class PublicSeoRendererTest {
     assertThat(response.getBody())
         .contains("\"headline\":\"\\u003c/script\\u003e\\u003cmeta http-equiv=refresh")
         .doesNotContain("</script><meta");
+  }
+
+  /** Anyone can write such a post and open its page again and again. */
+  @Test
+  void describesALongPostQuickly() {
+    for (String text : List.of("a".repeat(20_000), "a@" + "a.".repeat(9_999))) {
+      var page =
+          new PublicSeoProvider.SeoPage(
+              "제목", "연락처 test@example.com 010-1234-5678 " + text, text, null, null);
+
+      String html =
+          assertTimeout(
+              Duration.ofSeconds(1),
+              () -> renderer.page("/posts/0198f342-13d7-7000-8000-000000000005", page).getBody());
+
+      assertThat(html)
+          .contains("<meta name=\"description\" content=\"연락처 ")
+          .doesNotContain("test@example.com")
+          .doesNotContain("010-1234-5678");
+    }
   }
 }
