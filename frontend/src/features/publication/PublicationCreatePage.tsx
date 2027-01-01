@@ -8,7 +8,7 @@ import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
-import BoardTypeField, { boardInput, usePostDraft } from "./BoardTypeField";
+import BoardTypeField, { boardInput, breedNote, usePostDraft } from "./BoardTypeField";
 import { useAuth } from "../../auth/AuthContext";
 import { EDIT_LIMIT } from "../../utils/editWindow";
 import { missingField } from "../../utils/missingField";
@@ -70,7 +70,7 @@ export default function PublicationCreatePage() {
   if (error && !member) return <PageState title="글쓰기를 시작하지 못했습니다" message={error}><Link className="button button-soft" to="/">홈으로</Link></PageState>;
 
   return (
-    <MemberFormPage title="새 글 작성" note={`누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. ${EDIT_LIMIT}`}>
+    <MemberFormPage title="새 글 작성" note={`누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. ${EDIT_LIMIT}${breedNote(searchParams)}`}>
       <BoardForm onSubmit={submit} noValidate cancelHref="/" submitLabel="등록" pendingLabel="등록 중..." pending={submitting}
         error={error}>
         <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
