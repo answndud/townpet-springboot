@@ -33,6 +33,8 @@ it("publishes a saved draft only when no value is left open", async () => {
   render(<MemoryRouter><AdminPoliciesPage /></MemoryRouter>);
 
   expect(await screen.findByRole("button", { name: "공개하기" })).toBeDisabled();
+  // The draft fills the field just after the page appears, and would replace an earlier edit.
+  await waitFor(() => expect(screen.getByLabelText("본문")).toHaveValue("문의: [확인 필요: 이메일]"));
   fireEvent.change(screen.getByLabelText("본문"), { target: { value: "문의: 문의하기 화면" } });
   expect(screen.getByRole("button", { name: "공개하기" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "초안 저장" }));
