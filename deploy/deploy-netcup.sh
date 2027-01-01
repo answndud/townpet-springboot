@@ -146,11 +146,14 @@ fi
 
 previous_image="$(docker inspect --format '{{.Config.Image}}' townpet-backend 2>/dev/null || true)"
 previous_web_image="$(docker inspect --format '{{.Config.Image}}' townpet-web 2>/dev/null || true)"
+# Every image is here before the first container is replaced, so a failed download stops nothing.
+# Those of the photo storage can no longer be downloaded, so only missing ones are fetched.
+set_phase "pull"
+run_bounded "$PULL_TIMEOUT_SECONDS" docker compose --env-file "$EDGE_ENV_FILE" -f "$EDGE_COMPOSE_FILE" pull --policy missing
+run_bounded "$PULL_TIMEOUT_SECONDS" docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" pull --policy missing
+log_event "success"
 set_phase "edge"
 edge_compose_bounded up -d
-log_event "success"
-set_phase "pull"
-run_bounded "$PULL_TIMEOUT_SECONDS" docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" pull backend web
 log_event "success"
 set_phase "postgres"
 # A recreated database refuses connections for a few seconds, and the next step connects.

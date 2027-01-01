@@ -62,3 +62,62 @@ jobs:
           ignore-unfixed: true
           format: table
           exit-code: '1'
+
+  # These images are made by others. Their newest version often has findings that only its maker can
+  # fix, so findings are shown without failing. What we can do is install a newer one: that fails.
+  # The image of the photo storage is missing here because it can no longer be downloaded.
+  server-images:
+    name: Images and addresses used by the server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Read the images
+        id: images
+        run: |
+          image() { sed -n "s#^ *image: \($1[:@].*\)#\1#p" "$2"; }
+          postgis="$(image postgis/postgis deploy/compose/netcup.yml)"
+          caddy="$(image caddy deploy/compose/edge.yml)"
+          for name in postgis caddy; do
+            test -n "${!name}"
+            echo "$name=${!name}" >> "$GITHUB_OUTPUT"
+          done
+      - if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.images.outputs.caddy }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: '0'
+      - if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.images.outputs.postgis }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: '0'
+      - name: Fail when a newer image is published
+        if: ${{ !cancelled() }}
+        env:
+          IMAGES: ${{ steps.images.outputs.caddy }} ${{ steps.images.outputs.postgis }}
+        run: |
+          status=0
+          for image in $IMAGES; do
+            newest="$(docker buildx imagetools inspect "${image%@*}" --format '{{json .Manifest}}' | jq -r .digest)"
+            if [[ "$newest" != "${image#*@}" ]]; then
+              echo "::error::${image%@*} has a newer image: $newest"
+              status=1
+            fi
+          done
+          exit "$status"
+      - name: Fail when Cloudflare uses other addresses
+        if: ${{ !cancelled() }}
+        run: |
+          published="$( { curl -fsS https://www.cloudflare.com/ips-v4; echo; curl -fsS https://www.cloudflare.com/ips-v6; } | grep . | sort)"
+          for line in 'trusted_proxies static' '@direct not remote_ip'; do
+            used="$(sed -n "s/^ *$line //p" deploy/compose/Caddyfile.netcup | tr ' ' '\n' | sort)"
+            diff <(echo "$published") <(echo "$used") || { echo "::error::$line in Caddyfile.netcup is out of date"; exit 1; }
+          done

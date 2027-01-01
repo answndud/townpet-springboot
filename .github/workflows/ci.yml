@@ -181,6 +181,11 @@ jobs:
             -f deploy/compose/netcup.yml config >/dev/null
           docker compose --env-file deploy/edge.env.example \
             -f deploy/compose/edge.yml config >/dev/null
+          # A mistake in this file stops every site on the server.
+          docker run --rm --env-file deploy/edge.env.example \
+            -v "$PWD/deploy/compose/Caddyfile.netcup:/etc/caddy/Caddyfile:ro" \
+            "$(sed -n 's/^ *image: //p' deploy/compose/edge.yml)" \
+            caddy validate --config /etc/caddy/Caddyfile
       # bash -n reads one script per call; further arguments are only that script's parameters.
       - run: find scripts deploy -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - run: git diff --check
