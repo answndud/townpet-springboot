@@ -92,6 +92,7 @@ class PostingGuardTest {
   @Test
   void membersCannotPublishAnythingWhileAModeratorHasStoppedThem() throws Exception {
     UUID member = member(30);
+    UUID reported = publish(member);
     turn("MEMBER_WRITING", false);
     try {
       assertRefused("MEMBER_WRITING_OFF", () -> guard.post(member, "글"));
@@ -119,7 +120,7 @@ class PostingGuardTest {
               member,
               "/api/v1/trust-reports",
               "{\"targetType\":\"PUBLICATION\",\"targetId\":\""
-                  + UUID.randomUUID()
+                  + reported
                   + "\",\"reason\":\"SPAM\"}")
           .andExpect(status().isCreated());
       assertThatCode(() -> guard.guestPost(GUEST, "글")).doesNotThrowAnyException();
@@ -165,7 +166,7 @@ class PostingGuardTest {
 
   @Test
   void aGuestReportsAPostOnce() throws Exception {
-    UUID target = UUID.randomUUID();
+    UUID target = publish(member(30));
     String report =
         "{\"targetType\":\"PUBLICATION\",\"targetId\":\"" + target + "\",\"reason\":\"SPAM\"}";
     mockMvc
@@ -221,6 +222,16 @@ class PostingGuardTest {
         .with(csrf())
         .contentType(MediaType.APPLICATION_JSON)
         .content(body);
+  }
+
+  private UUID publish(UUID member) throws Exception {
+    String post =
+        write(member, "/api/v1/publications", POST)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return UUID.fromString(com.jayway.jsonpath.JsonPath.read(post, "$.id"));
   }
 
   private ResultActions write(UUID member, String path, String body) throws Exception {

@@ -49,6 +49,11 @@ class TrustReportEntity {
     this.createdAt = now;
   }
 
+  @Nullable
+  Instant getReviewedAt() {
+    return reviewedAt;
+  }
+
   UUID getId() {
     return id;
   }

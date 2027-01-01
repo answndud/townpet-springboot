@@ -1,7 +1,9 @@
 package com.townpet.trustsafety;
 
 import com.townpet.common.CurrentMember;
+import com.townpet.common.ItemPage;
 import com.townpet.common.ModeratedContent;
+import com.townpet.common.PageCursor;
 import com.townpet.engagement.api.CommentModeration;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.PublicationModeration;
@@ -26,6 +28,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Validated
 class AdminReportController {
   private static final int EXCERPT = 200;
+  private static final int PAGE = 100;
+  private static final PageCursor FIRST_OPEN = new PageCursor(Instant.EPOCH, new UUID(0, 0));
+  private static final PageCursor LAST_SETTLED =
+      new PageCursor(Instant.parse("9999-12-31T00:00:00Z"), new UUID(-1, -1));
   private final TrustReportRepository reports;
   private final ReportReview reviews;
   private final CommentModeration comments;
@@ -48,17 +54,34 @@ class AdminReportController {
     this.members = members;
   }
 
+  /** Open reports oldest first, settled ones with the last settled first. */
   @GetMapping
-  List<TrustReportController.ReportResponse> list(
+  ItemPage<TrustReportController.ReportResponse> list(
       @RequestParam(defaultValue = "OPEN") @Pattern(regexp = "OPEN|REVIEWED|REJECTED")
-          String status) {
+          String status,
+      @RequestParam(required = false) @Nullable String cursor) {
+    boolean open = "OPEN".equals(status);
+    PageCursor from =
+        cursor == null || cursor.isBlank()
+            ? open ? FIRST_OPEN : LAST_SETTLED
+            : PageCursor.decode(cursor);
+    Limit limit = Limit.of(PAGE + 1);
     List<TrustReportEntity> found =
-        "OPEN".equals(status)
-            ? reports.findTop100ByStatusOrderByCreatedAtAscIdAsc(status)
-            : reports.findLastReviewed(status, Limit.of(100));
-    return found.stream()
-        .map(AdminReportController::response)
-        .toList();
+        open
+            ? reports.findOldestOpen(from.createdAt(), from.id(), limit)
+            : reports.findLastReviewed(status, from.createdAt(), from.id(), Instant.EPOCH, limit);
+    return ItemPage.of(
+            found,
+            PAGE,
+            report ->
+                new PageCursor(
+                    open ? report.getCreatedAt() : settledAt(report), report.getId()))
+        .convert(page -> page.stream().map(AdminReportController::response).toList());
+  }
+
+  private static Instant settledAt(TrustReportEntity report) {
+    Instant reviewedAt = report.getReviewedAt();
+    return reviewedAt == null ? Instant.EPOCH : reviewedAt;
   }
 
   @PatchMapping("/{id}")

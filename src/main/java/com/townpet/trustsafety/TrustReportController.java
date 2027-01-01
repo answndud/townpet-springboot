@@ -12,6 +12,7 @@ import com.townpet.common.UuidV7;
 import com.townpet.engagement.api.CommentModeration;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.notification.api.OperatorAlert;
+import com.townpet.publication.api.PublicationModeration;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Clock;
@@ -32,6 +33,7 @@ class TrustReportController {
   private final Clock clock;
   private final ReportReview reviews;
   private final CommentModeration comments;
+  private final PublicationModeration publications;
   private final List<ModeratedContent> contents;
   private final RequestRateLimiter limiter;
   private final ClientAddress clientAddress;
@@ -42,7 +44,9 @@ class TrustReportController {
   TrustReportController(TrustReportRepository reports, CommentModeration comments,
       List<ModeratedContent> contents, RequestRateLimiter limiter, ClientAddress clientAddress,
       Clock clock, ReportReview reviews, MemberDirectory members,
-      ApplicationEventPublisher events, TransactionTemplate transaction) {
+      ApplicationEventPublisher events, TransactionTemplate transaction,
+      PublicationModeration publications) {
+    this.publications = publications;
     this.events = events;
     this.transaction = transaction;
     this.members = members;
@@ -116,7 +120,9 @@ class TrustReportController {
   }
 
   private boolean isReportable(String type, UUID id) {
-    if ("PUBLICATION".equals(type)) return true;
+    if ("PUBLICATION".equals(type)) {
+      return publications.find(id).filter(PublicationModeration.PostView::visible).isPresent();
+    }
     if ("COMMENT".equals(type)) return comments.isActive(id);
     if ("MEMBER".equals(type)) return members.exists(id);
     return contents.stream()

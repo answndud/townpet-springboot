@@ -12,6 +12,8 @@ import com.jayway.jsonpath.JsonPath;
 import com.townpet.identity.MfaTestSupport;
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -216,6 +218,68 @@ class TrustReportReviewTest {
             .content(
                 "{\"targetType\":\"MARKETPLACE\",\"targetId\":\"" + listing
                     + "\",\"reason\":\"SPAM\"}"));
+  }
+
+  @Test
+  void onlyAPostThatCanBeReadIsReported() throws Exception {
+    String post =
+        create(
+            "/api/v1/publications",
+            login("demo-member-1@townpet.local"),
+            "{\"title\":\"신고할 글\",\"body\":\"본문\"}");
+    reportPost(UUID.randomUUID()).andExpect(status().isNotFound());
+    reportPost(UUID.fromString(post)).andExpect(status().isCreated());
+
+    jdbc.update(
+        "UPDATE publication SET lifecycle = 'HIDDEN' WHERE id = ?", UUID.fromString(post));
+    reportPost(UUID.fromString(post)).andExpect(status().isNotFound());
+  }
+
+  private ResultActions reportPost(UUID post) throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/trust-reports")
+            .cookie(login("demo-member-2@townpet.local"))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"targetType\":\"PUBLICATION\",\"targetId\":\"" + post
+                    + "\",\"reason\":\"SPAM\"}"));
+  }
+
+  @Test
+  void everyReportIsReachedPageByPage() throws Exception {
+    // Several share one time, and some were settled before that time was kept.
+    jdbc.update(
+        "INSERT INTO trust_report (id, target_type, target_id, reason, status, created_at,"
+            + " reviewed_at) SELECT gen_random_uuid(), 'PUBLICATION', gen_random_uuid(), 'SPAM',"
+            + " status, now() - n / 7 * interval '1 hour',"
+            + " CASE WHEN status = 'REVIEWED' AND n > 20 THEN now() - n / 7 * interval '1 minute' END"
+            + " FROM generate_series(1, 120) n, (VALUES ('OPEN'), ('REVIEWED')) kinds (status)");
+    for (String status : List.of("OPEN", "REVIEWED")) {
+      List<String> ids = new ArrayList<>();
+      String cursor = "";
+      while (cursor != null) {
+        String page =
+            mockMvc
+                .perform(
+                    get("/api/admin/reports")
+                        .param("status", status)
+                        .param("cursor", cursor)
+                        .cookie(moderator()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        List<String> found = JsonPath.read(page, "$.items[*].id");
+        assertThat(found).hasSizeLessThanOrEqualTo(100);
+        ids.addAll(found);
+        cursor = JsonPath.read(page, "$.nextCursor");
+      }
+      assertThat(ids)
+          .containsExactlyInAnyOrderElementsOf(
+              jdbc.queryForList(
+                  "SELECT id::text FROM trust_report WHERE status = ?", String.class, status));
+    }
   }
 
   private UUID openReport() {

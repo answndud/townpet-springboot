@@ -109,10 +109,15 @@ describe("Admin moderation", () => {
         open_ = ["report-3"];
         return { updated: 2, status: "REJECTED" };
       }
-      if (path.endsWith("/api/admin/reports")) return open_.map((id) => ({ id, targetType: "PUBLICATION", targetId: "post-1", reason: "SPAM", detail: id, status: "OPEN", createdAt: "2026-12-30T09:00:00Z" }));
+      if (path.includes("/api/admin/reports?")) {
+        const rows = open_.map((id) => ({ id, targetType: "PUBLICATION", targetId: "post-1", reason: "SPAM", detail: id, status: "OPEN", createdAt: "2026-12-30T09:00:00Z" }));
+        return path.includes("cursor=") ? { items: rows.slice(2), nextCursor: null } : { items: rows.slice(0, 2), nextCursor: rows.length > 2 ? "next" : null };
+      }
     });
 
-    const boxes = await screen.findAllByRole("checkbox", { name: /신고 선택/ });
+    fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
+    await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /신고 선택/ })).toHaveLength(3));
+    const boxes = screen.getAllByRole("checkbox", { name: /신고 선택/ });
     expect(screen.getByRole("button", { name: "선택한 신고 기각" })).toBeDisabled();
     fireEvent.click(boxes[0]);
     fireEvent.click(boxes[1]);

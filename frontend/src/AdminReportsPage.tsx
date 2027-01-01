@@ -4,7 +4,7 @@ import { adminModerationApi, ApiError, apiFetch, type ContentKind } from "./api/
 import AdminPage, { ReviewState, targetLabel, useModeratorRedirect } from "./components/AdminPage";
 import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState, ListTabs } from "./components/BoardPage";
-import { useAbortableRequest } from "./hooks/useAbortableRequest";
+import { useLoadMore } from "./hooks/useLoadMore";
 import { formatDateTime } from "./utils/date";
 
 /** The list leaves out the last two, which only the page of one report shows. */
@@ -28,13 +28,14 @@ const REASONS: Record<string, string> = { SPAM: "광고·도배", ABUSE: "욕설
 export default function AdminReportsPage() {
   const { reportId } = useParams();
   const [status, setStatus] = useState<Status>("OPEN");
-  const url = `/api/admin/reports${reportId ? `/${encodeURIComponent(reportId)}` : status === "OPEN" ? "" : `?status=${status}`}`;
-  const { data, error: requestError, loading, retry } = useAbortableRequest<Report | Report[]>((signal) => apiFetch<Report | Report[]>(url, { signal }), [url]);
+  // One report is a list of one.
+  const { items: content, error: requestError, loading, retry, more } = useLoadMore<Report>(async (cursor, signal) => reportId
+    ? { items: [await apiFetch<Report>(`/api/admin/reports/${encodeURIComponent(reportId)}`, { signal })], nextCursor: null }
+    : apiFetch(`/api/admin/reports?status=${status}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }), [reportId, status]);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const detail = reportId && data && !Array.isArray(data) ? data : null;
-  const content = detail ? [detail] : Array.isArray(data) ? data : [];
+  const detail = reportId ? content[0] ?? null : null;
   const [selected, setSelected] = useState<string[]>([]);
   useModeratorRedirect(requestError);
 
@@ -45,8 +46,10 @@ export default function AdminReportsPage() {
     if (!selected.length || pendingAction) return;
     setPendingAction(`bulk:${status}`); setActionError(null); setNotice(null);
     try {
-      const result = await adminModerationApi.reviewReports(selected, status);
-      setNotice(status === "REVIEWED" ? `신고 ${result.updated}건을 검토 완료 처리했습니다.` : `신고 ${result.updated}건을 기각했습니다.`);
+      let updated = 0;
+      // The server takes 100 at a time.
+      for (let from = 0; from < selected.length; from += 100) updated += (await adminModerationApi.reviewReports(selected.slice(from, from + 100), status)).updated;
+      setNotice(status === "REVIEWED" ? `신고 ${updated}건을 검토 완료 처리했습니다.` : `신고 ${updated}건을 기각했습니다.`);
       setSelected([]);
       retry();
     } catch { setActionError("선택한 신고를 처리하지 못했습니다."); }
@@ -102,6 +105,7 @@ export default function AdminReportsPage() {
               );
             })}
           </ul>
+          {more}
         </ListState>
       </section>
     </AdminPage>
