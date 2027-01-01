@@ -14,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   GUEST_WRITING_OFF: "지금은 비회원 글과 댓글을 받지 않습니다.",
   GUEST_BLOCKED: "운영자가 이 인터넷 주소에서 비회원이 글을 쓰지 못하게 막았습니다. 로그인하면 쓸 수 있습니다. 잘못 막혔다면 문의하기로 알려 주세요.",
   MEMBER_WRITING_OFF: WRITING_OFF,
+  SIGHTING_LIMIT: "같은 글에는 하루에 5번까지 제보할 수 있습니다. 먼저 보낸 제보를 고쳐 주세요.",
 };
 
 export function isExamplePost(error: unknown): boolean {
@@ -25,8 +26,7 @@ export function postingError(error: unknown, fallback: string): string {
   // fetch rejects with a TypeError when the server cannot be reached.
   if (error instanceof TypeError || (error instanceof ApiError && [502, 503, 504].includes(error.status))) return "서버를 잠깐 점검하고 있습니다. 쓰던 글은 그대로 있으니 잠시 뒤 다시 저장해 주세요.";
   if (!(error instanceof ApiError)) return fallback;
-  if (error.status === 429) return "짧은 시간에 너무 많이 올렸습니다. 잠시 후 다시 시도해 주세요.";
-  return MESSAGES[error.problem.code ?? ""] ?? fallback;
+  return MESSAGES[error.problem.code ?? ""] ?? (error.status === 429 ? "짧은 시간에 너무 많이 올렸습니다. 잠시 후 다시 시도해 주세요." : fallback);
 }
 
 /** The same for a saved edit, where a conflict means the post changed or can no longer be edited. */

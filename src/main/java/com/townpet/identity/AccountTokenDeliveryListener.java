@@ -78,9 +78,13 @@ public class AccountTokenDeliveryListener {
     deliveries.record(lastFailure == null);
     if (lastFailure == null) return;
     timer.stop(deliveryTimer(request.purpose(), "exhausted"));
+    // The exception itself can hold the address.
+    String error = lastFailure.getClass().getSimpleName();
     log.error(
-        "event=account_token_delivery outcome=exhausted purpose={}", request.purpose(), lastFailure);
-    throw lastFailure;
+        "event=account_token_delivery outcome=exhausted purpose={} error={}",
+        request.purpose(),
+        error);
+    throw new IllegalStateException("Account token delivery failed: " + error);
   }
 
   private Timer deliveryTimer(AccountTokenPurpose purpose, String outcome) {

@@ -9,6 +9,7 @@ export default function VerifyEmailPage() {
   const token = searchParams.get("token") ?? "";
   // The link in the email only needs confirming; the request form comes back if that fails.
   const [linked, setLinked] = useState(Boolean(token));
+  const [password, setPassword] = useState("");
   const [requesting, setRequesting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [requestSent, setRequestSent] = useState(false);
@@ -27,6 +28,7 @@ export default function VerifyEmailPage() {
       const code = requestError instanceof ApiError ? requestError.problem.code : null;
       setError(code === "ACCOUNT_MAIL_LIMIT"
         ? "한 시간에 3번까지 요청할 수 있어 메일을 더 보내지 않았습니다. 이미 받은 메일과 스팸함을 확인해 주세요."
+        : code === "ACCOUNT_MAIL_DAILY_LIMIT" ? "지금 쓰는 인터넷에서 오늘 요청할 수 있는 메일을 모두 요청했습니다. 내일 다시 요청해 주세요."
         : code === "SIGN_UP_MAIL_LIMIT" ? "오늘 보낼 수 있는 인증 메일을 거의 다 보냈습니다. 내일 다시 요청해 주세요."
         : "인증 메일을 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -40,12 +42,17 @@ export default function VerifyEmailPage() {
     setVerified(false);
     setError(null);
     try {
-      await authApi.confirmEmailVerification(token);
+      await authApi.confirmEmailVerification(token, password);
       setVerified(true);
     } catch (requestError) {
-      const expired = requestError instanceof ApiError && requestError.status === 400;
+      const wrong = requestError instanceof ApiError && requestError.problem.code === "PASSWORD_MISMATCH";
+      const expired = !wrong && requestError instanceof ApiError && requestError.status === 400;
       if (expired) setLinked(false);
-      setError(expired
+      setError(wrong
+        ? "비밀번호가 맞지 않습니다. 마지막으로 가입할 때 정한 비밀번호를 넣어 주세요."
+        : requestError instanceof ApiError && requestError.status === 429
+        ? "비밀번호를 여러 번 확인했습니다. 한 시간 뒤에 다시 시도하거나, 같은 이메일로 다시 가입해 주세요."
+        : expired
         ? "링크가 만료되었거나 이미 사용되었습니다. 이미 인증했다면 로그인하면 되고, 아니면 메일을 다시 받아 주세요."
         : "이메일 인증을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -56,7 +63,7 @@ export default function VerifyEmailPage() {
   return (
     <AuthPageLayout
       title="이메일 인증"
-      description={verified ? undefined : linked ? "아래 버튼을 누르면 인증이 끝납니다." : "이메일을 인증해야 로그인할 수 있습니다."}
+      description={verified ? undefined : linked ? "가입할 때 정한 비밀번호를 넣으면 인증이 끝납니다." : "이메일을 인증해야 로그인할 수 있습니다."}
     >
       <div className="auth-steps">
         {error ? <p role="alert" className="form-error">{error}</p> : null}
@@ -64,7 +71,9 @@ export default function VerifyEmailPage() {
           <p className="action-notice start" role="status">이메일 인증이 완료되었습니다. <Link to="/login">로그인으로 이동</Link></p>
         ) : linked ? (
           <form onSubmit={confirmVerification} className="auth-form auth-step">
-            <button type="submit" className="button button-primary" disabled={confirming}>{confirming ? "확인 중..." : "이메일 인증 완료"}</button>
+            <label>비밀번호<input required type="password" autoComplete="current-password" maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            <p>비밀번호를 잊었다면 같은 이메일로 <Link to="/signup">다시 가입</Link>해 주세요. 가입한 적이 없다면 이 화면을 닫으세요.</p>
+            <button type="submit" className="button button-primary" disabled={confirming || !password}>{confirming ? "확인 중..." : "이메일 인증 완료"}</button>
           </form>
         ) : (
           <form onSubmit={requestVerification} className="auth-form auth-step">

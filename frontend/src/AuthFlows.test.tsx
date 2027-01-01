@@ -166,6 +166,26 @@ describe("Credentials journeys", () => {
     expect(screen.getByRole("button", { name: "재설정 메일 요청" })).toBeInTheDocument();
   });
 
+  it("verifies the email with the password of the sign-up and keeps the link after a wrong one", async () => {
+    const answers = [response({ code: "PASSWORD_MISMATCH" }, 400), response(undefined, 204)];
+    const fetchMock = vi.fn<typeof fetch>((input) => Promise.resolve(
+      String(input).endsWith("/confirmations") ? answers.shift()! : response({ token: "csrf-token" }),
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={["/verify-email?token=abc"]}><App /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByLabelText("비밀번호"), { target: { value: "wrong-one" } });
+    fireEvent.click(screen.getByRole("button", { name: "이메일 인증 완료" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("비밀번호가 맞지 않습니다");
+    fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "Right-one-27" } });
+    fireEvent.click(screen.getByRole("button", { name: "이메일 인증 완료" }));
+    expect(await screen.findByText(/인증이 완료되었습니다/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/email-verifications/confirmations",
+      expect.objectContaining({ body: JSON.stringify({ token: "abc", password: "Right-one-27" }) }),
+    );
+  });
+
   it("says why nobody can sign up while a moderator has stopped it", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(String(input).endsWith("/api/v1/posting-rules")
       ? new Response(JSON.stringify({ posts: true, comments: true, memberWriting: true, signUp: false }), { headers: { "content-type": "application/json" } })

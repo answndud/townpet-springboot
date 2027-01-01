@@ -107,11 +107,47 @@ class RegistrationTest {
 
     register("OWNER@example.com", OTHER_PASSWORD, "다른이름").andExpect(status().isAccepted());
 
+    // Not even the owner's own nickname is accepted, which would tell whose address this is.
+    register("owner@example.com", OTHER_PASSWORD, "보리네")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("NICKNAME_TAKEN"));
+
     assertThat(accountTokens.find(AccountTokenPurpose.EMAIL_VERIFICATION, "owner@example.com"))
         .isEmpty();
     login("owner@example.com", OTHER_PASSWORD).andExpect(status().isUnauthorized());
     login("owner@example.com", PASSWORD).andExpect(status().isCreated());
     assertThat(nickname("owner@example.com")).isEqualTo("보리네");
+  }
+
+  @Test
+  void aLinkOpensTheAccountOnlyWithThePasswordOfTheSignUp() throws Exception {
+    register("victim@example.com", OTHER_PASSWORD, "남의메일").andExpect(status().isAccepted());
+    String link = token("victim@example.com");
+
+    confirm(link, PASSWORD)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH"));
+    login("victim@example.com", OTHER_PASSWORD).andExpect(status().isUnauthorized());
+
+    confirm(link, OTHER_PASSWORD).andExpect(status().isNoContent());
+    login("victim@example.com", OTHER_PASSWORD).andExpect(status().isCreated());
+  }
+
+  @Test
+  void oneCallerAsksForTwentyAccountMailsADay() throws Exception {
+    for (int number = 0; number < 20; number++) {
+      send(
+              number % 2 == 0 ? "/api/v1/auth/password-resets" : "/api/v1/auth/email-verifications",
+              "{\"email\":\"nobody%d@example.com\"}".formatted(number))
+          .andExpect(status().isAccepted());
+    }
+    String another = "{\"email\":\"nobody20@example.com\"}";
+    send("/api/v1/auth/password-resets", another)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("ACCOUNT_MAIL_DAILY_LIMIT"));
+
+    comeFromAnotherAddress();
+    send("/api/v1/auth/password-resets", another).andExpect(status().isAccepted());
   }
 
   @Test
@@ -121,7 +157,7 @@ class RegistrationTest {
     register("twice@example.com", OTHER_PASSWORD, "두부네").andExpect(status().isAccepted());
 
     confirm(firstToken).andExpect(status().isBadRequest());
-    confirm(token("twice@example.com")).andExpect(status().isNoContent());
+    confirm(token("twice@example.com"), OTHER_PASSWORD).andExpect(status().isNoContent());
 
     login("twice@example.com", PASSWORD).andExpect(status().isUnauthorized());
     login("twice@example.com", OTHER_PASSWORD).andExpect(status().isCreated());
@@ -257,8 +293,13 @@ class RegistrationTest {
   }
 
   private ResultActions confirm(String token) throws Exception {
+    return confirm(token, PASSWORD);
+  }
+
+  private ResultActions confirm(String token, String password) throws Exception {
     return send(
-        "/api/v1/auth/email-verifications/confirmations", "{\"token\":\"%s\"}".formatted(token));
+        "/api/v1/auth/email-verifications/confirmations",
+        "{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token, password));
   }
 
   private ResultActions send(String path, String body) throws Exception {

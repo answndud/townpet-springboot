@@ -936,7 +936,7 @@ class IdentityMemberControllerTest {
             post("/api/v1/auth/email-verifications/confirmations")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + token + "\"}"))
+                .content("{\"token\":\"" + token + "\",\"password\":\"password123!\"}"))
         .andExpect(status().isNoContent());
 
     org.assertj.core.api.Assertions.assertThat(
@@ -956,7 +956,7 @@ class IdentityMemberControllerTest {
             post("/api/v1/auth/email-verifications/confirmations")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + token + "\"}"))
+                .content("{\"token\":\"" + token + "\",\"password\":\"password123!\"}"))
         .andExpect(status().isBadRequest());
   }
 
@@ -1003,7 +1003,7 @@ class IdentityMemberControllerTest {
             post("/api/v1/auth/email-verifications/confirmations")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + token + "\"}"))
+                .content("{\"token\":\"" + token + "\",\"password\":\"password123!\"}"))
         .andExpect(status().isBadRequest());
   }
 

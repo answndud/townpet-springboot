@@ -30,8 +30,10 @@ export default function PasswordResetPage() {
       await authApi.requestPasswordReset(email);
       setRequestSent(true);
     } catch (requestError) {
-      setError(requestError instanceof ApiError && requestError.problem.code === "ACCOUNT_MAIL_LIMIT"
+      const code = requestError instanceof ApiError ? requestError.problem.code : null;
+      setError(code === "ACCOUNT_MAIL_LIMIT"
         ? "한 시간에 3번까지 요청할 수 있어 메일을 더 보내지 않았습니다. 이미 받은 메일과 스팸함을 확인해 주세요."
+        : code === "ACCOUNT_MAIL_DAILY_LIMIT" ? "지금 쓰는 인터넷에서 오늘 요청할 수 있는 메일을 모두 요청했습니다. 내일 다시 요청해 주세요."
         : "재설정 메일을 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setRequesting(false);

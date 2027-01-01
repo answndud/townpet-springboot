@@ -588,11 +588,11 @@ export const authApi = {
       body: JSON.stringify({ email: email.trim() }),
     });
   },
-  confirmEmailVerification(token: string) {
+  confirmEmailVerification(token: string, password: string) {
     return mutate<void>("/api/v1/auth/email-verifications/confirmations", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ token: token.trim() }),
+      body: JSON.stringify({ token: token.trim(), password }),
     });
   },
   startMfaEnrollment() {

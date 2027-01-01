@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,6 +20,7 @@ public class EmailVerificationService {
   private final Clock clock;
   private final AccountTokenCipher cipher;
   private final MailDeliveryLog mails;
+  private final PasswordEncoder passwords;
 
   public EmailVerificationService(
       CredentialRepository credentials,
@@ -27,7 +29,9 @@ public class EmailVerificationService {
       ApplicationEventPublisher events,
       AccountTokenCipher cipher,
       MailDeliveryLog mails,
+      PasswordEncoder passwords,
       Clock clock) {
+    this.passwords = passwords;
     this.mails = mails;
     this.credentials = credentials;
     this.tokens = tokens;
@@ -64,8 +68,12 @@ public class EmailVerificationService {
             AccountTokenPurpose.EMAIL_VERIFICATION, email, cipher.encrypt(rawToken)));
   }
 
+  /**
+   * @param password the one chosen at the last sign-up: someone else may have signed up with this
+   *     address, and its owner must not open an account whose password is theirs
+   */
   @Transactional
-  public void confirm(String rawToken) {
+  public void confirm(String rawToken, String password) {
     Instant now = Instant.now(clock);
     EmailVerificationTokenEntity token =
         tokens
@@ -82,6 +90,10 @@ public class EmailVerificationService {
     }
     if (credential.isLifecycleLocked()) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Credential lifecycle is locked");
+    }
+
+    if (!passwords.matches(password, credential.getPasswordHash())) {
+      throw new PasswordMismatchException();
     }
 
     if (!credential.isEmailVerified()) {

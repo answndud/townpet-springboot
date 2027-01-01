@@ -33,10 +33,12 @@ public class PasswordResetController {
   @PostMapping
   ResponseEntity<Void> request(
       @Valid @RequestBody ResetRequest request, HttpServletRequest httpRequest) {
+    String caller = clientAddress.resolve(httpRequest);
     rateLimiter.requireCapacity(
-        "password-reset-ip", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
+        "password-reset-ip", caller, 30, Duration.ofMinutes(1));
     rateLimiter.requireCapacity("password-reset-global", "all", 300, Duration.ofMinutes(1));
-    AccountMailLimitException.requireCapacity(rateLimiter, "password-reset-address", request.email());
+    AccountMailLimitException.requireCapacity(
+        rateLimiter, "password-reset-address", request.email(), caller);
     passwordResets.request(request.email());
     return ResponseEntity.accepted().build();
   }

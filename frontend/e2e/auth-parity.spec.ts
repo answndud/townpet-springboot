@@ -69,6 +69,7 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
   const verificationToken = await capturedToken(page, "EMAIL_VERIFICATION", verificationEmail);
 
   await page.goto(`/verify-email?token=${encodeURIComponent(verificationToken)}`);
+  await page.getByLabel("비밀번호").fill(INITIAL_PASSWORD);
   await page.getByRole("button", { name: "이메일 인증 완료" }).click();
   await expect(page.getByText("이메일 인증이 완료되었습니다.")).toBeVisible();
 

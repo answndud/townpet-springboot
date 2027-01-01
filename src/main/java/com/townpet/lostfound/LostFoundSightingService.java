@@ -2,6 +2,7 @@ package com.townpet.lostfound;
 
 import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.DomainProblemException;
+import com.townpet.common.RequestRateLimiter;
 import com.townpet.common.UuidV7;
 import com.townpet.member.api.ExampleMembers;
 import com.townpet.notification.api.NotificationEvent;
@@ -10,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +35,11 @@ class LostFoundSightingService {
       WHERE a.hidden_at IS NULL AND s.hidden_at IS NULL AND s.deleted_at IS NULL
       """;
 
+  /** From one member about one post. */
+  private static final int MAX_PER_DAY = 5;
+
   private final JdbcTemplate jdbc;
+  private final RequestRateLimiter limiter;
   private final LostFoundAlertService alerts;
   private final ApplicationEventPublisher events;
   private final ExampleMembers examples;
@@ -48,7 +54,9 @@ class LostFoundSightingService {
       ExampleMembers examples,
       Clock clock,
       BlockDirectory blocks,
-      Neighborhoods neighborhoods) {
+      Neighborhoods neighborhoods,
+      RequestRateLimiter limiter) {
+    this.limiter = limiter;
     this.neighborhoods = neighborhoods;
     this.blocks = blocks;
     this.clock = clock;
@@ -81,6 +89,11 @@ class LostFoundSightingService {
     examples.requireReal(alert.reporterMemberId());
     if (alert.status() != LostFoundAlertStatus.ACTIVE) {
       throw new LostFoundAlertStateException();
+    }
+    // Each one may send the author a mail, and the site can send few a day.
+    if (!limiter.acquire(
+        "sighting-alert", reporterMemberId + "|" + alertId, MAX_PER_DAY, Duration.ofDays(1))) {
+      throw new LostFoundSightingLimitException();
     }
     UUID id = UuidV7.randomUuid();
     jdbc.update(
@@ -210,6 +223,12 @@ class LostFoundSightingService {
       Place place,
       Instant createdAt,
       long version) {}
+}
+
+final class LostFoundSightingLimitException extends DomainProblemException {
+  LostFoundSightingLimitException() {
+    super(HttpStatus.TOO_MANY_REQUESTS, "SIGHTING_LIMIT");
+  }
 }
 
 final class LostFoundSightingNotFoundException extends DomainProblemException {

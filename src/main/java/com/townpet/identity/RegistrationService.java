@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,6 +112,11 @@ class RegistrationService {
     }
 
     UUID memberId = existing.getMemberId();
+    if (existing.isEmailVerified() || existing.isLifecycleLocked()) {
+      // The owner's own nickname is taken too: accepting it would tell whose address this is.
+      requireFreeNickname(nickname, null, now);
+      return;
+    }
     requireFreeNickname(nickname, memberId, now);
     // Whoever signed up first may not own the address, so the latest sign-up replaces it.
     if (credentials.replaceUnverifiedPassword(memberId, passwordHash) == 0) return;
@@ -138,7 +144,7 @@ class RegistrationService {
    * A sign-up that was not verified in time gives its nickname up to whoever wants it. The account
    * stays and can still be verified; its owner then finds a neutral name and the notice.
    */
-  private void requireFreeNickname(String nickname, UUID memberId, Instant now) {
+  private void requireFreeNickname(String nickname, @Nullable UUID memberId, Instant now) {
     List<UUID> holders =
         members.nicknameHolders(nickname).stream()
             .filter(holder -> !holder.memberId().equals(memberId))

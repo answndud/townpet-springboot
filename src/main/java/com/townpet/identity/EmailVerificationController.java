@@ -33,21 +33,31 @@ public class EmailVerificationController {
   @PostMapping
   ResponseEntity<Void> request(
       @Valid @RequestBody VerificationRequest request, HttpServletRequest httpRequest) {
+    String caller = clientAddress.resolve(httpRequest);
     rateLimiter.requireCapacity(
-        "email-verification-ip", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
+        "email-verification-ip", caller, 30, Duration.ofMinutes(1));
     rateLimiter.requireCapacity("email-verification-global", "all", 300, Duration.ofMinutes(1));
-    AccountMailLimitException.requireCapacity(rateLimiter, "email-verification-address", request.email());
+    AccountMailLimitException.requireCapacity(
+        rateLimiter, "email-verification-address", request.email(), caller);
     verifications.request(request.email());
     return ResponseEntity.accepted().build();
   }
 
   @PostMapping("/confirmations")
-  ResponseEntity<Void> confirm(@Valid @RequestBody VerificationConfirmation request) {
-    verifications.confirm(request.token());
+  ResponseEntity<Void> confirm(
+      @Valid @RequestBody VerificationConfirmation request, HttpServletRequest httpRequest) {
+    rateLimiter.requireCapacity(
+        "email-confirmation-ip",
+        clientAddress.resolve(httpRequest),
+        30,
+        Duration.ofMinutes(1));
+    rateLimiter.requireCapacity("email-confirmation-link", request.token(), 10, Duration.ofHours(1));
+    verifications.confirm(request.token(), request.password());
     return ResponseEntity.noContent().build();
   }
 
   record VerificationRequest(@NotBlank @Email @Size(max = 320) String email) {}
 
-  record VerificationConfirmation(@NotBlank @Size(min = 32, max = 128) String token) {}
+  record VerificationConfirmation(
+      @NotBlank @Size(min = 32, max = 128) String token, @NotBlank @Size(max = 72) String password) {}
 }
