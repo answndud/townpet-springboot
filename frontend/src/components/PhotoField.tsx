@@ -104,7 +104,7 @@ function Preview({ file }: { file: File }) {
   return file.type.startsWith("image/") ? <img src={url} alt="" /> : <span>PDF</span>;
 }
 
-export default function PhotoField({ photos, documents = false }: { photos: ReturnType<typeof usePhotos>; documents?: boolean }) {
+export default function PhotoField({ photos, documents = false, removeOnly = false }: { photos: ReturnType<typeof usePhotos>; documents?: boolean; removeOnly?: boolean }) {
   const [messages, setMessages] = useState<string[]>([]);
   const { files, setFiles, saved, remove, failed } = photos;
   const what = documents ? "사진이나 PDF" : "사진";
@@ -128,12 +128,12 @@ export default function PhotoField({ photos, documents = false }: { photos: Retu
 
   return (
     <div className="photo-field">
-      <label>{what} (선택)<input type="file" multiple accept={`image/jpeg,image/png,image/gif${documents ? ",application/pdf" : ""}`} disabled={saved.length + files.length >= LIMIT} onChange={(event) => { add([...(event.target.files ?? [])]); event.target.value = ""; }} /></label>
-      <span className="field-help">{LIMIT}개까지, 하나에 10MB까지 올릴 수 있습니다. 첫 사진이 목록에 보입니다. 촬영 위치는 지워집니다.</span>
+      {removeOnly ? null : <><label>{what} (선택)<input type="file" multiple accept={`image/jpeg,image/png,image/gif${documents ? ",application/pdf" : ""}`} disabled={saved.length + files.length >= LIMIT} onChange={(event) => { add([...(event.target.files ?? [])]); event.target.value = ""; }} /></label>
+      <span className="field-help">{LIMIT}개까지, 하나에 10MB까지 올릴 수 있습니다. 첫 사진이 목록에 보입니다. 촬영 위치는 지워집니다.</span></>}
       {messages.length ? <div className="form-error" role="alert">{messages.map((message) => <p key={message}>{message}</p>)}</div> : null}
       {failed ? <p className="form-error" role="alert">{failed}</p> : null}
       {saved.length + files.length ? (
-        <ul className="photo-list" aria-label="올릴 사진">
+        <ul className="photo-list" aria-label={removeOnly ? "올린 사진" : "올릴 사진"}>
           {saved.map((item, index) => <li key={item.id}>{item.contentType.startsWith("image/") ? <img src={item.url} alt={`올린 사진 ${index + 1}`} /> : <span>PDF</span>}<button className="comment-action comment-action-danger" type="button" aria-label={`올린 사진 ${index + 1} 빼기`} onClick={() => remove(item.id)}>빼기</button></li>)}
           {files.map((file, index) => <li key={`${file.name}-${index}`}><Preview file={file} /><button className="comment-action comment-action-danger" type="button" aria-label={`${file.name} 빼기`} onClick={() => setFiles((current) => current.filter((item) => item !== file))}>빼기</button></li>)}
         </ul>

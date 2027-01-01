@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { publicationApi, type PostTarget, type PublicationAttachment } from "../../../api/client";
 import { useAbortableRequest } from "../../../hooks/useAbortableRequest";
 
@@ -6,7 +7,8 @@ function fileSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(bytes / 1024)}KB`;
 }
 
-export function PublicationAttachments({ id, kind }: PostTarget) {
+/** `removeHref` is for the author of a post too old to edit, who can still take its photos off. */
+export function PublicationAttachments({ id, kind, removeHref }: PostTarget & { removeHref?: string }) {
   const { data, error } = useAbortableRequest<PublicationAttachment[]>((signal) => publicationApi.attachments({ id, kind }, signal), [id, kind]);
   const [open, setOpen] = useState<number | null>(null);
   if (error) return <p className="post-attachments" role="status">첨부 파일을 불러오지 못했습니다.</p>;
@@ -22,6 +24,7 @@ export function PublicationAttachments({ id, kind }: PostTarget) {
         </li>
       ))}
     </ul>
+    {removeHref ? <div className="post-tools"><Link to={removeHref}>사진 빼기</Link></div> : null}
     {shown ? <PhotoViewer url={shown.url} label={`첨부 이미지 ${open! + 1}`} onClose={() => setOpen(null)} /> : null}
   </>;
 }

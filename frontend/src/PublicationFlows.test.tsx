@@ -188,6 +188,28 @@ describe("Publication journeys", () => {
     expect(deleteCall?.[1]?.body).toBe(JSON.stringify({ version: 1 }));
   });
 
+  it("lets the author of an old post only take its photos off", async () => {
+    const removed: string[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: publication().authorId, nickname: "나", role: "MEMBER", pets: [] }));
+      if (init?.method === "DELETE") { removed.push(path); return Promise.resolve(response(undefined, 204)); }
+      if (path.includes("attachments")) return Promise.resolve(response([{ id: "photo-1", contentType: "image/jpeg", byteSize: 2048, url: "https://media.test/a" }]));
+      if (path.endsWith(`/api/v1/publications/${PUBLICATION_ID}`)) return Promise.resolve(response({ ...publication(), createdAt: "2026-08-10T09:00:00Z" }));
+      return Promise.resolve(response({}, 404));
+    }));
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    render(<MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}><App /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("link", { name: "사진 빼기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "올린 사진 1 빼기" }));
+    expect(screen.queryByLabelText("제목")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByRole("heading", { name: publication().title })).toBeInTheDocument();
+    expect(removed).toEqual([expect.stringMatching(/photo-1$/)]);
+  });
+
   it("lets a non-member comment on a public post and labels the author clearly", async () => {
     let guestComment: {
       id: string;

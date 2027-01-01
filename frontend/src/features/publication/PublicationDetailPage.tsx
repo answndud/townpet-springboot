@@ -370,7 +370,7 @@ export default function PublicationDetailPage() {
             <button className="button button-primary" type="submit">수정 저장</button>
           </form>
         ) : <div className="post-body">{publication.body}</div>}
-        <PublicationAttachments id={publication.id} />
+        <PublicationAttachments id={publication.id} removeHref={memberViewer && viewerId === publication.authorId && !canStillEdit(publication.createdAt) ? `/posts/${publication.id}/edit` : undefined} />
         <div className="post-actions" role="group" aria-label="게시글 반응">
           {memberViewer ? (
             <button
