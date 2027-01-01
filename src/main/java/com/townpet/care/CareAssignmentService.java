@@ -105,16 +105,30 @@ class CareAssignmentService {
     if (status == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
         && !assignment.getCaregiverMemberId().equals(actor)) throw new CareAccessDeniedException();
     Instant now = Instant.now(clock);
+    boolean byRequester = request.getRequesterMemberId().equals(actor);
+    UUID other = byRequester ? assignment.getCaregiverMemberId() : request.getRequesterMemberId();
+    if (status == CareAssignmentStatus.COMPLETED && request.getStartsAt().isAfter(now))
+      throw new CareStateConflictException("Care has not started");
     assignment.transition(status, now);
+    if (status == CareAssignmentStatus.COMPLETED) {
+      events.publishEvent(
+          new NotificationEvent(
+              other,
+              UuidV7.randomUuid(),
+              actor,
+              "CARE",
+              "돌봄이 완료되었습니다",
+              "\"" + request.getTitle() + "\" 돌봄이 끝났습니다. 후기를 남길 수 있습니다.",
+              "/care/" + request.getId()));
+    }
     if (status == CareAssignmentStatus.CANCELLED_BY_REQUESTER
         || status == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
         || status == CareAssignmentStatus.ABORTED) {
       request.cancelMatched(now);
       requests.save(request);
-      boolean byRequester = request.getRequesterMemberId().equals(actor);
       events.publishEvent(
           new NotificationEvent(
-              byRequester ? assignment.getCaregiverMemberId() : request.getRequesterMemberId(),
+              other,
               UuidV7.randomUuid(),
               actor,
               "CARE",

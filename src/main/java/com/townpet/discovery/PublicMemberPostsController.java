@@ -23,10 +23,11 @@ class PublicMemberPostsController {
           WHERE owner_member_id = ? AND hidden_at IS NULL AND status IN ('AVAILABLE', 'RESERVED')
         UNION ALL SELECT id, 'ADOPTION', title, status, created_at, '/adoptions/' || id
           FROM adoption_listing WHERE publisher_member_id = ? AND hidden_at IS NULL
-        UNION ALL SELECT id, 'GATHERING', title, status, created_at, '/gatherings/' || id
-          FROM gathering WHERE host_member_id = ? AND hidden_at IS NULL AND status = 'ACTIVE'
+        UNION ALL SELECT g.id, 'GATHERING', g.title, :gathering, g.created_at, '/gatherings/' || g.id
+          FROM gathering g WHERE g.host_member_id = ? AND g.hidden_at IS NULL AND g.status = 'ACTIVE'
       ) posts ORDER BY created_at DESC, id DESC LIMIT 100
-      """;
+      """
+          .replace(":gathering", MyActivityController.GATHERING_STATUS);
 
   private final JdbcTemplate jdbc;
   private final MemberDirectory members;

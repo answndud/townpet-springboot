@@ -101,6 +101,8 @@ describe("Care detail journeys", () => {
     });
 
     const cancel = await screen.findByRole("button", { name: "돌봄 취소" });
+    expect(screen.getByText("돌봄이 시작된 뒤에 완료로 표시할 수 있습니다.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "완료 처리" })).not.toBeInTheDocument();
     fireEvent.click(cancel);
     expect(confirm).toHaveBeenCalledTimes(1);
     fireEvent.click(cancel);
@@ -207,7 +209,7 @@ describe("Care detail journeys", () => {
       [`GET ${detailPath}/applications`]: () => response([application]),
       [`GET ${detailPath}/assignment`]: () => assignment ? response(assignment) : response({}, 404),
       [`POST ${detailPath}/applications/application-1/accept`]: () => {
-        request = careRequest("MATCHED");
+        request = { ...careRequest("MATCHED"), startsAt: at };
         application = careApplication("ACCEPTED");
         assignment = careAssignment();
         return response(assignment);
@@ -223,13 +225,13 @@ describe("Care detail journeys", () => {
 
     vi.stubGlobal("confirm", () => true);
     fireEvent.click(await screen.findByRole("button", { name: "수락" }));
-    fireEvent.click(await screen.findByRole("button", { name: "진행 시작" }));
     fireEvent.click(await screen.findByRole("button", { name: "완료 처리" }));
     expect(await screen.findByRole("button", { name: "후기 쓰기" })).toBeInTheDocument();
 
-    expect(sentVersions).toEqual([0, 1]);
-    expect(count(`GET ${detailPath}/assignment`)).toBe(3);
-    expect(count(`GET ${detailPath}/applications`)).toBe(4);
+    expect(screen.getByText("완료", { selector: ".state-label.ended" })).toBeInTheDocument();
+    expect(sentVersions).toEqual([0]);
+    expect(count(`GET ${detailPath}/assignment`)).toBe(2);
+    expect(count(`GET ${detailPath}/applications`)).toBe(3);
     expect(screen.getByText("수락함")).toBeInTheDocument();
   });
 

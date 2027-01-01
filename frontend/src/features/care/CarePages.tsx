@@ -24,7 +24,7 @@ import { draftName, useDraft } from "../../hooks/useDraft";
 
 const APPLICATION_LABELS: Record<CareApplication["status"], string> = { PENDING: "대기 중", ACCEPTED: "수락함", DECLINED: "거절함", WITHDRAWN: "지원 취소" };
 const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
-  MATCHED: "시작 전",
+  MATCHED: "약속됨",
   IN_PROGRESS: "진행 중",
   COMPLETED: "완료",
   CANCELLED_BY_REQUESTER: "요청자가 취소",
@@ -32,16 +32,17 @@ const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
   ABORTED: "중단",
 };
 
-function careState(item: CareRequest) {
-  if (item.status === "MATCHED") return { label: "매칭됨", open: false };
+function careState(item: CareRequest, completed = false) {
+  if (completed) return { label: "완료", open: false };
+  if (item.status === "MATCHED") return { label: new Date(item.endsAt).getTime() <= Date.now() ? "지난 돌봄" : "매칭됨", open: false };
   if (item.status === "CANCELLED") return { label: "취소", open: false };
   // Nobody can apply once the care should have started.
-  if (item.status === "EXPIRED" || new Date(item.startsAt).getTime() <= Date.now()) return { label: "만료", open: false };
+  if (item.status === "EXPIRED" || new Date(item.startsAt).getTime() <= Date.now()) return { label: "기간 지남", open: false };
   return { label: "모집 중", open: true };
 }
 
-function CareState({ item }: { item: CareRequest }) {
-  const { label, open } = careState(item);
+function CareState({ item, completed }: { item: CareRequest; completed?: boolean }) {
+  const { label, open } = careState(item, completed);
   return <strong className={open ? "state-label" : "state-label ended"}>{label}</strong>;
 }
 
@@ -171,12 +172,14 @@ export function CareDetailPage() {
   if (!request || loading) return <PageState loading message="돌봄 요청을 불러오는 중..." />;
   const { open } = careState(request);
   const example = examples.has(request.requesterMemberId);
+  const unfinished = assignment?.status === "MATCHED" || assignment?.status === "IN_PROGRESS";
+  const started = new Date(request.startsAt).getTime() <= Date.now();
   return (
     <BoardPage>
       <article className="post">
         <PostHeader board={{ label: "돌봄", href: "/care" }} title={request.title} meta={<><AuthorName id={request.requesterMemberId} nickname={request.authorNickname} /><time dateTime={request.createdAt}>{formatDateTimeLong(request.createdAt)}</time></>} />
         <FactList facts={[
-          ["상태", <CareState item={request} />],
+          ["상태", <CareState item={request} completed={assignment?.status === "COMPLETED"} />],
           ["시작", <time dateTime={request.startsAt}>{formatDateTimeLong(request.startsAt)}</time>],
           ["종료", <time dateTime={request.endsAt}>{formatDateTimeLong(request.endsAt)}</time>],
           ["장소", request.location], ...(request.neighborhoodName ? [["동네", request.neighborhoodName] as const] : []),
@@ -195,12 +198,12 @@ export function CareDetailPage() {
           <SectionHeading title="돌봄 진행" />
           <FactList facts={[["진행 상태", <strong className="state-label">{ASSIGNMENT_LABELS[assignment.status]}</strong>]]} />
           <div className="post-actions post-actions-start section-actions">
-            {assignment.status === "MATCHED" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("IN_PROGRESS")}>진행 시작</button> : null}
-            {assignment.status === "IN_PROGRESS" ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => void transition("COMPLETED")}>완료 처리</button> : null}
-            {assignment.status === "MATCHED" || assignment.status === "IN_PROGRESS" ? <button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={cancelAssignment}>돌봄 취소</button> : null}
+            {unfinished && started ? <button className="button button-primary" type="button" disabled={Boolean(pendingAction)} onClick={() => { if (window.confirm("돌봄을 완료로 표시할까요? 상대에게 알림이 가고 되돌릴 수 없습니다.")) void transition("COMPLETED"); }}>완료 처리</button> : null}
+            {unfinished ? <button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={cancelAssignment}>돌봄 취소</button> : null}
             {feedbacks && !wrote && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
           </div>
-          {assignment.status === "MATCHED" || assignment.status === "IN_PROGRESS" ? <ContactMemoBox kind="CARE" agreementId={assignment.id} /> : null}
+          {unfinished && !started ? <p className="field-help">돌봄이 시작된 뒤에 완료로 표시할 수 있습니다.</p> : null}
+          {unfinished ? <ContactMemoBox kind="CARE" agreementId={assignment.id} /> : null}
           {feedbacks?.length ? (
             <ul className="entry-list" aria-label="돌봄 후기 목록">
               {feedbacks.map((item) => (

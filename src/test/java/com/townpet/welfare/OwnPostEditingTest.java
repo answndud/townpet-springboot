@@ -178,6 +178,9 @@ class OwnPostEditingTest {
     send(guest, get("/api/v1/members/me/activity"), "").andExpect(jsonPath("$.items").isEmpty());
     send(guest, get("/api/v1/members/me/activity?joined=true"), "")
         .andExpect(jsonPath("$.items[0].status").value("JOINED"));
+    jdbc.update("UPDATE gathering SET starts_at = now() - interval '1 day' WHERE id = ?::uuid", gathering);
+    send(guest, get("/api/v1/members/me/activity?joined=true"), "")
+        .andExpect(jsonPath("$.items[0].status").value("ENDED"));
 
     send(guest, get("/api/v1/gatherings/" + gathering + "/participants"), "").andExpect(status().isForbidden());
     send(author, get("/api/v1/gatherings/" + gathering + "/participants"), "")

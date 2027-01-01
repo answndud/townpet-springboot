@@ -43,6 +43,7 @@ class CareAssignmentEntity {
     boolean allowed =
         (status == CareAssignmentStatus.MATCHED
                 && (next == CareAssignmentStatus.IN_PROGRESS
+                    || next == CareAssignmentStatus.COMPLETED
                     || next == CareAssignmentStatus.CANCELLED_BY_REQUESTER
                     || next == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
                     || next == CareAssignmentStatus.ABORTED))

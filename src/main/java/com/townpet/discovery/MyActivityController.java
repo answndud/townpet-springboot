@@ -23,6 +23,20 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 class MyActivityController {
+  /** A gathering or a care request that is over keeps its status, so the date decides. */
+  static final String GATHERING_STATUS =
+      "CASE WHEN g.status = 'CANCELLED' THEN 'CANCELLED' WHEN g.starts_at <= CURRENT_TIMESTAMP THEN 'ENDED'"
+          + " WHEN (SELECT count(*) FROM gathering_participant seat WHERE seat.gathering_id = g.id) >= g.capacity THEN 'FULL'"
+          + " ELSE 'OPEN' END";
+
+  private static final String CARE_STATUS =
+      "CASE WHEN r.status = 'OPEN' AND r.starts_at <= CURRENT_TIMESTAMP THEN 'EXPIRED'"
+          + " WHEN EXISTS (SELECT 1 FROM care_assignment done WHERE done.request_id = r.id AND done.status = 'COMPLETED') THEN 'COMPLETED'"
+          + " WHEN r.status = 'MATCHED' AND r.ends_at <= CURRENT_TIMESTAMP THEN 'ENDED' ELSE r.status END";
+
+  private static final String VOLUNTEER_STATUS =
+      "CASE WHEN o.status = 'CLOSED' THEN 'CANCELLED' WHEN o.starts_at <= CURRENT_TIMESTAMP THEN 'ENDED' ELSE o.status END";
+
   private static final String WRITTEN =
       """
       SELECT id, 'MARKETPLACE' AS kind, title, status, created_at, '/marketplace/' || id AS target_path
@@ -31,26 +45,32 @@ class MyActivityController {
         FROM adoption_listing WHERE publisher_member_id = ? AND hidden_at IS NULL
       UNION ALL SELECT id, 'LOST_FOUND', title, status, created_at, '/lost-found/' || id
         FROM lost_found_alert WHERE reporter_member_id = ? AND hidden_at IS NULL
-      UNION ALL SELECT id, 'GATHERING', title, status, created_at, '/gatherings/' || id
-        FROM gathering WHERE host_member_id = ? AND hidden_at IS NULL
-      UNION ALL SELECT id, 'CARE_REQUEST', title, status, created_at, '/care/' || id
-        FROM care_request WHERE requester_member_id = ? AND hidden_at IS NULL
-      UNION ALL SELECT id, 'VOLUNTEER', title, status, created_at, '/volunteer/' || id
-        FROM volunteer_opportunity WHERE publisher_member_id = ? AND hidden_at IS NULL
+      UNION ALL SELECT g.id, 'GATHERING', g.title, :gathering, g.created_at, '/gatherings/' || g.id
+        FROM gathering g WHERE g.host_member_id = ? AND g.hidden_at IS NULL
+      UNION ALL SELECT r.id, 'CARE_REQUEST', r.title, :care, r.created_at, '/care/' || r.id
+        FROM care_request r WHERE r.requester_member_id = ? AND r.hidden_at IS NULL
+      UNION ALL SELECT o.id, 'VOLUNTEER', o.title, :volunteer, o.created_at, '/volunteer/' || o.id
+        FROM volunteer_opportunity o WHERE o.publisher_member_id = ? AND o.hidden_at IS NULL
       UNION ALL SELECT id, 'HOSPITAL_REVIEW', hospital_name, 'ACTIVE', created_at, '/hospital-reviews/' || id
         FROM hospital_review WHERE author_member_id = ? AND hidden_at IS NULL
-      """;
+      """
+          .replace(":gathering", GATHERING_STATUS)
+          .replace(":care", CARE_STATUS)
+          .replace(":volunteer", VOLUNTEER_STATUS);
   private static final String JOINED =
       """
-      SELECT p.id, 'GATHERING' AS kind, g.title, CASE g.status WHEN 'CANCELLED' THEN 'CANCELLED' ELSE 'JOINED' END AS status,
+      SELECT p.id, 'GATHERING' AS kind, g.title, CASE WHEN g.status = 'CANCELLED' THEN 'CANCELLED' WHEN g.starts_at <= CURRENT_TIMESTAMP THEN 'ENDED' ELSE 'JOINED' END AS status,
              p.joined_at AS created_at, '/gatherings/' || g.id AS target_path
         FROM gathering_participant p JOIN gathering g ON g.id = p.gathering_id
         WHERE p.member_id = ? AND g.hidden_at IS NULL
-      UNION ALL SELECT a.id, 'CARE_REQUEST', r.title, CASE r.status WHEN 'CANCELLED' THEN 'CANCELLED' ELSE a.status END,
+      UNION ALL SELECT a.id, 'CARE_REQUEST', r.title, CASE WHEN r.status = 'CANCELLED' THEN 'CANCELLED'
+               WHEN a.status = 'PENDING' AND r.starts_at <= CURRENT_TIMESTAMP THEN 'EXPIRED'
+               WHEN a.status = 'ACCEPTED' AND :care IN ('COMPLETED', 'ENDED') THEN :care ELSE a.status END,
              a.created_at, '/care/' || r.id
         FROM care_application a JOIN care_request r ON r.id = a.request_id
         WHERE a.applicant_member_id = ? AND r.hidden_at IS NULL
-      UNION ALL SELECT a.id, 'VOLUNTEER', o.title, CASE o.status WHEN 'CLOSED' THEN 'CANCELLED' ELSE a.status END,
+      UNION ALL SELECT a.id, 'VOLUNTEER', o.title, CASE WHEN o.status = 'CLOSED' THEN 'CANCELLED' WHEN o.starts_at > CURRENT_TIMESTAMP THEN a.status
+               WHEN a.status = 'PENDING' THEN 'EXPIRED' WHEN a.status = 'ACCEPTED' THEN 'ENDED' ELSE a.status END,
              a.created_at, '/volunteer/' || o.id
         FROM volunteer_application a JOIN volunteer_opportunity o ON o.id = a.opportunity_id
         WHERE a.applicant_member_id = ? AND o.hidden_at IS NULL
@@ -60,7 +80,8 @@ class MyActivityController {
         FROM adoption_listing WHERE contact_member_id = ? AND hidden_at IS NULL
       UNION ALL SELECT id, 'LOST_FOUND', title, status, updated_at, '/lost-found/' || id
         FROM lost_found_alert WHERE contact_member_id = ? AND hidden_at IS NULL
-      """;
+      """
+          .replace(":care", CARE_STATUS);
 
   private final JdbcTemplate jdbc;
 

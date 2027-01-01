@@ -255,31 +255,22 @@ class CareControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("MATCHED"));
 
-    MvcResult inProgress =
-        mockMvc
-            .perform(
-                patch("/api/v1/care/assignments/{id}/status", assignmentId)
-                    .cookie(caregiver)
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"status\":\"IN_PROGRESS\",\"version\":" + assignmentVersion + "}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
-            .andReturn();
-    long inProgressVersion =
-        new com.fasterxml.jackson.databind.ObjectMapper()
-            .readTree(inProgress.getResponse().getContentAsString())
-            .path("version")
-            .asLong();
+    var complete =
+        send(
+            patch("/api/v1/care/assignments/{id}/status", assignmentId),
+            owner,
+            "{\"status\":\"COMPLETED\",\"version\":" + assignmentVersion + "}");
+    mockMvc
+        .perform(complete)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CARE_STATE_CONFLICT"));
+    jdbc.update(
+        "UPDATE care_request SET starts_at = now() - interval '1 hour' WHERE id = ?::uuid",
+        requestId);
 
     MvcResult completed =
         mockMvc
-            .perform(
-                patch("/api/v1/care/assignments/{id}/status", assignmentId)
-                    .cookie(owner)
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"status\":\"COMPLETED\",\"version\":" + inProgressVersion + "}"))
+            .perform(complete)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("COMPLETED"))
             .andReturn();
@@ -288,8 +279,16 @@ class CareControllerTest {
             .readTree(completed.getResponse().getContentAsString())
             .path("version")
             .asLong();
-    org.assertj.core.api.Assertions.assertThat(completedVersion).isGreaterThan(inProgressVersion);
+    org.assertj.core.api.Assertions.assertThat(completedVersion).isGreaterThan(assignmentVersion);
     expectRequestStatus(requestId, "MATCHED");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-2@townpet.local", "/care/" + requestId))
+        .containsExactly("돌봄 지원이 수락되었습니다", "돌봄이 완료되었습니다");
+    mockMvc
+        .perform(get("/api/v1/members/me/activity").cookie(owner))
+        .andExpect(jsonPath("$.items[?(@.targetPath == '/care/" + requestId + "')].status").value("COMPLETED"));
+    mockMvc
+        .perform(get("/api/v1/members/me/activity?joined=true").cookie(caregiver))
+        .andExpect(jsonPath("$.items[?(@.targetPath == '/care/" + requestId + "')].status").value("COMPLETED"));
 
     mockMvc
         .perform(
