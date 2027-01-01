@@ -32,7 +32,7 @@ export default function VolunteerApplications({ opportunityId, answerable, onDec
             <li key={item.id}>
               <p className="comment-meta"><Link to={`/members/${item.applicantMemberId}`}>{item.applicantNickname}</Link><strong>{LABELS[item.status]}</strong><time dateTime={item.createdAt}>{formatDateTimeLong(item.createdAt)}</time></p>
               <p className="entry-body">{item.message}</p>
-              {answerable && item.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void decide(item.id, "ACCEPTED")}>수락</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void decide(item.id, "DECLINED")}>거절</button></div> : null}
+              {answerable && item.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => { if (window.confirm(`${item.applicantNickname}님의 신청을 수락할까요? 되돌릴 수 없습니다.`)) void decide(item.id, "ACCEPTED"); }}>수락</button><button className="button button-soft" type="button" disabled={pending} onClick={() => { if (window.confirm(`${item.applicantNickname}님의 신청을 거절할까요? 되돌릴 수 없습니다.`)) void decide(item.id, "DECLINED"); }}>거절</button></div> : null}
               {item.status === "ACCEPTED" ? <div className="entry-actions"><button className="button button-soft" type="button" aria-expanded={memoOf === item.id} onClick={() => setMemoOf(memoOf === item.id ? null : item.id)}>연락 메모</button></div> : null}
               {memoOf === item.id ? <ContactMemoBox kind="VOLUNTEER" agreementId={item.id} missing="봉사가 끝났거나 취소되어 메모를 볼 수 없습니다." /> : null}
             </li>

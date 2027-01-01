@@ -70,6 +70,7 @@ test("full gathering rejects the next participant through the live API", async (
   }, gatheringId);
   expect(overflowStatus).toBe(409);
 
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "모임 취소" }).click();
   await expect(page.getByRole("button", { name: "모임 취소" })).toHaveCount(0);
   expect(browserErrors).toEqual([]);

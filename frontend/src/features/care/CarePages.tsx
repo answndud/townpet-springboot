@@ -237,7 +237,7 @@ export function CareDetailPage() {
                 <li key={application.id}>
                   <p className="comment-meta"><Link to={`/members/${application.applicantMemberId}`}>{application.applicantNickname}</Link><strong>{APPLICATION_LABELS[application.status]}</strong><time dateTime={application.createdAt}>{formatDateTimeLong(application.createdAt)}</time></p>
                   <p className="entry-body">{application.message}</p>
-                  {open && application.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => void accept(application)}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button><button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => void decline(application)}>거절</button></div> : null}
+                  {open && application.status === "PENDING" ? <div className="entry-actions"><button className="button button-primary" disabled={Boolean(pendingAction)} type="button" onClick={() => { if (window.confirm(`${application.applicantNickname}님의 지원을 수락할까요? 다른 지원은 모두 거절됩니다.`)) void accept(application); }}>{pendingAction === `accept:${application.id}` ? "수락 중..." : "수락"}</button><button className="button button-soft" disabled={Boolean(pendingAction)} type="button" onClick={() => { if (window.confirm(`${application.applicantNickname}님의 지원을 거절할까요? 되돌릴 수 없습니다.`)) void decline(application); }}>거절</button></div> : null}
                 </li>
               ))}
             </ul>

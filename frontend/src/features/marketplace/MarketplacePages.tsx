@@ -158,10 +158,12 @@ export function MarketplaceDetailPage() {
         ) : owner && open ? (
           <div className="post-actions post-actions-start">
             {listing.status === "AVAILABLE" ? <button className="button button-primary" type="button" disabled={changing} onClick={() => void reserve()}>예약 처리</button> : <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("AVAILABLE")}>예약 취소</button>}
-            <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("COMPLETED")}>거래 완료</button>
+            <button className="button button-soft" type="button" disabled={changing} onClick={() => { if (window.confirm("거래 완료로 바꿀까요? 목록에서 빠지고 다른 회원은 이 글을 볼 수 없습니다. 나중에 다시 거래 가능으로 바꿀 수 있습니다.")) void changeStatus("COMPLETED"); }}>거래 완료</button>
             {listing.status === "AVAILABLE" ? <Link className="button button-soft" to={`/marketplace/${listing.id}/edit`}>수정</Link> : null}
-            <button className="button button-danger" type="button" disabled={changing} onClick={() => changeStatus("CANCELLED")}>게시글 취소</button>
+            <button className="button button-danger" type="button" disabled={changing} onClick={() => { if (window.confirm("이 거래 글을 취소할까요? 목록에서 빠지고 다른 회원은 이 글을 볼 수 없습니다. 나중에 다시 거래 가능으로 바꿀 수 있습니다.")) void changeStatus("CANCELLED"); }}>게시글 취소</button>
           </div>
+        ) : owner ? (
+          <div className="post-actions post-actions-start"><button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("AVAILABLE")}>다시 거래 가능으로</button></div>
         ) : null}
         {listing.status === "RESERVED" && listing.viewerIsBuyer ? <div className="post-actions post-actions-start"><button className="button button-soft" type="button" disabled={changing} onClick={() => void withdraw()}>예약 그만두기</button></div> : null}
         {listing.status === "RESERVED" && member?.role === "MEMBER" ? <ContactMemoBox key={listing.version} kind="MARKETPLACE" agreementId={listing.id} /> : null}

@@ -107,8 +107,8 @@ export default function LostFoundDetailPage() {
             {reportable ? <a className="button button-primary" href="#report" onClick={(event) => { event.preventDefault(); report.current?.scrollIntoView?.(); }}>목격 제보하기</a> : null}
             <button className="button button-soft" type="button" onClick={() => void copyLink()}>링크 복사</button>
             {owner && active ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("RESOLVED")}>찾았어요</button> : null}
-            {owner && alert.status === "RESOLVED" ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("ACTIVE")}>다시 찾기</button> : null}
-            {owner && alert.status !== "CLOSED" ? <button className="button button-danger" type="button" disabled={changing} onClick={() => void changeStatus("CLOSED")}>글 종료</button> : null}
+            {owner && !active ? <button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("ACTIVE")}>다시 찾기</button> : null}
+            {owner && alert.status !== "CLOSED" ? <button className="button button-danger" type="button" disabled={changing} onClick={() => { if (window.confirm("이 글을 종료할까요? 목록에서 빠지고 제보를 받지 않습니다. 나중에 다시 찾기를 누르면 이어집니다.")) void changeStatus("CLOSED"); }}>글 종료</button> : null}
           </div>
           {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
           {notice ? <p className="action-notice" role="status">{notice}</p> : null}

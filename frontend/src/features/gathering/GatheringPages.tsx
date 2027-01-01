@@ -83,7 +83,7 @@ export function GatheringDetailPage() {
             {!member && !example ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인하고 참여하기</Link> : null}
             {member?.role === "MEMBER" && !host && !example && !item.joined ? <button className="button button-primary" type="button" disabled={saving} onClick={() => void change("join")}>참여하기</button> : null}
             {member?.role === "MEMBER" && item.joined ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void change("leave")}>참여 취소</button> : null}
-            {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => void change("cancel")}>모임 취소</button> : null}
+            {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => { if (window.confirm("모임을 취소할까요? 참여한 사람에게 알림이 가고, 되돌릴 수 없습니다.")) void change("cancel"); }}>모임 취소</button> : null}
           </div>
         ) : null}
         <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} editable={upcoming} onRemoved={() => navigate("/gatherings", { replace: true })} />

@@ -196,6 +196,9 @@ class MarketplaceListingControllerTest {
         .andExpect(status().isNotFound());
     mockMvc.perform(get("/api/v1/marketplace/listings/{id}", id)).andExpect(status().isNotFound());
     mockMvc.perform(get("/marketplace/{id}", id)).andExpect(status().isNotFound());
+
+    changeStatus(owner, id, "AVAILABLE", 3);
+    expectReadable(id, "AVAILABLE", other);
   }
 
   private void changeStatus(Cookie owner, String id, String nextStatus, long version)

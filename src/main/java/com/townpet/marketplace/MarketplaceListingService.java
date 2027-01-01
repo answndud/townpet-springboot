@@ -286,7 +286,11 @@ class MarketplaceListingService {
         || (current == MarketplaceListingStatus.RESERVED
             && (next == MarketplaceListingStatus.AVAILABLE
                 || next == MarketplaceListingStatus.COMPLETED
-                || next == MarketplaceListingStatus.CANCELLED));
+                || next == MarketplaceListingStatus.CANCELLED))
+        // A seller who pressed the wrong button, or whose trade fell through after all.
+        || ((current == MarketplaceListingStatus.COMPLETED
+                || current == MarketplaceListingStatus.CANCELLED)
+            && next == MarketplaceListingStatus.AVAILABLE);
   }
 
   private static ListingView map(ResultSet rs) throws SQLException {

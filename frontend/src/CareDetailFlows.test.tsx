@@ -185,6 +185,10 @@ describe("Care detail journeys", () => {
     });
 
     expect(await screen.findByRole("link", { name: "돌보미" })).toHaveAttribute("href", `/members/${caregiverId}`);
+    vi.stubGlobal("confirm", () => false);
+    fireEvent.click(screen.getByRole("button", { name: "거절" }));
+    expect(screen.getByRole("button", { name: "거절" })).toBeEnabled();
+    vi.stubGlobal("confirm", () => true);
     fireEvent.click(screen.getByRole("button", { name: "거절" }));
     expect(await screen.findByText("거절함")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "거절" })).not.toBeInTheDocument();
@@ -217,6 +221,7 @@ describe("Care detail journeys", () => {
       },
     });
 
+    vi.stubGlobal("confirm", () => true);
     fireEvent.click(await screen.findByRole("button", { name: "수락" }));
     fireEvent.click(await screen.findByRole("button", { name: "진행 시작" }));
     fireEvent.click(await screen.findByRole("button", { name: "완료 처리" }));
