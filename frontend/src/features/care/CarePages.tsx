@@ -217,7 +217,7 @@ export function CareDetailPage() {
           ) : null}
           {assignment.status === "COMPLETED" && feedback !== null ? (
             <form className="form-box inline-form" aria-label="돌봄 후기" onSubmit={leaveFeedback}>
-              <label>돌봄 후기<textarea required rows={3} autoFocus value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
+              <label>돌봄 후기<textarea required rows={3} maxLength={2000} autoFocus value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
               <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setFeedback(null)}>취소</button><button className="button button-primary" type="submit" disabled={Boolean(pendingAction)}>{pendingAction === "feedback" ? "등록 중..." : "후기 등록"}</button></div>
             </form>
           ) : null}
@@ -227,7 +227,7 @@ export function CareDetailPage() {
       {open && !example && own && !applied ? (
         <form className="form-box inline-form" aria-label="돌봄 지원" onSubmit={apply}>
           <h2>지원하기</h2>
-          <label>지원 메시지<textarea required rows={3} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>
+          <label>지원 메시지<textarea required rows={3} maxLength={2000} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>
           <div className="form-buttons"><button className="button button-primary" disabled={pendingAction === "apply"} type="submit">{pendingAction === "apply" ? "지원 중..." : "지원"}</button></div>
         </form>
       ) : null}
@@ -266,19 +266,19 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
   const [neighborhoodId, setNeighborhoodId] = usePostNeighborhood(item ? item.neighborhoodId ?? null : undefined);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, neighborhoodId: neighborhoodId || null, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); clearDraft(); navigate(`/care/${item.id}`, { replace: true }); } else { await careApi.create(input); clearDraft(); navigate("/care", { replace: true }); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
+  async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, neighborhoodId: neighborhoodId || null, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); clearDraft(); navigate(`/care/${item.id}`, { replace: true }); } else { const created = await careApi.create(input); clearDraft(); navigate(`/care/${created.id}`, { replace: true }); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
   return (
     <MemberFormPage title={item ? "돌봄 요청 수정" : "돌봄 요청 작성"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
-        <label>제목<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+        <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>시작 시각<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
           <label>종료 시각<input required type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
         </div>
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
-        <label>장소<input required placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
-        <label>사례 (선택)<input placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
-        <label>설명<textarea required rows={8} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>장소<input required maxLength={200} placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
+        <label>사례 (선택)<input maxLength={200} placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
+        <label>설명<textarea required rows={8} maxLength={5000} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

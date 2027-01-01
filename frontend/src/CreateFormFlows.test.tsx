@@ -20,7 +20,7 @@ const FORMS = [
   {
     path: "/care/new", api: "/api/v1/care/requests", submit: "등록", status: 422,
     fields: { "설명": "산책", "장소": "합정동", "시작 시각": START, "종료 시각": "2027-08-20T12:00" },
-    message: "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.", next: "/care",
+    message: "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.", next: `/care/${ID}`,
   },
   {
     path: "/gatherings/new", api: "/api/v1/gatherings", submit: "모임 만들기", status: 422,
