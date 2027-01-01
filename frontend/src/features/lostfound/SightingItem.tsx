@@ -39,7 +39,7 @@ export default function SightingItem({ alert, sighting, onChanged }: { alert: Lo
       <p className="comment-meta">
         <strong>{placeName(sighting)}</strong><span>{sighting.reporterNickname ?? "회원"}</span>
         <time dateTime={sighting.seenAt}>{formatDateTimeLong(sighting.seenAt)}</time>
-        {member?.role === "MEMBER" && member.id === alert.reporterMemberId ? <Link to={`/lost-found/sightings/${sighting.id}/exact`}>정확 위치 보기</Link> : null}
+        {member?.role === "MEMBER" && member.id === alert.reporterMemberId && alert.status === "ACTIVE" ? <Link to={`/lost-found/sightings/${sighting.id}/exact`}>정확 위치 보기</Link> : null}
         {mine && alert.status === "ACTIVE" ? <button className="comment-action" type="button" aria-expanded={open === "edit"} onClick={() => toggle("edit")}>수정</button> : null}
         {mine ? <button className="comment-action comment-action-danger" type="button" disabled={deleting} onClick={() => void remove()}>삭제</button> : null}
         {status === "anonymous" || (member?.role === "MEMBER" && !mine) ? <button className="comment-action" type="button" aria-expanded={open === "report"} onClick={() => toggle("report")}>신고</button> : null}

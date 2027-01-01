@@ -190,6 +190,88 @@ class LostFoundSightingControllerTest {
   }
 
   @Test
+  void theExactPlaceIsShownOnlyWhileTheAlertIsActive() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    String alertId = createAlert(owner);
+    String id = createExactSighting(login("demo-member-2@townpet.local"), alertId);
+
+    setStatus(owner, alertId, "{\"status\":\"CLOSED\",\"closeReason\":\"reunited\"}");
+    exactPlace(owner, id).andExpect(status().isNotFound());
+    org.assertj.core.api.Assertions.assertThat(views(id)).isZero();
+
+    jdbc.update(
+        "UPDATE lost_found_alert SET status = 'ACTIVE' WHERE id = ?",
+        java.util.UUID.fromString(alertId));
+    exactPlace(owner, id).andExpect(status().isOk());
+    org.assertj.core.api.Assertions.assertThat(views(id)).isEqualTo(1);
+  }
+
+  @Test
+  void theExactPlaceIsNotShownAcrossABlock() throws Exception {
+    Cookie owner = login("demo-member-1@townpet.local");
+    String id = createExactSighting(login("demo-member-3@townpet.local"), createAlert(owner));
+    exactPlace(owner, id).andExpect(status().isOk());
+
+    jdbc.update(
+        "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at)"
+            + " SELECT gen_random_uuid(), reporter.id, owner.id, now() FROM member_account reporter, member_account owner"
+            + " WHERE reporter.email = 'demo-member-3@townpet.local'"
+            + " AND owner.email = 'demo-member-1@townpet.local'");
+    try {
+      exactPlace(owner, id).andExpect(status().isNotFound());
+      org.assertj.core.api.Assertions.assertThat(views(id)).isEqualTo(1);
+    } finally {
+      jdbc.update(
+          "DELETE FROM relationship_block WHERE blocked_member_id ="
+              + " (SELECT id FROM member_account WHERE email = 'demo-member-1@townpet.local')");
+    }
+  }
+
+  private org.springframework.test.web.servlet.ResultActions exactPlace(Cookie member, String id)
+      throws Exception {
+    return mockMvc.perform(
+        get("/api/v1/lost-found/sightings/{id}/exact-location", id).cookie(member));
+  }
+
+  private int views(String id) {
+    return java.util.Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT count(*) FROM lost_found_location_access_audit WHERE sighting_id = ?",
+            Integer.class,
+            java.util.UUID.fromString(id)));
+  }
+
+  private void setStatus(Cookie owner, String alertId, String body) throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/v1/lost-found/alerts/{alertId}/status", alertId)
+                .cookie(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isOk());
+  }
+
+  private String createExactSighting(Cookie reporter, String alertId) throws Exception {
+    String body =
+        mockMvc
+            .perform(
+                post("/api/v1/lost-found/alerts/{alertId}/sightings", alertId)
+                    .cookie(reporter)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"seenAt\":\"2026-08-11T10:00:00Z\",\"description\":\"봤어요\","
+                            + "\"latitude\":37.551,\"longitude\":126.912,"
+                            + "\"exactLatitude\":37.5512,\"exactLongitude\":126.9123}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return com.jayway.jsonpath.JsonPath.read(body, "$.id");
+  }
+
+  @Test
   void aTimeInTheFutureIsRefusedEverywhere() throws Exception {
     Cookie owner = login("demo-member-1@townpet.local");
     String alertId = createAlert(owner);

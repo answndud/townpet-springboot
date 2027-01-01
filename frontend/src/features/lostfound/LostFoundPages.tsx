@@ -125,7 +125,7 @@ export function LostFoundExactLocationPage() {
   const { data: location, error, loading } = useAbortableRequest<{ sightingId: string; latitude: number; longitude: number }>((signal) => lostFoundApi.exactLocation(sightingId, signal), [sightingId]);
   const back = <Link className="button button-soft" to="/lost-found">찾습니다 목록</Link>;
   if (loading) return <PageState loading message="정확한 위치를 확인하는 중..." />;
-  if (error || !location) return <PageState title="정확한 위치를 볼 수 없습니다" message="제보한 사람이 정확한 위치를 남기지 않았거나, 이 글을 올린 회원이 아닙니다.">{back}</PageState>;
+  if (error || !location) return <PageState title="정확한 위치를 볼 수 없습니다" message="정확한 위치는 이 글을 올린 회원이, 글이 진행 중일 때만 볼 수 있습니다. 제보한 사람이 정확한 위치를 남기지 않았을 수도 있습니다.">{back}</PageState>;
   return (
     <main className="page page-state">
       <h1>정확한 목격 위치</h1>
