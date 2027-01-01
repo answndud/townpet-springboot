@@ -7,7 +7,7 @@ import PageState from "./components/PageState";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { editingError, postingError } from "./utils/postingError";
-import { useDraft } from "./hooks/useDraft";
+import { draftName, useDraft } from "./hooks/useDraft";
 
 export function AdoptionEditPage() {
   const { adoptionId = "" } = useParams();
@@ -18,7 +18,7 @@ export function AdoptionEditPage() {
 
 export default function AdoptionCreatePage({ item }: { item?: AdoptionListing }) {
   const navigate = useNavigate();
-  const [form, setForm, clearDraft] = useDraft(item ? null : "adoption", item ? { title: item.title, description: item.description, species: item.species, breed: item.breed ?? "" } : { title: "", description: "", species: "", breed: "" });
+  const [form, setForm, clearDraft] = useDraft(draftName("adoption", item), item ? { title: item.title, description: item.description, species: item.species, breed: item.breed ?? "" } : { title: "", description: "", species: "", breed: "" });
   const photos = usePhotos(item ? { id: item.id, kind: "ADOPTION" } : undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +33,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
       if (item) {
         await photos.save({ id: item.id, kind: "ADOPTION" });
         await adoptionApi.update(item.id, { ...input, version: item.version });
+        clearDraft();
         navigate(`/adoptions/${item.id}`);
       } else {
         const created = await adoptionApi.create(input);
@@ -52,7 +53,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
 
   return (
     <MemberFormPage title={item ? "입양 글 수정" : "입양 글 작성"} note="가족을 찾는 동물을 소개해 주세요. 연락처는 적지 마세요.">
-      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/adoptions/${item.id}` : "/boards/adoption"} submitLabel={item ? "수정 저장" : "입양 글 등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/adoptions/${item.id}` : "/boards/adoption"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "입양 글 등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>동물 종류<select required value={form.species} onChange={(event) => setForm({ ...form, species: event.target.value })}><option value="" disabled>종류 선택</option>{ANIMAL_BOARD_OPTIONS.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}</select></label>

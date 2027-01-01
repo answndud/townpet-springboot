@@ -10,7 +10,7 @@ import PageState from "../../components/PageState";
 import PostTools from "../../components/PostTools";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
-import { useDraft } from "../../hooks/useDraft";
+import { draftName, useDraft } from "../../hooks/useDraft";
 import { useExampleMembers } from "../../hooks/useExampleMembers";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
@@ -144,7 +144,7 @@ export function VolunteerEditPage() {
 
 export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
   const navigate = useNavigate();
-  const [form, setForm, clearDraft] = useDraft(item ? null : "volunteer", item
+  const [form, setForm, clearDraft] = useDraft(draftName("volunteer", item), item
     ? { title: item.title, description: item.description, organization: item.organization, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), capacity: String(item.capacity) }
     : { title: "", description: "", organization: "", location: "", startsAt: "", capacity: "5" });
   const [error, setError] = useState<string | null>(null);
@@ -165,7 +165,7 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
   }
   return (
     <MemberFormPage title={item ? "봉사 기회 수정" : "봉사 기회 등록"}>
-      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/volunteer/${item.id}` : "/volunteer"} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={saving}>
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/volunteer/${item.id}` : "/volunteer"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>기관명<input required maxLength={160} value={form.organization} onChange={(event) => setForm({ ...form, organization: event.target.value })} /></label>

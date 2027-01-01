@@ -18,7 +18,7 @@ import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
 import { EXAMPLE_NOTICE, editingError, isExamplePost, postingError } from "../../utils/postingError";
-import { useDraft } from "../../hooks/useDraft";
+import { draftName, useDraft } from "../../hooks/useDraft";
 
 function gatheringState(item: Gathering) {
   if (item.status === "CANCELLED") return { label: "취소", open: false };
@@ -125,14 +125,14 @@ export function GatheringEditPage() {
 
 export function GatheringFormPage({ item }: { item?: Gathering }) {
   const navigate = useNavigate();
-  const [form, setForm, clearDraft] = useDraft(item ? null : "gathering", item ? { title: item.title, description: item.description, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), capacity: String(item.capacity) } : { title: "", description: "", location: "", startsAt: "", capacity: "8" });
+  const [form, setForm, clearDraft] = useDraft(draftName("gathering", item), item ? { title: item.title, description: item.description, location: item.location, startsAt: toDateTimeLocalValue(new Date(item.startsAt)), capacity: String(item.capacity) } : { title: "", description: "", location: "", startsAt: "", capacity: "8" });
   const [neighborhoodId, setNeighborhoodId] = usePostNeighborhood(item ? item.neighborhoodId ?? null : undefined);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, neighborhoodId: neighborhoodId || null, startsAt: new Date(form.startsAt).toISOString(), capacity: Number(form.capacity) }; const saved = item ? await gatheringApi.update(item.id, { ...input, version: item.version }) : await gatheringApi.create(input); clearDraft(); navigate(`/gatherings/${saved.id}`); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/gatherings/${item.id}/edit` : "/gatherings/new"}`); else if (item) setError(editingError(requestError, "모임을 고치지 못했습니다. 일시가 지금 이후인지 확인해 주세요.")); else setError(postingError(requestError, "모임을 만들지 못했습니다. 일시와 정원을 확인해 주세요.")); } finally { setSaving(false); } }
   return (
     <MemberFormPage title={item ? "모임 수정" : "모임 만들기"} note="장소는 누구나 볼 수 있습니다. 집 주소 대신 공원이나 가게 이름을 적어 주세요.">
-      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/gatherings/${item.id}` : "/gatherings"} submitLabel={item ? "수정 저장" : "모임 만들기"} pendingLabel={item ? "저장 중..." : "만드는 중..."} pending={saving}>
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/gatherings/${item.id}` : "/gatherings"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "모임 만들기"} pendingLabel={item ? "저장 중..." : "만드는 중..."} pending={saving}>
         <label>제목<input required maxLength={160} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>일시<input required type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>

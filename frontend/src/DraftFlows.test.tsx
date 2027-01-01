@@ -46,6 +46,31 @@ it("keeps an unsaved post for its writer until the post is saved", async () => {
   expect((await open()).value).toBe("");
 });
 
+it("brings back the board, the animal and the kind with the text, but keeps none of them alone", async () => {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(String(input).endsWith("/api/v1/members/me") ? reply({ id: "00000000-0000-4000-8000-000000000201", nickname: "나", role: "MEMBER", pets: [] }) : reply([]))));
+  const open = async (path: string) => {
+    cleanup();
+    render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+    return await screen.findByLabelText<HTMLInputElement>("제목");
+  };
+  await open("/posts/new");
+  fireEvent.change(screen.getByLabelText("분류"), { target: { value: "QA_QUESTION" } });
+  await open("/posts/new");
+  expect(screen.getByLabelText("분류")).toHaveValue("FREE_BOARD");
+
+  fireEvent.change(screen.getByLabelText("분류"), { target: { value: "QA_QUESTION" } });
+  fireEvent.click(screen.getByLabelText("고양이"));
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "질문 있어요" } });
+  await open("/posts/new");
+  expect(screen.getByLabelText("분류")).toHaveValue("QA_QUESTION");
+  expect(screen.getByLabelText("고양이")).toBeChecked();
+
+  fireEvent.change(await open("/marketplace/new"), { target: { value: "하네스" } });
+  fireEvent.change(screen.getByLabelText("거래 유형"), { target: { value: "RENT" } });
+  expect((await open("/marketplace/new")).value).toBe("하네스");
+  expect(screen.getByLabelText("거래 유형")).toHaveValue("RENT");
+});
+
 it("goes on with a guest's text after signing in", async () => {
   let signedIn = false;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {

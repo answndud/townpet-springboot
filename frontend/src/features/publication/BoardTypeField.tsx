@@ -1,4 +1,6 @@
 import type { Publication } from "../../api/client";
+import { draftName, useDraft } from "../../hooks/useDraft";
+import { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
 
 export type BoardType = Publication["type"];
 
@@ -6,6 +8,19 @@ export type BoardType = Publication["type"];
 export function initialBoardType(searchParams: URLSearchParams): BoardType {
   const board = searchParams.get("board");
   return board === "questions" ? "QA_QUESTION" : board === "showcase" ? "PET_SHOWCASE" : board === "product-reviews" ? "PRODUCT_REVIEW" : "FREE_BOARD";
+}
+
+/** The fields of a post with its boards. A new post starts on the boards its address asks for. */
+export function usePostDraft(searchParams: URLSearchParams, item?: Publication) {
+  const [form, setForm, clear] = useDraft(draftName("post", item), item
+    ? { title: item.title, body: item.body, type: item.type as string, animals: (item.animalCommunityCodes ?? (item.animalInterestCode ? [item.animalInterestCode] : [])).join() }
+    : { title: "", body: "", type: initialBoardType(searchParams) as string, animals: initialAnimalCommunityCodes(searchParams).join() }, ["type", "animals"]);
+  const values = { title: form.title, body: form.body, type: form.type as BoardType, animals: form.animals ? form.animals.split(",") : [] };
+  function change(changes: Partial<typeof values>) {
+    const next = { ...values, ...changes };
+    setForm({ ...next, animals: next.animals.join() });
+  }
+  return [values, change, clear] as const;
 }
 
 /** What the server needs to put a new post on its boards; a plain free-board post needs nothing. */

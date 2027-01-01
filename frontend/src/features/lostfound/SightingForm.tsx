@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundSighting } from "../../api/client";
+import { draftName, useDraft } from "../../hooks/useDraft";
 import { toDateTimeLocalValue } from "../../utils/date";
 import { useNeighborhoods } from "../neighborhood/NeighborhoodField";
 import PlaceSelect, { EMPTY_PLACE, placeInput } from "./PlaceSelect";
@@ -16,8 +17,8 @@ export default function SightingForm({ alert, item, onSubmitted }: { alert: Lost
   if (alert.neighborhoodId && alert.neighborhoodName) nearby.set(alert.neighborhoodName, { neighborhoodId: alert.neighborhoodId, dong: "" });
   const [place, setPlace] = useState("");
   const [otherPlace, setOtherPlace] = useState(EMPTY_PLACE);
-  const [seenAt, setSeenAt] = useState(() => toDateTimeLocalValue(item ? new Date(item.seenAt) : new Date()));
-  const [description, setDescription] = useState(item?.description ?? "");
+  const [text, setText, clearDraft] = useDraft(draftName(`sighting:${alert.id}`, item), { description: item?.description ?? "", seenAt: toDateTimeLocalValue(item ? new Date(item.seenAt) : new Date()) }, ["seenAt"]);
+  const { description, seenAt } = text;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -34,7 +35,7 @@ export default function SightingForm({ alert, item, onSubmitted }: { alert: Lost
       const sighting = item
         ? await lostFoundApi.updateSighting(item.id, { ...input, ...seen, version: item.version })
         : await lostFoundApi.createSighting(alert.id, { ...input, ...seen! });
-      setPlace(""); setOtherPlace(EMPTY_PLACE); setDescription("");
+      setPlace(""); setOtherPlace(EMPTY_PLACE); setText({ ...text, description: "" }); clearDraft();
       onSubmitted(sighting);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) { navigate(`/login?next=/lost-found/${alert.id}/sightings/new`); return; }
@@ -58,8 +59,8 @@ export default function SightingForm({ alert, item, onSubmitted }: { alert: Lost
       </fieldset>
       {place === OTHER && neighborhoods ? <PlaceSelect label="동네" required neighborhoods={neighborhoods} value={otherPlace} onChange={setOtherPlace} /> : null}
       {place === OTHER && neighborhoodsError ? <p className="field-help">동네 목록을 불러오지 못했습니다. <button className="comment-action" type="button" onClick={retryNeighborhoods}>다시 불러오기</button></p> : null}
-      <label>언제 봤나요?<input type="datetime-local" max={toDateTimeLocalValue(new Date())} value={seenAt} onChange={(event) => setSeenAt(event.target.value)} /></label>
-      <label>어떤 모습이었나요?<textarea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      <label>언제 봤나요?<input type="datetime-local" max={toDateTimeLocalValue(new Date())} value={seenAt} onChange={(event) => setText({ ...text, seenAt: event.target.value })} /></label>
+      <label>어떤 모습이었나요?<textarea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-submit">
         <p>{item ? `지금 위치는 ${placeName(item)}입니다. 고르지 않으면 그대로 둡니다.` : "위치는 고른 동네까지만 공개됩니다."}</p>

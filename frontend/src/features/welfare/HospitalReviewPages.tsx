@@ -11,7 +11,7 @@ import PostTools from "../../components/PostTools";
 import WriteLink from "../../components/WriteLink";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
-import { useDraft } from "../../hooks/useDraft";
+import { draftName, useDraft } from "../../hooks/useDraft";
 import { formatDateTimeLong, formatListTime } from "../../utils/date";
 import { editingError, postingError } from "../../utils/postingError";
 import { setDynamicSeo } from "../../utils/seo";
@@ -89,7 +89,7 @@ export function HospitalReviewEditPage() {
 
 export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
   const navigate = useNavigate();
-  const [form, setForm, clearDraft] = useDraft(item ? null : "hospital-review", item
+  const [form, setForm, clearDraft] = useDraft(draftName("hospital-review", item), item
     ? { hospitalName: item.hospitalName, address: item.address, rating: String(item.rating), body: item.body }
     : { hospitalName: "", address: "", rating: "5", body: "" });
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
   }
   return (
     <MemberFormPage title={item ? "후기 수정" : "후기 쓰기"}>
-      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/hospital-reviews/${item.id}` : "/hospital-reviews"} submitLabel={item ? "수정 저장" : "후기 등록"} pendingLabel="저장 중..." pending={saving}>
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/hospital-reviews/${item.id}` : "/hospital-reviews"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "후기 등록"} pendingLabel="저장 중..." pending={saving}>
         <div className="field-pair">
           <label>병원명<input required maxLength={160} value={form.hospitalName} onChange={(event) => setForm({ ...form, hospitalName: event.target.value })} /></label>
           <label>평점<select value={form.rating} onChange={(event) => setForm({ ...form, rating: event.target.value })}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating}점</option>)}</select></label>

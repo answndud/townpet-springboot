@@ -7,13 +7,12 @@ import {
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
-import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
-import BoardTypeField, { boardInput, initialBoardType } from "./BoardTypeField";
+import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
+import BoardTypeField, { boardInput, usePostDraft } from "./BoardTypeField";
 import { useAuth } from "../../auth/AuthContext";
 import { EDIT_LIMIT } from "../../utils/editWindow";
 import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
-import { useDraft } from "../../hooks/useDraft";
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20_000;
@@ -23,11 +22,8 @@ export default function PublicationCreatePage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { member, status: authStatus } = useAuth();
-  const [text, setText, clearDraft] = useDraft("post", { title: "", body: "" });
-  const { title, body } = text;
+  const [{ title, body, type, animals }, change, clearDraft] = usePostDraft(searchParams);
   const photos = usePhotos();
-  const [publicationType, setPublicationType] = useState(() => initialBoardType(searchParams));
-  const [animalCommunityCodes, setAnimalCommunityCodes] = useState<string[]>(() => initialAnimalCommunityCodes(searchParams));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +47,7 @@ export default function PublicationCreatePage() {
       const publication = await publicationApi.create({
         title: title.trim(),
         body: body.trim(),
-        ...boardInput(publicationType, animalCommunityCodes),
+        ...boardInput(type, animals),
       });
       clearDraft();
       await photos.finish({ id: publication.id }, `/posts/${publication.id}`);
@@ -77,10 +73,10 @@ export default function PublicationCreatePage() {
     <MemberFormPage title="새 글 작성" note={`누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. ${EDIT_LIMIT}`}>
       <BoardForm onSubmit={submit} noValidate cancelHref="/" submitLabel="등록" pendingLabel="등록 중..." pending={submitting}
         error={error}>
-        <BoardTypeField value={publicationType} onChange={setPublicationType} />
-        <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />
-        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
-        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => setText({ ...text, body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
+        <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
+        <AnimalCommunitySelector value={animals} onChange={(next) => change({ animals: next })} />
+        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => change({ title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
+        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => change({ body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
         <PhotoField photos={photos} documents />
       </BoardForm>
     </MemberFormPage>

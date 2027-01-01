@@ -5,7 +5,7 @@ import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
 import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
-import BoardTypeField from "./BoardTypeField";
+import BoardTypeField, { usePostDraft } from "./BoardTypeField";
 import { useAuth } from "../../auth/AuthContext";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { canStillEdit } from "../../utils/editWindow";
@@ -58,12 +58,7 @@ function PhotoRemovalForm({ publication }: { publication: Publication }) {
 
 function EditForm({ publication }: { publication: Publication }) {
   const navigate = useNavigate();
-  const [title, setTitle] = useState(publication.title);
-  const [body, setBody] = useState(publication.body);
-  const [publicationType, setPublicationType] = useState(publication.type);
-  const [animalCommunityCodes, setAnimalCommunityCodes] = useState<string[]>(
-    publication.animalCommunityCodes ?? (publication.animalInterestCode ? [publication.animalInterestCode] : []),
-  );
+  const [{ title, body, type, animals }, change, clearDraft] = usePostDraft(new URLSearchParams(), publication);
   const photos = usePhotos({ id: publication.id });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,11 +75,12 @@ function EditForm({ publication }: { publication: Publication }) {
       const edited = await publicationApi.edit(publication.id, {
         title: title.trim(),
         body: body.trim(),
-        ...(publicationType !== "FREE_BOARD" ? { type: publicationType } : {}),
+        ...(type !== "FREE_BOARD" ? { type } : {}),
         version: publication.version,
-        animalInterestCode: animalCommunityCodes[0] ?? null,
-        animalCommunityCodes,
+        animalInterestCode: animals[0] ?? null,
+        animalCommunityCodes: animals,
       });
+      clearDraft();
       navigate(`/posts/${edited.id}`, { replace: true });
     } catch (requestError) {
       if (requestError instanceof PhotoError) {
@@ -107,11 +103,11 @@ function EditForm({ publication }: { publication: Publication }) {
 
   return (
     <MemberFormPage title="게시글 수정" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
-      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} submitLabel="변경 사항 저장" pendingLabel="저장 중..." pending={submitting}>
-        <BoardTypeField value={publicationType} onChange={setPublicationType} />
-        <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />
-        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => setTitle(event.target.value)} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
-        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => setBody(event.target.value)} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
+      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} onCancel={clearDraft} submitLabel="변경 사항 저장" pendingLabel="저장 중..." pending={submitting}>
+        <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
+        <AnimalCommunitySelector value={animals} onChange={(next) => change({ animals: next })} />
+        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => change({ title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
+        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => change({ body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
         <PhotoField photos={photos} documents />
       </BoardForm>
     </MemberFormPage>
