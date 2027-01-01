@@ -9,9 +9,11 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
@@ -25,6 +27,7 @@ class SignInSession {
   private static final Duration MEMBER_SESSION = Duration.ofDays(14);
 
   private final CredentialRepository credentials;
+  private final MemberUserDetailsService users;
   private final Duration moderatorSession;
   private final Clock clock;
   private final SecurityContextRepository securityContexts =
@@ -32,11 +35,28 @@ class SignInSession {
 
   SignInSession(
       CredentialRepository credentials,
+      MemberUserDetailsService users,
       @Value("${spring.session.timeout:30m}") Duration moderatorSession,
       Clock clock) {
     this.credentials = credentials;
+    this.users = users;
     this.moderatorSession = moderatorSession;
     this.clock = clock;
+  }
+
+  /**
+   * Signs in whoever opened a link from our mail. A suspended member reads why on the sign-in page
+   * instead, and a moderator needs a second factor.
+   */
+  boolean openAfterLink(
+      CredentialEntity credential, HttpServletRequest request, HttpServletResponse response) {
+    UserDetails user = users.loadUserByUsername(credential.getEmail());
+    if (!user.isEnabled() || !"MEMBER".equals(credential.getRole())) return false;
+    var authentication =
+        UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
+    authentication.eraseCredentials();
+    open(credential, credential.getPasswordHash(), authentication, request, response);
+    return true;
   }
 
   /**

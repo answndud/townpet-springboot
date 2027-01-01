@@ -574,12 +574,14 @@ export const authApi = {
       body: JSON.stringify({ email: email.trim() }),
     });
   },
-  confirmPasswordReset(token: string, newPassword: string) {
-    return mutate<void>("/api/v1/auth/password-resets/confirmations", {
+  async confirmPasswordReset(token: string, newPassword: string) {
+    const result = await mutate<{ signedIn: boolean }>("/api/v1/auth/password-resets/confirmations", {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({ token: token.trim(), newPassword }),
     });
+    notifyAuthChange();
+    return result;
   },
   requestEmailVerification(email: string) {
     return mutate<void>("/api/v1/auth/email-verifications", {

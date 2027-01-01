@@ -170,6 +170,24 @@ class RegistrationTest {
   }
 
   @Test
+  void aPasswordResetAlsoVerifiesTheEmail() throws Exception {
+    register("forgot@example.com", OTHER_PASSWORD, "잊은가입").andExpect(status().isAccepted());
+    send("/api/v1/auth/password-resets", "{\"email\":\"forgot@example.com\"}")
+        .andExpect(status().isAccepted());
+    String link =
+        accountTokens.find(AccountTokenPurpose.PASSWORD_RESET, "forgot@example.com").orElseThrow();
+
+    send(
+            "/api/v1/auth/password-resets/confirmations",
+            "{\"token\":\"%s\",\"newPassword\":\"%s\"}".formatted(link, PASSWORD))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signedIn").value(true));
+
+    login("forgot@example.com", PASSWORD).andExpect(status().isCreated());
+    confirm(token("forgot@example.com"), PASSWORD).andExpect(status().isBadRequest());
+  }
+
+  @Test
   void aSuspendedSignUpIsVerifiedButNotSignedIn() throws Exception {
     Cookie browser = browser(register("held@example.com", PASSWORD, "정지된가입"));
     jdbc.update("UPDATE identity_credential SET enabled = false WHERE email = 'held@example.com'");

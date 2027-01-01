@@ -793,18 +793,24 @@ class IdentityMemberControllerTest {
         .isEqualTo(SecureToken.hash(token))
         .isNotEqualTo(token);
 
-    mockMvc
+    MvcResult reset =
+        mockMvc
         .perform(
             post("/api/v1/auth/password-resets/confirmations")
                 .cookie(session)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\",\"newPassword\":\"Changed!2026\"}"))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signedIn").value(true))
+        .andReturn();
 
     mockMvc.perform(get("/api/v1/members/me").cookie(session)).andExpect(status().isUnauthorized());
     org.assertj.core.api.Assertions.assertThat(sessions.findByPrincipalName(MEMBER_ID.toString()))
-        .isEmpty();
+        .hasSize(1);
+    mockMvc
+        .perform(get("/api/v1/members/me").cookie(sessionCookie(reset)))
+        .andExpect(status().isOk());
     mockMvc
         .perform(
             post("/api/v1/auth/sessions")

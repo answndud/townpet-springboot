@@ -1,11 +1,12 @@
 import { FormEvent, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 import { missingField } from "./utils/missingField";
 import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 
 export default function PasswordResetPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const token = searchParams.get("token") ?? "";
@@ -57,7 +58,8 @@ export default function PasswordResetPage() {
 
     setConfirming(true);
     try {
-      await authApi.confirmPasswordReset(token, password);
+      const { signedIn } = await authApi.confirmPasswordReset(token, password);
+      if (signedIn) { navigate("/profile", { replace: true }); return; }
       setResetComplete(true);
       setPassword("");
       setPasswordConfirm("");
@@ -83,7 +85,7 @@ export default function PasswordResetPage() {
             <p>{PASSWORD_RULE}</p>
             <label>새 비밀번호<input required maxLength={72} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
             <label>새 비밀번호 확인<input required maxLength={72} type="password" autoComplete="new-password" value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} /></label>
-            <button type="submit" className="button button-primary" disabled={confirming}>{confirming ? "재설정 중..." : "비밀번호 재설정"}</button>
+            <button type="submit" className="button button-primary" disabled={confirming}>{confirming ? "재설정 중..." : "재설정하고 로그인"}</button>
           </form>
         ) : (
           <form noValidate onSubmit={requestReset} className="auth-form auth-step">

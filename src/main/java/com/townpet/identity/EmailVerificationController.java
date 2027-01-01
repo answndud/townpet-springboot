@@ -11,8 +11,6 @@ import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,16 +23,13 @@ public class EmailVerificationController {
   private final EmailVerificationService verifications;
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
-  private final MemberUserDetailsService users;
   private final SignInSession sessions;
 
   public EmailVerificationController(
       EmailVerificationService verifications,
       RequestRateLimiter rateLimiter,
       ClientAddress clientAddress,
-      MemberUserDetailsService users,
       SignInSession sessions) {
-    this.users = users;
     this.sessions = sessions;
     this.verifications = verifications;
     this.rateLimiter = rateLimiter;
@@ -73,17 +68,8 @@ public class EmailVerificationController {
     }
     CredentialEntity credential =
         verifications.confirm(request.token(), request.password(), browser);
-    UserDetails user = users.loadUserByUsername(credential.getEmail());
-    // A suspended member reads why on the sign-in page, and a moderator needs a second factor.
-    if (!user.isEnabled() || !"MEMBER".equals(credential.getRole())) {
-      return new ConfirmationResponse(false);
-    }
-    var authentication =
-        UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
-    authentication.eraseCredentials();
-    sessions.open(
-        credential, credential.getPasswordHash(), authentication, httpRequest, httpResponse);
-    return new ConfirmationResponse(true);
+    return new ConfirmationResponse(
+        sessions.openAfterLink(credential, httpRequest, httpResponse));
   }
 
   record VerificationRequest(@NotBlank @Email @Size(max = 320) String email) {}

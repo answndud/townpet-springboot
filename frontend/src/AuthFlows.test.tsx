@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import PasswordResetPage from "./PasswordResetPage";
 import VerifyEmailPage from "./VerifyEmailPage";
 
 function Where() {
@@ -163,13 +164,24 @@ describe("Credentials journeys", () => {
     const submit = async (password: string) => {
       fireEvent.change(await screen.findByLabelText("새 비밀번호"), { target: { value: password } });
       fireEvent.change(screen.getByLabelText("새 비밀번호 확인"), { target: { value: password } });
-      fireEvent.click(screen.getByRole("button", { name: "비밀번호 재설정" }));
+      fireEvent.click(screen.getByRole("button", { name: "재설정하고 로그인" }));
     };
     await submit("simplepassword");
     expect(await screen.findByRole("alert")).toHaveTextContent("비밀번호 조건");
     await submit("Fresh-pass-2026!");
     expect(await screen.findByText(/링크가 만료되었거나/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "재설정 메일 요청" })).toBeInTheDocument();
+  });
+
+  it("signs in with the new password of a reset", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
+      String(input).endsWith("/confirmations") ? response({ signedIn: true }) : response({ token: "csrf-token" }),
+    )));
+    render(<MemoryRouter initialEntries={["/password/reset?token=abc"]}><PasswordResetPage /><Where /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText("새 비밀번호"), { target: { value: "Fresh-pass-2026!" } });
+    fireEvent.change(screen.getByLabelText("새 비밀번호 확인"), { target: { value: "Fresh-pass-2026!" } });
+    fireEvent.click(screen.getByRole("button", { name: "재설정하고 로그인" }));
+    expect(await screen.findByText("at /profile")).toBeInTheDocument();
   });
 
   it("signs in with the link alone in the browser that signed up", async () => {

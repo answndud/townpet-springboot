@@ -48,8 +48,8 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
   await page.goto(`/password/reset?token=${encodeURIComponent(resetToken)}`);
   await page.getByLabel("새 비밀번호", { exact: true }).fill(changedPassword);
   await page.getByLabel("새 비밀번호 확인").fill(changedPassword);
-  await page.getByRole("button", { name: "비밀번호 재설정" }).click();
-  await expect(page.getByText("비밀번호가 재설정되었습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "재설정하고 로그인" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
 
   await page.goto("/login");
   await page.getByLabel("이메일").fill(memberEmail);

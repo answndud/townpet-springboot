@@ -3,6 +3,7 @@ package com.townpet.identity;
 import com.townpet.common.ClientAddress;
 import com.townpet.common.RequestRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -20,11 +21,14 @@ public class PasswordResetController {
   private final PasswordResetService passwordResets;
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
+  private final SignInSession sessions;
 
   public PasswordResetController(
       PasswordResetService passwordResets,
       RequestRateLimiter rateLimiter,
-      ClientAddress clientAddress) {
+      ClientAddress clientAddress,
+      SignInSession sessions) {
+    this.sessions = sessions;
     this.passwordResets = passwordResets;
     this.rateLimiter = rateLimiter;
     this.clientAddress = clientAddress;
@@ -43,15 +47,21 @@ public class PasswordResetController {
     return ResponseEntity.accepted().build();
   }
 
+  /** Also signs the member in: the link and the new password were both just used. */
   @PostMapping("/confirmations")
-  ResponseEntity<Void> confirm(
-      @Valid @RequestBody ResetConfirmation request, HttpServletRequest httpRequest) {
-    passwordResets.confirm(request.token(), request.newPassword());
+  ConfirmationResponse confirm(
+      @Valid @RequestBody ResetConfirmation request,
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
+    CredentialEntity credential = passwordResets.confirm(request.token(), request.newPassword());
     if (httpRequest.getSession(false) != null) {
       httpRequest.getSession(false).invalidate();
     }
-    return ResponseEntity.noContent().build();
+    return new ConfirmationResponse(
+        sessions.openAfterLink(credential, httpRequest, httpResponse));
   }
+
+  record ConfirmationResponse(boolean signedIn) {}
 
   record ResetRequest(@NotBlank @Email @Size(max = 320) String email) {}
 
