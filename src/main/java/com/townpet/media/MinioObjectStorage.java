@@ -37,6 +37,12 @@ import org.springframework.stereotype.Component;
 @Primary
 final class MinioObjectStorage implements ObjectStoragePort, HealthIndicator {
   private final MinioClient client;
+  /**
+   * MinIO's default. Without it the client asks the server first, and the public address answers
+   * only for files.
+   */
+  private static final String REGION = "us-east-1";
+
   private final MinioClient presignClient;
   private final String publicEndpoint;
   private final String bucket;
@@ -50,11 +56,13 @@ final class MinioObjectStorage implements ObjectStoragePort, HealthIndicator {
         MinioClient.builder()
             .endpoint(properties.endpoint())
             .credentials(properties.accessKey(), properties.secretKey())
+            .region(REGION)
             .build();
     presignClient =
         MinioClient.builder()
             .endpoint(properties.publicEndpoint())
             .credentials(properties.accessKey(), properties.secretKey())
+            .region(REGION)
             .build();
     publicEndpoint = properties.publicEndpoint().replaceAll("/$", "");
     bucket = properties.bucket();
