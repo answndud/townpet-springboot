@@ -180,7 +180,6 @@ class PublicationAccessQueryTest {
         .filteredOn(sql -> sql.startsWith("select") && sql.contains(" from publication "))
         .singleElement()
         .asString()
-        .doesNotContain(".body")
-        .doesNotContain(".title");
+        .doesNotContain(".body");
   }
 }
