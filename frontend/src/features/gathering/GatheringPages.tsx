@@ -17,7 +17,7 @@ import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useLoadMore } from "../../hooks/useLoadMore";
 import { formatDateCompactTime, formatDateTimeLong, toDateTimeLocalValue } from "../../utils/date";
 import { setDynamicSeo } from "../../utils/seo";
-import { EXAMPLE_NOTICE, editingError, isExamplePost, postingError } from "../../utils/postingError";
+import { EXAMPLE_NOTICE, editingError, postingError } from "../../utils/postingError";
 import { draftName, useDraft } from "../../hooks/useDraft";
 
 function gatheringState(item: Gathering) {
@@ -64,10 +64,11 @@ export function GatheringDetailPage() {
     if (item) setDynamicSeo({ title: item.title, description: item.description, canonicalPath: `/gatherings/${item.id}` });
     else if (requestError) setDynamicSeo({ title: "페이지를 찾을 수 없습니다", description: error ?? "모임을 불러오지 못했습니다.", canonicalPath: `/gatherings/${gatheringId}`, indexable: false });
   }, [error, gatheringId, item, requestError]);
-  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else if (requestError instanceof ApiError && requestError.problem.code === "REMOVED_FROM_GATHERING") setActionError("모임을 연 사람이 참여를 취소해 다시 참여할 수 없습니다."); else if (requestError instanceof ApiError && requestError.status === 409 && !isExamplePost(requestError)) setActionError("모임 정원이 가득 찼습니다."); else setActionError(postingError(requestError, requestError instanceof ApiError ? requestError.message : "요청을 처리하지 못했습니다.")); } finally { setSaving(false); } }
+  async function change(action: "join" | "leave" | "cancel") { if (saving) return; setSaving(true); setActionError(null); try { await gatheringApi[action](gatheringId); retry(); } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=/gatherings/${gatheringId}`); else setActionError(postingError(requestError, "요청을 처리하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.")); } finally { setSaving(false); } }
   if (error && !item) return <PageState message={error}><Link className="button button-soft" to="/gatherings">모임 목록</Link></PageState>;
   if (!item || loading) return <PageState loading message="모임을 불러오는 중..." />;
   const upcoming = item.status === "ACTIVE" && new Date(item.startsAt).getTime() > Date.now();
+  const full = item.participantCount >= item.capacity;
   const example = examples.has(item.hostMemberId);
   const host = member?.role === "MEMBER" && member.id === item.hostMemberId;
   return (
@@ -80,8 +81,8 @@ export function GatheringDetailPage() {
         {example ? <p className="post-note" role="note">{EXAMPLE_NOTICE}</p> : null}
         {upcoming ? (
           <div className="post-actions post-actions-start">
-            {!member && !example ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인하고 참여하기</Link> : null}
-            {member?.role === "MEMBER" && !host && !example && !item.joined ? <button className="button button-primary" type="button" disabled={saving} onClick={() => void change("join")}>참여하기</button> : null}
+            {!member && !example && !full ? <Link className="button button-primary" to={`/login?next=/gatherings/${item.id}`}>로그인하고 참여하기</Link> : null}
+            {member?.role === "MEMBER" && !host && !example && !item.joined ? <button className="button button-primary" type="button" disabled={saving || full} onClick={() => void change("join")}>{full ? "정원이 찼습니다" : "참여하기"}</button> : null}
             {member?.role === "MEMBER" && item.joined ? <button className="button button-soft" type="button" disabled={saving} onClick={() => void change("leave")}>참여 취소</button> : null}
             {host ? <button className="button button-danger" type="button" disabled={saving} onClick={() => { if (window.confirm("모임을 취소할까요? 참여한 사람에게 알림이 가고, 되돌릴 수 없습니다.")) void change("cancel"); }}>모임 취소</button> : null}
           </div>

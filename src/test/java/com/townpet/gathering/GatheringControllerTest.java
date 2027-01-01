@@ -1,6 +1,8 @@
 package com.townpet.gathering;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import com.townpet.support.SentNotifications;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
@@ -129,7 +132,20 @@ class GatheringControllerTest {
     Cookie host = login("demo-member-1@townpet.local");
     mockMvc.perform(patch("/api/v1/gatherings/{id}/cancel", id).cookie(host).with(csrf())).andExpect(status().isOk());
     mockMvc.perform(post("/api/v1/gatherings/{id}/participants", id).cookie(login("demo-member-2@townpet.local")).with(csrf()))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("GATHERING_CANCELLED"));
+  }
+
+  @Test
+  void theHostLearnsThatAParticipantLeftOnlyOnce() throws Exception {
+    UUID id = createGathering(2);
+    Cookie guest = login("demo-member-2@townpet.local");
+    mockMvc.perform(post("/api/v1/gatherings/{id}/participants", id).cookie(guest).with(csrf())).andExpect(status().isOk());
+    for (int attempt = 0; attempt < 2; attempt++) {
+      mockMvc.perform(delete("/api/v1/gatherings/{id}/participants/me", id).cookie(guest).with(csrf())).andExpect(status().isOk());
+    }
+    assertThat(SentNotifications.titles(jdbc, "demo-member-1@townpet.local", "/gatherings/" + id))
+        .containsExactly("새 참여자가 있습니다", "참여자가 모임에서 빠졌습니다");
   }
 
   private UUID createGathering(int capacity) throws Exception {

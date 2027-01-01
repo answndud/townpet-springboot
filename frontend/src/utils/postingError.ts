@@ -14,6 +14,10 @@ const MESSAGES: Record<string, string> = {
   GUEST_WRITING_OFF: "지금은 비회원 글과 댓글을 받지 않습니다.",
   GUEST_BLOCKED: "운영자가 이 인터넷 주소에서 비회원이 글을 쓰지 못하게 막았습니다. 로그인하면 쓸 수 있습니다. 잘못 막혔다면 문의하기로 알려 주세요.",
   MEMBER_WRITING_OFF: WRITING_OFF,
+  GATHERING_FULL: "그사이 모임 정원이 가득 찼습니다.",
+  GATHERING_STARTED: "이미 시작한 모임입니다.",
+  GATHERING_CANCELLED: "취소된 모임입니다.",
+  REMOVED_FROM_GATHERING: "모임을 연 사람이 참여를 취소해 다시 참여할 수 없습니다.",
   SIGHTING_LIMIT: "같은 글에는 하루에 5번까지 제보할 수 있습니다. 먼저 보낸 제보를 고쳐 주세요.",
 };
 

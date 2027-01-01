@@ -17,7 +17,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.web.server.ResponseStatusException;
 
 class GatheringServiceClockTest {
   private static final Instant NOW = Instant.parse("2026-06-01T09:00:00Z");
@@ -36,8 +35,8 @@ class GatheringServiceClockTest {
   void rejectsJoiningAtTheStartInstantAndAllowsOneSecondBefore() {
     when(gatherings.findForUpdate(ID)).thenReturn(Optional.of(gatheringStartingAt(NOW)));
     assertThatThrownBy(() -> service.join(ID, MEMBER))
-        .isInstanceOf(ResponseStatusException.class)
-        .hasMessageContaining("already started");
+        .isInstanceOf(GatheringClosedException.class)
+        .hasMessage("GATHERING_STARTED");
     verify(participants, never()).save(any());
 
     when(gatherings.findForUpdate(ID))

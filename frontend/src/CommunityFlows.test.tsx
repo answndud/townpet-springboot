@@ -56,19 +56,21 @@ describe("Animal community journeys", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/marketplace/listings?limit=30&q=%EC%9A%A9%ED%92%88&searchField=TITLE",expect.objectContaining({credentials:"include"}));
   });
 
-  it.each([["example-host", false], ["real-host", true]])("takes sign-ups for the gathering of %s: %s", async (hostMemberId, joinable) => {
+  it.each([["example-host", 1, false], ["real-host", 1, true], ["real-host", 8, true]])("takes sign-ups for the gathering of %s with %i of 8 people", async (hostMemberId, participantCount, real) => {
     const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
       const path = String(input);
       if (path.endsWith("/api/v1/members/me")) return json({ id: "me", email: "me@example.test", nickname: "나", role: "MEMBER" });
       if (path.endsWith("/api/v1/example-members")) return json({ ids: ["example-host"] });
-      if (path.endsWith("/api/v1/gatherings/walk")) return json({ id: "walk", hostMemberId, title: "저녁 산책", description: "같이 걸어요", location: "공원", startsAt: "2099-01-01T10:00:00Z", capacity: 8, participantCount: 1, joined: false, status: "ACTIVE", version: 0 });
+      if (path.endsWith("/api/v1/gatherings/walk")) return json({ id: "walk", hostMemberId, title: "저녁 산책", description: "같이 걸어요", location: "공원", startsAt: "2099-01-01T10:00:00Z", capacity: 8, participantCount, joined: false, status: "ACTIVE", version: 0 });
       return json([]);
     }));
 
     render(<MemoryRouter initialEntries={["/gatherings/walk"]}><App /></MemoryRouter>);
 
-    if (joinable) {
+    if (real && participantCount === 8) {
+      expect(await screen.findByRole("button", { name: "정원이 찼습니다" })).toBeDisabled();
+    } else if (real) {
       expect(await screen.findByRole("button", { name: "참여하기" })).toBeInTheDocument();
     } else {
       expect(await screen.findByRole("heading", { level: 1, name: "저녁 산책" })).toBeInTheDocument();

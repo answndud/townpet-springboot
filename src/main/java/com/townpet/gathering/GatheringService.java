@@ -178,14 +178,14 @@ class GatheringService {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     examples.requireReal(gathering.getHostMemberId());
     if (gathering.getStatus() != GatheringStatus.ACTIVE)
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is cancelled");
+      throw new GatheringClosedException("GATHERING_CANCELLED");
     if (!gathering.getStartsAt().isAfter(Instant.now(clock)))
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering has already started");
+      throw new GatheringClosedException("GATHERING_STARTED");
     if (participants.findByGatheringIdAndMemberId(id, member).isPresent())
       return view(gathering, member);
     if (participants.wasRemoved(id, member)) throw new RemovedFromGatheringException();
     if (participants.countByGatheringId(id) >= gathering.getCapacity())
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering is full");
+      throw new GatheringClosedException("GATHERING_FULL");
     participants.save(
         new GatheringParticipantEntity(UuidV7.randomUuid(), id, member, Instant.now(clock)));
     events.publishEvent(
@@ -220,7 +220,23 @@ class GatheringService {
         gatherings
             .findForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    participants.findByGatheringIdAndMemberId(id, member).ifPresent(participants::delete);
+    GatheringParticipantEntity participant =
+        participants.findByGatheringIdAndMemberId(id, member).orElse(null);
+    if (participant == null) return view(gathering, member);
+    participants.delete(participant);
+    if (!member.equals(gathering.getHostMemberId())
+        && gathering.getStatus() == GatheringStatus.ACTIVE
+        && gathering.getStartsAt().isAfter(Instant.now(clock))) {
+      events.publishEvent(
+          new NotificationEvent(
+              gathering.getHostMemberId(),
+              UuidV7.randomUuid(),
+              member,
+              "GATHERING",
+              "참여자가 모임에서 빠졌습니다",
+              "\"" + gathering.getTitle() + "\" 모임에 빈자리가 생겼습니다.",
+              "/gatherings/" + id));
+    }
     return view(gathering, member);
   }
 
@@ -305,6 +321,13 @@ class GatheringService {
       boolean joined,
       long version,
       @Nullable UUID neighborhoodId) {}
+}
+
+/** Nobody can join any more; the code says why. */
+final class GatheringClosedException extends DomainProblemException {
+  GatheringClosedException(String code) {
+    super(HttpStatus.CONFLICT, code);
+  }
 }
 
 final class RemovedFromGatheringException extends DomainProblemException {
