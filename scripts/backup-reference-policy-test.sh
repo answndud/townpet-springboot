@@ -51,6 +51,9 @@ if [ "$1" = "exec" ]; then
     townpet-backend:wget)
       printf '%s\n' '{"acceptingWrites":false,"activeWrites":0}'
       ;;
+    townpet-backend:test)
+      exit 1
+      ;;
     townpet-backend:touch|townpet-backend:rm)
       ;;
     townpet-postgres:psql)

@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Objects;
@@ -66,6 +68,24 @@ class SessionLifetimeTest {
     Cookie member = login("demo-member-1@townpet.local");
     signedIn(sessions, member, Duration.ofHours(13));
     mockMvc.perform(get("/api/v1/members/me").cookie(member)).andExpect(status().isOk());
+  }
+
+  @Test
+  void theIncidentToolSignsEverybodyOut() throws Exception {
+    Cookie member = login("demo-member-1@townpet.local");
+    Cookie moderator = login("demo-moderator@townpet.local");
+    String sql =
+        Files.readAllLines(Path.of("deploy/incident.sh")).stream()
+            .filter(line -> line.startsWith("DELETE "))
+            .findFirst()
+            .orElseThrow();
+
+    jdbc.update(sql.replace(";", ""));
+
+    mockMvc.perform(get("/api/v1/members/me").cookie(member)).andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get("/api/v1/members/me").cookie(moderator))
+        .andExpect(status().isUnauthorized());
   }
 
   private static <S extends Session> void signedIn(

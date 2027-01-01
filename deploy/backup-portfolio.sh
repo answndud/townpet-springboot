@@ -32,7 +32,10 @@ maintenance_enabled=0
 temp_dir="$(mktemp -d)"
 disable_maintenance() {
   if [ "$maintenance_enabled" -eq 1 ]; then
-    docker exec "$BACKEND_CONTAINER" rm -f "$MAINTENANCE_FILE" >/dev/null 2>&1 || true
+    # A file with text in it is the lock of incident.sh, which has to outlive a backup.
+    if ! docker exec "$BACKEND_CONTAINER" test -s "$MAINTENANCE_FILE" >/dev/null 2>&1; then
+      docker exec "$BACKEND_CONTAINER" rm -f "$MAINTENANCE_FILE" >/dev/null 2>&1 || true
+    fi
     maintenance_enabled=0
   fi
 }

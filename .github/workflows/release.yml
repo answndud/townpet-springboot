@@ -133,7 +133,7 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/compose/init/portfolio/"
           scp deploy/nginx.conf.template \
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/"
-          scp deploy/deploy-netcup.sh deploy/grant-runtime-db-role.sh deploy/backup-portfolio.sh deploy/restore-portfolio.sh deploy/encrypt-backup.sh deploy/prune-portfolio-backups.sh deploy/nightly-backup.sh deploy/workload-budget-check.sh deploy/edge.env.example scripts/validate-edge-env.sh scripts/validate-portfolio-env.sh \
+          scp deploy/deploy-netcup.sh deploy/grant-runtime-db-role.sh deploy/backup-portfolio.sh deploy/restore-portfolio.sh deploy/encrypt-backup.sh deploy/prune-portfolio-backups.sh deploy/nightly-backup.sh deploy/workload-budget-check.sh deploy/incident.sh deploy/edge.env.example scripts/validate-edge-env.sh scripts/validate-portfolio-env.sh \
             "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/"
       - name: Pull and deploy
         env:
@@ -148,7 +148,7 @@ jobs:
         run: |
           printf '%s' "$GHCR_READ_TOKEN" | ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$DEPLOY_USER@$DEPLOY_HOST" \
             "docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin && \
-             cd '$DEPLOY_PATH' && chmod 700 deploy/deploy-netcup.sh deploy/grant-runtime-db-role.sh deploy/backup-portfolio.sh deploy/restore-portfolio.sh deploy/encrypt-backup.sh deploy/prune-portfolio-backups.sh deploy/nightly-backup.sh deploy/workload-budget-check.sh deploy/validate-edge-env.sh deploy/validate-portfolio-env.sh && \
+             cd '$DEPLOY_PATH' && chmod 700 deploy/deploy-netcup.sh deploy/grant-runtime-db-role.sh deploy/backup-portfolio.sh deploy/restore-portfolio.sh deploy/encrypt-backup.sh deploy/prune-portfolio-backups.sh deploy/nightly-backup.sh deploy/workload-budget-check.sh deploy/incident.sh deploy/validate-edge-env.sh deploy/validate-portfolio-env.sh && \
              TOWNPET_BACKEND_IMAGE='$BACKEND_IMAGE' TOWNPET_WEB_IMAGE='$WEB_IMAGE' TOWNPET_BUILD_VERSION='${{ needs.source.outputs.source_sha }}' SMOKE_URL='$SMOKE_URL' \
              BACKUP_BEFORE_DEPLOY='${{ !inputs.skip_backup && '1' || '0' }}' \
              DEPLOYMENT_ID='github-${{ github.run_id }}-${{ github.sha }}' \
