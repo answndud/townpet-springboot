@@ -44,11 +44,12 @@ export default function GuestPublicationCreatePage() {
     }
   }
 
+  const loginPath = `/login?next=${encodeURIComponent(`/posts/new${searchParams.size ? `?${searchParams}` : ""}`)}`;
   if (writing?.posts === false && writing.memberWriting === false) return <PageState title="비회원 글쓰기" message={WRITING_OFF} />;
-  if (writing?.posts === false) return <PageState message="지금은 비회원 글을 받지 않습니다. 로그인하면 글을 쓸 수 있습니다."><Link className="button button-primary" to={`/login?next=${encodeURIComponent(`/posts/new${searchParams.size ? `?${searchParams}` : ""}`)}`}>로그인</Link></PageState>;
+  if (writing?.posts === false) return <PageState message="지금은 비회원 글을 받지 않습니다. 로그인하면 글을 쓸 수 있습니다."><Link className="button button-primary" to={loginPath}>로그인</Link></PageState>;
 
   return (
-    <FormPage title="비회원 글쓰기" note={`누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. ${EDIT_LIMIT}`}>
+    <FormPage title="비회원 글쓰기" note={<>누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. {EDIT_LIMIT} <Link to={loginPath}>로그인하고 쓰기</Link>를 누르면 쓰던 내용 그대로 이어서 쓰고 사진도 올릴 수 있습니다.</>}>
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="비회원으로 등록" pendingLabel="등록 중..." pending={submitting}>
         <BoardTypeField value={type} onChange={setType} />
         <AnimalCommunitySelector value={animalCommunityCodes} onChange={setAnimalCommunityCodes} />

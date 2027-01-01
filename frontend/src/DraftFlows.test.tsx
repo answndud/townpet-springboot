@@ -45,3 +45,20 @@ it("keeps an unsaved post for its writer until the post is saved", async () => {
   await waitFor(() => expect(screen.queryByLabelText("제목")).not.toBeInTheDocument());
   expect((await open()).value).toBe("");
 });
+
+it("goes on with a guest's text after signing in", async () => {
+  let signedIn = false;
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
+    if (String(input).endsWith("/api/v1/members/me")) return Promise.resolve(signedIn ? reply({ id: "00000000-0000-4000-8000-000000000201", nickname: "나", role: "MEMBER", pets: [] }) : reply({}, 401));
+    return Promise.resolve(reply({ items: [] }));
+  }));
+  render(<MemoryRouter initialEntries={["/guest/posts/new?animal=cat"]}><App /></MemoryRouter>);
+  fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "비회원으로 쓰던 글" } });
+  expect(screen.getByRole("link", { name: "로그인하고 쓰기" })).toHaveAttribute("href", "/login?next=%2Fposts%2Fnew%3Fanimal%3Dcat");
+
+  cleanup();
+  signedIn = true;
+  render(<MemoryRouter initialEntries={["/posts/new?animal=cat"]}><App /></MemoryRouter>);
+  expect(await screen.findByLabelText("제목")).toHaveValue("비회원으로 쓰던 글");
+  expect(Object.keys(sessionStorage).filter((name) => name.includes("draft"))).toEqual([]);
+});

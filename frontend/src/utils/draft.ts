@@ -13,9 +13,20 @@ function quietly<T>(work: () => T, otherwise: T): T {
   try { return work(); } catch { return otherwise; }
 }
 
+type Stored = { savedAt: number; values: DraftFields } | null;
+const load = (key: DraftKey) => JSON.parse(storageOf(key).getItem(nameOf(key)) ?? "null") as Stored;
+
+/** Someone who signs in goes on with what they wrote as a guest in this tab, if it is the newer text. */
 export function readDraft<T extends DraftFields>(key: DraftKey, initial: T): T | null {
   return quietly(() => {
-    const stored = JSON.parse(storageOf(key).getItem(nameOf(key)) ?? "null") as { savedAt: number; values: DraftFields } | null;
+    let stored = load(key);
+    const guestKey = { owner: null, form: key.form };
+    const guest = key.owner ? load(guestKey) : null;
+    if (guest && guest.savedAt > (stored?.savedAt ?? 0)) {
+      stored = guest;
+      localStorage.setItem(nameOf(key), JSON.stringify(guest));
+      sessionStorage.removeItem(nameOf(guestKey));
+    }
     if (!stored || Date.now() - stored.savedAt > KEPT_FOR) return null;
     const known = Object.entries(stored.values).filter(([name, value]) => name in initial && typeof value === "string");
     return { ...initial, ...Object.fromEntries(known) } as T;
