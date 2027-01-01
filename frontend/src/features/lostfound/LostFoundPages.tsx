@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostAnimalKind, type LostFoundAlert, type LostFoundAlertKind } from "../../api/client";
 import BoardPage, { BoardHeading, DataRows, ListState, ListTabs } from "../../components/BoardPage";
 import BoardSearch from "../../components/BoardSearch";
@@ -123,7 +123,8 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
 export function LostFoundExactLocationPage() {
   const { sightingId = "" } = useParams();
   const { data: location, error, loading } = useAbortableRequest<{ sightingId: string; latitude: number; longitude: number }>((signal) => lostFoundApi.exactLocation(sightingId, signal), [sightingId]);
-  const back = <Link className="button button-soft" to="/lost-found">찾습니다 목록</Link>;
+  const alertId: string | undefined = useLocation().state?.alertId;
+  const back = <Link className="button button-soft" to={alertId ? `/lost-found/${alertId}` : "/lost-found"}>{alertId ? "글로 돌아가기" : "찾습니다 목록"}</Link>;
   if (loading) return <PageState loading message="정확한 위치를 확인하는 중..." />;
   if (error || !location) return <PageState title="정확한 위치를 볼 수 없습니다" message="정확한 위치는 이 글을 올린 회원이, 글이 진행 중일 때만 볼 수 있습니다. 제보한 사람이 정확한 위치를 남기지 않았을 수도 있습니다.">{back}</PageState>;
   return (

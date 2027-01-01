@@ -175,6 +175,13 @@ class LostFoundSightingControllerTest {
                 .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("37.55"))));
     String exact = "/api/v1/lost-found/sightings/{id}/exact-location";
     mockMvc.perform(get(exact, id).cookie(reporter)).andExpect(status().isNotFound());
+    String all = "/api/v1/lost-found/alerts/{id}/sightings";
+    mockMvc
+        .perform(get(all, alertId).cookie(owner))
+        .andExpect(jsonPath("$[0].exactLocationAvailable").value(true));
+    mockMvc
+        .perform(get(all, alertId).cookie(reporter))
+        .andExpect(jsonPath("$[0].exactLocationAvailable").value(false));
     mockMvc.perform(get(exact, id).cookie(owner)).andExpect(status().isOk());
 
     // A place chosen again replaces the exact one too.

@@ -30,7 +30,9 @@ class LostFoundSightingService {
       """
       SELECT s.id, s.alert_id, s.reporter_member_id, s.seen_at, s.description,
              ST_Y(s.approx_location::geometry) AS latitude,
-             ST_X(s.approx_location::geometry) AS longitude, s.neighborhood_id, s.created_at, s.version
+             ST_X(s.approx_location::geometry) AS longitude, s.neighborhood_id, s.created_at, s.version,
+             a.reporter_member_id AS alert_owner,
+             a.status = 'ACTIVE' AND s.exact_location IS NOT NULL AS exact
       FROM lost_found_sighting_report s JOIN lost_found_alert a ON a.id = s.alert_id
       WHERE a.hidden_at IS NULL AND s.hidden_at IS NULL AND s.deleted_at IS NULL
       """;
@@ -211,7 +213,9 @@ class LostFoundSightingService {
             row.getObject("latitude", Double.class),
             row.getObject("longitude", Double.class)),
         row.getTimestamp("created_at").toInstant(),
-        row.getLong("version"));
+        row.getLong("version"),
+        row.getObject("alert_owner", UUID.class),
+        row.getBoolean("exact"));
   }
 
   record SightingView(
@@ -222,7 +226,14 @@ class LostFoundSightingService {
       String description,
       Place place,
       Instant createdAt,
-      long version) {}
+      long version,
+      UUID alertOwnerId,
+      boolean exact) {
+    /** Whether the exact place can be opened; nobody but the author of the post learns of it. */
+    boolean exactFor(@Nullable UUID viewer) {
+      return exact && alertOwnerId.equals(viewer);
+    }
+  }
 }
 
 final class LostFoundSightingLimitException extends DomainProblemException {

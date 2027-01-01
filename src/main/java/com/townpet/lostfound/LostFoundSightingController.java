@@ -86,7 +86,7 @@ class LostFoundSightingController {
     if (limit < 1 || limit > 50) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 50");
     }
-    return toResponses(sightings.listForAlert(alertId, limit));
+    return toResponses(sightings.listForAlert(alertId, limit), viewer);
   }
 
   @GetMapping("/sightings/{sightingId}")
@@ -137,10 +137,11 @@ class LostFoundSightingController {
   }
 
   private SightingResponse toResponse(LostFoundSightingService.SightingView sighting) {
-    return toResponses(List.of(sighting)).getFirst();
+    return toResponses(List.of(sighting), null).getFirst();
   }
 
-  private List<SightingResponse> toResponses(List<LostFoundSightingService.SightingView> found) {
+  private List<SightingResponse> toResponses(
+      List<LostFoundSightingService.SightingView> found, @Nullable UUID viewer) {
     Map<UUID, String> nicknames =
         members.nicknames(
             found.stream()
@@ -151,14 +152,18 @@ class LostFoundSightingController {
         neighborhoods.names(
             found.stream().map(sighting -> sighting.place().neighborhoodId()).toList());
     return found.stream()
-        .map(sighting -> toResponse(sighting, nicknames.get(sighting.reporterMemberId()), places))
+        .map(
+            sighting ->
+                toResponse(
+                    sighting, nicknames.get(sighting.reporterMemberId()), places, viewer))
         .toList();
   }
 
   private static SightingResponse toResponse(
       LostFoundSightingService.SightingView sighting,
       @Nullable String nickname,
-      Map<UUID, String> places) {
+      Map<UUID, String> places,
+      @Nullable UUID viewer) {
     UUID neighborhoodId = sighting.place().neighborhoodId();
     return new SightingResponse(
         sighting.id(),
@@ -171,7 +176,8 @@ class LostFoundSightingController {
         neighborhoodId,
         neighborhoodId == null ? null : places.get(neighborhoodId),
         sighting.createdAt(),
-        sighting.version());
+        sighting.version(),
+        sighting.exactFor(viewer));
   }
 
   record CreateSightingRequest(
@@ -203,7 +209,8 @@ class LostFoundSightingController {
       @Nullable UUID neighborhoodId,
       @Nullable String neighborhoodName,
       Instant createdAt,
-      long version) {}
+      long version,
+      boolean exactLocationAvailable) {}
 
   record ExactLocationResponse(UUID sightingId, double latitude, double longitude) {}
 }

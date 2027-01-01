@@ -98,6 +98,8 @@ export type LostFoundSighting = {
   neighborhoodName?: string | null;
   createdAt: string;
   version: number;
+  /** Told only to the author of the post, and never with the place itself. */
+  exactLocationAvailable?: boolean;
 };
 
 export type Publication = {
