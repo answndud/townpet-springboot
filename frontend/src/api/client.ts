@@ -11,6 +11,7 @@ export type ProblemDetail = {
   fieldErrors?: Array<{ field: string; message: string }>;
   suspendedUntil?: string;
   suspensionReason?: string;
+  taken?: number;
 };
 
 export type Session = {

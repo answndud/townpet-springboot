@@ -1,5 +1,6 @@
 package com.townpet.welfare;
 
+import com.townpet.common.CapacityTakenException;
 import com.townpet.common.ItemPage;
 import com.townpet.common.ListFilter;
 import com.townpet.common.PageCursor;
@@ -104,9 +105,7 @@ class VolunteerService {
     requireFuture(startsAt);
     List<UUID> applicants = applicants(id);
     int accepted = accepted(id);
-    if (accepted > capacity) {
-      throw new VolunteerStateException("More members have already been accepted");
-    }
+    if (accepted > capacity) throw new CapacityTakenException(accepted);
     jdbc.update(
         "UPDATE volunteer_opportunity SET title=?,description=?,organization=?,location=?,starts_at=?,capacity=?,status=?,updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?",
         title.trim(),

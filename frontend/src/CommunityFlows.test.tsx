@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -54,6 +54,23 @@ describe("Animal community journeys", () => {
     expect(within(list).getByRole("link",{name:"강아지 용품 거래"})).toBeInTheDocument();
     expect(within(list).getByText("12,000원")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/marketplace/listings?limit=30&q=%EC%9A%A9%ED%92%88&searchField=TITLE",expect.objectContaining({credentials:"include"}));
+  });
+
+  it("says how many people keep a gathering from getting smaller", async () => {
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/auth/csrf")) return json({ token: "csrf-token" });
+      if (path.endsWith("/api/v1/members/me")) return json({ id: "me", email: "me@example.test", nickname: "나", role: "MEMBER" });
+      if (init?.method === "PUT") return json({ status: 409, code: "CAPACITY_TAKEN", taken: 3 }, 409);
+      if (path.endsWith("/api/v1/gatherings/walk")) return json({ id: "walk", hostMemberId: "me", title: "저녁 산책", description: "같이 걸어요", location: "공원", startsAt: "2099-01-01T10:00:00Z", capacity: 8, participantCount: 3, joined: false, status: "ACTIVE", version: 0 });
+      return json([]);
+    }));
+    render(<MemoryRouter initialEntries={["/gatherings/walk/edit"]}><App /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("정원"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
+    expect(await screen.findByText(/이미 3명이 정해져 있어/)).toBeInTheDocument();
   });
 
   it.each([["example-host", 1, false], ["real-host", 1, true], ["real-host", 8, true]])("takes sign-ups for the gathering of %s with %i of 8 people", async (hostMemberId, participantCount, real) => {

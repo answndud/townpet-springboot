@@ -1,5 +1,6 @@
 package com.townpet.gathering;
 
+import com.townpet.common.CapacityTakenException;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.ItemPage;
 import com.townpet.common.PageCursor;
@@ -136,8 +137,8 @@ class GatheringService {
         || !gathering.getStartsAt().isAfter(now))
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Gathering cannot be edited");
     requireFuture(startsAt);
-    if (participants.countByGatheringId(id) > capacity)
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "More members have already joined");
+    int joined = Math.toIntExact(participants.countByGatheringId(id));
+    if (joined > capacity) throw new CapacityTakenException(joined);
     boolean moved =
         !gathering.getStartsAt().equals(startsAt) || !gathering.getLocation().equals(location);
     gathering.edit(title, description, location, startsAt, capacity);

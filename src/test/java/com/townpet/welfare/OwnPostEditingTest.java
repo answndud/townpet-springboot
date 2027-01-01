@@ -60,6 +60,31 @@ class OwnPostEditingTest {
   }
 
   @Test
+  void aCapacityBelowTheTakenPlacesIsRefusedWithTheirNumber() throws Exception {
+    String gathering = "/api/v1/gatherings/" + create("/api/v1/gatherings", gathering(LATER, "공원", ""));
+    for (UUID person : java.util.List.of(guest, member(), member())) {
+      send(person, post(gathering + "/participants"), "{}").andExpect(status().isOk());
+    }
+    String fewer = ",\"version\":0";
+    send(author, put(gathering), gathering(LATER, "공원", fewer).replace("\"capacity\":4", "\"capacity\":2"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CAPACITY_TAKEN"))
+        .andExpect(jsonPath("$.taken").value(3));
+
+    String id = create("/api/v1/volunteer", volunteer("보호소", ""));
+    for (UUID person : java.util.List.of(guest, member())) {
+      jdbc.update(
+          "INSERT INTO volunteer_application (id, opportunity_id, applicant_member_id, message, status)"
+              + " VALUES (gen_random_uuid(), ?::uuid, ?, '갈게요', 'ACCEPTED')",
+          id,
+          person);
+    }
+    send(author, put("/api/v1/volunteer/" + id), volunteer("보호소", fewer).replace("\"capacity\":4", "\"capacity\":1"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.taken").value(2));
+  }
+
+  @Test
   void aPlanCannotStartInThePastButAnExpiredCareRequestMovesForward() throws Exception {
     String past = "2020-05-01T05:00:00Z";
     send(author, post("/api/v1/gatherings"), gathering(past, "공원", "")).andExpect(status().isBadRequest());
