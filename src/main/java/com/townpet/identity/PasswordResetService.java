@@ -22,6 +22,7 @@ public class PasswordResetService {
   private final ApplicationEventPublisher events;
   private final AccountTokenCipher cipher;
   private final MfaService mfa;
+  private final ModeratorAlerts alerts;
   private final Clock clock;
 
   public PasswordResetService(
@@ -33,7 +34,9 @@ public class PasswordResetService {
       ApplicationEventPublisher events,
       AccountTokenCipher cipher,
       MfaService mfa,
+      ModeratorAlerts alerts,
       Clock clock) {
+    this.alerts = alerts;
     this.credentials = credentials;
     this.tokens = tokens;
     this.audit = audit;
@@ -83,6 +86,7 @@ public class PasswordResetService {
 
     credential.changePassword(passwordEncoder.encode(newPassword));
     audit.save(new AuthAuditEntity(credential.getMemberId(), "PASSWORD_RESET", now));
+    alerts.send(credential.getMemberId(), "운영자 계정의 비밀번호를 재설정했습니다");
     events.publishEvent(new PasswordChanged(credential.getMemberId(), now));
     // The other links too: one may be in the hands of whoever made this reset necessary.
     tokens.deleteByMemberId(credential.getMemberId());

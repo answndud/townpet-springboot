@@ -103,6 +103,8 @@ townpet:
       max-in-flight: ${TOWNPET_EVENT_RECOVERY_MAX_IN_FLIGHT:10}
       batch-size: ${TOWNPET_EVENT_RECOVERY_BATCH_SIZE:10}
       max-attempts: ${TOWNPET_EVENT_RECOVERY_MAX_ATTEMPTS:3}
+  alerts:
+    webhook-url: ${TOWNPET_ALERT_WEBHOOK_URL:}
   demo-data:
     enabled: ${TOWNPET_DEMO_DATA_ENABLED:false}
   build:

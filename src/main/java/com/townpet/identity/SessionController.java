@@ -52,6 +52,7 @@ public class SessionController {
   private final RequestRateLimiter rateLimiter;
   private final ClientAddress clientAddress;
   private final ModeratorSignInFailures failures;
+  private final ModeratorAlerts alerts;
   private final Duration sessionTimeout;
   private final MfaService mfa;
   private final Clock clock;
@@ -69,7 +70,9 @@ public class SessionController {
       MfaService mfa,
       Clock clock,
       PasswordEncoder passwords,
-      ModeratorSignInFailures failures) {
+      ModeratorSignInFailures failures,
+      ModeratorAlerts alerts) {
+    this.alerts = alerts;
     this.failures = failures;
     this.passwords = passwords;
     this.authenticationManager = authenticationManager;
@@ -159,6 +162,7 @@ public class SessionController {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
 
+    if (moderator) alerts.send(memberId, "운영자 계정의 비밀번호로 로그인했습니다");
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(
             new SessionResponse(

@@ -25,6 +25,7 @@ class MfaService {
   private final TotpService totp;
   private final Clock clock;
   private final AuthAuditRepository audit;
+  private final ModeratorAlerts alerts;
 
   MfaService(
       MfaFactorRepository factors,
@@ -33,7 +34,9 @@ class MfaService {
       AccountTokenCipher cipher,
       TotpService totp,
       AuthAuditRepository audit,
+      ModeratorAlerts alerts,
       Clock clock) {
+    this.alerts = alerts;
     this.factors = factors;
     this.recoveryCodes = recoveryCodes;
     this.passwordEncoder = passwordEncoder;
@@ -88,6 +91,7 @@ class MfaService {
       recoveryCodes.save(new MfaRecoveryCodeEntity(memberId, passwordEncoder.encode(rawCode), Instant.now(clock)));
     }
     audit.save(new AuthAuditEntity(memberId, "MFA_ENROLLED", Instant.now(clock)));
+    alerts.send(memberId, "운영자 계정에 인증 앱을 등록했습니다");
     return rawCodes;
   }
 
@@ -123,6 +127,7 @@ class MfaService {
         code.markUsed(Instant.now(clock));
         recoveryCodes.save(code);
         audit.save(new AuthAuditEntity(memberId, "MFA_RECOVERY_USED", Instant.now(clock)));
+        alerts.send(memberId, "운영자 계정에서 복구 코드를 썼습니다");
         return;
       }
     }

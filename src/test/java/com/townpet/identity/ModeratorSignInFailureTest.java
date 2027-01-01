@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.townpet.support.PostgresSpringTest;
+import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Objects;
@@ -63,6 +64,11 @@ class ModeratorSignInFailureTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.action == 'LOGIN_FAILED')].times").value(100))
         .andExpect(jsonPath("$[*].action").value(hasItems("MFA_ENROLLED", "MFA_FAILED")));
+
+    // Only what succeeded is announced, and only for the operator account.
+    assertThat(SentNotifications.titles(jdbc, MODERATOR, "/admin/auth-audits"))
+        .containsExactlyInAnyOrder(
+            "운영자 계정의 비밀번호로 로그인했습니다", "운영자 계정에 인증 앱을 등록했습니다");
   }
 
   @Test
