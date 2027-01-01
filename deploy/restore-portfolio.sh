@@ -85,9 +85,10 @@ comm -12 "$abandoned_keys_file" "$backup_keys_file" | grep -q . && {
 comm -23 "$required_db_keys_file" "$backup_keys_file" | grep -q . && {
   echo "database references media objects missing from backup" >&2; exit 1;
 } || true
-comm -13 "$db_keys_file" "$backup_keys_file" | grep -q . && {
-  echo "backup contains media objects without a database reference" >&2; exit 1;
-} || true
+# As in the backup: nobody sees such a file, so it must not stop the restore.
+unreferenced_media_objects="$(comm -13 "$db_keys_file" "$backup_keys_file" | wc -l | tr -d ' ')"
+[ "$unreferenced_media_objects" -eq 0 ] ||
+  echo "event=restore_unreferenced_media outcome=warning execution_id=$RESTORE_EXECUTION_ID count=$unreferenced_media_objects" >&2
 expected_keys_hash="$(sed -n 's/^db_object_keys_sha256=//p' "$BACKUP_ROOT/manifest.txt")"
 [ -z "$expected_keys_hash" ] || [ "$expected_keys_hash" = "$(sha256sum "$db_keys_file" | awk '{print $1}')" ] || {
   echo "database object-key checksum mismatch" >&2; exit 1;
@@ -111,7 +112,7 @@ docker exec "$MINIO_CONTAINER" rm -rf "/tmp/townpet-media-restore-$restore_id"
 expected_media_objects="$(find "$BACKUP_ROOT/media" -type f | wc -l | tr -d ' ')"
 phase=media_verify
 restored_object_listing="$(docker exec "$MINIO_CONTAINER" mc ls --recursive --json "townpet-restore/$MINIO_BUCKET" \
-  | sed -n 's/.*"key":"\([^"]*\)".*/\1/p')"
+  | sed -n 's/.*"key":"\([^"]*\)".*/\1/p' | sed '/^incoming\//d')"
 restored_media_objects="$(printf '%s\n' "$restored_object_listing" | sed '/^$/d' | wc -l | tr -d ' ')"
 [ "$expected_media_objects" = "$restored_media_objects" ] || {
   echo "restored media object count mismatch: expected=$expected_media_objects actual=$restored_media_objects" >&2

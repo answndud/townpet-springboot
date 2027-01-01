@@ -7,7 +7,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -36,6 +38,7 @@ class FileObjectStorage implements ObjectStoragePort {
       String contentType = Files.readString(path.resolveSibling(path.getFileName() + ".type"));
       return Optional.of(
           new StoredObject(
+              content,
               contentType,
               content.length,
               sha256(content),
@@ -67,6 +70,20 @@ class FileObjectStorage implements ObjectStoragePort {
       Files.deleteIfExists(path.resolveSibling(path.getFileName() + ".type"));
     } catch (IOException exception) {
       throw new IllegalStateException("Could not delete local media", exception);
+    }
+  }
+
+  @Override
+  public List<String> keys(String prefix) {
+    if (!Files.isDirectory(root)) return List.of();
+    try (Stream<Path> files = Files.walk(root)) {
+      return files
+          .filter(Files::isRegularFile)
+          .map(file -> root.relativize(file).toString().replace('\\', '/'))
+          .filter(key -> key.startsWith(prefix) && !key.endsWith(".type"))
+          .toList();
+    } catch (IOException exception) {
+      throw new IllegalStateException("Could not list local media", exception);
     }
   }
 

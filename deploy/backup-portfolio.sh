@@ -64,11 +64,13 @@ notify_backup_failure() {
 trap notify_backup_failure EXIT
 trap 'exit 130' HUP INT TERM
 
+# Browsers send files to incoming/, also long after an upload is over. Checked files are copied
+# from there to uploads/, so incoming/ is neither compared nor backed up.
 inventory_fingerprint() {
   docker exec "$MINIO_CONTAINER" mc ls --recursive --json "townpet-backup/$MINIO_BUCKET" \
     | while IFS= read -r inventory_line; do
         object_key="$(printf '%s\n' "$inventory_line" | sed -n 's/.*"key":"\([^"]*\)".*/\1/p')"
-        [ -n "$object_key" ] || continue
+        case "$object_key" in ''|incoming/*) continue ;; esac
         object_size="$(printf '%s\n' "$inventory_line" | sed -n 's/.*"size":\([0-9][0-9]*\).*/\1/p')"
         object_etag="$(printf '%s\n' "$inventory_line" | sed -n 's/.*"etag":"\([^"]*\)".*/\1/p')"
         object_version="$(printf '%s\n' "$inventory_line" | sed -n 's/.*"versionId":"\([^"]*\)".*/\1/p')"
@@ -98,12 +100,13 @@ case "$quiesce_state" in
 esac
 
 phase=upload_quiesce
+# Only the form of an upload from before incoming/ existed can still write to uploads/.
 upload_wait_seconds=0
 active_assets="$(docker exec "$POSTGRES_CONTAINER" psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -c "SELECT COUNT(*) FROM upload_asset WHERE status IN ('UPLOADING', 'READY', 'ATTACHED')")"
+  -c "SELECT COUNT(*) FROM upload_asset WHERE status = 'UPLOADING' AND object_key NOT LIKE 'incoming/%'")"
 if [ "$active_assets" -gt 0 ]; then
   active_asset_seconds="$(docker exec "$POSTGRES_CONTAINER" psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-    -c "SELECT COALESCE(CEIL(EXTRACT(EPOCH FROM (MAX(expires_at) - CURRENT_TIMESTAMP))), 0)::bigint FROM upload_asset WHERE status IN ('UPLOADING', 'READY', 'ATTACHED')")"
+    -c "SELECT COALESCE(CEIL(EXTRACT(EPOCH FROM (MAX(expires_at) - CURRENT_TIMESTAMP))), 0)::bigint FROM upload_asset WHERE status = 'UPLOADING' AND object_key NOT LIKE 'incoming/%'")"
   upload_wait_seconds="$MINIO_PRESIGN_EXPIRY_SECONDS"
   if [ "$active_asset_seconds" -le 0 ]; then
     upload_wait_seconds=0
@@ -134,7 +137,7 @@ docker exec "$POSTGRES_CONTAINER" pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"
 
 phase=minio_copy
 docker exec "$MINIO_CONTAINER" sh -c "rm -rf /tmp/townpet-media-$backup_id && mkdir -p /tmp/townpet-media-$backup_id"
-docker exec "$MINIO_CONTAINER" mc mirror --overwrite \
+docker exec "$MINIO_CONTAINER" mc mirror --overwrite --exclude 'incoming/*' \
   "townpet-backup/$MINIO_BUCKET" "/tmp/townpet-media-$backup_id"
 docker cp "$MINIO_CONTAINER:/tmp/townpet-media-$backup_id/." "$backup_root/media/"
 docker exec "$MINIO_CONTAINER" rm -rf "/tmp/townpet-media-$backup_id"
@@ -175,9 +178,10 @@ comm -12 "$abandoned_keys_file" "$media_keys_file" | grep -q . && {
 comm -23 "$required_db_keys_file" "$media_keys_file" | grep -q . && {
   echo "database references media objects missing from backup" >&2; exit 1;
 } || true
-comm -13 "$db_keys_file" "$media_keys_file" | grep -q . && {
-  echo "backup contains media objects without a database reference" >&2; exit 1;
-} || true
+# Nobody sees such a file, so it must not stop the backup.
+unreferenced_media_objects="$(comm -13 "$db_keys_file" "$media_keys_file" | wc -l | tr -d ' ')"
+[ "$unreferenced_media_objects" -eq 0 ] ||
+  echo "event=backup_unreferenced_media outcome=warning backup_id=$backup_id count=$unreferenced_media_objects" >&2
 
 media_content_checked=0
 missing_uploading_objects=0
@@ -235,6 +239,7 @@ done < "$db_asset_metadata_file"
   echo "media_object_keys_sha256=$(sha256sum "$media_keys_file" | awk '{print $1}')"
   echo "required_media_assets=$(wc -l < "$required_db_keys_file" | tr -d ' ')"
   echo "optional_uploading_assets=$(wc -l < "$uploading_db_keys_file" | tr -d ' ')"
+  echo "unreferenced_media_objects=$unreferenced_media_objects"
   echo "missing_uploading_objects=$missing_uploading_objects"
   echo "mismatched_uploading_objects=$mismatched_uploading_objects"
   echo "media_content_checked=$media_content_checked"

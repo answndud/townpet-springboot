@@ -1,6 +1,7 @@
 package com.townpet.media;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -26,4 +27,9 @@ class UnavailableObjectStorage implements ObjectStoragePort {
 
   @Override
   public void delete(String objectKey) {}
+
+  @Override
+  public List<String> keys(String prefix) {
+    return List.of();
+  }
 }

@@ -32,6 +32,14 @@ interface UploadAssetRepository extends JpaRepository<UploadAssetEntity, UUID> {
       findTop500ByStatusNotAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
           MediaAssetStatus status, Instant expiresAt);
 
+  java.util.List<UploadAssetEntity> findByStatusAndObjectKeyIn(
+      MediaAssetStatus status, java.util.Collection<String> objectKeys);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+  java.util.List<UploadAssetEntity> readTop500ByStatusAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
+      MediaAssetStatus status, Instant expiresAt);
+
   /** As above for deleting them, and without those that someone is attaching at this moment. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))

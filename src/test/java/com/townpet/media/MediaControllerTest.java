@@ -46,8 +46,54 @@ class MediaControllerTest {
 
   @BeforeEach
   void resetState() {
+    jdbc.update("DELETE FROM security_rate_limit_window WHERE bucket = 'media-upload'");
+    storage.keys("").forEach(storage::delete);
     jdbc.update("DELETE FROM upload_asset");
     jdbc.update("DELETE FROM publication");
+  }
+
+  @Test
+  void aFileSentAfterTheCheckDoesNotReplaceTheCheckedOne() throws Exception {
+    String assetId = createUpload(login("demo-member-1@townpet.local"));
+    String sentTo = objectKey(assetId);
+    storage.put(sentTo, "image/jpeg", JPEG_BYTES);
+    media.finalizeUpload(
+        UUID.fromString("00000000-0000-4000-8000-000000000201"),
+        UUID.fromString(assetId),
+        CHECKSUM);
+    String shown = objectKey(assetId);
+    org.assertj.core.api.Assertions.assertThat(storage.keys("")).containsExactly(shown);
+
+    storage.put(sentTo, "image/jpeg", new byte[JPEG_BYTES.length]);
+
+    org.assertj.core.api.Assertions.assertThat(shown).startsWith("uploads/").isNotEqualTo(sentTo);
+    org.assertj.core.api.Assertions.assertThat(storage.inspect(shown).orElseThrow().content())
+        .isEqualTo(JPEG_BYTES);
+  }
+
+  @Test
+  void onlyFilesOfUploadsThatAreOverAreDeletedEarly() throws Exception {
+    Cookie member = login("demo-member-1@townpet.local");
+    UUID owner = UUID.fromString("00000000-0000-4000-8000-000000000201");
+    String late = createUpload(member);
+    storage.put(objectKey(late), "image/jpeg", JPEG_BYTES);
+    String checked = readyUpload(member, owner);
+    jdbc.update("UPDATE upload_asset SET expires_at = now() - interval '1 minute'");
+    String current = createUpload(member);
+    storage.put(objectKey(current), "image/jpeg", JPEG_BYTES);
+    String removed = createUpload(member);
+    String sentLater = objectKey(removed);
+    media.remove(owner, UUID.fromString(removed));
+    storage.put(sentLater, "image/jpeg", JPEG_BYTES);
+
+    org.assertj.core.api.Assertions.assertThat(media.deleteUnfinishedUploads(Instant.now()))
+        .isEqualTo(2);
+
+    org.assertj.core.api.Assertions.assertThat(storage.keys(""))
+        .containsExactlyInAnyOrder(objectKey(checked), objectKey(current));
+    org.assertj.core.api.Assertions.assertThat(
+            jdbc.queryForList("SELECT id FROM upload_asset", UUID.class))
+        .containsExactlyInAnyOrder(UUID.fromString(checked), UUID.fromString(current));
   }
 
   @Test
@@ -306,6 +352,8 @@ class MediaControllerTest {
     for (int attempt = 0; attempt < MediaService.MAX_UPLOADS_PER_UTC_DAY; attempt++) {
       createUpload(author);
     }
+    // Deleting them does not give new ones.
+    jdbc.update("DELETE FROM upload_asset WHERE status = 'UPLOADING'");
 
     mockMvc
         .perform(

@@ -61,6 +61,7 @@ if [ "$1" = "exec" ]; then
         esac
       done
       case "$sql" in
+        *"COUNT(*) FROM upload_asset WHERE status = 'UPLOADING' AND object_key NOT LIKE"*) echo "${FIXTURE_OLD_UPLOADS:-0}" ;;
         *"COUNT(*) FROM upload_asset WHERE status = 'UPLOADING'"*) echo "${FIXTURE_UPLOADING_COUNT:-0}" ;;
         *"MAX(expires_at)"*) echo "${FIXTURE_ACTIVE_SECONDS:-0}" ;;
         *"COUNT(*) FROM upload_asset WHERE status = 'READY'"*) echo "${FIXTURE_READY_COUNT:-0}" ;;
@@ -125,6 +126,7 @@ if [ "$1" = "exec" ]; then
             printf '{"key":"%s","size":%s,"etag":"%s"}\n' "$key" "$size" "$etag"
           done <<< "$keys"
           ;;
+        *"mirror"*"--exclude incoming/*"*) touch "$FIXTURE_INVENTORY_STATE_FILE.excluded" ;;
         *) ;;
       esac
       ;;
@@ -136,6 +138,9 @@ elif [ "$1" = "cp" ]; then
   mkdir -p "$destination"
   while IFS= read -r key; do
     [ -z "$key" ] && continue
+    case "$key" in
+      incoming/*) [ -f "$FIXTURE_INVENTORY_STATE_FILE.excluded" ] && continue ;;
+    esac
     mkdir -p "$destination/$(dirname "$key")"
     printf 'fixture\n' > "$destination/$key"
   done <<< "${FIXTURE_MEDIA_KEYS:-}"
@@ -205,6 +210,11 @@ FAKE_DOCKER
       grep -q "^upload_quiesce_wait_seconds=$fixture_presign_expiry$" "$manifest"
     fi
     grep -q "^db_upload_assets=$fixture_non_terminal_count$" "$manifest"
+    grep -q "^unreferenced_media_objects=${FIXTURE_EXPECTED_UNREFERENCED:-0}$" "$manifest"
+    if [ -n "$(find "$backup_dir" -path '*/media/incoming' -print -quit)" ]; then
+      echo "[$name] incoming/ must not be backed up" >&2
+      exit 1
+    fi
   else
     [ "$exit_code" -ne 0 ] || {
       echo "[$name] expected failure" >&2
@@ -228,12 +238,23 @@ run_case \
   uploads/attached \
   $'uploads/ready\nuploads/attached\nuploads/uploading' \
   abandoned/object
+export FIXTURE_EXPECTED_UNREFERENCED=1
 run_case \
-  orphan-object \
-  failure \
+  orphan-object-is-only-counted \
+  success \
   $'uploads/ready\nuploads/attached\nuploads/uploading\norphan/object' \
   $'uploads/ready\nuploads/attached\nuploads/uploading' \
   abandoned/object
+unset FIXTURE_EXPECTED_UNREFERENCED
+run_case \
+  incoming-objects-are-ignored \
+  success \
+  $'uploads/ready\nuploads/attached\nincoming/early' \
+  $'uploads/ready\nuploads/attached' \
+  abandoned/object \
+  $'uploads/ready\nuploads/attached\nincoming/late' \
+  "" \
+  0
 run_case \
   abandoned-object \
   failure \
@@ -279,8 +300,9 @@ run_case \
   1 \
   0
 
+export FIXTURE_OLD_UPLOADS=1
 run_case \
-  presigned-form-wait-applies-without-uploading-row \
+  presigned-form-wait-applies-to-an-upload-outside-incoming \
   success \
   $'uploads/ready\nuploads/attached' \
   $'uploads/ready\nuploads/attached' \
@@ -290,6 +312,7 @@ run_case \
   0 \
   100 \
   1
+unset FIXTURE_OLD_UPLOADS
 
 run_case \
   inventory-etag-changed-for-same-key \

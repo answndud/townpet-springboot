@@ -77,12 +77,14 @@ class UploadAssetEntity {
     this.updatedAt = createdAt;
   }
 
-  void finalizeUpload(String checksumSha256, Instant changedAt) {
+  /** @param objectKey where the checked content is now */
+  void finalizeUpload(String checksumSha256, String objectKey, Instant changedAt) {
     if (status != MediaAssetStatus.UPLOADING
         || !this.checksumSha256.equals(checksumSha256)
         || !expiresAt.isAfter(changedAt)) {
       throw new MediaAssetStateException();
     }
+    this.objectKey = objectKey;
     status = MediaAssetStatus.READY;
     updatedAt = changedAt;
   }

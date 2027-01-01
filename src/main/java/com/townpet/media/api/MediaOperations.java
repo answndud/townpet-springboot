@@ -11,6 +11,12 @@ public interface MediaOperations {
 
   CleanupReport cleanupExpiredUploads(Instant now);
 
+  /**
+   * Deletes uploads that nobody finished in time, and files sent to the address of an upload that
+   * is over. Files that passed the checks stay.
+   */
+  int deleteUnfinishedUploads(Instant now);
+
   /** Deletes the files of these posts, of whatever kind, for good. */
   int deleteAttached(Collection<UUID> postIds);
 

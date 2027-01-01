@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.townpet.common.RequestRateLimiter;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
@@ -31,6 +32,7 @@ class MediaServiceClockTest {
           mock(MemberDirectory.class),
           mock(ObjectStoragePort.class),
           mock(JdbcTemplate.class),
+          new RequestRateLimiter(),
           Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test

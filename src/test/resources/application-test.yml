@@ -6,6 +6,9 @@ townpet:
   security:
     # The hourly cleanup must not remove the rows of its own test.
     search-event-retention: 36500d
+  media:
+    # The job must not take a file from a test that is using it.
+    unfinished-upload-cleanup: PT24H
   # Off by default; the tests cover the endpoint.
   engagement:
     guest-comments:

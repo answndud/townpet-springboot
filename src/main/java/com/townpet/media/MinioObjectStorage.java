@@ -4,23 +4,26 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
+import io.minio.GetObjectResponse;
 import io.minio.GetPresignedObjectUrlArgs;
+import io.minio.ListObjectsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PostPolicy;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
-import io.minio.StatObjectArgs;
 import io.minio.http.Method;
-import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.springframework.boot.health.contributor.Health;
@@ -130,18 +133,18 @@ final class MinioObjectStorage implements ObjectStoragePort, HealthIndicator {
   public Optional<StoredObject> inspect(String objectKey) {
     Timer.Sample sample = Timer.start(metrics);
     try {
-      var stat =
-          client.statObject(StatObjectArgs.builder().bucket(bucket).object(objectKey).build());
       byte[] content;
-      try (InputStream input =
+      String contentType;
+      try (GetObjectResponse input =
           client.getObject(GetObjectArgs.builder().bucket(bucket).object(objectKey).build())) {
         content = input.readAllBytes();
+        contentType = Objects.requireNonNullElse(input.headers().get("Content-Type"), "");
       }
-      String contentType = stat.contentType();
       Optional<StoredObject> result = Optional.of(
           new StoredObject(
+              content,
               contentType,
-              stat.size(),
+              content.length,
               sha256(content),
               MediaContentSniffer.detect(content),
               MediaImageDimensions.inspect(contentType, content).orElse(null),
@@ -185,6 +188,24 @@ final class MinioObjectStorage implements ObjectStoragePort, HealthIndicator {
     } catch (Exception exception) {
       sample.stop(operationTimer("delete", "failure"));
       throw new IllegalStateException("Could not delete MinIO object", exception);
+    }
+  }
+
+  @Override
+  public List<String> keys(String prefix) {
+    Timer.Sample sample = Timer.start(metrics);
+    try {
+      List<String> keys = new ArrayList<>();
+      for (var item :
+          client.listObjects(
+              ListObjectsArgs.builder().bucket(bucket).prefix(prefix).recursive(true).build())) {
+        keys.add(item.get().objectName());
+      }
+      sample.stop(operationTimer("list", "success"));
+      return keys;
+    } catch (Exception exception) {
+      sample.stop(operationTimer("list", "failure"));
+      throw new IllegalStateException("Could not list MinIO objects", exception);
     }
   }
 

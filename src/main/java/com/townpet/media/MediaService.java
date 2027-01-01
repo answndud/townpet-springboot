@@ -3,18 +3,20 @@ package com.townpet.media;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.EditWindow;
 import com.townpet.common.ModeratedContent;
+import com.townpet.common.RequestRateLimiter;
 import com.townpet.media.api.MediaOperations;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.publication.api.ActivePublication;
 import com.townpet.publication.api.PublicationAccess;
 import com.townpet.relationship.api.BlockDirectory;
-import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +31,15 @@ class MediaService implements MediaOperations {
   /** Posts other than publications that take photos. */
   private static final Set<String> PHOTO_KINDS = Set.of("MARKETPLACE", "ADOPTION", "LOST_FOUND");
 
+  /**
+   * Where a browser sends a file. Its form keeps working for a while after the file was checked or
+   * deleted, so nothing here is ever shown or backed up.
+   */
+  static final String INCOMING = "incoming/";
+
+  /** As long as the form that the browser gets. */
+  static final Duration UPLOAD_TIME = Duration.ofMinutes(15);
+
   static final int MAX_ATTACHMENTS = 5;
   static final int MAX_UPLOADS_PER_UTC_DAY = 50;
   static final long MAX_STORED_BYTES_PER_MEMBER = 100L * 1024 * 1024;
@@ -40,6 +51,7 @@ class MediaService implements MediaOperations {
   private final ObjectStoragePort storage;
   private final Clock clock;
   private final JdbcTemplate jdbc;
+  private final RequestRateLimiter limiter;
 
   MediaService(
       UploadAssetRepository assets,
@@ -49,6 +61,7 @@ class MediaService implements MediaOperations {
       MemberDirectory members,
       ObjectStoragePort storage,
       JdbcTemplate jdbc,
+      RequestRateLimiter limiter,
       Clock clock) {
     this.assets = assets;
     this.publications = publications;
@@ -57,6 +70,7 @@ class MediaService implements MediaOperations {
     this.members = members;
     this.storage = storage;
     this.jdbc = jdbc;
+    this.limiter = limiter;
     this.clock = clock;
   }
 
@@ -75,11 +89,12 @@ class MediaService implements MediaOperations {
     return assets.save(
         new UploadAssetEntity(
             ownerMemberId,
-            "uploads/" + ownerMemberId + "/" + UUID.randomUUID(),
+            INCOMING + ownerMemberId + "/" + UUID.randomUUID(),
             checksumSha256,
             normalizedType,
             byteSize,
-            now.plus(1, ChronoUnit.HOURS), Instant.now(clock)));
+            now.plus(UPLOAD_TIME),
+            now));
   }
 
   String uploadUrl(UploadAssetEntity asset) {
@@ -173,8 +188,19 @@ class MediaService implements MediaOperations {
       throw new MediaObjectMismatchException();
     }
     requireNoLocation(asset, object);
-    asset.finalizeUpload(checksumSha256, Instant.now(clock));
-    return assets.saveAndFlush(asset);
+    String incomingKey = asset.getObjectKey();
+    String checkedKey = "uploads/" + ownerMemberId + "/" + UUID.randomUUID();
+    try {
+      // What was checked, not what is at the first address by now.
+      storage.store(checkedKey, asset.getContentType(), object.content());
+      asset.finalizeUpload(checksumSha256, checkedKey, Instant.now(clock));
+      UploadAssetEntity saved = assets.saveAndFlush(asset);
+      storage.delete(incomingKey);
+      return saved;
+    } catch (RuntimeException exception) {
+      storage.delete(checkedKey);
+      throw exception;
+    }
   }
 
   /** Attachments are public, so a photo must not tell where it was taken. */
@@ -207,6 +233,28 @@ class MediaService implements MediaOperations {
         expired.stream().mapToLong(UploadAssetEntity::getByteSize).sum(),
         expired.size(),
         now);
+  }
+
+  @Override
+  @Transactional
+  public int deleteUnfinishedUploads(Instant now) {
+    // Listed first: the address of a later upload is not among these.
+    List<String> files = storage.keys(INCOMING);
+    List<UploadAssetEntity> expired =
+        assets.readTop500ByStatusAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
+            MediaAssetStatus.UPLOADING, now);
+    expired.forEach(asset -> storage.delete(asset.getObjectKey()));
+    assets.deleteAll(expired);
+    assets.flush();
+    Set<String> over = new HashSet<>(files);
+    expired.forEach(asset -> over.remove(asset.getObjectKey()));
+    if (!over.isEmpty()) {
+      assets
+          .findByStatusAndObjectKeyIn(MediaAssetStatus.UPLOADING, files)
+          .forEach(asset -> over.remove(asset.getObjectKey()));
+    }
+    over.forEach(storage::delete);
+    return expired.size() + over.size();
   }
 
   @Override
@@ -300,14 +348,14 @@ class MediaService implements MediaOperations {
 
   private void reserveUploadQuota(UUID ownerMemberId, long byteSize, Instant now) {
     members.lock(ownerMemberId);
-    Instant dayStart =
-        LocalDate.ofInstant(now, ZoneOffset.UTC).atStartOfDay().toInstant(ZoneOffset.UTC);
-    Integer uploadsToday =
-        jdbc.queryForObject(
-            "SELECT COUNT(*) FROM upload_asset WHERE owner_member_id = ? AND created_at >= ?",
-            Integer.class,
-            ownerMemberId,
-            Timestamp.from(dayStart));
+    // Counted apart from the uploads, which a member can delete.
+    if (!limiter.acquire(
+        "media-upload",
+        ownerMemberId + "|" + LocalDate.ofInstant(now, ZoneOffset.UTC),
+        MAX_UPLOADS_PER_UTC_DAY,
+        Duration.ofDays(1))) {
+      throw new MediaQuotaExceededException("MEDIA_DAILY_LIMIT");
+    }
     Long storedBytes =
         jdbc.queryForObject(
             // A deleted post can be restored, so its files stay, but they no longer count.
@@ -317,9 +365,6 @@ class MediaService implements MediaOperations {
                 + " WHERE p.id = a.publication_id AND p.lifecycle = 'DELETED')",
             Long.class,
             ownerMemberId);
-    if (uploadsToday != null && uploadsToday >= MAX_UPLOADS_PER_UTC_DAY) {
-      throw new MediaQuotaExceededException("MEDIA_DAILY_LIMIT");
-    }
     if (storedBytes != null && storedBytes > MAX_STORED_BYTES_PER_MEMBER - byteSize) {
       throw new MediaQuotaExceededException("MEDIA_STORAGE_LIMIT");
     }

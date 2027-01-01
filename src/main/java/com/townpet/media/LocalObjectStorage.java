@@ -4,6 +4,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +32,7 @@ class LocalObjectStorage implements ObjectStoragePort {
     objects.put(
         objectKey,
         new StoredObject(
+            content,
             contentType,
             content.length,
             sha256(content),
@@ -46,6 +48,11 @@ class LocalObjectStorage implements ObjectStoragePort {
   @Override
   public void delete(String objectKey) {
     objects.remove(objectKey);
+  }
+
+  @Override
+  public List<String> keys(String prefix) {
+    return objects.keySet().stream().filter(key -> key.startsWith(prefix)).toList();
   }
 
   private static String sha256(byte[] content) {
