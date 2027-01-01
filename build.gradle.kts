@@ -5,9 +5,9 @@ import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.4"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
-    id("net.ltgt.errorprone") version "4.1.0"
+    id("net.ltgt.errorprone") version "4.4.0"
 }
 
 group = "com.townpet"
@@ -43,7 +43,7 @@ dependencyLocking {
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.modulith:spring-modulith-bom:2.1.3")
+        mavenBom("org.springframework.modulith:spring-modulith-bom:2.2.0")
     }
 }
 
@@ -73,8 +73,8 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql:42.7.15")
     developmentOnly("com.h2database:h2")
 
-    errorprone("com.google.errorprone:error_prone_core:2.50.0")
-    errorprone("com.uber.nullaway:nullaway:0.13.8")
+    errorprone("com.google.errorprone:error_prone_core:2.54.0")
+    errorprone("com.uber.nullaway:nullaway:0.14.4")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
