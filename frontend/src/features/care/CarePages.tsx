@@ -79,7 +79,7 @@ export function CareDetailPage() {
       : Promise.resolve(null),
     [request, member?.id, member?.role],
   );
-  // An active or completed assignment keeps the request MATCHED; ending it early makes the request CANCELLED.
+  // An active or completed assignment keeps the request MATCHED; ending it early cancels the request or opens it again.
   const { data: assignment } = useAbortableRequest<CareAssignment | null>(
     (signal) => request?.status === "MATCHED" && member?.role === "MEMBER"
       ? careApi.assignment(request.id, signal).catch(() => null)
@@ -110,6 +110,7 @@ export function CareDetailPage() {
   }, [error, request, requestError, requestId]);
 
   const owner = member?.role === "MEMBER" && member.id === request?.requesterMemberId;
+  const started = request ? new Date(request.startsAt).getTime() <= Date.now() : false;
 
   async function apply(event: FormEvent) {
     event.preventDefault();
@@ -155,7 +156,8 @@ export function CareDetailPage() {
     finally { setPendingAction(null); }
   }
   function cancelAssignment() {
-    if (window.confirm("돌봄을 취소할까요? 요청도 함께 취소되고 되돌릴 수 없습니다.")) {
+    const effect = owner ? "요청도 함께 취소되고" : started ? "요청한 사람에게 알림이 가고" : "요청한 사람에게 알림이 가고 다시 모집하며,";
+    if (window.confirm(`돌봄을 취소할까요? ${effect} 되돌릴 수 없습니다.`)) {
       void transition(owner ? "CANCELLED_BY_REQUESTER" : "CANCELLED_BY_CAREGIVER");
     }
   }
@@ -173,7 +175,6 @@ export function CareDetailPage() {
   const { open } = careState(request);
   const example = examples.has(request.requesterMemberId);
   const unfinished = assignment?.status === "MATCHED" || assignment?.status === "IN_PROGRESS";
-  const started = new Date(request.startsAt).getTime() <= Date.now();
   return (
     <BoardPage>
       <article className="post">

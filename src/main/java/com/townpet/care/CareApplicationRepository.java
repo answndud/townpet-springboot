@@ -13,6 +13,7 @@ interface CareApplicationRepository extends JpaRepository<CareApplicationEntity,
   @Modifying
   @Query(
       "update CareApplicationEntity a set a.status = com.townpet.care.CareApplicationStatus.DECLINED, "
+          + "a.autoDeclined = true, "
           + "a.version = a.version + 1, "
           + "a.updatedAt = :updatedAt where a.requestId = :requestId "
           + "and a.id <> :acceptedId and a.status = com.townpet.care.CareApplicationStatus.PENDING")
@@ -26,6 +27,8 @@ interface CareApplicationRepository extends JpaRepository<CareApplicationEntity,
 
   List<CareApplicationEntity> findAllByRequestIdAndStatus(
       UUID requestId, CareApplicationStatus status);
+
+  List<CareApplicationEntity> findAllByRequestIdAndAutoDeclinedTrue(UUID requestId);
 
   Optional<CareApplicationEntity> findByIdAndRequestId(UUID id, UUID requestId);
 }

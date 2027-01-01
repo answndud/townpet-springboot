@@ -14,6 +14,8 @@ import com.townpet.support.PostgresSpringTest;
 import com.townpet.support.SentNotifications;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -33,6 +35,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @PostgresSpringTest
 class CareControllerTest {
+  private static final Map<String, Cookie> SESSIONS = new HashMap<>();
+
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired CareAssignmentService assignments;
@@ -337,7 +341,6 @@ class CareControllerTest {
   @ParameterizedTest
   @CsvSource({
     "CANCELLED_BY_REQUESTER, demo-member-1@townpet.local",
-    "CANCELLED_BY_CAREGIVER, demo-member-2@townpet.local",
     "ABORTED, demo-member-2@townpet.local"
   })
   void endingAnAssignmentEarlyCancelsItsRequestAndTellsTheOther(String next, String actor) throws Exception {
@@ -365,6 +368,71 @@ class CareControllerTest {
       assertThat(SentNotifications.titles(jdbc, actor.replace("2", "1"), "/care/" + requestId))
         .containsExactly("돌봄 지원이 도착했습니다", "확정된 돌봄이 취소되었습니다");
     }
+  }
+
+  @Test
+  void aCaregiverWhoCancelsInTimeOpensTheRequestForTheOthersAgain() throws Exception {
+    Cookie owner = login("demo-member-3@townpet.local");
+    Cookie caregiver = login("demo-member-2@townpet.local");
+    Cookie other = login("demo-member-1@townpet.local");
+    String id = createRequest(owner);
+    JsonNode chosen = applyTo(id, caregiver);
+    JsonNode waiting = applyTo(id, other);
+    JsonNode first = accept(owner, id, chosen);
+
+    cancelAsCaregiver(first, caregiver);
+
+    expectRequestStatus(id, "OPEN");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-3@townpet.local", "/care/" + id))
+        .last()
+        .isEqualTo("돌보미가 취소해 다시 모집합니다");
+    assertThat(SentNotifications.titles(jdbc, "demo-member-1@townpet.local", "/care/" + id))
+        .containsExactly("돌봄 지원이 거절되었습니다", "지원한 돌봄 요청이 다시 모집합니다");
+    String own = "/api/v1/care/requests/" + id + "/applications/me";
+    mockMvc.perform(get(own).cookie(caregiver)).andExpect(jsonPath("$.status").value("WITHDRAWN"));
+    JsonNode again = json(mockMvc.perform(get(own).cookie(other)));
+    assertThat(again.path("status").asText()).isEqualTo("PENDING");
+    assertThat(again.path("id")).isEqualTo(waiting.path("id"));
+
+    JsonNode second = accept(owner, id, again);
+    expectRequestStatus(id, "MATCHED");
+    String assignment = "/api/v1/care/requests/" + id + "/assignment";
+    mockMvc.perform(get(assignment).cookie(owner)).andExpect(jsonPath("$.id").value(second.path("id").asText()));
+    mockMvc.perform(get(assignment).cookie(caregiver)).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void anAnsweredApplicationStaysDeclinedAndALateCancellationEndsTheRequest() throws Exception {
+    Cookie owner = login("demo-member-3@townpet.local");
+    Cookie caregiver = login("demo-member-2@townpet.local");
+    Cookie refused = login("demo-member-1@townpet.local");
+    String id = createRequest(owner);
+    JsonNode answered = applyTo(id, refused);
+    String applications = "/api/v1/care/requests/" + id + "/applications/";
+    mockMvc
+        .perform(
+            send(
+                patch(applications + answered.path("id").asText()),
+                owner,
+                "{\"status\":\"DECLINED\",\"version\":" + answered.path("version") + "}"))
+        .andExpect(status().isOk());
+    cancelAsCaregiver(accept(owner, id, applyTo(id, caregiver)), caregiver);
+    mockMvc.perform(get(applications + "me").cookie(refused)).andExpect(jsonPath("$.status").value("DECLINED"));
+
+    JsonNode late = accept(owner, id, applyTo(id, caregiver));
+    jdbc.update("UPDATE care_request SET starts_at = now() - interval '1 minute' WHERE id = ?::uuid", id);
+    cancelAsCaregiver(late, caregiver);
+    expectRequestStatus(id, "CANCELLED");
+  }
+
+  private void cancelAsCaregiver(JsonNode assignment, Cookie caregiver) throws Exception {
+    mockMvc
+        .perform(
+            send(
+                patch("/api/v1/care/assignments/{id}/status", assignment.path("id").asText()),
+                caregiver,
+                "{\"status\":\"CANCELLED_BY_CAREGIVER\",\"version\":" + assignment.path("version") + "}"))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -613,7 +681,10 @@ class CareControllerTest {
     return new ObjectMapper().readTree(result.andReturn().getResponse().getContentAsString());
   }
 
+  /** One sign-in for each account, because the server limits how often an address signs in. */
   private Cookie login(String email) throws Exception {
+    Cookie earlier = SESSIONS.get(email);
+    if (earlier != null) return earlier;
     MvcResult login =
         mockMvc
             .perform(
@@ -623,6 +694,8 @@ class CareControllerTest {
                     .content("{\"email\":\"" + email + "\",\"password\":\"townpet-demo-123!\"}"))
             .andExpect(status().isCreated())
             .andReturn();
-    return Objects.requireNonNull(login.getResponse().getCookie("SESSION"));
+    Cookie session = Objects.requireNonNull(login.getResponse().getCookie("SESSION"));
+    SESSIONS.put(email, session);
+    return session;
   }
 }

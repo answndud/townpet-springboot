@@ -107,6 +107,14 @@ class CareRequestEntity {
     updatedAt = now;
   }
 
+  /** The caregiver cancelled in time, so the requester can choose someone else. */
+  void reopen(Instant now) {
+    if (status != CareRequestStatus.MATCHED)
+      throw new CareStateConflictException("Care request is not matched");
+    status = CareRequestStatus.OPEN;
+    updatedAt = now;
+  }
+
   void markMatched(Instant now) {
     if (status != CareRequestStatus.OPEN)
       throw new CareStateConflictException("Care request is not open");

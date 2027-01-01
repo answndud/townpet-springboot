@@ -25,9 +25,10 @@ class CareDeparture implements MemberDeparture {
     return jdbc.query(
         "SELECT r.id, r.title FROM care_request r"
             + " LEFT JOIN care_assignment a ON a.request_id = r.id"
+            + " AND a.status IN ('MATCHED', 'IN_PROGRESS')"
             + " WHERE r.hidden_at IS NULL"
             + " AND ((r.requester_member_id = ? AND r.status = 'OPEN' AND r.starts_at > ?)"
-            + " OR (a.status IN ('MATCHED', 'IN_PROGRESS')"
+            + " OR (a.id IS NOT NULL"
             + " AND (r.requester_member_id = ? OR a.caregiver_member_id = ?)))"
             + " ORDER BY r.starts_at, r.id",
         (row, number) ->
@@ -38,12 +39,13 @@ class CareDeparture implements MemberDeparture {
         memberId);
   }
 
-  /** Takes back the applications that nobody has answered. */
+  /** Takes back the applications that nobody has answered, or that could wait for an answer again. */
   @Override
   public void onDeparture(UUID memberId) {
     jdbc.update(
-        "UPDATE care_application SET status = 'WITHDRAWN', updated_at = ?, version = version + 1"
-            + " WHERE applicant_member_id = ? AND status = 'PENDING'",
+        "UPDATE care_application SET status = 'WITHDRAWN', auto_declined = FALSE, updated_at = ?,"
+            + " version = version + 1"
+            + " WHERE applicant_member_id = ? AND (status = 'PENDING' OR auto_declined)",
         Timestamp.from(Instant.now(clock)),
         memberId);
   }

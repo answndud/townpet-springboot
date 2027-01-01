@@ -29,6 +29,10 @@ class CareApplicationEntity {
   @Column(nullable = false)
   private Instant updatedAt;
 
+  /** Declined because someone else was chosen, not by an answer to this application. */
+  @Column(nullable = false)
+  private boolean autoDeclined;
+
   @Version private long version;
 
   protected CareApplicationEntity() {}
@@ -57,6 +61,23 @@ class CareApplicationEntity {
     if (status != CareApplicationStatus.PENDING)
       throw new CareStateConflictException("Application is not pending");
     status = CareApplicationStatus.WITHDRAWN;
+    updatedAt = now;
+  }
+
+  /** The caregiver gave up the care that this application was accepted for. */
+  void giveUp(Instant now) {
+    if (status != CareApplicationStatus.ACCEPTED)
+      throw new CareStateConflictException("Application is not accepted");
+    status = CareApplicationStatus.WITHDRAWN;
+    updatedAt = now;
+  }
+
+  /** Waits for an answer again, because whoever was chosen instead cancelled. */
+  void waitAgain(Instant now) {
+    if (status != CareApplicationStatus.DECLINED || !autoDeclined)
+      throw new CareStateConflictException("Application was answered");
+    status = CareApplicationStatus.PENDING;
+    autoDeclined = false;
     updatedAt = now;
   }
 

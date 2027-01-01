@@ -40,7 +40,9 @@ class CareAssignmentService {
   @Transactional
   CareAssignmentEntity findForParticipant(UUID actor, UUID requestId) {
     CareAssignmentEntity assignment =
-        assignments.findByRequestId(requestId).orElseThrow(CareNotFoundException::new);
+        assignments
+            .findFirstByRequestIdOrderByCreatedAtDescIdDesc(requestId)
+            .orElseThrow(CareNotFoundException::new);
     CareRequestEntity request =
         requests.findByIdAndHiddenAtIsNull(requestId).orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(actor)
@@ -55,7 +57,8 @@ class CareAssignmentService {
             .findForUpdateByIdAndStatusAndHiddenAtIsNull(requestId, CareRequestStatus.OPEN)
             .orElseThrow(CareNotFoundException::new);
     if (!request.getRequesterMemberId().equals(requester)) throw new CareAccessDeniedException();
-    if (assignments.findByRequestId(requestId).isPresent())
+    if (assignments.existsByRequestIdAndStatusNot(
+        requestId, CareAssignmentStatus.CANCELLED_BY_CAREGIVER))
       throw new CareStateConflictException("Assignment already exists");
     CareApplicationEntity application =
         applications
@@ -121,7 +124,10 @@ class CareAssignmentService {
               "\"" + request.getTitle() + "\" 돌봄이 끝났습니다. 후기를 남길 수 있습니다.",
               "/care/" + request.getId()));
     }
-    if (status == CareAssignmentStatus.CANCELLED_BY_REQUESTER
+    if (status == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
+        && request.getStartsAt().isAfter(now)) {
+      recruitAgain(request, assignment, now);
+    } else if (status == CareAssignmentStatus.CANCELLED_BY_REQUESTER
         || status == CareAssignmentStatus.CANCELLED_BY_CAREGIVER
         || status == CareAssignmentStatus.ABORTED) {
       request.cancelMatched(now);
@@ -137,6 +143,42 @@ class CareAssignmentService {
               "/care/" + request.getId()));
     }
     return assignments.saveAndFlush(assignment);
+  }
+
+  private void recruitAgain(CareRequestEntity request, CareAssignmentEntity assignment, Instant now) {
+    UUID requestId = request.getId();
+    UUID caregiver = assignment.getCaregiverMemberId();
+    request.reopen(now);
+    requests.save(request);
+    applications
+        .findByRequestIdAndApplicantMemberId(requestId, caregiver)
+        .orElseThrow(CareNotFoundException::new)
+        .giveUp(now);
+    List<CareApplicationEntity> waiting =
+        applications.findAllByRequestIdAndAutoDeclinedTrue(requestId);
+    for (CareApplicationEntity application : waiting) {
+      application.waitAgain(now);
+      events.publishEvent(
+          new NotificationEvent(
+              application.getApplicantMemberId(),
+              UuidV7.randomUuid(),
+              request.getRequesterMemberId(),
+              "CARE",
+              "지원한 돌봄 요청이 다시 모집합니다",
+              "정해졌던 돌보미가 취소해 지원이 다시 답변을 기다립니다. 어려우면 지원을 취소해 주세요.",
+              "/care/" + requestId));
+    }
+    events.publishEvent(
+        new NotificationEvent(
+            request.getRequesterMemberId(),
+            UuidV7.randomUuid(),
+            caregiver,
+            "CARE",
+            "돌보미가 취소해 다시 모집합니다",
+            waiting.isEmpty()
+                ? "\"" + request.getTitle() + "\" 요청을 다시 열었습니다."
+                : "\"" + request.getTitle() + "\" 요청을 다시 열었습니다. 기다리는 지원자가 " + waiting.size() + "명 있습니다.",
+            "/care/" + requestId));
   }
 
   /** Only the two people of the assignment read what they wrote about it. */
