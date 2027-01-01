@@ -86,10 +86,17 @@ class IdentityMemberControllerTest {
   @Autowired TotpService totp;
   @Autowired MfaService mfa;
   @Autowired JdbcTemplate jdbc;
+  @Autowired com.townpet.common.RequestRateLimiter rateLimiter;
   @Autowired PlatformTransactionManager transactions;
 
   @BeforeEach
   void seedMember() {
+    // Every method signs in to the same account from the same address.
+    // With H2 the limiter counts in memory.
+    ((java.util.Map<?, ?>)
+            java.util.Objects.requireNonNull(
+                org.springframework.test.util.ReflectionTestUtils.getField(rateLimiter, "windows")))
+        .clear();
     authAudits.deleteAll();
     passwordResetTokens.deleteAll();
     emailVerificationTokens.deleteAll();
@@ -428,22 +435,34 @@ class IdentityMemberControllerTest {
   }
 
   @Test
-  void guessingOneAccountIsLimitedAcrossAddresses() throws Exception {
-    for (int attempt = 0; attempt < 31; attempt++) {
-      String address = "198.51.100." + attempt;
-      mockMvc
-          .perform(
-              post("/api/v1/auth/sessions")
-                  .with(csrf())
-                  .with(
-                      request -> {
-                        request.setRemoteAddr(address);
-                        return request;
-                      })
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\"email\":\"Nobody@example.com\",\"password\":\"wrong-guess\"}"))
-          .andExpect(attempt < 30 ? status().isUnauthorized() : status().isTooManyRequests());
+  void guessingFromOneAddressLeavesTheOwnerAbleToSignInFromAnother() throws Exception {
+    verifyCredential();
+    for (int attempt = 0; attempt < 25; attempt++) {
+      login("Mango@example.com", "wrong-guess", "198.51.100.1")
+          .andExpect(attempt < 10 ? status().isUnauthorized() : status().isTooManyRequests());
     }
+    login("mango@example.com", "password123!", "198.51.100.2").andExpect(status().isCreated());
+  }
+
+  @Test
+  void guessingOneAccountIsLimitedAcrossAddresses() throws Exception {
+    for (int attempt = 0; attempt < 101; attempt++) {
+      login("nobody@example.com", "wrong-guess", "203.0.113." + attempt / 10)
+          .andExpect(attempt < 100 ? status().isUnauthorized() : status().isTooManyRequests());
+    }
+  }
+
+  private ResultActions login(String email, String password, String address) throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/auth/sessions")
+            .with(csrf())
+            .with(
+                request -> {
+                  request.setRemoteAddr(address);
+                  return request;
+                })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
   }
 
   @Test
@@ -807,6 +826,27 @@ class IdentityMemberControllerTest {
                 .content("{\"token\":\"" + token + "\",\"newPassword\":\"Another!2026\"}"))
         .andExpect(status().isBadRequest());
     org.assertj.core.api.Assertions.assertThat(authAudits.count()).isEqualTo(1);
+  }
+
+  @Test
+  void aPasswordResetEndsTheOtherLinks() throws Exception {
+    passwordResets.request("mango@example.com");
+    String old =
+        accountTokens.find(AccountTokenPurpose.PASSWORD_RESET, "mango@example.com").orElseThrow();
+    passwordResets.request("mango@example.com");
+    String latest =
+        accountTokens.find(AccountTokenPurpose.PASSWORD_RESET, "mango@example.com").orElseThrow();
+    org.assertj.core.api.Assertions.assertThat(latest).isNotEqualTo(old);
+
+    passwordResets.confirm(latest, "Changed!2026");
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/password-resets/confirmations")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + old + "\",\"newPassword\":\"Another!2026\"}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

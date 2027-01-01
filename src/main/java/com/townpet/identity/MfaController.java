@@ -90,6 +90,7 @@ class MfaController {
   }
 
   private void check(UUID memberId, String failure, Runnable attempt) {
+    failures.requireSecondFactorCapacity(memberId);
     try {
       attempt.run();
     } catch (ResponseStatusException exception) {

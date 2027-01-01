@@ -48,7 +48,7 @@ export default function MfaPage() {
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 429
-          ? "너무 여러 번 시도했습니다. 잠시 후 다시 시도해 주세요."
+          ? "너무 여러 번 시도했습니다. 1분 뒤에 다시 시도해 주세요. 하루에 20번 틀리면 24시간 동안 막힙니다."
           : "코드가 맞지 않습니다. 새 코드로 다시 입력해 주세요.",
       );
     } finally {

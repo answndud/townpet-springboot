@@ -8,12 +8,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Members stay signed in for 14 days after a visit, moderators for 30 minutes. */
@@ -21,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class SessionLifetimeTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private JdbcIndexedSessionRepository sessions;
 
   @Test
   void aMemberStaysSignedInForFourteenDaysAfterEachVisit() throws Exception {
@@ -46,6 +52,32 @@ class SessionLifetimeTest {
     mockMvc.perform(get("/api/v1/members/me").cookie(session)).andExpect(status().isOk());
     lastVisit(Duration.ofMinutes(31));
     mockMvc.perform(get("/api/v1/members/me").cookie(session)).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void aBusyModeratorSessionEndsTwelveHoursAfterSignIn() throws Exception {
+    Cookie session = login("demo-moderator@townpet.local");
+    signedIn(sessions, session, Duration.ofMinutes(11 * 60 + 59));
+    mockMvc.perform(get("/api/v1/members/me").cookie(session)).andExpect(status().isOk());
+    signedIn(sessions, session, Duration.ofHours(12));
+    mockMvc.perform(get("/api/v1/members/me").cookie(session)).andExpect(status().isUnauthorized());
+    assertThat(sessions.findById(id(session))).isNull();
+
+    Cookie member = login("demo-member-1@townpet.local");
+    signedIn(sessions, member, Duration.ofHours(13));
+    mockMvc.perform(get("/api/v1/members/me").cookie(member)).andExpect(status().isOk());
+  }
+
+  private static <S extends Session> void signedIn(
+      SessionRepository<S> sessions, Cookie cookie, Duration ago) {
+    S session = Objects.requireNonNull(sessions.findById(id(cookie)));
+    session.setAttribute(
+        ModeratorMfaFilter.SIGNED_IN_AT_ATTRIBUTE, System.currentTimeMillis() - ago.toMillis());
+    sessions.save(session);
+  }
+
+  private static String id(Cookie cookie) {
+    return new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8);
   }
 
   private Cookie login(String email) throws Exception {

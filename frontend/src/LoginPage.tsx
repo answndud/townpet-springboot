@@ -56,6 +56,8 @@ export default function LoginPage() {
       setError(
         requestError instanceof ApiError && requestError.status === 401
           ? "이메일이나 비밀번호가 맞지 않습니다. 이메일 인증 여부도 확인해 주세요."
+          : requestError instanceof ApiError && requestError.status === 429
+          ? "로그인을 너무 여러 번 시도했습니다. 5분 뒤에 다시 시도해 주세요."
           : "로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );
     } finally {

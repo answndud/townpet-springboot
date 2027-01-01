@@ -82,11 +82,10 @@ public class PasswordResetService {
     }
 
     credential.changePassword(passwordEncoder.encode(newPassword));
-    token.markUsed(now);
     audit.save(new AuthAuditEntity(credential.getMemberId(), "PASSWORD_RESET", now));
     events.publishEvent(new PasswordChanged(credential.getMemberId(), now));
-    tokens.flush();
-    tokens.deleteConsumedOrExpired(credential.getMemberId(), now);
+    // The other links too: one may be in the hands of whoever made this reset necessary.
+    tokens.deleteByMemberId(credential.getMemberId());
     sessionRevocation.revokeAllAfterCommit(credential.getMemberId());
   }
 

@@ -12,6 +12,7 @@ import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -64,10 +65,46 @@ class ModeratorSignInFailureTest {
         .andExpect(jsonPath("$[*].action").value(hasItems("MFA_ENROLLED", "MFA_FAILED")));
   }
 
+  @Test
+  void wrongCodesAreRefusedAfterTwentyInADayUntilAReset() throws Exception {
+    String email = "second-moderator@townpet.local";
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO member_account (id, email, nickname) VALUES (?, ?, 'second-moderator')",
+        id,
+        email);
+    jdbc.update(
+        "INSERT INTO identity_credential (id, member_id, email, password_hash, role, enabled,"
+            + " lifecycle_locked, email_verified_at) SELECT gen_random_uuid(), ?, ?, password_hash, role, enabled,"
+            + " lifecycle_locked, email_verified_at FROM identity_credential WHERE email = ?",
+        id,
+        email,
+        MODERATOR);
+    Cookie session =
+        Objects.requireNonNull(login(email, PASSWORD).andReturn().getResponse().getCookie("SESSION"));
+    MfaTestSupport.completeEnrollment(mockMvc, session);
+    CredentialEntity moderator = credentials.findByMemberId(id).orElseThrow();
+    for (int index = 0; index < 19; index++) failures.record(moderator, "MFA_FAILED");
+
+    String wrong = "{\"code\":\"AAAAAAAAAAAAAAAA\"}";
+    send("/api/v1/auth/mfa/recovery", wrong, session).andExpect(status().isUnauthorized());
+    send("/api/v1/auth/mfa/recovery", wrong, session).andExpect(status().isTooManyRequests());
+    send("/api/v1/auth/mfa/verify", "{\"code\":\"000000\"}", session)
+        .andExpect(status().isTooManyRequests());
+
+    jdbc.update(
+        "INSERT INTO identity_auth_audit (id, member_id, action, created_at)"
+            + " VALUES (gen_random_uuid(), ?, 'PASSWORD_RESET', clock_timestamp())",
+        id);
+    send("/api/v1/auth/mfa/recovery", wrong, session).andExpect(status().isUnauthorized());
+  }
+
   private List<String> failed() {
     return jdbc.queryForList(
-        "SELECT action FROM identity_auth_audit WHERE action LIKE '%FAILED' ORDER BY action",
-        String.class);
+        "SELECT action FROM identity_auth_audit a JOIN identity_credential c USING (member_id)"
+            + " WHERE action LIKE '%FAILED' AND c.email = ? ORDER BY action",
+        String.class,
+        MODERATOR);
   }
 
   private ResultActions login(String email, String password) throws Exception {

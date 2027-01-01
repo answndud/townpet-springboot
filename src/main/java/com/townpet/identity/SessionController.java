@@ -102,12 +102,15 @@ public class SessionController {
       @Valid @RequestBody CreateSessionRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
-    rateLimiter.requireCapacity(
-        "login", clientAddress.resolve(httpRequest), 30, Duration.ofMinutes(1));
+    String caller = clientAddress.resolve(httpRequest);
+    rateLimiter.requireCapacity("login", caller, 30, Duration.ofMinutes(1));
     String email = request.email().trim();
-    // Guessing one account's password from many addresses stops here.
+    String account = email.toLowerCase(Locale.ROOT);
+    // First per address, so that one caller cannot use up the account's attempts and lock out its
+    // owner. The second limit stops guessing from many addresses.
     rateLimiter.requireCapacity(
-        "login-account", email.toLowerCase(Locale.ROOT), 30, Duration.ofMinutes(5));
+        "login-account", account + "|" + caller, 10, Duration.ofMinutes(5));
+    rateLimiter.requireCapacity("login-account-all", account, 100, Duration.ofMinutes(5));
     // Read before the password check, so a password change during the login shows up below.
     String passwordHash =
         credentials.findByEmailIgnoreCase(email).map(CredentialEntity::getPasswordHash).orElse(null);
@@ -134,6 +137,8 @@ public class SessionController {
     Duration lifetime = moderator ? sessionTimeout : MEMBER_SESSION;
     HttpSession session = httpRequest.getSession(true);
     session.setAttribute(MfaService.SESSION_VERIFIED_ATTRIBUTE, !moderator);
+    session.setAttribute(
+        ModeratorMfaFilter.SIGNED_IN_AT_ATTRIBUTE, Instant.now(clock).toEpochMilli());
     session.setMaxInactiveInterval((int) lifetime.toSeconds());
     // Spring Session then writes a cookie that outlives the browser window; the server ends it.
     if (!moderator) {

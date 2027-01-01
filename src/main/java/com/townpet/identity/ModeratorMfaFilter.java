@@ -4,22 +4,35 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriUtils;
 
-/** Blocks moderator operational surfaces until the current session completes MFA. */
+/**
+ * Blocks moderator operational surfaces until the current session completes MFA, and ends a
+ * moderator's session after {@link #LIFETIME}, however busy it is.
+ */
 @Component
 final class ModeratorMfaFilter extends OncePerRequestFilter {
-  private final StableSecurityProblemHandlers securityProblems;
+  static final String SIGNED_IN_AT_ATTRIBUTE = "TOWNPET_SIGNED_IN_AT";
+  private static final Duration LIFETIME = Duration.ofHours(12);
 
-  ModeratorMfaFilter(StableSecurityProblemHandlers securityProblems) {
+  private final StableSecurityProblemHandlers securityProblems;
+  private final Clock clock;
+
+  ModeratorMfaFilter(StableSecurityProblemHandlers securityProblems, Clock clock) {
+    this.clock = clock;
     this.securityProblems = securityProblems;
   }
 
@@ -29,6 +42,13 @@ final class ModeratorMfaFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     var session = request.getSession(false);
+    if (session != null && isModerator(authentication) && isOver(session)) {
+      session.invalidate();
+      SecurityContextHolder.clearContext();
+      securityProblems.commence(
+          request, response, new CredentialsExpiredException("The moderator session is over"));
+      return;
+    }
     if (isModerator(authentication)
         && isProtectedSurface(request)
         && !Boolean.TRUE.equals(
@@ -37,6 +57,15 @@ final class ModeratorMfaFilter extends OncePerRequestFilter {
       return;
     }
     filterChain.doFilter(request, response);
+  }
+
+  private boolean isOver(HttpSession session) {
+    // A session from before this attribute existed counts from its creation.
+    long signedInAt =
+        session.getAttribute(SIGNED_IN_AT_ATTRIBUTE) instanceof Long time
+            ? time
+            : session.getCreationTime();
+    return !Instant.now(clock).isBefore(Instant.ofEpochMilli(signedInAt).plus(LIFETIME));
   }
 
   private static boolean isModerator(@Nullable Authentication authentication) {
