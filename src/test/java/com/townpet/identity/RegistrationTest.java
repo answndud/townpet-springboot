@@ -220,6 +220,32 @@ class RegistrationTest {
     assertThat(nickname("old@example.com")).isEqualTo("오래된회원");
   }
 
+  @Test
+  void aSecondAttemptDoesNotTellWhetherTheAddressHasAnAccount() throws Exception {
+    register("member@example.com", PASSWORD, "진짜회원").andExpect(status().isAccepted());
+    confirm(token("member@example.com")).andExpect(status().isNoContent());
+
+    int number = 0;
+    for (String email : new String[] {"member@example.com", "stranger@example.com"}) {
+      comeFromAnotherAddress();
+      String first = "떠보기" + ++number;
+      register(email, OTHER_PASSWORD, first).andExpect(status().isAccepted());
+      register("probe@example.com", OTHER_PASSWORD, first)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("NICKNAME_TAKEN"));
+      register(email, OTHER_PASSWORD, first).andExpect(status().isAccepted());
+      // Another nickname for the same address gives the first one back.
+      register(email, OTHER_PASSWORD, first + "b").andExpect(status().isAccepted());
+      register("probe" + number + "@example.com", OTHER_PASSWORD, first)
+          .andExpect(status().isAccepted());
+    }
+    assertThat(nickname("member@example.com")).isEqualTo("진짜회원");
+
+    jdbc.update("UPDATE nickname_reservation SET reserved_at = now() - interval '8 days'");
+    comeFromAnotherAddress();
+    register("later@example.com", PASSWORD, "떠보기1b").andExpect(status().isAccepted());
+  }
+
   private void signedUpDaysAgo(String email, int days) {
     jdbc.update(
         "UPDATE member_account SET created_at = now() - make_interval(days => ?) WHERE email = ?",

@@ -43,6 +43,9 @@ class RetentionCleanup {
   /** Visits, the sites they came from and how fast pages open; nobody can be told from them. */
   static final Duration STATISTICS = Duration.ofDays(365);
 
+  /** {@code RegistrationService} keeps them from others for as long. */
+  static final Duration NICKNAMES = Duration.ofDays(7);
+
   /** Counted from the end of the hour that a member has for the upload. */
   static final Duration UNUSED_FILES = Duration.ofDays(1);
 
@@ -113,6 +116,9 @@ class RetentionCleanup {
         "client_errors",
         () -> jdbc.update("DELETE FROM client_error WHERE created_at < :broken", times));
     run(
+        "nicknames",
+        () -> jdbc.update("DELETE FROM nickname_reservation WHERE reserved_at < :reserved", times));
+    run(
         "statistics",
         () ->
             jdbc.update("DELETE FROM acquisition_event WHERE created_at < :counted", times)
@@ -134,6 +140,7 @@ class RetentionCleanup {
         .addValue("notified", Timestamp.from(now.minus(NOTIFICATIONS)))
         .addValue("broken", Timestamp.from(now.minus(CLIENT_ERRORS)))
         .addValue("counted", Timestamp.from(now.minus(STATISTICS)))
+        .addValue("reserved", Timestamp.from(now.minus(NICKNAMES)))
         .addValue("sent", Timestamp.from(now.minus(SENT_EVENTS)))
         .addValue("erased", ERASED);
   }

@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -48,6 +49,29 @@ public class MemberRegistration {
             new NicknameHolder(
                 row.getObject("id", UUID.class), row.getTimestamp("created_at").toInstant()),
         nickname);
+  }
+
+  /** Keeps a nickname for an account that someone else tried to sign up with. One per account. */
+  public void reserveNickname(UUID memberId, String nickname, Instant now) {
+    jdbc.update(
+        "INSERT INTO nickname_reservation (member_id, nickname, reserved_at) VALUES (?, ?, ?)"
+            + " ON CONFLICT (member_id) DO UPDATE"
+            + " SET nickname = excluded.nickname, reserved_at = excluded.reserved_at",
+        memberId,
+        nickname,
+        Timestamp.from(now));
+  }
+
+  /** Whether a sign-up with the address of another account than {@code memberId} keeps it. */
+  public boolean isNicknameReserved(String nickname, @Nullable UUID memberId, Instant since) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM nickname_reservation WHERE lower(nickname) = lower(?)"
+                + " AND reserved_at > ? AND member_id IS DISTINCT FROM CAST(? AS uuid))",
+            Boolean.class,
+            nickname,
+            Timestamp.from(since),
+            memberId));
   }
 
   public record NicknameHolder(UUID memberId, Instant signedUpAt) {}

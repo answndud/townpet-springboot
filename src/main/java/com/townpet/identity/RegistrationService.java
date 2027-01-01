@@ -102,6 +102,7 @@ class RegistrationService {
     members.lock();
     Instant now = Instant.now(clock);
     CredentialEntity existing = credentials.findByEmailIgnoreCase(email).orElse(null);
+    requireUnreservedNickname(nickname, existing == null ? null : existing.getMemberId(), now);
     if (existing == null) {
       UUID memberId = UuidV7.randomUuid();
       requireFreeNickname(nickname, memberId, now);
@@ -116,6 +117,8 @@ class RegistrationService {
     if (existing.isEmailVerified() || existing.isLifecycleLocked()) {
       // The owner's own nickname is taken too: accepting it would tell whose address this is.
       requireFreeNickname(nickname, null, now);
+      // As if the account had been created, so that a second attempt gets the same answer too.
+      members.reserveNickname(memberId, nickname, now);
       return;
     }
     requireFreeNickname(nickname, memberId, now);
@@ -134,6 +137,7 @@ class RegistrationService {
     requireAllowedNickname(nickname);
     members.lock();
     Instant now = Instant.now(clock);
+    requireUnreservedNickname(nickname, memberId, now);
     requireFreeNickname(nickname, memberId, now);
     if (!members.changeNickname(memberId, nickname, now, now.minus(NICKNAME_CHANGE_INTERVAL))) {
       throw new NicknameChangedRecentlyException();
@@ -145,6 +149,12 @@ class RegistrationService {
    * A sign-up that was not verified in time gives its nickname up to whoever wants it. The account
    * stays and can still be verified; its owner then finds a neutral name and the notice.
    */
+  private void requireUnreservedNickname(String nickname, @Nullable UUID memberId, Instant now) {
+    if (members.isNicknameReserved(nickname, memberId, now.minus(UNVERIFIED_KEEPS_NICKNAME))) {
+      throw new NicknameTakenException();
+    }
+  }
+
   private void requireFreeNickname(String nickname, @Nullable UUID memberId, Instant now) {
     List<UUID> holders =
         members.nicknameHolders(nickname).stream()
