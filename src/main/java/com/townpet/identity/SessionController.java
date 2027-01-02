@@ -49,6 +49,7 @@ public class SessionController {
   private final MfaService mfa;
   private final Clock clock;
   private final PasswordEncoder passwords;
+  private final String unknownHash;
 
   public SessionController(
       AuthenticationManager authenticationManager,
@@ -65,6 +66,7 @@ public class SessionController {
     this.alerts = alerts;
     this.failures = failures;
     this.passwords = passwords;
+    this.unknownHash = passwords.encode(SecureToken.create());
     this.authenticationManager = authenticationManager;
     this.credentials = credentials;
     this.secureCookies = secureCookies;
@@ -115,7 +117,7 @@ public class SessionController {
       credentials
           .findByEmailIgnoreCase(email)
           .ifPresent(credential -> failures.record(credential, "LOGIN_FAILED"));
-      rejectSuspended(email, request.password());
+      explainRefusal(email, request.password());
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
 
@@ -140,16 +142,16 @@ public class SessionController {
                 moderator && mfa.isEnabled(memberId)));
   }
 
-  /** Only someone who knows the password learns that the account is suspended, and why. */
-  private void rejectSuspended(String email, String password) {
-    credentials
-        .findByEmailIgnoreCase(email)
-        .filter(credential -> credential.isSuspended(Instant.now(clock)))
-        .filter(credential -> passwords.matches(password, credential.getPasswordHash()))
-        .ifPresent(
-            credential -> {
-              throw new AccountSuspendedException(credential);
-            });
+  /** Only someone who knows the password learns that the account is suspended or not verified. */
+  private void explainRefusal(String email, String password) {
+    CredentialEntity credential = credentials.findByEmailIgnoreCase(email).orElse(null);
+    // Checked for every address, so that the time it takes does not tell which ones have an account.
+    boolean known =
+        passwords.matches(
+            password, credential == null ? unknownHash : credential.getPasswordHash());
+    if (credential == null || !known) return;
+    if (credential.isSuspended(Instant.now(clock))) throw new AccountSuspendedException(credential);
+    if (!credential.isEmailVerified()) throw new EmailNotVerifiedException();
   }
 
   @DeleteMapping("/sessions/current")
@@ -169,6 +171,12 @@ public class SessionController {
       UUID memberId, Instant expiresAt, String role, boolean mfaRequired, boolean mfaEnrolled) {}
 
   record CsrfResponse(String token) {}
+}
+
+final class EmailNotVerifiedException extends DomainProblemException {
+  EmailNotVerifiedException() {
+    super(HttpStatus.UNAUTHORIZED, "EMAIL_NOT_VERIFIED");
+  }
 }
 
 final class AccountSuspendedException extends DomainProblemException {

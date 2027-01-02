@@ -118,6 +118,20 @@ describe("Credentials journeys", () => {
     expect(screen.queryByRole("heading", { name: "로그인" })).not.toBeInTheDocument();
   });
 
+  it("says that the email is not verified yet and offers the mail again", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
+      String(input).endsWith("/api/v1/auth/sessions") ? response({ code: "EMAIL_NOT_VERIFIED" }, 401) : response({ token: "csrf-token" }))));
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+    render(<MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByLabelText("이메일"), { target: { value: "new@example.com" } });
+    fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "Harbor-lamp-27" } });
+    fireEvent.click(screen.getByRole("button", { name: "이메일로 로그인" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("아직 이메일을 인증하지 않았습니다");
+    expect(screen.getByRole("link", { name: "인증 메일 다시 받기" })).toHaveAttribute("href", "/verify-email?email=new%40example.com");
+  });
+
   it("keeps the password reset request response account-neutral", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

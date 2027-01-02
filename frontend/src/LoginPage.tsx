@@ -28,11 +28,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
   const [rejected, setRejected] = useState(false);
+  const [unverified, setUnverified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setRejected(false);
+    setUnverified(false);
     setSuspended(false);
     const missing = missingField(event.currentTarget);
     if (missing) { setError(missing); return; }
@@ -54,10 +56,15 @@ export default function LoginPage() {
         setError(`이용이 정지된 계정입니다. 기간: ${suspendedUntil ? `${formatDateTimeLong(suspendedUntil)}까지` : "영구"}.${suspensionReason ? ` 사유: ${suspensionReason}` : ""}`);
         return;
       }
+      if (requestError instanceof ApiError && requestError.problem.code === "EMAIL_NOT_VERIFIED") {
+        setUnverified(true);
+        setError("비밀번호는 맞지만 아직 이메일을 인증하지 않았습니다. 가입할 때 받은 메일의 링크를 눌러 주세요.");
+        return;
+      }
       setRejected(requestError instanceof ApiError && requestError.status === 401);
       setError(
         requestError instanceof ApiError && requestError.status === 401
-          ? "이메일이나 비밀번호가 맞지 않습니다. 이메일 인증 여부도 확인해 주세요."
+          ? "이메일이나 비밀번호가 맞지 않습니다."
           : requestError instanceof ApiError && requestError.status === 429
           ? "로그인을 너무 여러 번 시도했습니다. 5분 뒤에 다시 시도해 주세요."
           : "로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -129,7 +136,7 @@ export default function LoginPage() {
         {error ? (
           <p role="alert" className="form-error" aria-live="polite">
             {error}
-            {rejected ? <> <Link to={`/verify-email?email=${encodeURIComponent(email.trim())}`}>인증 메일 다시 받기</Link></> : null}
+            {unverified ? <> <Link to={`/verify-email?email=${encodeURIComponent(email.trim())}`}>인증 메일 다시 받기</Link></> : null}
             {suspended ? <> <Link to="/rules">운영 원칙</Link>을 확인하고, 동의하지 않으면 <Link to="/contact">문의하기</Link>로 알려 주세요.</> : null}
           </p>
         ) : null}

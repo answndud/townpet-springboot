@@ -96,7 +96,13 @@ class RegistrationTest {
   @Test
   void aNewMemberSignsInOnlyAfterVerifyingTheEmail() throws Exception {
     register("new@example.com", PASSWORD, "초코네").andExpect(status().isAccepted());
-    login("new@example.com", PASSWORD).andExpect(status().isUnauthorized());
+    login("new@example.com", PASSWORD)
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+    // Nobody else learns that the address has signed up.
+    login("new@example.com", OTHER_PASSWORD)
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not("EMAIL_NOT_VERIFIED")));
 
     confirm(token("new@example.com")).andExpect(status().isOk());
 
