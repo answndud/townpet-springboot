@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PhotoField, { usePhotos } from "./components/PhotoField";
 import { PublicationAttachments } from "./features/publication/components/PublicationAttachments";
+import { withoutPhotoMetadata } from "./utils/image";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -74,4 +75,18 @@ it("keeps the photos that could not be sent for the edit form", async () => {
 
   expect(await screen.findByText(/글은 등록했지만/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "접종표.pdf 빼기" })).toBeInTheDocument();
+});
+
+it("sends a PNG as JPEG only when nothing in it is transparent", async () => {
+  vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 1, height: 1, close() {} })));
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done, type) => done(new Blob([type === "image/png" ? "a large file" : "small"], { type })));
+  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+  const sent = (alpha: number) => {
+    context.mockReturnValue({ drawImage() {}, getImageData: () => ({ data: [0, 0, 0, alpha] }) } as never);
+    return withoutPhotoMetadata(new File(["x"], "사진.png", { type: "image/png" }));
+  };
+
+  expect((await sent(255)).type).toBe("image/jpeg");
+  expect((await sent(254)).type).toBe("image/png");
+  vi.restoreAllMocks();
 });
