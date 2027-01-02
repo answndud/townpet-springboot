@@ -1,3 +1,4 @@
+import { PasswordInput } from "./components/Fields";
 import { FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
@@ -111,15 +112,9 @@ export default function SignUpPage() {
           <input required autoComplete="nickname" maxLength={20} aria-describedby="nickname-help" value={nickname} onChange={(event) => setNickname(event.target.value)} />
         </label>
         <p className="field-help" id="nickname-help">한글, 영문, 숫자, 밑줄(_)로 2자에서 20자까지. 글과 댓글에 표시됩니다.</p>
-        <label>
-          비밀번호
-          <input required type="password" autoComplete="new-password" maxLength={72} aria-describedby="password-help" value={password} onChange={(event) => setPassword(event.target.value)} />
-        </label>
+        <PasswordInput label="비밀번호" required autoComplete="new-password" maxLength={72} aria-describedby="password-help" value={password} onChange={(event) => setPassword(event.target.value)} />
         <p className="field-help" id="password-help">{PASSWORD_RULE}</p>
-        <label>
-          비밀번호 확인
-          <input required type="password" autoComplete="new-password" maxLength={72} value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} />
-        </label>
+        <PasswordInput label="비밀번호 확인" required autoComplete="new-password" maxLength={72} value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} />
         <div className="auth-consent">
           <input id="sign-up-agreed" type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
           <label htmlFor="sign-up-agreed">만 14세 이상이며 이용약관과 개인정보 처리방침에 동의합니다.</label>

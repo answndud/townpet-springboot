@@ -1,3 +1,4 @@
+import { TextArea } from "./components/Fields";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { noticeApi, type Notice, type NoticeInput } from "./api/client";
 import AdminPage, { useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
@@ -47,7 +48,7 @@ export default function AdminNoticesPage() {
         <SectionHeading title={editing ? "공지 수정" : "공지 쓰기"} />
         <BoardForm label="공지" onSubmit={submit} submitLabel={editing ? "수정 저장" : "올리기"} pendingLabel="저장 중..." pending={pending} disabled={!form.title.trim() || !form.body.trim()}>
           <label>제목<input maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
-          <label>내용<textarea rows={8} maxLength={10000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
+          <label>내용<TextArea rows={8} maxLength={10000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
           <label className="check-line"><input type="checkbox" checked={input.pinned} onChange={(event) => setForm({ ...form, pinned: String(event.target.checked) })} />첫 화면과 게시판 위에 고정 (최근 3개까지 보입니다)</label>
           {editing ? <button className="button button-soft" type="button" onClick={close}>수정 그만두기</button> : null}
         </BoardForm>

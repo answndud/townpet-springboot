@@ -1,3 +1,4 @@
+import { DateInput, TextArea } from "../../components/Fields";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, careApi, type CareApplication, type CareAssignment, type CareFeedback, type CareRequest } from "../../api/client";
@@ -218,7 +219,7 @@ export function CareDetailPage() {
           ) : null}
           {assignment.status === "COMPLETED" && feedback !== null ? (
             <form className="form-box inline-form" aria-label="돌봄 후기" onSubmit={leaveFeedback}>
-              <label>돌봄 후기<textarea required rows={3} maxLength={2000} autoFocus value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
+              <label>돌봄 후기<TextArea required rows={3} maxLength={2000} autoFocus value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
               <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setFeedback(null)}>취소</button><button className="button button-primary" type="submit" disabled={Boolean(pendingAction)}>{pendingAction === "feedback" ? "등록 중..." : "후기 등록"}</button></div>
             </form>
           ) : null}
@@ -228,7 +229,7 @@ export function CareDetailPage() {
       {open && !example && own && !applied ? (
         <form className="form-box inline-form" aria-label="돌봄 지원" onSubmit={apply}>
           <h2>지원하기</h2>
-          <label>지원 메시지<textarea required rows={3} maxLength={2000} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>
+          <label>지원 메시지<TextArea required rows={3} maxLength={2000} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>
           <div className="form-buttons"><button className="button button-primary" disabled={pendingAction === "apply"} type="submit">{pendingAction === "apply" ? "보내는 중..." : "지원 보내기"}</button></div>
         </form>
       ) : null}
@@ -273,13 +274,13 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
-          <label>시작 시각<input required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
-          <label>종료 시각<input required min={form.startsAt || toDateTimeLocalValue(new Date())} type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
+          <label>시작 시각<DateInput required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
+          <label>종료 시각<DateInput required min={form.startsAt || toDateTimeLocalValue(new Date())} type="datetime-local" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label>
         </div>
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required maxLength={200} placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
         <label>사례 (선택)<input maxLength={200} placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
-        <label>설명<textarea required rows={8} maxLength={5000} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={8} maxLength={5000} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

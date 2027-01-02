@@ -37,7 +37,7 @@ class PublicationServiceClockTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     PublicationEntity created =
-        serviceAt(CREATED).createGuest(new GuestSender("sender"), "password-123", null, null, "제목", "본문", null);
+        serviceAt(CREATED).createGuest(new GuestSender("sender"), "password-123", null, null, "제목", "본문", null, null);
     assertEquals(CREATED, created.getCreatedAt());
     assertEquals(CREATED, created.getUpdatedAt());
 
@@ -50,7 +50,8 @@ class PublicationServiceClockTest {
                 created.getId(),
                 created.getVersion(),
                 "새 제목",
-                "새 본문");
+                "새 본문",
+                null);
     assertEquals(CREATED, edited.getCreatedAt());
     assertEquals(EDITED, edited.getUpdatedAt());
   }

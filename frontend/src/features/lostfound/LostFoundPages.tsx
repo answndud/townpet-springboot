@@ -1,3 +1,4 @@
+import { ChoiceField, DateInput, TextArea } from "../../components/Fields";
 import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostAnimalKind, type LostFoundAlert, type LostFoundAlertKind } from "../../api/client";
@@ -138,14 +139,14 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
   return (
     <MemberFormPage title={item ? "찾습니다 글 수정" : "찾습니다 글쓰기"} note="위치는 고른 동네까지만 공개됩니다.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/lost-found/${item.id}` : "/lost-found"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "올리는 중..."} pending={saving}>
-        <label>종류<select value={kind} disabled={Boolean(item)} onChange={(event) => setText({ ...text, kind: event.target.value })}><option value="LOST">잃어버렸어요</option><option value="FOUND">보호하고 있어요</option></select></label>
-        <label>동물<select value={animal} onChange={(event) => setText({ ...text, animal: event.target.value })}>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+        <ChoiceField label="종류" disabled={Boolean(item)} options={[["LOST", "잃어버렸어요"], ["FOUND", "보호하고 있어요"]]} value={kind} onChange={(next) => setText({ ...text, kind: next })} />
+        <ChoiceField label="동물" options={ANIMAL_KINDS} value={animal} onChange={(next) => setText({ ...text, animal: next })} />
         <label>제목<input required maxLength={120} placeholder={lost ? "예: 합정동에서 갈색 푸들을 찾습니다" : "예: 망원동에서 흰 고양이를 보호 중입니다"} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>
         {neighborhoods ? <PlaceSelect label={lost ? "마지막으로 본 동네" : "발견한 동네"} required={!item} neighborhoods={neighborhoods} value={place} onChange={setPlace} /> : null}
         {neighborhoodsError ? <p className="field-help">동네 목록을 불러오지 못했습니다. <button className="comment-action" type="button" onClick={retryNeighborhoods}>다시 불러오기</button></p> : null}
         {item ? <p className="field-help">지금 위치는 {placeName(item)}입니다. 고르지 않으면 그대로 둡니다.</p> : null}
-        <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<input required type="datetime-local" max={toDateTimeLocalValue(new Date())} value={lastSeenAt} onChange={(event) => setText({ ...text, lastSeenAt: event.target.value })} /></label>
-        <label>설명<textarea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
+        <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<DateInput required type="datetime-local" max={toDateTimeLocalValue(new Date())} value={lastSeenAt} onChange={(event) => setText({ ...text, lastSeenAt: event.target.value })} /></label>
+        <label>설명<TextArea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
     </MemberFormPage>

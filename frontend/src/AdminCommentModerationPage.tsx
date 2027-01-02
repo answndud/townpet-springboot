@@ -1,3 +1,4 @@
+import { DateInput } from "./components/Fields";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AdminComment, adminModerationApi, apiFetch } from "./api/client";
@@ -70,8 +71,8 @@ export default function AdminCommentModerationPage() {
         <label className="filter-wide">글 ID<input value={draft.publicationId} onChange={(event) => setDraft({ ...draft, publicationId: event.target.value })} inputMode="text" /></label>
         <label>작성자 유형<select value={draft.authorType} onChange={(event) => setDraft({ ...draft, authorType: event.target.value })}><option value="">전체</option><option value="MEMBER">회원</option><option value="GUEST">비회원</option></select></label>
         <label>상태<select value={draft.lifecycle} onChange={(event) => setDraft({ ...draft, lifecycle: event.target.value })}><option value="">전체</option><option value="ACTIVE">공개</option><option value="DELETED">작성자 삭제</option><option value="MODERATOR_DELETED">운영자가 숨김</option></select></label>
-        <label>작성 시작<input type="datetime-local" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
-        <label>작성 종료<input type="datetime-local" value={draft.until} onChange={(event) => setDraft({ ...draft, until: event.target.value })} /></label>
+        <label>작성 시작<DateInput type="datetime-local" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
+        <label>작성 종료<DateInput type="datetime-local" value={draft.until} onChange={(event) => setDraft({ ...draft, until: event.target.value })} /></label>
         <button className="button button-primary" type="submit">검색</button>
         <button className="button button-soft" type="button" onClick={() => { setDraft(emptyFilters); setQuery(emptyFilters); }}>초기화</button>
       </form>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrowserRouter, MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
@@ -9,7 +9,7 @@ const START = "2027-08-20T10:00";
 const FORMS = [
   {
     path: "/marketplace/new", api: "/api/v1/marketplace/listings", submit: "등록", status: 409,
-    fields: { "설명": "깨끗합니다", "가격(원)": "10000" },
+    fields: { "설명": "깨끗합니다", "가격": "10000" },
     message: "예약된 글은 거래 조건을 바꿀 수 없습니다.", next: `/marketplace/${ID}`,
   },
   {
@@ -68,8 +68,8 @@ it.each(FORMS)("$path keeps the text after a rejected write, then opens the resu
 it("offers no group buy for a new listing, also from its old address", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me") ? json({ id: ID, nickname: "회원", role: "MEMBER", pets: [] }) : json([])));
   render(<MemoryRouter initialEntries={["/lounges/breeds/golden/groupbuys/new"]}><App /></MemoryRouter>);
-  const kinds = await screen.findByLabelText<HTMLSelectElement>("거래 유형");
-  expect([...kinds.options].map((option) => option.text)).toEqual(["판매", "대여", "나눔"]);
+  const kinds = await screen.findByRole("group", { name: "거래 유형" });
+  expect(within(kinds).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["판매", "대여", "나눔"]);
 });
 
 it("goes back to the list it was opened from, with its filters, when a new post is cancelled", async () => {

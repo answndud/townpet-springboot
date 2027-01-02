@@ -1,5 +1,8 @@
+import { ChoiceField, TextArea } from "./Fields";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ApiError, trustApi, type ContentKind, type TrustReportReason } from "../api/client";
+
+const REASONS: Array<[TrustReportReason, string]> = [["SPAM", "스팸·홍보"], ["ABUSE", "욕설·괴롭힘"], ["PRIVACY", "개인정보 노출"], ["ILLEGAL", "불법·위험 정보"], ["OTHER", "기타"]];
 
 interface ReportFormProps {
   heading: ReactNode;
@@ -32,8 +35,8 @@ export function ReportForm({ heading, targetType, targetId, targetName, onMessag
   return (
     <form className="form-box board-form" onSubmit={submit}>
       {heading}
-      <label>사유<select value={reason} onChange={(event) => setReason(event.target.value as TrustReportReason)}><option value="SPAM">스팸·홍보</option><option value="ABUSE">욕설·괴롭힘</option><option value="PRIVACY">개인정보 노출</option><option value="ILLEGAL">불법·위험 정보</option><option value="OTHER">기타</option></select></label>
-      <label>상세 설명<textarea maxLength={1000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
+      <ChoiceField label="사유" options={REASONS} value={reason} onChange={setReason} />
+      <label>상세 설명 (선택)<TextArea rows={3} maxLength={1000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
       <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={onClose}>취소</button></div>
     </form>
   );

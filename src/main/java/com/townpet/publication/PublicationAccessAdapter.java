@@ -128,6 +128,7 @@ class PublicationAccessAdapter implements PublicationAccess {
         animalCommunityCodes,
         publication.getTitle(),
         publication.getBody(),
+        publication.getBodyStyles(),
         publication.getLifecycle().name(),
         publication.getCreatedAt(),
         publication.getUpdatedAt(),

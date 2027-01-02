@@ -1,3 +1,4 @@
+import { StarField, TextArea } from "../../components/Fields";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, hospitalReviewApi, type HospitalReview } from "../../api/client";
@@ -113,12 +114,10 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
   return (
     <MemberFormPage title={item ? "병원 후기 수정" : "병원 후기 쓰기"}>
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/hospital-reviews/${item.id}` : "/hospital-reviews"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={saving}>
-        <div className="field-pair">
-          <label>병원명<input required maxLength={160} value={form.hospitalName} onChange={(event) => setForm({ ...form, hospitalName: event.target.value })} /></label>
-          <label>평점<select value={form.rating} onChange={(event) => setForm({ ...form, rating: event.target.value })}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating}점</option>)}</select></label>
-        </div>
+        <label>병원명<input required maxLength={160} value={form.hospitalName} onChange={(event) => setForm({ ...form, hospitalName: event.target.value })} /></label>
+        <StarField label="평점" value={Number(form.rating)} onChange={(rating) => setForm({ ...form, rating: String(rating) })} />
         <label>주소<input required maxLength={240} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
-        <label>후기<textarea required rows={8} maxLength={5000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
+        <label>후기<TextArea required rows={8} maxLength={5000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

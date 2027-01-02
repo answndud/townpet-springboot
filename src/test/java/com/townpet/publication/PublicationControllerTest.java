@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.townpet.support.PostgresSpringTest;
 import jakarta.servlet.http.Cookie;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -689,6 +690,69 @@ class PublicationControllerTest {
           .andExpect(jsonPath("$.items[0].id").value(guestPost.toString()));
       mockMvc.perform(get(path)).andExpect(jsonPath("$.items.length()").value(2));
     }
+  }
+
+  @Test
+  void stylesFollowTheSavedTextAndRefuseAnythingElse() throws Exception {
+    Cookie author = login("demo-member-3@townpet.local");
+    String created =
+        send(
+            post("/api/v1/publications"),
+            author,
+            """
+            {"title":"서식","body":"  굵은 글자  ",
+             "bodyStyles":[{"start":0,"end":4,"bold":true,"color":"RED"},
+                           {"start":5,"end":9,"size":"LARGE"}]}
+            """,
+            201);
+    String id = com.jayway.jsonpath.JsonPath.read(created, "$.id");
+    String path = "/api/v1/publications/" + id;
+    mockMvc
+        .perform(get(path))
+        .andExpect(jsonPath("$.body").value("굵은 글자"))
+        .andExpect(jsonPath("$.bodyStyles.length()").value(2))
+        .andExpect(jsonPath("$.bodyStyles[0].start").value(0))
+        .andExpect(jsonPath("$.bodyStyles[0].end").value(2))
+        .andExpect(jsonPath("$.bodyStyles[0].bold").value(true))
+        .andExpect(jsonPath("$.bodyStyles[0].color").value("RED"))
+        .andExpect(jsonPath("$.bodyStyles[1].start").value(3))
+        .andExpect(jsonPath("$.bodyStyles[1].end").value(5));
+
+    for (String styles :
+        List.of(
+            "[{\"start\":0,\"end\":99,\"bold\":true}]",
+            "[{\"start\":2,\"end\":2,\"bold\":true}]",
+            "[{\"start\":-1,\"end\":2,\"bold\":true}]",
+            "[{\"start\":0,\"end\":3,\"bold\":true},{\"start\":2,\"end\":4,\"bold\":true}]",
+            "[{\"start\":0,\"end\":2,\"color\":\"url(x)\"}]",
+            "[null]")) {
+      send(
+          post("/api/v1/publications"),
+          author,
+          "{\"title\":\"서식\",\"body\":\"굵은 글자\",\"bodyStyles\":" + styles + "}",
+          400);
+    }
+
+    // An older page sends no styles: they stay with the same text and go with another one.
+    send(put(path), author, "{\"title\":\"새 제목\",\"body\":\"굵은 글자\",\"version\":0}", 200);
+    mockMvc.perform(get(path)).andExpect(jsonPath("$.bodyStyles.length()").value(2));
+    send(put(path), author, "{\"title\":\"새 제목\",\"body\":\"다른 글\",\"version\":1}", 200);
+    mockMvc.perform(get(path)).andExpect(jsonPath("$.bodyStyles.length()").value(0));
+  }
+
+  private String send(
+      org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+      Cookie session,
+      String body,
+      int expected)
+      throws Exception {
+    return mockMvc
+        .perform(
+            request.cookie(session).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().is(expected))
+        .andReturn()
+        .getResponse()
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
   }
 
   @Test

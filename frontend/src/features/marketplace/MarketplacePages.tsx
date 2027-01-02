@@ -1,3 +1,4 @@
+import { ChoiceField, MoneyInput, TextArea } from "../../components/Fields";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -226,11 +227,11 @@ function MarketplaceForm({ item }: { item?: MarketplaceListing }) {
   return (
     <MemberFormPage title={item ? "거래 글 수정" : "거래 글쓰기"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={item ? `/marketplace/${item.id}` : "/marketplace"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={submitting}>
-        <label>거래 유형<select value={kind} disabled={Boolean(item)} onChange={(event) => setForm({ ...form, kind: event.target.value })}>{kinds.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
+        <ChoiceField label="거래 유형" disabled={Boolean(item)} options={kinds.map((option) => [option, KIND_LABELS[option]] as const)} value={kind} onChange={(next) => setForm({ ...form, kind: next })} />
         <label>제목<input maxLength={120} value={title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
-        {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>}
+        {kind === "SHARE" ? null : <label>가격<MoneyInput value={price} onChange={(next) => setForm({ ...form, price: next })} /></label>}
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
-        <label>설명<textarea rows={8} maxLength={5000} value={description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea rows={8} maxLength={5000} value={description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
     </MemberFormPage>

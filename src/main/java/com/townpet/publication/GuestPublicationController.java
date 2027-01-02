@@ -7,6 +7,7 @@ import com.townpet.common.GuestSenders;
 import com.townpet.common.MemberOrAnonymousOnly;
 import com.townpet.common.RequestRateLimiter;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.publication.api.BodyStyle;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -16,6 +17,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -67,6 +69,7 @@ class GuestPublicationController {
             request.animalInterestCode(),
             request.title(),
             request.body(),
+            request.bodyStyles(),
             request.animalCommunityCodes()));
   }
 
@@ -84,7 +87,8 @@ class GuestPublicationController {
             publicationId,
             request.version(),
             request.title(),
-            request.body()));
+            request.body(),
+            request.bodyStyles()));
   }
 
   @DeleteMapping("/{publicationId}")
@@ -110,6 +114,7 @@ class GuestPublicationController {
         null,
         publication.getTitle(),
         publication.getBody(),
+        publication.getBodyStyles(),
         publication.getLifecycle(),
         publication.getCreatedAt(),
         publication.getUpdatedAt(),
@@ -120,6 +125,7 @@ class GuestPublicationController {
       @NotBlank @Size(min = 8, max = 72) String password,
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 20000) String body,
+      @Nullable @Size(max = BodyStyles.MAX_COUNT) List<@NotNull BodyStyle> bodyStyles,
       @Nullable PublicationType type,
       @Nullable @Size(max = 40) String animalInterestCode,
       @Nullable @Size(max = 12) @ValidAnimalCommunityCodes
@@ -129,6 +135,7 @@ class GuestPublicationController {
       @NotBlank @Size(min = 8, max = 72) String password,
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 20000) String body,
+      @Nullable @Size(max = BodyStyles.MAX_COUNT) List<@NotNull BodyStyle> bodyStyles,
       @NotNull @Min(0) Long version) {}
 
   record DeleteRequest(
@@ -139,6 +146,7 @@ class GuestPublicationController {
       @Nullable UUID authorId,
       String title,
       String body,
+      List<BodyStyle> bodyStyles,
       PublicationLifecycle lifecycle,
       Instant createdAt,
       Instant updatedAt,

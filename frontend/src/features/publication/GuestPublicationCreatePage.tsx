@@ -2,19 +2,19 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, guestApi, postingRulesApi, type PostingSwitches } from "../../api/client";
 import FormPage, { BoardForm } from "../../components/FormPage";
+import { PasswordInput } from "../../components/Fields";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { EDIT_LIMIT } from "../../utils/editWindow";
 import { missingField } from "../../utils/missingField";
 import { postingError, WRITING_OFF } from "../../utils/postingError";
-import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
-import BoardTypeField, { boardInput, breedNote, usePostDraft } from "./BoardTypeField";
+import PostFields, { boardInput, breedNote, usePostDraft, tooLong } from "./PostFields";
 
 export default function GuestPublicationCreatePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [password, setPassword] = useState("");
-  const [{ title, body, type, animals }, change, clearDraft] = usePostDraft(searchParams);
+  const [values, change, clearDraft] = usePostDraft(searchParams);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { data: writing } = useAbortableRequest<PostingSwitches>((signal) => postingRulesApi.get(signal), []);
@@ -22,12 +22,13 @@ export default function GuestPublicationCreatePage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const missing = missingField(event.currentTarget);
+    const missing = missingField(event.currentTarget) ?? tooLong(values);
     if (missing) { setError(missing); return; }
+    const { title, body, styles, type, animals } = values;
     setSubmitting(true);
     setError(null);
     try {
-      const publication = await guestApi.createPublication({ password, title: title.trim(), body: body.trim(), ...boardInput(type, animals) });
+      const publication = await guestApi.createPublication({ password, title: title.trim(), body, ...(styles.length ? { bodyStyles: styles } : {}), ...boardInput(type, animals) });
       clearDraft();
       navigate(`/posts/${publication.id}/guest`, { replace: true });
     } catch (requestError) {
@@ -47,11 +48,9 @@ export default function GuestPublicationCreatePage() {
   return (
     <FormPage title="비회원 글쓰기" note={<>누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. {EDIT_LIMIT} <Link replace to={loginPath}>로그인하고 쓰기</Link>를 누르면 쓰던 내용 그대로 이어서 쓰고 사진도 올릴 수 있습니다.{breedNote(searchParams)}</>}>
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="비회원으로 등록" pendingLabel="등록 중..." pending={submitting}>
-        <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
-        <AnimalCommunitySelector value={animals} onChange={(next) => change({ animals: next })} />
-        <label>제목<input required maxLength={120} value={title} onChange={(event) => change({ title: event.target.value })} /></label>
-        <label>본문<textarea required rows={12} maxLength={20000} value={body} onChange={(event) => change({ body: event.target.value })} /></label>
-        <label>글 관리 비밀번호<input required aria-label="글 관리 비밀번호" type="password" minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><span className="field-help">8자 이상. 나중에 글을 고치거나 지울 때 필요합니다.</span></label>
+        <PostFields values={values} onChange={change} />
+        <PasswordInput label="글 관리 비밀번호" required minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
+        <p className="field-help">8자 이상. 나중에 글을 고치거나 지울 때 필요합니다.</p>
       </BoardForm>
     </FormPage>
   );

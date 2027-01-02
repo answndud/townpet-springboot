@@ -31,8 +31,8 @@ export function CommentForm({ id, label, className = "", body, password, submitL
   return (
     <form id={id} className={`publication-comment-form ${className}`} aria-label={label} onSubmit={submit} noValidate>
       {header}
+      <div className={body ? "comment-box" : undefined}>
       {body ? <textarea required aria-label={body.label} placeholder={body.placeholder} rows={2} maxLength={MAX_LENGTH} value={body.value} autoFocus={body.autoFocus} onChange={(event) => body.onChange(event.target.value)} /> : null}
-      {missing ? <p className="form-error" role="alert">{missing}</p> : null}
       <div className="publication-comment-submit">
         {password ? <>
           <input required aria-label={password.label} placeholder="비밀번호 8자 이상" type="password" minLength={8} maxLength={72} autoComplete="current-password" value={password.value} onChange={(event) => password.onChange(event.target.value)} />
@@ -44,6 +44,8 @@ export function CommentForm({ id, label, className = "", body, password, submitL
           <button className="button button-primary" type="submit" disabled={sending}>{submitLabel}</button>
         </span>
       </div>
+      </div>
+      {missing ? <p className="form-error" role="alert">{missing}</p> : null}
     </form>
   );
 }

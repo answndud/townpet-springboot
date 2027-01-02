@@ -1,3 +1,4 @@
+import { PasswordInput } from "./components/Fields";
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, authApi, type OpenActivity } from "./api/client";
@@ -83,10 +84,7 @@ export default function AccountDeletion() {
         <li>작성한 글과 댓글은 남고, 글쓴이는 ‘탈퇴한 회원’으로 바뀝니다. 지우고 싶은 글은 <Link to="/my-posts">내가 쓴 글</Link>과 <Link to="/my-activity">거래·모임 등</Link>에서 먼저 지워 주세요.</li>
         <li>올린 입양·봉사 글은 마감되고, 봉사 신청과 돌봄 지원은 취소됩니다.</li>
       </ul>
-      <label>
-        비밀번호 확인
-        <input required type="password" autoComplete="current-password" maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} />
-      </label>
+      <PasswordInput label="비밀번호 확인" required autoComplete="current-password" maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} />
       {failure}
       <div className="post-actions post-actions-start">
         <button className="button button-danger" type="submit" disabled={busy || !password}>{busy ? "탈퇴 중..." : "탈퇴하기"}</button>

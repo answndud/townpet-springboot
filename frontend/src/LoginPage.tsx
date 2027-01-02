@@ -1,3 +1,4 @@
+import { PasswordInput } from "./components/Fields";
 import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
@@ -23,7 +24,6 @@ export default function LoginPage() {
   const next = useNextQuery();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
@@ -101,32 +101,18 @@ export default function LoginPage() {
             aria-invalid={rejected}
           />
         </label>
-        <div className="field-heading">
-          <span>비밀번호</span>
-          <Link to={`/password/reset${next}`} state={{ email: email.trim() }}>비밀번호 재설정</Link>
-        </div>
-        <div className="password-field">
-          <input
-            data-testid="login-password"
-            required
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            onKeyUp={(event) => setCapsLockOn(event.getModifierState("CapsLock"))}
-            onBlur={() => setCapsLockOn(false)}
-            aria-label="비밀번호"
-            aria-invalid={rejected}
-          />
-          <button
-            type="button"
-            className="button button-soft password-toggle"
-            onClick={() => setShowPassword((visible) => !visible)}
-            aria-pressed={showPassword}
-          >
-            {showPassword ? "숨기기" : "표시"}
-          </button>
-        </div>
+        <PasswordInput
+          label="비밀번호"
+          data-testid="login-password"
+          required
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          onKeyUp={(event) => setCapsLockOn(event.getModifierState("CapsLock"))}
+          onBlur={() => setCapsLockOn(false)}
+          aria-invalid={rejected}
+        />
+        <p className="auth-forgot"><Link to={`/password/reset${next}`} state={{ email: email.trim() }}>비밀번호 재설정</Link></p>
         {capsLockOn ? (
           <p className="field-help" role="status" aria-live="polite">
             Caps Lock이 켜져 있습니다.

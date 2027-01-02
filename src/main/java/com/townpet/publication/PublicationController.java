@@ -1,11 +1,12 @@
 package com.townpet.publication;
 
-import com.townpet.common.TextSearch;
 import com.townpet.catalog.api.ValidAnimalCommunityCodes;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
+import com.townpet.common.TextSearch;
 import com.townpet.member.api.MemberDirectory;
 import com.townpet.member.api.PostingGuard;
+import com.townpet.publication.api.BodyStyle;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -59,6 +60,7 @@ class PublicationController {
             request.animalInterestCode(),
             request.title(),
             request.body(),
+            request.bodyStyles(),
             request.animalCommunityCodes());
     return ResponseEntity.created(URI.create("/api/v1/publications/" + publication.getId()))
         .body(toResponse(publication));
@@ -120,6 +122,7 @@ class PublicationController {
               request.animalInterestCode(),
               request.title(),
               request.body(),
+              request.bodyStyles(),
               request.animalCommunityCodes()));
     } catch (ObjectOptimisticLockingFailureException exception) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Publication has changed");
@@ -177,6 +180,7 @@ class PublicationController {
         animalCommunityCodes,
         publication.getTitle(),
         publication.getBody(),
+        publication.getBodyStyles(),
         publication.getLifecycle(),
         publication.getCreatedAt(),
         publication.getUpdatedAt(),
@@ -186,6 +190,7 @@ class PublicationController {
   record CreatePublicationRequest(
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 20000) String body,
+      @Nullable @Size(max = BodyStyles.MAX_COUNT) List<@NotNull BodyStyle> bodyStyles,
       @Nullable PublicationType type,
       @Nullable @Size(max = 40) String animalInterestCode,
       @Nullable @Size(max = 12) @ValidAnimalCommunityCodes
@@ -194,6 +199,7 @@ class PublicationController {
   record EditPublicationRequest(
       @NotBlank @Size(max = 120) String title,
       @NotBlank @Size(max = 20000) String body,
+      @Nullable @Size(max = BodyStyles.MAX_COUNT) List<@NotNull BodyStyle> bodyStyles,
       @Nullable PublicationType type,
       @Nullable @Size(max = 40) String animalInterestCode,
       @Nullable @Size(max = 12) @ValidAnimalCommunityCodes
@@ -216,6 +222,7 @@ class PublicationController {
       List<String> animalCommunityCodes,
       String title,
       String body,
+      List<BodyStyle> bodyStyles,
       PublicationLifecycle lifecycle,
       Instant createdAt,
       Instant updatedAt,
@@ -239,6 +246,7 @@ class PublicationController {
           List.of(),
           title,
           body,
+          List.of(),
           lifecycle,
           createdAt,
           updatedAt,

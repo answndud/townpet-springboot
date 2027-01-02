@@ -1,3 +1,4 @@
+import { CountField, DateInput, TextArea } from "../../components/Fields";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, volunteerApi, type VolunteerOpportunity } from "../../api/client";
@@ -117,7 +118,7 @@ export function VolunteerDetailPage() {
         {applied?.status === "ACCEPTED" ? <ContactMemoBox kind="VOLUNTEER" agreementId={applied.id} /> : null}
         {message !== null && open && !applied ? (
           <form className="form-box board-form" aria-label="봉사 신청" onSubmit={apply}>
-            <label>신청 메시지<textarea required rows={3} maxLength={1000} autoFocus value={message} onChange={(event) => setMessage(event.target.value)} /></label>
+            <label>신청 메시지<TextArea required rows={3} maxLength={1000} autoFocus value={message} onChange={(event) => setMessage(event.target.value)} /></label>
             <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setMessage(null)}>취소</button><button className="button button-primary" type="submit" disabled={pending}>{pending ? "신청 중..." : "신청 보내기"}</button></div>
           </form>
         ) : (
@@ -170,10 +171,10 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
         <div className="field-pair">
           <label>기관명<input required maxLength={160} value={form.organization} onChange={(event) => setForm({ ...form, organization: event.target.value })} /></label>
           <label>장소<input required maxLength={200} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
-          <label>일시<input required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
-          <label>정원<input required min="1" max="100" type="number" inputMode="numeric" value={form.capacity} onChange={(event) => setForm({ ...form, capacity: event.target.value })} /></label>
+          <label>일시<DateInput required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
+          <CountField label="정원" unit="명" min={1} max={100} value={form.capacity} onChange={(capacity) => setForm({ ...form, capacity })} />
         </div>
-        <label>설명<textarea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

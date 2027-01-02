@@ -103,11 +103,24 @@ export type LostFoundSighting = {
   exactLocationAvailable?: boolean;
 };
 
+/** How the characters of a body from `start` up to `end` look. */
+export type BodyStyle = {
+  start: number;
+  end: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  color?: "RED" | "ORANGE" | "GREEN" | "BLUE" | "PURPLE" | "GRAY" | null;
+  size?: "SMALL" | "LARGE" | "XLARGE" | null;
+};
+
 export type Publication = {
   id: string;
   type: "FREE_BOARD" | "QA_QUESTION" | "PET_SHOWCASE" | "PRODUCT_REVIEW";
   title: string;
   body: string;
+  bodyStyles?: BodyStyle[];
   authorId: string | null;
   authorNickname?: string | null;
   animalInterestCode?: string | null;
@@ -199,6 +212,7 @@ export type PolicyDraft = { key: string; title: string; body: string; updatedAt:
 export type CreatePublicationInput = {
   title: string;
   body: string;
+  bodyStyles?: BodyStyle[];
   type?: Publication["type"];
   animalInterestCode?: string | null;
   animalCommunityCodes?: string[];
@@ -1100,7 +1114,7 @@ export const mediaApi = {
 };
 
 export const guestApi = {
-  createPublication(input: { password: string; title: string; body: string; type?: Publication["type"]; animalInterestCode?: string; animalCommunityCodes?: string[] }) {
+  createPublication(input: { password: string; title: string; body: string; bodyStyles?: BodyStyle[]; type?: Publication["type"]; animalInterestCode?: string; animalCommunityCodes?: string[] }) {
     return mutate<{ id: string }>("/api/guest/posts", {
       method: "POST",
       headers: jsonHeaders,
@@ -1122,8 +1136,8 @@ export const guestApi = {
       method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
     });
   },
-  async updatePublication(publicationId: string, input: { password: string; title: string; body: string; version: number }) {
-    const result = await mutate<{ id: string; title: string; body: string; version: number }>(`/api/guest/posts/${encodeURIComponent(publicationId)}`, {
+  async updatePublication(publicationId: string, input: { password: string; title: string; body: string; bodyStyles: BodyStyle[]; version: number }) {
+    const result = await mutate<{ id: string; title: string; body: string; bodyStyles?: BodyStyle[]; version: number }>(`/api/guest/posts/${encodeURIComponent(publicationId)}`, {
       method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
     });
     invalidateCachedGet(`publication:${publicationId}`);

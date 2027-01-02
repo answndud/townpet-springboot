@@ -91,10 +91,10 @@ describe("Marketplace journeys", () => {
     expect(within(await screen.findByRole("list", { name: "거래 목록" })).getByRole("link", { name: "강아지 이동장" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "글쓰기" }));
     expect(await screen.findByRole("heading", { name: "거래 글쓰기" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("거래 유형"), { target: { value: "SELL" } });
+    fireEvent.click(screen.getByLabelText("판매"));
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "새 이동장" } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: "새 상품 설명" } });
-    fireEvent.change(screen.getByLabelText("가격(원)"), { target: { value: "12000" } });
+    fireEvent.change(screen.getByLabelText("가격"), { target: { value: "12000" } });
     fireEvent.click(screen.getByRole("button", { name: "등록" }));
 
     expect(await screen.findByRole("heading", { name: "강아지 이동장" })).toBeInTheDocument();
@@ -152,7 +152,7 @@ describe("Marketplace journeys", () => {
     expect(await screen.findByRole("combobox", { name: "시·군·구" })).toHaveValue(neighborhoodId);
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "새 이동장" } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: "설명" } });
-    fireEvent.change(screen.getByLabelText("가격(원)"), { target: { value: "12000" } });
+    fireEvent.change(screen.getByLabelText("가격"), { target: { value: "12000" } });
     const posts = () => fetchMock.mock.calls.filter(([input, init]) => String(input).endsWith("/marketplace/listings") && init?.method === "POST");
     // A province without a city is not sent as "no neighborhood".
     fireEvent.change(screen.getByRole("combobox", { name: "시·군·구" }), { target: { value: "" } });
@@ -177,7 +177,7 @@ describe("Marketplace journeys", () => {
     render(<MemoryRouter initialEntries={[`/marketplace/${listing.id}`]}><App /></MemoryRouter>);
 
     fireEvent.click(await screen.findByRole("button", { name: "신고" }));
-    fireEvent.change(screen.getByLabelText("사유"), { target: { value: "SPAM" } });
+    fireEvent.click(screen.getByLabelText("스팸·홍보"));
     fireEvent.click(screen.getByRole("button", { name: "신고 접수" }));
 
     expect(await screen.findByText("신고를 접수했습니다. 운영자가 확인합니다.")).toBeInTheDocument();

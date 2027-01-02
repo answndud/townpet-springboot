@@ -1,7 +1,9 @@
 package com.townpet.publication;
 
 import com.townpet.common.UuidV7;
+import com.townpet.publication.api.BodyStyle;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -9,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
@@ -34,6 +37,10 @@ class PublicationEntity {
 
   @Column(nullable = false, length = 20000)
   private String body;
+
+  @Convert(converter = BodyStyles.ListConverter.class)
+  @Column
+  private List<BodyStyle> bodyStyles = List.of();
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
@@ -129,6 +136,14 @@ class PublicationEntity {
 
   String getBody() {
     return body;
+  }
+
+  List<BodyStyle> getBodyStyles() {
+    return bodyStyles;
+  }
+
+  void setBodyStyles(List<BodyStyle> bodyStyles) {
+    this.bodyStyles = bodyStyles;
   }
 
   PublicationLifecycle getLifecycle() {

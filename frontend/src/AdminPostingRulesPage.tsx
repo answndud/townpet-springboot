@@ -45,7 +45,7 @@ export default function AdminPostingRulesPage() {
   }
 
   const switches = (list: Switch[], current: PostingSwitches) => list.map(({ key, name, label, warning }) => (
-    <label className="check-line" key={key}>
+    <label className="check-line switch" key={key}>
       <input type="checkbox" checked={current[key]} disabled={pending} onChange={() => { if (!current[key] || !warning || window.confirm(warning)) void save(() => send("PUT", `/switches/${name}`, { on: !current[key] })); }} />{label}
     </label>
   ));

@@ -39,10 +39,14 @@ test("author edits and lifecycle-deletes a free-board post", async ({ page }, te
   await expect(page).toHaveURL(/\/posts\/[0-9a-f-]+\/edit$/);
   await page.getByLabel("제목").fill(editedTitle);
   await page.getByLabel("본문").fill("낙관적 버전 검사 후 저장한 본문입니다.");
+  await page.getByLabel("본문").press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "굵게" }).click();
+  await page.getByRole("button", { name: "글자 색" }).click();
+  await page.getByRole("button", { name: "빨강" }).click();
   await page.getByRole("button", { name: "수정 저장" }).click();
   await expect(page).toHaveURL(detailUrl);
   await expect(page.getByRole("heading", { name: editedTitle })).toBeVisible();
-  await expect(page.getByText("낙관적 버전 검사 후 저장한 본문입니다.")).toBeVisible();
+  await expect(page.locator(".post-body .text-red strong")).toHaveText("낙관적 버전 검사 후 저장한 본문입니다.");
 
   expectingDeletedDetail = true;
   page.once("dialog", (dialog) => dialog.accept());

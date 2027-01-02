@@ -1,3 +1,4 @@
+import { TextArea } from "./components/Fields";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, catalogApi, memberApi } from "./api/client";
@@ -98,8 +99,7 @@ export default function OnboardingPage() {
         <NeighborhoodSelect label="대표 동네" neighborhoods={neighborhoods ?? []} value={neighborhoodId} onChange={(id) => { setNeighborhoodId(id); setSaved(false); }} />
         <label>
           소개 (선택)
-          <textarea rows={3} maxLength={500} value={bio} onChange={(event) => { setBio(event.target.value); setSaved(false); }} />
-          <span className="field-help">{bio.length}/500</span>
+          <TextArea rows={3} maxLength={500} value={bio} onChange={(event) => { setBio(event.target.value); setSaved(false); }} />
         </label>
         <section>
           <div className="section-heading"><h2>반려동물</h2><span className="toolbar-note">{pets.length}/10마리</span></div>

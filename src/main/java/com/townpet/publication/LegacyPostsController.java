@@ -71,6 +71,7 @@ class LegacyPostsController {
             null,
             request.title(),
             request.body(),
+            null,
             null);
     return response(publication);
   }
@@ -100,6 +101,7 @@ class LegacyPostsController {
             null,
             request.title(),
             request.body(),
+            null,
             null));
   }
 

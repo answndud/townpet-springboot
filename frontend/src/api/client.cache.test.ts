@@ -115,7 +115,7 @@ describe("cached GET responses", () => {
   });
 
   it.each<[string, () => Promise<unknown>, number]>([
-    ["guest edit", () => client.guestApi.updatePublication(POST, { password: "p", title: "t", body: "b", version: 1 }), 1],
+    ["guest edit", () => client.guestApi.updatePublication(POST, { password: "p", title: "t", body: "b", bodyStyles: [], version: 1 }), 1],
     ["guest delete", () => client.guestApi.deletePublication(POST, { password: "p", version: 1 }), 1],
     ["moderator visibility change", () => client.adminModerationApi.setPublicationVisibility(POST, false, "r"), 1],
     ["relationship change", () => client.publicationApi.setRelationship("author", false, true), 2],

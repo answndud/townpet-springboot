@@ -1,3 +1,4 @@
+import { TextArea } from "./components/Fields";
 import { FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { adoptionApi, ApiError, type AdoptionListing } from "./api/client";
@@ -59,7 +60,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
           <label>동물 종류<select required value={form.species} onChange={(event) => setForm({ ...form, species: event.target.value })}><option value="" disabled>종류 선택</option>{ANIMAL_BOARD_OPTIONS.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}</select></label>
           <label>품종 (선택)<input maxLength={80} value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })} /></label>
         </div>
-        <label>설명<textarea required rows={8} maxLength={5000} placeholder="나이, 성격, 건강 상태와 바라는 환경을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={8} maxLength={5000} placeholder="나이, 성격, 건강 상태와 바라는 환경을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
     </MemberFormPage>

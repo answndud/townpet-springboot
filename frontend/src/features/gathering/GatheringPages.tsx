@@ -1,3 +1,4 @@
+import { CountField, DateInput, TextArea } from "../../components/Fields";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, gatheringApi, type Gathering } from "../../api/client";
@@ -136,12 +137,12 @@ export function GatheringFormPage({ item }: { item?: Gathering }) {
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/gatherings/${item.id}` : "/gatherings"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "모임 만들기"} pendingLabel={item ? "저장 중..." : "만드는 중..."} pending={saving}>
         <label>제목<input required maxLength={160} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
-          <label>일시<input required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
-          <label>정원<input required min="2" max="100" type="number" inputMode="numeric" value={form.capacity} onChange={(event) => setForm({ ...form, capacity: event.target.value })} /></label>
+          <label>일시<DateInput required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
+          <CountField label="정원" unit="명" min={2} max={100} value={form.capacity} onChange={(capacity) => setForm({ ...form, capacity })} />
         </div>
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required maxLength={200} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
-        <label>설명<textarea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { writeBody } from "./testing";
 
 const PUBLICATION_ID = "0198f342-13d7-7000-8000-000000000001";
 
@@ -79,9 +80,7 @@ describe("Publication journeys", () => {
     fireEvent.change(screen.getByLabelText("제목"), {
       target: { value: "저녁 산책 정보를 나눠요" },
     });
-    fireEvent.change(screen.getByLabelText("본문"), {
-      target: { value: "공원 입구가 한산해요." },
-    });
+    writeBody("공원 입구가 한산해요.");
     fireEvent.click(screen.getByRole("button", { name: "등록" }));
 
     expect(
@@ -163,11 +162,11 @@ describe("Publication journeys", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "글 수정" })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("동물 게시판 선택"));
+    fireEvent.click(screen.getByText("동물 게시판 (선택)"));
     expect(screen.getByRole("checkbox", { name: "강아지" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "고양이" })).toBeChecked();
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "수정한 산책 정보" } });
-    fireEvent.change(screen.getByLabelText("본문"), { target: { value: "수정한 공원 정보입니다." } });
+    writeBody("수정한 공원 정보입니다.");
     fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
 
     expect(await screen.findByRole("heading", { name: "수정한 산책 정보" })).toBeInTheDocument();
@@ -176,6 +175,7 @@ describe("Publication journeys", () => {
       JSON.stringify({
         title: "수정한 산책 정보",
         body: "수정한 공원 정보입니다.",
+        bodyStyles: [],
         version: 0,
         animalInterestCode: "DOG",
         animalCommunityCodes: ["DOG", "CAT"],
@@ -391,7 +391,7 @@ describe("Publication journeys", () => {
     expect(screen.getByLabelText("제목")).toHaveFocus();
 
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "산책 이야기" } });
-    fireEvent.change(screen.getByLabelText("본문"), { target: { value: "오늘 다녀왔어요" } });
+    writeBody("오늘 다녀왔어요");
     fireEvent.change(screen.getByLabelText("글 관리 비밀번호"), { target: { value: "short" } });
     fireEvent.click(submit);
     expect(await screen.findByText("글 관리 비밀번호를 8자 이상 입력해 주세요.")).toBeInTheDocument();
@@ -413,7 +413,7 @@ describe("Publication journeys", () => {
     render(<MemoryRouter initialEntries={["/guest/posts/new"]}><App /></MemoryRouter>);
 
     fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "산책 친구" } });
-    fireEvent.change(screen.getByLabelText("본문"), { target: { value: "같이 걸어요" } });
+    writeBody("같이 걸어요");
     fireEvent.change(screen.getByLabelText("글 관리 비밀번호"), { target: { value: "guest-password" } });
     fireEvent.click(screen.getByRole("button", { name: "비회원으로 등록" }));
     expect(await screen.findByRole("button", { name: "비회원 삭제" })).toBeInTheDocument();

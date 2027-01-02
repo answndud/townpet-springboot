@@ -1,6 +1,11 @@
 /** Moves to the first required field that is empty, too short or not an address, and says what it needs. Null when nothing is missing. */
 export function missingField(form: HTMLFormElement) {
-  for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[required],textarea[required]")) {
+  for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[required],textarea[required],[role=textbox][aria-required=true]")) {
+    if (field.getAttribute("role") === "textbox") {
+      if (field.textContent?.trim()) continue;
+      field.focus();
+      return `${field.getAttribute("aria-label")}을 입력해 주세요.`;
+    }
     const filled = Boolean(field.type === "password" ? field.value : field.value.trim());
     const tooShort = field.value.length < field.minLength;
     if (filled && !tooShort && !field.validity.typeMismatch) continue;

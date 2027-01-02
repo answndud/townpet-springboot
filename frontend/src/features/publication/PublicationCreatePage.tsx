@@ -7,22 +7,19 @@ import {
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
-import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
-import BoardTypeField, { boardInput, breedNote, usePostDraft } from "./BoardTypeField";
+import PostFields, { boardInput, breedNote, usePostDraft, tooLong } from "./PostFields";
 import { useAuth } from "../../auth/AuthContext";
 import { EDIT_LIMIT } from "../../utils/editWindow";
 import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 
-const TITLE_MAX_LENGTH = 120;
-const BODY_MAX_LENGTH = 20_000;
 
 export default function PublicationCreatePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { member, status: authStatus } = useAuth();
-  const [{ title, body, type, animals }, change, clearDraft] = usePostDraft(searchParams);
+  const [values, change, clearDraft] = usePostDraft(searchParams);
   const photos = usePhotos();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,14 +36,16 @@ export default function PublicationCreatePage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const missing = missingField(event.currentTarget);
+    const missing = missingField(event.currentTarget) ?? tooLong(values);
     if (missing) { setError(missing); return; }
+    const { title, body, styles, type, animals } = values;
     setSubmitting(true);
     setError(null);
     try {
       const publication = await publicationApi.create({
         title: title.trim(),
-        body: body.trim(),
+        body,
+        ...(styles.length ? { bodyStyles: styles } : {}),
         ...boardInput(type, animals),
       });
       clearDraft();
@@ -73,10 +72,7 @@ export default function PublicationCreatePage() {
     <MemberFormPage title="글쓰기" note={`누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요. ${EDIT_LIMIT}${breedNote(searchParams)}`}>
       <BoardForm onSubmit={submit} noValidate cancelHref="/" submitLabel="등록" pendingLabel="등록 중..." pending={submitting}
         error={error}>
-        <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
-        <AnimalCommunitySelector value={animals} onChange={(next) => change({ animals: next })} />
-        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => change({ title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
-        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => change({ body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
+        <PostFields values={values} onChange={change} />
         <PhotoField photos={photos} documents />
       </BoardForm>
     </MemberFormPage>

@@ -1,3 +1,4 @@
+import { PasswordInput } from "./components/Fields";
 import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
@@ -86,8 +87,8 @@ export default function PasswordResetPage() {
         ) : linked ? (
           <form noValidate onSubmit={confirmReset} className="auth-form auth-step">
             <p>{PASSWORD_RULE}</p>
-            <label>새 비밀번호<input required maxLength={72} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-            <label>새 비밀번호 확인<input required maxLength={72} type="password" autoComplete="new-password" value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} /></label>
+            <PasswordInput label="새 비밀번호" required maxLength={72} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordInput label="새 비밀번호 확인" required maxLength={72} autoComplete="new-password" value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} />
             <button type="submit" className="button button-primary" disabled={confirming}>{confirming ? "재설정 중..." : "재설정하고 로그인"}</button>
           </form>
         ) : (

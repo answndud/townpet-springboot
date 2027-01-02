@@ -1,3 +1,4 @@
+import { TextArea } from "./components/Fields";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { adminPolicyApi, ApiError, type PolicyDraft } from "./api/client";
@@ -50,7 +51,7 @@ export default function AdminPoliciesPage() {
       <ListState loading={loading} loadingText="정책을 불러오는 중..." error={requestError ? "정책을 불러오지 못했습니다." : null} onRetry={retry}>
         <BoardForm onSubmit={save} error={actionError} submitLabel="초안 저장" pendingLabel="저장 중..." pending={pending}>
           <label>제목<input required value={title} onChange={(e) => setTyped({ title: e.target.value, body })} /></label>
-          <label>본문<textarea required rows={20} maxLength={20000} value={body} onChange={(e) => setTyped({ title, body: e.target.value })} /></label>
+          <label>본문<TextArea required rows={20} maxLength={20000} value={body} onChange={(e) => setTyped({ title, body: e.target.value })} /></label>
           <p className="field-help">"## "로 시작하는 줄은 제목, "- "로 시작하는 줄은 목록이 됩니다. 제목과 문단 사이에는 빈 줄을 넣어 주세요.</p>
         </BoardForm>
         {openValues.length ? <div className="field-help"><p>공개하기 전에 채울 값:</p><ul>{openValues.map((value) => <li key={value}>{value}</li>)}</ul></div> : null}

@@ -1,3 +1,4 @@
+import { TextArea } from "./Fields";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, contactMemoApi, type ContactMemo, type ContactMemoKind } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
@@ -46,7 +47,7 @@ export default function ContactMemoBox({ kind, agreementId, missing, children }:
         <div className="entry-actions"><button className="button button-soft" type="button" onClick={() => setDraft(memo.body)}>{written ? "메모 고치기" : "메모 쓰기"}</button>{children}</div>
       ) : (
         <form className="inline-form" aria-label="연락 메모 쓰기" onSubmit={save}>
-          <textarea aria-label="메모" rows={3} maxLength={1000} autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <TextArea aria-label="메모" rows={3} maxLength={1000} autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} />
           <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => { setDraft(null); setFailure(null); }}>취소</button><button className="button button-primary" type="submit" disabled={pending}>{pending ? "저장 중..." : "메모 저장"}</button></div>
         </form>
       )}

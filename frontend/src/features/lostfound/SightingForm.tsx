@@ -1,3 +1,4 @@
+import { DateInput, TextArea } from "../../components/Fields";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, lostFoundApi, type LostFoundAlert, type LostFoundSighting } from "../../api/client";
@@ -59,8 +60,8 @@ export default function SightingForm({ alert, item, onSubmitted }: { alert: Lost
       </fieldset>
       {place === OTHER && neighborhoods ? <PlaceSelect label="동네" required neighborhoods={neighborhoods} value={otherPlace} onChange={setOtherPlace} /> : null}
       {place === OTHER && neighborhoodsError ? <p className="field-help">동네 목록을 불러오지 못했습니다. <button className="comment-action" type="button" onClick={retryNeighborhoods}>다시 불러오기</button></p> : null}
-      <label>언제 봤나요?<input type="datetime-local" max={toDateTimeLocalValue(new Date())} value={seenAt} onChange={(event) => setText({ ...text, seenAt: event.target.value })} /></label>
-      <label>어떤 모습이었나요?<textarea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
+      <label>언제 봤나요?<DateInput type="datetime-local" max={toDateTimeLocalValue(new Date())} value={seenAt} onChange={(event) => setText({ ...text, seenAt: event.target.value })} /></label>
+      <label>어떤 모습이었나요?<TextArea rows={3} maxLength={2000} placeholder="예: 학교 뒤 골목에서 큰길 쪽으로 걸어갔어요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-submit">
         <p>{item ? `지금 위치는 ${placeName(item)}입니다. 고르지 않으면 그대로 둡니다.` : "위치는 고른 동네까지만 공개됩니다."}</p>

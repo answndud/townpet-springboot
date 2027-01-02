@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
+import { writeBody } from "./testing";
 import { clearDrafts } from "./utils/draft";
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -28,7 +29,7 @@ it("keeps an unsaved post for its writer until the post is saved", async () => {
   };
 
   fireEvent.change(await open(), { target: { value: "산책 친구" } });
-  fireEvent.change(screen.getByLabelText("본문"), { target: { value: "같이 걸어요" } });
+  writeBody("같이 걸어요");
   expect((await open()).value).toBe("산책 친구");
   fireEvent.click(screen.getByRole("button", { name: "등록" }));
   expect(await screen.findByText(/잠시 뒤 다시 저장해 주세요/)).toBeInTheDocument();
@@ -40,7 +41,7 @@ it("keeps an unsaved post for its writer until the post is saved", async () => {
   memberId = writer;
   saveStatus = 201;
   expect((await open()).value).toBe("산책 친구");
-  expect(screen.getByLabelText("본문")).toHaveValue("같이 걸어요");
+  expect(screen.getByLabelText("본문")).toHaveTextContent("같이 걸어요");
   fireEvent.click(screen.getByRole("button", { name: "등록" }));
   await waitFor(() => expect(screen.queryByLabelText("제목")).not.toBeInTheDocument());
   expect((await open()).value).toBe("");
@@ -54,21 +55,21 @@ it("brings back the board, the animal and the kind with the text, but keeps none
     return await screen.findByLabelText<HTMLInputElement>("제목");
   };
   await open("/posts/new");
-  fireEvent.change(screen.getByLabelText("분류"), { target: { value: "QA_QUESTION" } });
+  fireEvent.click(screen.getByLabelText("질문"));
   await open("/posts/new");
-  expect(screen.getByLabelText("분류")).toHaveValue("FREE_BOARD");
+  expect(screen.getByLabelText("자유")).toBeChecked();
 
-  fireEvent.change(screen.getByLabelText("분류"), { target: { value: "QA_QUESTION" } });
+  fireEvent.click(screen.getByLabelText("질문"));
   fireEvent.click(screen.getByLabelText("고양이"));
   fireEvent.change(screen.getByLabelText("제목"), { target: { value: "질문 있어요" } });
   await open("/posts/new");
-  expect(screen.getByLabelText("분류")).toHaveValue("QA_QUESTION");
+  expect(screen.getByLabelText("질문")).toBeChecked();
   expect(screen.getByLabelText("고양이")).toBeChecked();
 
   fireEvent.change(await open("/marketplace/new"), { target: { value: "하네스" } });
-  fireEvent.change(screen.getByLabelText("거래 유형"), { target: { value: "RENT" } });
+  fireEvent.click(screen.getByLabelText("대여"));
   expect((await open("/marketplace/new")).value).toBe("하네스");
-  expect(screen.getByLabelText("거래 유형")).toHaveValue("RENT");
+  expect(screen.getByLabelText("대여")).toBeChecked();
 });
 
 it("goes on with a guest's text after signing in", async () => {

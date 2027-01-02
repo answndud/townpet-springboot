@@ -1,3 +1,4 @@
+import { TextArea } from "./components/Fields";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { inquiryApi, type Inquiry } from "./api/client";
@@ -56,7 +57,7 @@ export default function AdminCorrectionPage() {
               <Entry key={item.id} title={item.title} state={<ReviewState status={item.status} rejected="반영 안 함" />}
                 meta={<><span>{item.kind === "INQUIRY" ? "문의" : "정정"}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.memberId ? <Link to={`/admin/members/${item.memberId}`}>{item.memberNickname ?? "회원"}</Link> : <span>비회원</span>}</>}
                 below={item.answer ? <><Answer text={item.answer} />{item.replyStatus ? <p className="field-help">{MAIL_STATES[item.replyStatus]}</p> : null}{item.replyStatus === "FAILED" && item.answerable ? <div className="entry-actions"><button className="button button-soft" type="button" disabled={pending} onClick={() => void mailAgain(item.id)}>메일 다시 보내기</button></div> : null}</> : item.status === "OPEN" ? <>
-                  {item.answerable ? <label className="inquiry-reply">{item.memberId ? "답변 (선택)" : "메일로 보낼 답변 (선택)"}<textarea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswer(item.id, event.target.value)} /></label> : null}
+                  {item.answerable ? <label className="inquiry-reply">{item.memberId ? "답변 (선택)" : "메일로 보낼 답변 (선택)"}<TextArea rows={3} maxLength={2000} value={answers[item.id] ?? ""} onChange={(event) => setAnswer(item.id, event.target.value)} /></label> : null}
                   <div className="entry-actions"><button className="button button-primary" type="button" disabled={pending} onClick={() => void handle(item, "REVIEWED")}>처리 완료</button><button className="button button-soft" type="button" disabled={pending} onClick={() => void handle(item, "REJECTED")}>반영 안 함</button></div>
                 </> : undefined}>{item.body}</Entry>
             ))}

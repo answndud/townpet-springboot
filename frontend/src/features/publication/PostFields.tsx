@@ -1,0 +1,69 @@
+import type { BodyStyle, Publication } from "../../api/client";
+import BodyEditor from "../../components/BodyEditor";
+import { ChoiceField } from "../../components/Fields";
+import { draftName, useDraft } from "../../hooks/useDraft";
+import { MAX_STYLES } from "../../utils/bodyStyles";
+import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
+
+export type BoardType = Publication["type"];
+
+/** The board a "?board=" address asks for. */
+export function initialBoardType(searchParams: URLSearchParams): BoardType {
+  const board = searchParams.get("board");
+  return board === "questions" ? "QA_QUESTION" : board === "showcase" ? "PET_SHOWCASE" : board === "product-reviews" ? "PRODUCT_REVIEW" : "FREE_BOARD";
+}
+
+/** The fields of a post with its boards. A new post starts on the boards its address asks for. */
+export function usePostDraft(searchParams: URLSearchParams, item?: Publication) {
+  const [form, setForm, clear] = useDraft(draftName("post", item), item
+    ? { title: item.title, body: item.body, styles: JSON.stringify(item.bodyStyles ?? []), type: item.type as string, animals: (item.animalCommunityCodes ?? (item.animalInterestCode ? [item.animalInterestCode] : [])).join() }
+    : { title: searchParams.get("breed") ? `${searchParams.get("breed")} ` : "", body: "", styles: "[]", type: initialBoardType(searchParams) as string, animals: initialAnimalCommunityCodes(searchParams).join() }, ["type", "animals"]);
+  const values = { title: form.title, body: form.body, styles: JSON.parse(form.styles) as BodyStyle[], type: form.type as BoardType, animals: form.animals ? form.animals.split(",") : [] };
+  function change(changes: Partial<typeof values>) {
+    const next = { ...values, ...changes };
+    setForm({ ...next, styles: JSON.stringify(next.styles), animals: next.animals.join() });
+  }
+  return [values, change, clear] as const;
+}
+
+/** A breed board is a search for the name of the breed, so a post without the name would not be on it. */
+export function breedNote(searchParams: URLSearchParams) {
+  const breed = searchParams.get("breed");
+  return breed ? ` 제목이나 내용에 "${breed}"라는 말이 있어야 품종 게시판에 보입니다.` : "";
+}
+
+/** What the server needs to put a new post on its boards; a plain free-board post needs nothing. */
+export function boardInput(type: BoardType, animalCommunityCodes: string[]) {
+  return {
+    ...(type !== "FREE_BOARD" ? { type } : {}),
+    ...(animalCommunityCodes.length ? { animalInterestCode: animalCommunityCodes[0], animalCommunityCodes } : {}),
+  };
+}
+
+const BOARD_TYPES = [["FREE_BOARD", "자유"], ["QA_QUESTION", "질문"], ["PET_SHOWCASE", "자랑"], ["PRODUCT_REVIEW", "용품 후기"]] as const;
+export const TITLE_MAX_LENGTH = 120;
+const BODY_MAX_LENGTH = 20_000;
+
+/** What keeps a text from being saved, apart from an empty field. */
+export function tooLong({ body, styles }: { body: string; styles: BodyStyle[] }) {
+  if (body.length > BODY_MAX_LENGTH) return `본문은 ${BODY_MAX_LENGTH.toLocaleString()}자까지 쓸 수 있습니다.`;
+  return styles.length > MAX_STYLES ? "글자 모양을 너무 자주 바꿨습니다. 서식을 조금 지워 주세요." : null;
+}
+
+export function PostText({ title, body, styles, onChange }: { title: string; body: string; styles: BodyStyle[]; onChange: (changes: { title?: string; body?: string; styles?: BodyStyle[] }) => void }) {
+  return (
+    <div className="post-text">
+      <div className="post-title-field"><input required aria-label="제목" placeholder="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => onChange({ title: event.target.value })} /><span>{title.length}/{TITLE_MAX_LENGTH}</span></div>
+      <BodyEditor label="본문" placeholder="내용을 입력하세요" maxLength={BODY_MAX_LENGTH} body={body} styles={styles} onChange={onChange} />
+    </div>
+  );
+}
+
+/** Everything a post consists of but its photos. */
+export default function PostFields({ values, onChange }: { values: { title: string; body: string; styles: BodyStyle[]; type: BoardType; animals: string[] }; onChange: (changes: Partial<typeof values>) => void }) {
+  return <>
+    <ChoiceField label="분류" options={BOARD_TYPES} value={values.type} onChange={(type) => onChange({ type })} />
+    <AnimalCommunitySelector value={values.animals} onChange={(animals) => onChange({ animals })} />
+    <PostText title={values.title} body={values.body} styles={values.styles} onChange={onChange} />
+  </>;
+}

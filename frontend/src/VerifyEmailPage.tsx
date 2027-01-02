@@ -1,3 +1,4 @@
+import { PasswordInput } from "./components/Fields";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
@@ -87,7 +88,7 @@ export default function VerifyEmailPage() {
           <p role="status">이메일을 확인하는 중입니다.</p>
         ) : linked ? (
           <form onSubmit={(event) => { event.preventDefault(); void confirmVerification(password); }} className="auth-form auth-step">
-            <label>비밀번호<input required type="password" autoComplete="current-password" maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            <PasswordInput label="비밀번호" required autoComplete="current-password" maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} />
             <p>비밀번호를 잊었다면 같은 이메일로 <Link to="/signup">다시 가입</Link>해 주세요. 가입한 적이 없다면 이 화면을 닫으세요.</p>
             <button type="submit" className="button button-primary" disabled={confirming || !password}>{confirming ? "확인 중..." : "인증하고 로그인"}</button>
           </form>

@@ -29,13 +29,13 @@ export default function AnimalCommunitySelector({
 
   return (
     <details className="animal-community-picker">
-      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_OPTIONS.filter((option) => selected.has(option.code)).map((option) => animalLabel(option.code)).join(", ") || "선택 안 함"}</small></summary>
+      <summary><span>동물 게시판 (선택)</span><small>{ANIMAL_BOARD_OPTIONS.filter((option) => selected.has(option.code)).map((option) => animalLabel(option.code)).join(", ") || "고르지 않음"}</small></summary>
     <fieldset className="animal-community-selector">
       <legend>{label}</legend>
       <p className="field-help">{help}</p>
-      <div className="animal-board-options">
+      <div className="choices">
         {ANIMAL_BOARD_OPTIONS.map((option) => (
-          <label key={option.code}><input type="checkbox" checked={selected.has(option.code)} onChange={() => toggle(option.code)} />{animalLabel(option.code)}</label>
+          <label key={option.code}><input type="checkbox" checked={selected.has(option.code)} onChange={() => toggle(option.code)} /><span>{animalLabel(option.code)}</span></label>
         ))}
       </div>
     </fieldset>

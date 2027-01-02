@@ -4,16 +4,13 @@ import { ApiError, publicationApi, type Publication } from "../../api/client";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
-import AnimalCommunitySelector from "../member/AnimalCommunitySelector";
-import BoardTypeField, { usePostDraft } from "./BoardTypeField";
+import PostFields, { usePostDraft, tooLong } from "./PostFields";
 import { useAuth } from "../../auth/AuthContext";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { canStillEdit } from "../../utils/editWindow";
 import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 
-const TITLE_MAX_LENGTH = 120;
-const BODY_MAX_LENGTH = 20_000;
 
 export default function PublicationEditPage() {
   const { publicationId = "" } = useParams();
@@ -58,7 +55,7 @@ function PhotoRemovalForm({ publication }: { publication: Publication }) {
 
 function EditForm({ publication }: { publication: Publication }) {
   const navigate = useNavigate();
-  const [{ title, body, type, animals }, change, clearDraft] = usePostDraft(new URLSearchParams(), publication);
+  const [values, change, clearDraft] = usePostDraft(new URLSearchParams(), publication);
   const photos = usePhotos({ id: publication.id });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,15 +63,17 @@ function EditForm({ publication }: { publication: Publication }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const missing = missingField(event.currentTarget);
+    const missing = missingField(event.currentTarget) ?? tooLong(values);
     if (missing) { setError(missing); return; }
+    const { title, body, styles, type, animals } = values;
     setSubmitting(true);
     setError(null);
     try {
       await photos.save({ id: publication.id });
       const edited = await publicationApi.edit(publication.id, {
         title: title.trim(),
-        body: body.trim(),
+        body,
+        bodyStyles: styles,
         ...(type !== "FREE_BOARD" ? { type } : {}),
         version: publication.version,
         animalInterestCode: animals[0] ?? null,
@@ -104,10 +103,7 @@ function EditForm({ publication }: { publication: Publication }) {
   return (
     <MemberFormPage title="글 수정" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} onCancel={clearDraft} submitLabel="수정 저장" pendingLabel="저장 중..." pending={submitting}>
-        <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
-        <AnimalCommunitySelector value={animals} onChange={(next) => change({ animals: next })} />
-        <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => change({ title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>
-        <label>본문<textarea required aria-label="본문" rows={12} maxLength={BODY_MAX_LENGTH} value={body} onChange={(event) => change({ body: event.target.value })} /><span className="field-help">{body.length.toLocaleString()}/{BODY_MAX_LENGTH.toLocaleString()}</span></label>
+        <PostFields values={values} onChange={change} />
         <PhotoField photos={photos} documents />
       </BoardForm>
     </MemberFormPage>

@@ -1,3 +1,4 @@
+import { TextArea } from "./Fields";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, catalogAdminApi } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
@@ -55,7 +56,7 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
             return (
               <label key={field.name}>{field.label}
                 {field.options ? <select value={values[field.name]} onChange={(event) => change(event.target.value)}>{field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-                  : field.rows ? <textarea rows={field.rows} maxLength={field.maxLength} value={values[field.name]} onChange={(event) => change(event.target.value)} />
+                  : field.rows ? <TextArea rows={field.rows} maxLength={field.maxLength} value={values[field.name]} onChange={(event) => change(event.target.value)} />
                     : <input maxLength={field.maxLength} value={values[field.name]} disabled={Boolean(editing && field.fixed)} onChange={(event) => change(event.target.value)} />}
                 {field.help ? <span className="field-help">{field.help}</span> : null}
               </label>

@@ -491,6 +491,10 @@ paths:
                 password: { type: string, minLength: 8, maxLength: 72 }
                 title: { type: string, maxLength: 120 }
                 body: { type: string, maxLength: 20000 }
+                bodyStyles:
+                  type: [array, "null"]
+                  maxItems: 1000
+                  items: { $ref: "#/components/schemas/BodyStyle" }
                 type: { $ref: "#/components/schemas/PublicationType" }
                 animalInterestCode: { type: [string, "null"], maxLength: 40 }
                 animalCommunityCodes:
@@ -663,12 +667,29 @@ components:
     PublicationType:
       type: string
       enum: [FREE_BOARD, QA_QUESTION, PET_SHOWCASE, PRODUCT_REVIEW]
+    BodyStyle:
+      type: object
+      description: How the characters of the body from start up to end look. Ranges are in order and do not overlap.
+      required: [start, end]
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 1 }
+        bold: { type: boolean }
+        italic: { type: boolean }
+        underline: { type: boolean }
+        strike: { type: boolean }
+        color: { type: [string, "null"], enum: [RED, ORANGE, GREEN, BLUE, PURPLE, GRAY, null] }
+        size: { type: [string, "null"], enum: [SMALL, LARGE, XLARGE, null] }
     CreatePublicationRequest:
       type: object
       required: [title, body]
       properties:
         title: { type: string, maxLength: 120 }
         body: { type: string, maxLength: 20000 }
+        bodyStyles:
+          type: [array, "null"]
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/BodyStyle" }
         type: { $ref: "#/components/schemas/PublicationType" }
         animalInterestCode: { type: [string, "null"], maxLength: 40 }
         animalCommunityCodes:
@@ -694,6 +715,7 @@ components:
         animalCommunityCodes: { type: array, items: { type: string } }
         title: { type: string }
         body: { type: string }
+        bodyStyles: { type: array, items: { $ref: "#/components/schemas/BodyStyle" } }
         lifecycle: { type: string, enum: [ACTIVE, HIDDEN, DELETED] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

@@ -47,7 +47,7 @@ it("says which file cannot be used and why before anything is saved", async () =
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as never);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done, type) => done(new Blob(["small"], { type })));
 
-  fireEvent.change(screen.getByLabelText(/사진 \(선택\)/), { target: { files: [
+  fireEvent.change(screen.getByLabelText("사진 추가"), { target: { files: [
     file("산책.heic", "image/heic"), file("움짤.gif", "image/gif", 11 * 1024 * 1024), file("폰사진.jpg", "image/jpeg", 12 * 1024 * 1024),
   ] } });
 

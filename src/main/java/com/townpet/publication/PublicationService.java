@@ -1,14 +1,15 @@
 package com.townpet.publication;
 
-import com.townpet.common.GuestSender;
 import com.townpet.catalog.api.AnimalCommunityTagger;
-import com.townpet.common.LikePattern;
-import com.townpet.common.PageCursor;
-import com.townpet.common.TextSearch;
 import com.townpet.catalog.api.AnimalInterestCatalog;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.EditWindow;
+import com.townpet.common.GuestSender;
+import com.townpet.common.LikePattern;
+import com.townpet.common.PageCursor;
+import com.townpet.common.TextSearch;
 import com.townpet.member.api.MemberDirectory;
+import com.townpet.publication.api.BodyStyle;
 import com.townpet.publication.api.GuestDirectory;
 import com.townpet.publication.api.PublicationModeration;
 import com.townpet.relationship.api.BlockDirectory;
@@ -21,8 +22,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,23 +59,26 @@ class PublicationService implements PublicationModeration {
       @Nullable String animalInterestCode,
       String title,
       String body,
+      @Nullable List<BodyStyle> bodyStyles,
       @Nullable Collection<String> animalCommunityCodes) {
     if (!members.exists(memberId)) {
       throw new PublicationPolicyException("Member does not exist");
     }
     Boards boards = boards(animalInterestCode, animalCommunityCodes);
-    return saveNew(
+    PublicationEntity publication =
         new PublicationEntity(
             memberId,
             type == null ? PublicationType.FREE_BOARD : type,
             boards.animalInterestCode(),
             title.trim(),
             body.trim(),
-            Instant.now(clock)),
-        boards);
+            Instant.now(clock));
+    return saveNew(publication, body, bodyStyles, boards);
   }
 
-  private PublicationEntity saveNew(PublicationEntity post, Boards boards) {
+  private PublicationEntity saveNew(
+      PublicationEntity post, String body, @Nullable List<BodyStyle> bodyStyles, Boards boards) {
+    if (bodyStyles != null) post.setBodyStyles(BodyStyles.fit(body, bodyStyles));
     PublicationEntity publication = publications.save(post);
     communityTags.replace("PUBLICATION", publication.getId(), boards.communityCodes());
     return publication;
@@ -116,26 +120,33 @@ class PublicationService implements PublicationModeration {
       @Nullable String animalInterestCode,
       String title,
       String body,
+      @Nullable List<BodyStyle> bodyStyles,
       @Nullable Collection<String> animalCommunityCodes) {
     Boards boards = boards(animalInterestCode, animalCommunityCodes);
     GuestDirectory.GuestIdentity guest = guests.createAuthor(password, sender);
-    return saveNew(
+    PublicationEntity publication =
         PublicationEntity.forGuest(
             guest.internalId(),
             type == null ? PublicationType.FREE_BOARD : type,
             boards.animalInterestCode(),
             title,
             body,
-            Instant.now(clock)),
-        boards);
+            Instant.now(clock));
+    return saveNew(publication, body, bodyStyles, boards);
   }
 
   @Transactional
   PublicationEntity editGuest(
-      String password, UUID publicationId, long expectedVersion, String title, String body) {
+      String password,
+      UUID publicationId,
+      long expectedVersion,
+      String title,
+      String body,
+      @Nullable List<BodyStyle> bodyStyles) {
     PublicationEntity publication = requireGuestPost(publicationId, password);
     EditWindow.requireOpen(publication.getCreatedAt(), Instant.now(clock));
     requireCurrentVersion(publication, expectedVersion);
+    restyle(publication, body, bodyStyles);
     publication.edit(
         publication.getAnimalInterestCode(), title.trim(), body.trim(), Instant.now(clock));
     return publications.saveAndFlush(publication);
@@ -147,6 +158,16 @@ class PublicationService implements PublicationModeration {
     requireCurrentVersion(publication, expectedVersion);
     publication.delete(Instant.now(clock));
     publications.saveAndFlush(publication);
+  }
+
+  /** Call before the edit. A caller that knows no styles keeps them only as long as the text they belong to. */
+  private static void restyle(
+      PublicationEntity publication, String body, @Nullable List<BodyStyle> bodyStyles) {
+    if (bodyStyles != null) {
+      publication.setBodyStyles(BodyStyles.fit(body, bodyStyles));
+    } else if (!publication.getBody().equals(body.trim())) {
+      publication.setBodyStyles(List.of());
+    }
   }
 
   private PublicationEntity requireGuestPost(UUID publicationId, String password) {
@@ -248,6 +269,7 @@ class PublicationService implements PublicationModeration {
       @Nullable String animalInterestCode,
       String title,
       String body,
+      @Nullable List<BodyStyle> bodyStyles,
       @Nullable Collection<String> animalCommunityCodes) {
     PublicationEntity publication = ownedActivePublication(memberId, publicationId);
     EditWindow.requireOpen(publication.getCreatedAt(), Instant.now(clock));
@@ -273,6 +295,7 @@ class PublicationService implements PublicationModeration {
             : (animalInterestCode == null
                 ? publication.getAnimalInterestCode()
                 : normalizedAnimalInterestCode);
+    restyle(publication, body, bodyStyles);
     publication.edit(
         type == null ? publication.getType() : type,
         resolvedAnimalInterestCode,

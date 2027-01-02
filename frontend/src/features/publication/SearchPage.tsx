@@ -1,3 +1,4 @@
+import { DateInput } from "../../components/Fields";
 import { FormEvent, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { publicationApi, type FeedItem } from "../../api/client";
@@ -51,8 +52,8 @@ export default function SearchPage(_props: { guest?: boolean }) {
       <BoardHeading title="글 검색" />
       <form aria-label="글 검색" className="filter-form" onSubmit={submit}>
         <label className="filter-wide">검색어<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <label>시작일<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label>종료일<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        <label>시작일<DateInput type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label>종료일<DateInput type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         <button className="button button-primary" type="submit">검색</button>
       </form>
       {hasSearch ? (

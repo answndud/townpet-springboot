@@ -1,3 +1,4 @@
+import { PasswordInput } from "./components/Fields";
 import { useState, type FormEvent } from "react";
 import { ApiError, authApi } from "./api/client";
 import { missingField } from "./utils/missingField";
@@ -49,10 +50,10 @@ export default function PasswordForm({ moderator = false }: { moderator?: boolea
 
   return (
     <form className="board-form" aria-label="비밀번호 변경" onSubmit={submit} noValidate>
-      <label>현재 비밀번호<input required type="password" autoComplete="current-password" maxLength={72} value={form.current} onChange={(event) => change({ current: event.target.value })} /></label>
-      <label>새 비밀번호<input required type="password" autoComplete="new-password" maxLength={72} aria-describedby="new-password-help" value={form.next} onChange={(event) => change({ next: event.target.value })} /></label>
+      <PasswordInput label="현재 비밀번호" required autoComplete="current-password" maxLength={72} value={form.current} onChange={(event) => change({ current: event.target.value })} />
+      <PasswordInput label="새 비밀번호" required autoComplete="new-password" maxLength={72} aria-describedby="new-password-help" value={form.next} onChange={(event) => change({ next: event.target.value })} />
       <p className="field-help" id="new-password-help">{moderator ? MODERATOR_RULE : PASSWORD_RULE} 바꾸면 다른 기기에서는 로그아웃됩니다.</p>
-      <label>새 비밀번호 확인<input required type="password" autoComplete="new-password" maxLength={72} value={form.confirm} onChange={(event) => change({ confirm: event.target.value })} /></label>
+      <PasswordInput label="새 비밀번호 확인" required autoComplete="new-password" maxLength={72} value={form.confirm} onChange={(event) => change({ confirm: event.target.value })} />
       {moderator ? <label>인증 앱 코드<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={form.code} onChange={(event) => change({ code: event.target.value })} /></label> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {saved ? <p className="action-notice start" role="status">비밀번호를 바꿨습니다.</p> : null}

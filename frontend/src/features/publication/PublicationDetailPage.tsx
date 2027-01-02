@@ -21,6 +21,10 @@ import BoardSidebar from "../../components/BoardSidebar";
 import { useCurrentBoard } from "../../components/BoardNav";
 import { PostRows, SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { PasswordInput } from "../../components/Fields";
+import StyledText from "../../components/StyledText";
+import type { StyledBody } from "../../utils/bodyStyles";
+import { PostText, tooLong } from "./PostFields";
 import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS, TYPE_LEAD } from "../community/boards";
 import { PublicationAttachments } from "./components/PublicationAttachments";
 import { PublicationComments } from "./components/PublicationComments";
@@ -83,7 +87,7 @@ export default function PublicationDetailPage() {
   const [guestManagePassword, setGuestManagePassword] = useState("");
   const [guestMode, setGuestMode] = useState<"edit" | "delete" | null>(null);
   const [guestTitle, setGuestTitle] = useState("");
-  const [guestBody, setGuestBody] = useState("");
+  const [guestText, setGuestText] = useState<StyledBody>({ body: "", styles: [] });
   const [reaction, setReaction] = useState<Reaction>({ active: false, count: 0 });
   const [reactionLoading, setReactionLoading] = useState(true);
   const [reactionSubmitting, setReactionSubmitting] = useState(false);
@@ -124,7 +128,7 @@ export default function PublicationDetailPage() {
       .then((nextPublication) => {
         setPublication(nextPublication);
         setGuestTitle(nextPublication.title);
-        setGuestBody(nextPublication.body);
+        setGuestText({ body: nextPublication.body, styles: nextPublication.bodyStyles ?? [] });
       })
       .catch((requestError: unknown) => {
         if (requestError instanceof DOMException && requestError.name === "AbortError") return;
@@ -279,12 +283,14 @@ export default function PublicationDetailPage() {
     event.preventDefault();
     if (!publication) return;
     if (guestManagePassword.length < 8) { setMutationError(GUEST_PASSWORD_NEEDED); return; }
-    if (!guestTitle.trim() || !guestBody.trim()) { setMutationError("제목과 본문을 모두 적어 주세요."); return; }
+    const long = tooLong(guestText);
+    if (long) { setMutationError(long); return; }
+    if (!guestTitle.trim() || !guestText.body.trim()) { setMutationError("제목과 본문을 모두 적어 주세요."); return; }
     try {
       const updated = await guestApi.updatePublication(publication.id, {
-        password: guestManagePassword, title: guestTitle.trim(), body: guestBody.trim(), version: publication.version,
+        password: guestManagePassword, title: guestTitle.trim(), body: guestText.body, bodyStyles: guestText.styles, version: publication.version,
       });
-      setPublication((current) => current ? { ...current, title: updated.title, body: updated.body, version: updated.version } : current);
+      setPublication((current) => current ? { ...current, title: updated.title, body: updated.body, bodyStyles: updated.bodyStyles, version: updated.version } : current);
       setGuestMode(null);
       setMutationError("비회원 게시글을 수정했습니다.");
     } catch (requestError) {
@@ -366,12 +372,11 @@ export default function PublicationDetailPage() {
         </header>
         {guestMode === "edit" ? (
           <form className="board-form guest-edit" noValidate onSubmit={updateGuestPublication}>
-            <label>관리 비밀번호<input type="password" minLength={8} value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} /></label>
-            <label>제목<input value={guestTitle} onChange={(event) => setGuestTitle(event.target.value)} /></label>
-            <label>본문<textarea rows={10} value={guestBody} onChange={(event) => setGuestBody(event.target.value)} /></label>
+            <PostText title={guestTitle} {...guestText} onChange={({ title, ...text }) => { if (title !== undefined) setGuestTitle(title); else setGuestText((current) => ({ ...current, ...text })); }} />
+            <PasswordInput label="관리 비밀번호" minLength={8} value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} />
             <button className="button button-primary" type="submit">수정 저장</button>
           </form>
-        ) : <div className="post-body">{publication.body}</div>}
+        ) : <div className="post-body"><StyledText body={publication.body} styles={publication.bodyStyles} /></div>}
         <PublicationAttachments id={publication.id} removeHref={memberViewer && viewerId === publication.authorId && !canStillEdit(publication.createdAt) ? `/posts/${publication.id}/edit` : undefined} />
         <div className="post-actions" role="group" aria-label="게시글 반응">
           {memberViewer ? (
@@ -448,7 +453,7 @@ export default function PublicationDetailPage() {
         </div>
         {guestMode === "delete" ? (
           <form className="form-box board-form" noValidate onSubmit={(event) => void deleteGuestPublication(event)}>
-            <label>관리 비밀번호<input type="password" autoFocus value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} /></label>
+            <PasswordInput label="관리 비밀번호" autoFocus value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} />
             <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">삭제</button><button className="button button-soft" type="button" onClick={() => setGuestMode(null)}>취소</button></div>
           </form>
         ) : null}

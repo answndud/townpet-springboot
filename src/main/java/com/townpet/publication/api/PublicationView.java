@@ -19,6 +19,7 @@ public record PublicationView(
     List<String> animalCommunityCodes,
     String title,
     String body,
+    List<BodyStyle> bodyStyles,
     String lifecycle,
     Instant createdAt,
     Instant updatedAt,
