@@ -16,7 +16,7 @@ export default function MyInquiriesPage() {
   return (
     <BoardPage>
       <BoardHeading title="내 문의" note="보낸 문의와 운영자의 답변입니다."><Link className="button button-soft" to="/contact">문의하기</Link></BoardHeading>
-      <section aria-busy={loading}>
+      <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="문의를 불러오는 중..." error={error ? "문의를 불러오지 못했습니다." : null} onRetry={retry} empty={data?.length ? null : "보낸 문의가 없습니다."}>
           <ul className="entry-list" aria-label="내 문의 목록">
             {(data ?? []).map((item) => (

@@ -24,6 +24,9 @@ export const TYPE_LABELS: Record<string, string> = {
   CARE: "가이드",
 };
 
+/** On the board of one animal, the kind of post says more than the animal's name on every row. */
+export const TYPE_LEAD = { label: "분류", text: (item: FeedItem) => TYPE_LABELS[item.type] ?? "소식" };
+
 export function animalLabel(code: string) {
   return SHORT_ANIMAL_LABELS[code] ?? ANIMAL_BOARD_OPTIONS.find((option) => option.code === code)?.label ?? code;
 }

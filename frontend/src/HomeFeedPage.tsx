@@ -86,7 +86,7 @@ export default function HomeFeedPage() {
       <div className="board-main">
         <h1 className={query || popularView ? undefined : "visually-hidden"}>{title}</h1>
         {showHighlights ? <HomeHighlights alerts={alerts} /> : null}
-        <section aria-busy={feed.loading}>
+        <section className={popularView ? "ruled-list" : undefined} aria-busy={feed.loading}>
           {popularView ? null : (
             <div className="list-toolbar">
               {query ? null : <h2>최신글</h2>}

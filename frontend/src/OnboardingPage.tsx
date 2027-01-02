@@ -111,7 +111,7 @@ export default function OnboardingPage() {
               <button type="button" className="button button-soft" onClick={() => removePet(pet.key)} aria-label={`반려동물 ${index + 1} 삭제`}>삭제</button>
             </fieldset>
           ))}
-          {pets.length ? null : <p className="list-state">등록한 반려동물이 없습니다.</p>}
+          {pets.length ? null : <p className="section-note">등록한 반려동물이 없습니다.</p>}
           <button type="button" className="button button-soft add-pet" disabled={pets.length >= 10} onClick={() => setPets((current) => [...current, createPetDraft()])}>반려동물 추가</button>
         </section>
         {saved ? <p className="action-notice start" role="status">내 동네와 반려동물 정보가 저장되었습니다. <Link to="/profile">프로필 보기</Link></p> : null}

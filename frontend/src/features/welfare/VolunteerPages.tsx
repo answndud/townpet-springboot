@@ -40,7 +40,7 @@ export function VolunteerListPage() {
   return (
     <BoardPage>
       <BoardHeading title="봉사 기회" note="보호소와 단체에서 함께할 사람을 찾습니다.">
-        <WriteLink to="/volunteer/new">봉사 기회 등록</WriteLink>
+        <WriteLink to="/volunteer/new">글쓰기</WriteLink>
       </BoardHeading>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="봉사 기회를 불러오는 중..." error={error ? "봉사 기회를 불러오지 못했습니다." : null} onRetry={retry} empty={opportunities.length ? null : "예정된 봉사 기회가 없습니다."}>
@@ -164,7 +164,7 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
     } finally { setSaving(false); }
   }
   return (
-    <MemberFormPage title={item ? "봉사 기회 수정" : "봉사 기회 등록"}>
+    <MemberFormPage title={item ? "봉사 글 수정" : "봉사 글쓰기"}>
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/volunteer/${item.id}` : "/volunteer"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">

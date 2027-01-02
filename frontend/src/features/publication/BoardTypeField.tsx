@@ -38,5 +38,5 @@ export function boardInput(type: BoardType, animalCommunityCodes: string[]) {
 }
 
 export default function BoardTypeField({ value, onChange }: { value: BoardType; onChange: (value: BoardType) => void }) {
-  return <label>분류<select value={value} onChange={(event) => onChange(event.target.value as BoardType)}><option value="FREE_BOARD">자유게시판</option><option value="QA_QUESTION">질문·답변</option><option value="PET_SHOWCASE">반려동물 자랑</option><option value="PRODUCT_REVIEW">용품 후기</option></select></label>;
+  return <label>분류<select value={value} onChange={(event) => onChange(event.target.value as BoardType)}><option value="FREE_BOARD">자유</option><option value="QA_QUESTION">질문</option><option value="PET_SHOWCASE">자랑</option><option value="PRODUCT_REVIEW">용품 후기</option></select></label>;
 }

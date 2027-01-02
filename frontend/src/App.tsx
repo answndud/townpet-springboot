@@ -210,7 +210,7 @@ function Footer() {
           <Link to="/contact">문의하기</Link>
           <Link to="/rules">운영 원칙</Link>
           <Link to="/terms">이용약관</Link>
-          <Link to="/privacy">개인정보처리방침</Link>
+          <Link to="/privacy">개인정보 처리방침</Link>
         </nav>
       </div>
     </footer>

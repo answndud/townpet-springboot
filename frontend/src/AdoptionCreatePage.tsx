@@ -52,8 +52,8 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
   }
 
   return (
-    <MemberFormPage title={item ? "입양 글 수정" : "입양 글 작성"} note="가족을 찾는 동물을 소개해 주세요. 연락처는 적지 마세요.">
-      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/adoptions/${item.id}` : "/boards/adoption"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "입양 글 등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
+    <MemberFormPage title={item ? "입양 글 수정" : "입양 글쓰기"} note="가족을 찾는 동물을 소개해 주세요. 연락처는 적지 마세요.">
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/adoptions/${item.id}` : "/boards/adoption"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">
           <label>동물 종류<select required value={form.species} onChange={(event) => setForm({ ...form, species: event.target.value })}><option value="" disabled>종류 선택</option>{ANIMAL_BOARD_OPTIONS.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}</select></label>

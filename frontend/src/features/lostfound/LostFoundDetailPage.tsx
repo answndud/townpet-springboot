@@ -119,7 +119,7 @@ export default function LostFoundDetailPage() {
         </article>
 
         <section>
-          <SectionHeading title={`목격 제보 ${sightings.length}`} />
+          <SectionHeading title={<>목격 제보 <span className="comment-count">{sightings.length}</span></>} />
           {sightings.length ? (
             <ul className="sighting-list">
               {sightings.map((sighting) => (

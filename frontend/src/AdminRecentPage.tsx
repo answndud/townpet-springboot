@@ -47,7 +47,7 @@ export default function AdminRecentPage() {
   }
 
   return (
-    <AdminPage title="새 글·댓글" note="모든 게시판에 올라온 글과 댓글입니다. 숨긴 글은 '숨긴 글'에서, 댓글은 '댓글 운영 관리'에서 되돌릴 수 있습니다." error={error} notice={notice}>
+    <AdminPage title="새 글·댓글" note="모든 게시판에 올라온 글과 댓글입니다. 숨긴 글은 '숨긴 글'에서, 댓글은 '댓글 관리'에서 되돌릴 수 있습니다." error={error} notice={notice}>
       <ListTabs label="종류" tabs={TABS} value={show} onChange={(next) => { setSelected([]); setNotice(null); setError(null); setSearchParams(next === "ALL" ? {} : { show: next }); }} />
       <section aria-busy={loading}>
         <ListState loading={loading} error={requestError ? "글과 댓글을 불러오지 못했습니다." : null} onRetry={retry} empty={shown.length ? null : "보이는 글과 댓글이 없습니다."}>

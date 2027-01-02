@@ -64,7 +64,7 @@ export default function AdminCommentModerationPage() {
   const guestBlock = (comment: AdminComment) => comment.authorMemberId ? null : <GuestBlockButton kind="COMMENT" id={comment.id} onResult={(next, failed) => { setNotice(next); setActionError(failed); }} />;
 
   return (
-    <AdminPage title="댓글 운영 관리" error={actionError} notice={notice}>
+    <AdminPage title="댓글 관리" error={actionError} notice={notice}>
       <form className="filter-form" aria-label="댓글 찾기" onSubmit={applyFilters}>
         <label className="filter-wide">댓글 내용이나 작성자 닉네임<input type="search" maxLength={80} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} /></label>
         <label className="filter-wide">글 ID<input value={draft.publicationId} onChange={(event) => setDraft({ ...draft, publicationId: event.target.value })} inputMode="text" /></label>

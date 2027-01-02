@@ -74,13 +74,13 @@ export function MarketplaceListPage() {
   return (
     <BoardPage>
       <BoardHeading title="동네 거래" note="이웃끼리 반려용품을 사고팔거나 나누는 게시판입니다.">
-        <WriteLink to="/marketplace/new">물품 등록</WriteLink>
+        <WriteLink to="/marketplace/new">글쓰기</WriteLink>
       </BoardHeading>
       <section aria-busy={loading}>
         <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}><MyNeighborhoodFilter filter={near} />{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
         <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : near.on ? `${near.label}로 올린 물품이 없습니다.` : "등록된 물품이 없습니다."}>
           <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "동네", width: "112px" }, { label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "64px", number: true }]}
-            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [item.neighborhoodName, <ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
+            rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [item.neighborhoodName ?? <span className="no-count">-</span>, <ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
         {more}
         <BoardSearch label="거래 물품 검색" inputLabel="거래 검색" query={query} field={searchField} onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
@@ -161,15 +161,14 @@ export function MarketplaceDetailPage() {
           <div className="post-actions post-actions-start">
             {listing.status === "AVAILABLE" ? <button className="button button-primary" type="button" disabled={changing} onClick={() => void reserve()}>예약 처리</button> : <button className="button button-soft" type="button" disabled={changing} onClick={() => changeStatus("AVAILABLE")}>예약 취소</button>}
             <button className="button button-soft" type="button" disabled={changing} onClick={() => { if (window.confirm("거래 완료로 바꿀까요? 목록에서 빠지고 다른 회원은 이 글을 볼 수 없습니다. 나중에 다시 거래 가능으로 바꿀 수 있습니다.")) void changeStatus("COMPLETED"); }}>거래 완료</button>
-            {listing.status === "AVAILABLE" ? <Link className="button button-soft" to={`/marketplace/${listing.id}/edit`}>수정</Link> : null}
-            <button className="button button-danger" type="button" disabled={changing} onClick={() => { if (window.confirm("이 거래 글을 취소할까요? 목록에서 빠지고 다른 회원은 이 글을 볼 수 없습니다. 나중에 다시 거래 가능으로 바꿀 수 있습니다.")) void changeStatus("CANCELLED"); }}>게시글 취소</button>
+            <button className="button button-danger" type="button" disabled={changing} onClick={() => { if (window.confirm("이 거래를 취소할까요? 목록에서 빠지고 다른 회원은 이 글을 볼 수 없습니다. 나중에 다시 거래 가능으로 바꿀 수 있습니다.")) void changeStatus("CANCELLED"); }}>거래 취소</button>
           </div>
         ) : owner ? (
           <div className="post-actions post-actions-start"><button className="button button-soft" type="button" disabled={changing} onClick={() => void changeStatus("AVAILABLE")}>다시 거래 가능으로</button></div>
         ) : null}
         {listing.status === "RESERVED" && listing.viewerIsBuyer ? <div className="post-actions post-actions-start"><button className="button button-soft" type="button" disabled={changing} onClick={() => void withdraw()}>예약 그만두기</button></div> : null}
         {listing.status === "RESERVED" && member?.role === "MEMBER" ? <ContactMemoBox key={listing.version} kind="MARKETPLACE" agreementId={listing.id} /> : null}
-        <PostTools kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} authorMemberId={listing.ownerMemberId} onRemoved={() => navigate("/marketplace", { replace: true })} />
+        <PostTools kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} authorMemberId={listing.ownerMemberId} editable={listing.status === "AVAILABLE"} onRemoved={() => navigate("/marketplace", { replace: true })} />
       </article>
       <ContentComments kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} />
     </BoardPage>
@@ -225,7 +224,7 @@ function MarketplaceForm({ item }: { item?: MarketplaceListing }) {
   }
 
   return (
-    <MemberFormPage title={item ? "거래 글 수정" : "새 거래 글"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
+    <MemberFormPage title={item ? "거래 글 수정" : "거래 글쓰기"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={item ? `/marketplace/${item.id}` : "/marketplace"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={submitting}>
         <label>거래 유형<select value={kind} disabled={Boolean(item)} onChange={(event) => setForm({ ...form, kind: event.target.value })}>{kinds.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>

@@ -34,7 +34,7 @@ const ASSIGNMENT_LABELS: Record<CareAssignment["status"], string> = {
 
 function careState(item: CareRequest, completed = false) {
   if (completed) return { label: "완료", open: false };
-  if (item.status === "MATCHED") return { label: new Date(item.endsAt).getTime() <= Date.now() ? "지난 돌봄" : "매칭됨", open: false };
+  if (item.status === "MATCHED") return { label: new Date(item.endsAt).getTime() <= Date.now() ? "지난 돌봄" : "약속됨", open: false };
   if (item.status === "CANCELLED") return { label: "취소", open: false };
   // Nobody can apply once the care should have started.
   if (item.status === "EXPIRED" || new Date(item.startsAt).getTime() <= Date.now()) return { label: "기간 지남", open: false };
@@ -52,7 +52,7 @@ export function CareListPage() {
   return (
     <BoardPage>
       <BoardHeading title="돌봄 요청" note="집을 비우는 동안 돌봐 줄 이웃을 찾는 게시판입니다.">
-        <WriteLink to="/care/new">요청 등록</WriteLink>
+        <WriteLink to="/care/new">글쓰기</WriteLink>
       </BoardHeading>
       <section className={near.available ? undefined : "ruled-list"} aria-busy={loading}>
         <MyNeighborhoodToolbar filter={near} />
@@ -204,7 +204,7 @@ export function CareDetailPage() {
             {unfinished ? <button className="button button-danger" type="button" disabled={Boolean(pendingAction)} onClick={cancelAssignment}>돌봄 취소</button> : null}
             {feedbacks && !wrote && feedback === null ? <button className="button button-soft" type="button" disabled={Boolean(pendingAction)} onClick={() => setFeedback("")}>후기 쓰기</button> : null}
           </div>
-          {unfinished && !started ? <p className="field-help">돌봄이 시작된 뒤에 완료로 표시할 수 있습니다.</p> : null}
+          {unfinished && !started ? <p className="section-note">돌봄이 시작된 뒤에 완료로 표시할 수 있습니다.</p> : null}
           {unfinished ? <ContactMemoBox kind="CARE" agreementId={assignment.id} /> : null}
           {feedbacks?.length ? (
             <ul className="entry-list" aria-label="돌봄 후기 목록">
@@ -229,7 +229,7 @@ export function CareDetailPage() {
         <form className="form-box inline-form" aria-label="돌봄 지원" onSubmit={apply}>
           <h2>지원하기</h2>
           <label>지원 메시지<textarea required rows={3} maxLength={2000} placeholder="돌봄 경험이나 가능한 시간을 적어 주세요" value={message} onChange={(event) => setMessage(event.target.value)} /></label>
-          <div className="form-buttons"><button className="button button-primary" disabled={pendingAction === "apply"} type="submit">{pendingAction === "apply" ? "지원 중..." : "지원"}</button></div>
+          <div className="form-buttons"><button className="button button-primary" disabled={pendingAction === "apply"} type="submit">{pendingAction === "apply" ? "보내는 중..." : "지원 보내기"}</button></div>
         </form>
       ) : null}
       {owner ? (
@@ -269,7 +269,7 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent) { event.preventDefault(); if (saving) return; setSaving(true); setError(null); try { const input = { ...form, neighborhoodId: neighborhoodId || null, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString() }; if (item) { await careApi.update(item.id, { ...input, version: item.version }); clearDraft(); navigate(`/care/${item.id}`, { replace: true }); } else { const created = await careApi.create(input); clearDraft(); navigate(`/care/${created.id}`, { replace: true }); } } catch (requestError) { if (requestError instanceof ApiError && requestError.status === 401) navigate(`/login?next=${item ? `/care/${item.id}/edit` : "/care/new"}`); else if (item) setError(editingError(requestError, "요청을 고치지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); else setError(postingError(requestError, "요청을 등록하지 못했습니다. 시작 시각이 지금 이후인지, 종료 시각이 시작보다 늦은지 확인해 주세요.")); } finally { setSaving(false); } }
   return (
-    <MemberFormPage title={item ? "돌봄 요청 수정" : "돌봄 요청 작성"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
+    <MemberFormPage title={item ? "돌봄 글 수정" : "돌봄 글쓰기"} note="장소는 누구나 볼 수 있습니다. 상세 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/care/${item.id}` : "/care"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "등록 중..."} pending={saving}>
         <label>제목<input required maxLength={120} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <div className="field-pair">

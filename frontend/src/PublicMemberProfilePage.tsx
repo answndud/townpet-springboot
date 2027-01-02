@@ -12,7 +12,7 @@ import { activityStatus, KINDS } from "./MyActivityPage";
 import { formatListTime } from "./utils/date";
 
 type ActivityTab = "posts" | "trades" | "comments" | "reactions";
-const ACTIVITY_TABS = [["posts", "작성글"], ["trades", "거래·입양·모임"], ["comments", "댓글"], ["reactions", "추천"]] as const;
+const ACTIVITY_TABS = [["posts", "쓴 글"], ["trades", "거래·입양·모임"], ["comments", "댓글"], ["reactions", "추천"]] as const;
 type Activity = PublicMemberPublication[] | ActivityItem[] | PublicMemberComment[] | PublicMemberReaction[];
 
 export default function PublicMemberProfilePage() {
@@ -81,11 +81,11 @@ export default function PublicMemberProfilePage() {
       {reporting && relationship && !ownProfile ? <ReportForm heading={<h2>회원 신고</h2>} targetType="MEMBER" targetId={memberId} targetName="회원" onMessage={setReportMessage} onClose={() => setReporting(false)} /> : null}
       <section>
         <SectionHeading title="반려동물" />
-        {profile.showPublicPets ? <PetList pets={profile.pets} /> : <p className="list-state">비공개</p>}
+        {profile.showPublicPets ? <PetList pets={profile.pets} /> : <p className="section-note">공개하지 않았습니다.</p>}
       </section>
       <section aria-label="회원 활동" aria-busy={activityLoading}>
         <ListTabs label="활동 종류" tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
-        <ListState loading={tabVisible && activityLoading} loadingText="불러오는 중..." empty={!tabVisible ? "비공개" : rows.length ? null : "공개 활동 없음"}>
+        <ListState loading={tabVisible && activityLoading} loadingText="불러오는 중..." empty={!tabVisible ? "공개하지 않은 활동입니다." : rows.length ? null : "아직 활동이 없습니다."}>
           <DataRows label="회원 활동 목록" title={tab === "comments" ? "댓글" : "제목"} lead={tab === "trades" ? { label: "게시판", width: "64px" } : undefined} columns={[...(tab === "trades" ? [{ label: "상태", width: "96px" }] : []), { label: "시간", width: "64px", number: true }, ...(tab === "comments" && ownProfile ? [{ label: "관리", width: "72px" }] : [])]} rows={rows} />
         </ListState>
       </section>

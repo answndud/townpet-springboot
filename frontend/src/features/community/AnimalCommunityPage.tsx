@@ -10,13 +10,13 @@ import WriteLink from "../../components/WriteLink";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { useCursorPagination } from "../../hooks/useCursorPagination";
 import { ANIMAL_BOARD_GROUPS } from "../member/AnimalBoardCatalog";
-import { TYPE_LABELS, animalBoardPath, animalLabel, siblingBoards } from "./boards";
+import { TYPE_LEAD, animalBoardPath, animalLabel, siblingBoards } from "./boards";
 
 const ANIMAL_BOARD_TABS = [
   ["all", "전체"],
   ["free", "자유"],
-  ["questions", "질문·답변"],
-  ["showcase", "반려동물 자랑"],
+  ["questions", "질문"],
+  ["showcase", "자랑"],
   ["product-reviews", "용품 후기"],
 ] as const;
 
@@ -107,7 +107,7 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
   const tabLabel = boardTabs.find(([code]) => code === boardCode)?.[1] ?? "전체";
   const title = mode === "animal"
     ? animalCode === "ALL" ? "전체 동물 게시판" : `${animalLabel(animalCode)} 게시판`
-    : boardCode === "all" ? "공통게시판" : `${tabLabel} 게시판`;
+    : boardCode === "all" ? "공통 게시판" : `${tabLabel} 게시판`;
   const writeTo = writePath(mode, animalCode, boardCode);
   const siblings = mode === "animal" ? siblingBoards(animalCode) : [];
   const tabHref = (code: string) => `${animalPath}${code === "all" ? "" : `/${code}`}${popularView ? "?view=popular" : ""}`;
@@ -133,6 +133,7 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
       ) : null}
       {ownBreeds.length ? (
         <nav className="sibling-boards" aria-label="품종 게시판">
+          <span>품종</span>
           {ownBreeds.map((breed) => <Link key={breed.code} to={`/lounges/breeds/${breed.code}`}>{breed.name}</Link>)}
         </nav>
       ) : null}
@@ -147,14 +148,14 @@ function CommunityBoardPage({ mode }: { mode: "animal" | "common" }) {
         ) : DOMAIN_BOARDS.has(boardCode) ? <div className="list-toolbar"><Link className="toolbar-end" to={`/${boardCode}`}>자세히 찾기</Link></div> : null}
         <ListState loading={feed.loading} loadingText="게시글을 불러오는 중..." error={feed.error} onRetry={() => setRetryVersion((current) => current + 1)}
           empty={feed.items.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : popularView ? "아직 인기글이 없습니다." : "아직 글이 없습니다. 첫 글을 남겨보세요."}>
-          <PostRows items={feed.items} label={`${title} ${tabLabel} 게시글 목록`} lead={mode === "animal" && animalCode !== "ALL" ? { label: "분류", text: (item) => TYPE_LABELS[item.type] ?? "소식" } : undefined} />
+          <PostRows items={feed.items} label={`${title} ${tabLabel} 게시글 목록`} lead={mode === "animal" && animalCode !== "ALL" ? TYPE_LEAD : mode === "common" && boardCode !== "all" ? null : undefined} />
           <CursorPagination page={page} hasPrevious={page > 1} hasNext={feed.hasNext} disabled={feed.loading} onPageChange={(next) => {
             const params = new URLSearchParams(searchParams);
             if (next <= 1) params.delete("page"); else params.set("page", String(next));
             setSearchParams(params);
           }} />
         </ListState>
-        <BoardSearch label="게시판 검색" inputLabel={mode === "common" ? "공통게시판에서 검색" : "이 동물 게시판에서 검색"} query={query} field={searchField}
+        <BoardSearch label="게시판 검색" inputLabel={mode === "common" ? "공통 게시판에서 검색" : "이 동물 게시판에서 검색"} query={query} field={searchField}
           onSearch={(q, field) => change({ q, searchField: field === "ALL" ? "" : field })} />
       </section>
     </BoardPage>

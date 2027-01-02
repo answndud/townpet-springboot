@@ -86,10 +86,10 @@ export default function AdminReportsPage() {
     void settle(reports, status);
   }
   return (
-    <AdminPage title={reportId ? "신고 상세" : "신고 큐"} back={reportId ? { label: "신고 큐", href: "/admin/reports" } : undefined} error={actionError} notice={notice}>
+    <AdminPage title={reportId ? "신고 상세" : "신고 처리"} back={reportId ? { label: "신고 처리", href: "/admin/reports" } : undefined} error={actionError} notice={notice}>
       {reportId ? null : <ListTabs label="신고 상태" tabs={TABS} value={status} onChange={(next) => { setStatus(next); setSelected([]); setTypedReason(null); setNotice(null); setActionError(null); }} />}
-      <section className="ruled-list" aria-busy={loading}>
-        <ListState loading={loading} loadingText="신고를 불러오는 중..." error={requestError ? "신고 정보를 불러오지 못했습니다." : null} onRetry={retry} empty={content.length ? null : status === "OPEN" ? "처리할 신고 없음" : "처리한 신고 없음"}>
+      <section className={reportId ? "ruled-list" : undefined} aria-busy={loading}>
+        <ListState loading={loading} loadingText="신고를 불러오는 중..." error={requestError ? "신고 정보를 불러오지 못했습니다." : null} onRetry={retry} empty={content.length ? null : status === "OPEN" ? "처리할 신고가 없습니다." : "처리한 신고가 없습니다."}>
           {detail || status !== "OPEN" ? null : (
             <div className="bulk-actions">
               <label><input type="checkbox" checked={selected.length === content.length} onChange={(event) => setSelected(event.target.checked ? content.map((item) => item.id) : [])} />모두 선택 ({selected.length}/{content.length})</label>

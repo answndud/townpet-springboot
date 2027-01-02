@@ -259,7 +259,7 @@ describe("Care detail journeys", () => {
     });
 
     fireEvent.change(await screen.findByLabelText("지원 메시지"), { target: { value: "가능합니다" } });
-    fireEvent.click(screen.getByRole("button", { name: "지원" }));
+    fireEvent.click(screen.getByRole("button", { name: "지원 보내기" }));
     expect(await screen.findByText("답변 대기")).toBeInTheDocument();
     expect(screen.queryByLabelText("지원 메시지")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "신청 취소" }));

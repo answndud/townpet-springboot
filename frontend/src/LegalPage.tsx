@@ -15,9 +15,9 @@ export default function LegalPage() {
   if (!policy) return <PageState loading message={`${name} 불러오는 중...`} />;
   return (
     <main className="page form-page legal-page">
-      <header className="form-heading"><h1>{policy.title}</h1>{policy.publishedAt ? <p>공개한 날 {formatDateOnly(policy.publishedAt)}</p> : null}{key === "RULES" ? <p>처리 결과에 동의하지 않으면 <Link to="/contact">문의하기</Link>로 알려 주세요.</p> : null}</header>
+      <header className="form-heading"><h1>{policy.title}</h1>{policy.publishedAt ? <p>공개한 날 {formatDateOnly(policy.publishedAt)}</p> : null}</header>
       <PolicyText body={policy.body} />
-      <nav className="link-rows" aria-label="약관과 정책">{POLICIES.filter(([other]) => other !== path).map(([other, , label]) => <Link key={other} to={other}>{label}</Link>)}</nav>
+      <nav className="link-rows" aria-label="약관과 정책">{key === "RULES" ? <Link to="/contact">문의하기</Link> : null}{POLICIES.filter(([other]) => other !== path).map(([other, , label]) => <Link key={other} to={other}>{label}</Link>)}</nav>
     </main>
   );
 }

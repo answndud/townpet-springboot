@@ -48,7 +48,7 @@ export default function AdminCorrectionPage() {
 
   return (
     <AdminPage title="문의·정정" note="답변을 적고 처리하면 회원이 알림과 내 문의에서 읽습니다. 이메일을 적은 비회원에게는 답변을 메일로 보냅니다." error={actionError}>
-      <section className="ruled-list" aria-busy={loading}>
+      <section aria-busy={loading}>
         <ListTabs label="문의 상태" tabs={SHOWN} value={shown} onChange={setShown} />
         <ListState loading={loading} loadingText="문의를 불러오는 중..." error={error ? "문의를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : shown === "OPEN" ? "대기 중인 문의가 없습니다." : "받은 문의가 없습니다."}>
           <ul className="entry-list" aria-label="문의 목록">

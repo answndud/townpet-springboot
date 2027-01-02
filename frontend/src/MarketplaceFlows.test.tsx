@@ -89,8 +89,8 @@ describe("Marketplace journeys", () => {
     );
 
     expect(within(await screen.findByRole("list", { name: "거래 목록" })).getByRole("link", { name: "강아지 이동장" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "물품 등록" }));
-    expect(await screen.findByRole("heading", { name: "새 거래 글" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "글쓰기" }));
+    expect(await screen.findByRole("heading", { name: "거래 글쓰기" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("거래 유형"), { target: { value: "SELL" } });
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "새 이동장" } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: "새 상품 설명" } });
@@ -148,7 +148,7 @@ describe("Marketplace journeys", () => {
     fireEvent.click(screen.getByRole("button", { name: "내 동네만" }));
     expect(await screen.findByRole("list", { name: "거래 목록" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("link", { name: "물품 등록" }));
+    fireEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "글쓰기" }));
     expect(await screen.findByRole("combobox", { name: "시·군·구" })).toHaveValue(neighborhoodId);
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "새 이동장" } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: "설명" } });

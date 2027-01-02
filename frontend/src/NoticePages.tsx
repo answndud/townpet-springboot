@@ -12,7 +12,7 @@ export function NoticeListPage() {
   return (
     <BoardPage>
       <BoardHeading title="공지" />
-      <section aria-label="공지 목록" aria-busy={loading}>
+      <section className="ruled-list" aria-label="공지 목록" aria-busy={loading}>
         <ListState loading={loading} error={error ? "공지를 불러오지 못했습니다." : null} onRetry={retry} empty={data?.length ? null : "아직 공지가 없습니다."}>
           <DataRows label="공지 목록" columns={[{ label: "시간", width: "72px", number: true }]}
             rows={(data ?? []).map((item) => ({ key: item.id, href: `/notices/${item.id}`, title: item.title, cells: [<time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />

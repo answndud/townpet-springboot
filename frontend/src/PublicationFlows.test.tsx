@@ -75,7 +75,7 @@ describe("Publication journeys", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "새 글 작성" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "글쓰기" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("제목"), {
       target: { value: "저녁 산책 정보를 나눠요" },
     });
@@ -162,13 +162,13 @@ describe("Publication journeys", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "게시글 수정" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "글 수정" })).toBeInTheDocument();
     fireEvent.click(screen.getByText("동물 게시판 선택"));
     expect(screen.getByRole("checkbox", { name: "강아지" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "고양이" })).toBeChecked();
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "수정한 산책 정보" } });
     fireEvent.change(screen.getByLabelText("본문"), { target: { value: "수정한 공원 정보입니다." } });
-    fireEvent.click(screen.getByRole("button", { name: "변경 사항 저장" }));
+    fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
 
     expect(await screen.findByRole("heading", { name: "수정한 산책 정보" })).toBeInTheDocument();
     const editCall = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");

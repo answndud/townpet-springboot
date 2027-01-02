@@ -13,7 +13,7 @@ const FORMS = [
     message: "예약된 글은 거래 조건을 바꿀 수 없습니다.", next: `/marketplace/${ID}`,
   },
   {
-    path: "/lost-found/new", api: "/api/v1/lost-found/alerts", submit: "글 올리기", status: 422,
+    path: "/lost-found/new", api: "/api/v1/lost-found/alerts", submit: "등록", status: 422,
     fields: { "설명": "갈색 푸들", "마지막으로 본 동네": "세종시" },
     message: "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요.", next: `/lost-found/${ID}`,
   },
@@ -76,7 +76,7 @@ it("goes back to the list it was opened from, with its filters, when a new post 
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me") ? json({ id: ID, nickname: "회원", role: "MEMBER", pets: [] }) : json([])));
   window.history.pushState({ idx: 0 }, "", "/marketplace?kind=RENT");
   const { unmount } = render(<BrowserRouter><App /></BrowserRouter>);
-  fireEvent.click(await screen.findByRole("link", { name: "물품 등록" }));
+  fireEvent.click(await screen.findByRole("link", { name: "글쓰기" }));
   fireEvent.click(await screen.findByRole("link", { name: "취소" }));
   await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/marketplace?kind=RENT"));
   unmount();

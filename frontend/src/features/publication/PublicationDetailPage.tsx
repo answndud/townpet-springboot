@@ -21,7 +21,7 @@ import BoardSidebar from "../../components/BoardSidebar";
 import { useCurrentBoard } from "../../components/BoardNav";
 import { PostRows, SectionHeading } from "../../components/PostRows";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
-import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS } from "../community/boards";
+import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS, TYPE_LEAD } from "../community/boards";
 import { PublicationAttachments } from "./components/PublicationAttachments";
 import { PublicationComments } from "./components/PublicationComments";
 import { ReportForm } from "../../components/ReportForm";
@@ -52,7 +52,7 @@ function SameBoardPosts({ publication }: { publication: Publication }) {
   return (
     <section>
       <SectionHeading title={title} href={animal ? animalBoardPath(animal) : "/animals/all"} more="목록" />
-      <PostRows items={data.items} currentId={publication.id} label={`${title} 글 목록`} />
+      <PostRows items={data.items} currentId={publication.id} label={`${title} 글 목록`} lead={animal ? TYPE_LEAD : undefined} />
     </section>
   );
 }
@@ -455,7 +455,7 @@ export default function PublicationDetailPage() {
         {mutationError ? <p className="action-notice" role="alert">{mutationError}</p> : null}
         {reportOpen ? (
           <ReportForm
-            heading={<h2>게시글 신고</h2>}
+            heading={<h2>글 신고</h2>}
             targetType="PUBLICATION"
             targetId={publication.id}
             targetName="게시글"

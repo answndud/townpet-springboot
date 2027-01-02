@@ -52,7 +52,7 @@ export function LostFoundListPage() {
   return (
     <BoardPage>
       <BoardHeading title="찾습니다" note="잃어버린 동물과 보호 중인 동물을 알리는 게시판입니다.">
-        <WriteLink to="/lost-found/new">글 올리기</WriteLink>
+        <WriteLink to="/lost-found/new">글쓰기</WriteLink>
       </BoardHeading>
       <PlaceFilter key={`${neighborhoodId}|${radius}|${animal}`} applied={{ neighborhoodId, radius, animal }}
         onSearch={(next) => change({ town: next.neighborhoodId || (own ? EVERYWHERE : ""), radius: next.neighborhoodId && next.radius !== DEFAULT_RADIUS ? next.radius : "", animal: next.animal })} />
@@ -136,8 +136,8 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
 
   const lost = kind === "LOST";
   return (
-    <MemberFormPage title={item ? "찾습니다 글 수정" : "찾습니다 글 올리기"} note="위치는 고른 동네까지만 공개됩니다.">
-      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/lost-found/${item.id}` : "/lost-found"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "글 올리기"} pendingLabel={item ? "저장 중..." : "올리는 중..."} pending={saving}>
+    <MemberFormPage title={item ? "찾습니다 글 수정" : "찾습니다 글쓰기"} note="위치는 고른 동네까지만 공개됩니다.">
+      <BoardForm onSubmit={submit} error={error} cancelHref={item ? `/lost-found/${item.id}` : "/lost-found"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel={item ? "저장 중..." : "올리는 중..."} pending={saving}>
         <label>종류<select value={kind} disabled={Boolean(item)} onChange={(event) => setText({ ...text, kind: event.target.value })}><option value="LOST">잃어버렸어요</option><option value="FOUND">보호하고 있어요</option></select></label>
         <label>동물<select value={animal} onChange={(event) => setText({ ...text, animal: event.target.value })}>{ANIMAL_KINDS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
         <label>제목<input required maxLength={120} placeholder={lost ? "예: 합정동에서 갈색 푸들을 찾습니다" : "예: 망원동에서 흰 고양이를 보호 중입니다"} value={title} onChange={(event) => setText({ ...text, title: event.target.value })} /></label>

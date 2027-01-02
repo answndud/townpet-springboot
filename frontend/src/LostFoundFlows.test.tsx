@@ -163,7 +163,7 @@ describe("LostFound journeys", () => {
     expect(screen.queryByLabelText("위도")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: alert.title } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: alert.description } });
-    fireEvent.click(screen.getByRole("button", { name: "글 올리기" }));
+    fireEvent.click(screen.getByRole("button", { name: "등록" }));
 
     expect(await screen.findByText("부산 해운대구", { selector: "dd" })).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith("/lost-found/alerts") && init?.method === "POST");

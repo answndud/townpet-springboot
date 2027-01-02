@@ -49,7 +49,7 @@ describe("Adoption journeys", () => {
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: created.title } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: created.description } });
     fireEvent.change(species, { target: { value: "SMALL_ANIMAL" } });
-    fireEvent.click(screen.getByRole("button", { name: "입양 글 등록" }));
+    fireEvent.click(screen.getByRole("button", { name: "등록" }));
 
     expect(await screen.findByRole("heading", { name: created.title })).toBeInTheDocument();
     const create = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");

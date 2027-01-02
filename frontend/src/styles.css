@@ -83,9 +83,8 @@ nav a { display:inline-flex; min-height:36px; align-items:center; padding:0 8px;
 .search-toggle { display:none; }
 .header-account { display:flex; align-items:center; gap:8px; }
 .account-login,.account-toggle { display:inline-flex; min-height:40px; align-items:center; border:1px solid var(--surface-border-strong); border-radius:var(--radius); background:#fff; padding:0 16px; color:var(--text); font-size:15px; font-weight:500; white-space:nowrap; }
-/* A board's own button leads there, so the general one steps back. */
-.app-shell-bg:has(.board-heading .button-primary) .header-account .button-primary { border-color:var(--surface-border-strong); background:#fff; color:var(--text); }
-.app-shell-bg:has(.board-heading .button-primary) .header-account .button-primary:hover { background:var(--surface-muted); }
+/* A board's own button says the same, so the general one is left out there. */
+.app-shell-bg:has(.board-heading > .button-primary) .header-account .button-primary { display:none; }
 /* The session is not loaded on the login pages, so no space is held for the write button there. */
 .app-shell-bg:has(.auth-page) .header-account .button { display:none; }
 .unread-count { margin-left:6px; color:var(--brand-strong); font-weight:700; }
@@ -143,10 +142,12 @@ li.post-row:hover { background:var(--surface-muted); }
 .post-row :is(a,button,input):not(.post-row-title a) { position:relative; z-index:1; }
 .post-row-author { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .post-row .number { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.data-rows .number + span:not(.number) { padding-left:8px; }
 .post-row .well-liked { color:var(--brand); font-weight:700; }
 .post-row.current { background:var(--brand-soft); }
 .post-row.current .post-row-title a { color:var(--text); font-weight:700; }
 .uncounted .post-row { grid-template-columns:84px minmax(0,1fr) 96px 64px; }
+.uncounted.one-board .post-row { grid-template-columns:minmax(0,1fr) 96px 64px; }
 .row-label { display:none; }
 .popular-rows.two-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(5,auto); grid-auto-flow:column; column-gap:28px; }
 .popular-rows li { display:flex; min-height:38px; align-items:baseline; gap:10px; border-bottom:1px solid var(--row-border); padding:7px 8px; font-size:15px; }
@@ -166,7 +167,8 @@ li.post-row:hover { background:var(--surface-muted); }
 .login-box p a { text-decoration:underline; text-underline-offset:3px; }
 .board-sidebar li a { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--row-border); padding:9px 0; font-size:15px; line-height:1.45; }
 .board-sidebar small { flex:none; color:var(--muted-text); font-size:14px; }
-.sibling-boards { flex-wrap:wrap; gap:0 4px; margin-bottom:8px; }
+.sibling-boards { flex-wrap:wrap; gap:0 4px; margin-block:-12px; }
+.sibling-boards span { align-self:center; margin-right:4px; color:var(--muted-text); font-size:14px; }
 .sibling-boards a { min-height:40px; font-size:15px; font-weight:400; }
 .sibling-boards a[aria-current] { color:var(--brand-strong); font-weight:700; }
 
@@ -188,7 +190,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .photo-viewer { width:100%; height:100%; max-width:none; max-height:none; overflow:hidden; border:0; background:rgb(0 0 0 / .88); padding:0; cursor:zoom-out; }
 .photo-viewer img { width:100%; height:100%; object-fit:contain; }
 .photo-viewer .button { position:absolute; top:12px; right:12px; }
-.post-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.post-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
 .post-actions-start { justify-content:flex-start; }
 .post-actions .button { min-height:44px; }
 .post-actions .button-soft { color:var(--text); }
@@ -259,6 +261,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .toolbar-end { margin-left:auto; }
 .toolbar-note { color:var(--muted-text); font-size:14px; font-weight:400; }
 .list-state .button { margin-top:12px; }
+.section-note + .list-state { padding:0 0 24px; }
 .list-more { padding:16px 0; text-align:center; }
 .data-rows .post-row { grid-template-columns:var(--row-columns); }
 .post-row-cell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -303,6 +306,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .entry-body { max-width:680px; margin-top:8px; font-size:15px; line-height:1.65; white-space:pre-wrap; }
 .entry-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .entry-actions > form { flex:1; }
+.entry-actions + .form-box { margin-top:16px; }
 .post-actions + .post-actions { margin-top:12px; }
 .contact-memo { display:grid; gap:8px; margin-top:16px; }
 .contact-memo > * { margin:0; }
@@ -435,6 +439,12 @@ nav.auth-form { margin-top:12px; }
   .account-navigation a,.account-logout,.site-footer nav a,.list-toolbar button,.post-tools a,.post-tools button { min-height:44px; }
   .board-nav { padding-left:8px; }
   .site-footer { margin-top:32px; }
+  .site-footer nav { gap:0 12px; }
+  .pinned-notices { width:calc(100% - 32px); }
+  .pinned-notices li { padding-inline:0; }
+  .list-state { padding-inline:0; }
+  .post-row-cell:empty,.post-row-cell:has(> .no-count) { display:none; }
+  .board-heading:has(.post-actions) { flex-direction:column; }
   .page.board-layout { padding:16px 16px 32px; }
   .popular-rows.two-columns { display:block; }
   .popular-rows li { padding-inline:0; }
@@ -452,6 +462,7 @@ nav.auth-form { margin-top:12px; }
   .no-count { display:none; }
   .post-row.current { padding-inline:8px; }
   .list-toolbar { gap:0; }
+  .toolbar-note { padding-block:6px; }
   .list-toolbar h2 { width:100%; }
   .list-toolbar button:first-child { padding-left:0; }
   .form-box { padding:16px; }

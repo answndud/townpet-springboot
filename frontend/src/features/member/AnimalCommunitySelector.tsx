@@ -1,3 +1,4 @@
+import { animalLabel } from "../community/boards";
 import { ANIMAL_BOARD_OPTIONS } from "./AnimalBoardCatalog";
 
 const ANIMAL_COMMUNITY_CODES = new Set(ANIMAL_BOARD_OPTIONS.map((option) => option.code));
@@ -28,13 +29,13 @@ export default function AnimalCommunitySelector({
 
   return (
     <details className="animal-community-picker">
-      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_OPTIONS.filter((option) => selected.has(option.code)).map((option) => option.label).join(", ") || "선택 안 함"}</small></summary>
+      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_OPTIONS.filter((option) => selected.has(option.code)).map((option) => animalLabel(option.code)).join(", ") || "선택 안 함"}</small></summary>
     <fieldset className="animal-community-selector">
       <legend>{label}</legend>
       <p className="field-help">{help}</p>
       <div className="animal-board-options">
         {ANIMAL_BOARD_OPTIONS.map((option) => (
-          <label key={option.code}><input type="checkbox" checked={selected.has(option.code)} onChange={() => toggle(option.code)} />{option.label}</label>
+          <label key={option.code}><input type="checkbox" checked={selected.has(option.code)} onChange={() => toggle(option.code)} />{animalLabel(option.code)}</label>
         ))}
       </div>
     </fieldset>

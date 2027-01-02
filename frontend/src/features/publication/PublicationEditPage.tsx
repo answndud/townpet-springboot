@@ -102,8 +102,8 @@ function EditForm({ publication }: { publication: Publication }) {
   }
 
   return (
-    <MemberFormPage title="게시글 수정" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
-      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} onCancel={clearDraft} submitLabel="변경 사항 저장" pendingLabel="저장 중..." pending={submitting}>
+    <MemberFormPage title="글 수정" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
+      <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} onCancel={clearDraft} submitLabel="수정 저장" pendingLabel="저장 중..." pending={submitting}>
         <BoardTypeField value={type} onChange={(next) => change({ type: next })} />
         <AnimalCommunitySelector value={animals} onChange={(next) => change({ animals: next })} />
         <label>제목<input required aria-label="제목" maxLength={TITLE_MAX_LENGTH} value={title} onChange={(event) => change({ title: event.target.value })} /><span className="field-help">{title.length}/{TITLE_MAX_LENGTH}</span></label>

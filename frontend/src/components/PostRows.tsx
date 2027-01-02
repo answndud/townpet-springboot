@@ -33,20 +33,21 @@ function Count({ name, value }: { name: string; value?: number | null }) {
   return value == null ? <span className="no-count" aria-hidden="true">-</span> : <><span className="row-label">{name} </span>{value.toLocaleString("ko-KR")}</>;
 }
 
-export function PostRows({ items, currentId, label, lead }: { items: FeedItem[]; currentId?: string; label: string; lead?: { label: string; text: (item: FeedItem) => string } }) {
+/** Without a `lead` each row names its board; `null` leaves that out where every row is from the same one. */
+export function PostRows({ items, currentId, label, lead }: { items: FeedItem[]; currentId?: string; label: string; lead?: { label: string; text: (item: FeedItem) => string } | null }) {
   // Some boards, such as adoption, count neither views nor likes.
   const counted = items.some((item) => item.viewCount != null || item.recommendationCount != null);
   return (
-    <div className={counted ? "post-rows" : "post-rows uncounted"}>
+    <div className={["post-rows", counted ? "" : "uncounted", lead === null ? "one-board" : ""].filter(Boolean).join(" ")}>
       <div className="post-row post-row-head" aria-hidden="true">
-        <span>{lead?.label ?? "게시판"}</span><span>제목</span><span>글쓴이</span><span className="number">시간</span>{counted ? <><span className="number">조회</span><span className="number">추천</span></> : null}
+        {lead === null ? null : <span>{lead?.label ?? "게시판"}</span>}<span>제목</span><span>글쓴이</span><span className="number">시간</span>{counted ? <><span className="number">조회</span><span className="number">추천</span></> : null}
       </div>
       <ul aria-label={label}>
         {items.map((item) => {
           const current = item.id === currentId;
           return (
             <li className={current ? "post-row current" : "post-row"} key={`${item.kind}:${item.id}`}>
-              <span className="post-row-board">{lead ? lead.text(item) : boardLabel(item)}</span>
+              {lead === null ? null : <span className="post-row-board">{lead ? lead.text(item) : boardLabel(item)}</span>}
               <span className="post-row-title">
                 <Link to={item.href || `/posts/${item.id}`} aria-current={current ? "page" : undefined}>{item.title}</Link>
                 <CommentCount count={item.commentCount} />

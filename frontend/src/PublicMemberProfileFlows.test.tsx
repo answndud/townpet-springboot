@@ -124,7 +124,7 @@ describe("Public member profile requests", () => {
     replies[`${VIEWER_ID}/comments`] = { body: [] };
     fireEvent.click(remove);
 
-    expect(await screen.findByText("공개 활동 없음")).toBeInTheDocument();
+    expect(await screen.findByText("아직 활동이 없습니다.")).toBeInTheDocument();
     const sent = vi.mocked(fetch).mock.calls.find(([path]) => path === "/api/comments/c1");
     expect(sent?.[1]).toMatchObject({ method: "DELETE", body: JSON.stringify({ version: 3 }) });
   });
@@ -133,11 +133,12 @@ describe("Public member profile requests", () => {
     const { requests } = mockApi("MEMBER", { [MEMBER_A]: { body: profile(MEMBER_A, HIDDEN) } });
     renderPage();
 
-    for (const name of ["작성글", "댓글", "추천", "작성글"]) {
+    for (const name of ["쓴 글", "댓글", "추천", "쓴 글"]) {
       fireEvent.click(await screen.findByRole("button", { name }));
       await settle();
-      expect(screen.getAllByText("비공개")).toHaveLength(2); // pets and the open tab
-      expect(screen.queryByText("공개 활동 없음")).not.toBeInTheDocument();
+      expect(screen.getByText("공개하지 않았습니다.")).toBeInTheDocument();
+      expect(screen.getByText("공개하지 않은 활동입니다.")).toBeInTheDocument();
+      expect(screen.queryByText("아직 활동이 없습니다.")).not.toBeInTheDocument();
     }
     expect([...requests].sort()).toEqual([MEMBER_A, `${MEMBER_A}/publications`, `${MEMBER_A}/relationship`]);
   });

@@ -231,7 +231,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       ) : memberViewer && !writing ? (
         <p className="section-note">{WRITING_OFF}</p>
       ) : !replyingTo && !member ? (
-        <Link className="publication-login-prompt" to={loginPath}>로그인</Link>
+        <Link className="publication-login-prompt" to={loginPath}>로그인하고 댓글 쓰기</Link>
       ) : null}
     </section>
   );
