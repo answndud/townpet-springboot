@@ -1,5 +1,6 @@
 package com.townpet.welfare;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ItemPage;
 import com.townpet.common.MemberOnly;
@@ -40,10 +41,12 @@ public class AdoptionController {
   private final BlockDirectory blocks;
   private final MemberDirectory members;
   private final AdoptionService adoptions;
+  private final Neighborhoods neighborhoods;
 
   AdoptionController(
       AdoptionService adoptions, MemberDirectory members, PostingGuard guard, BlockDirectory blocks,
-      PostBlocks postBlocks) {
+      PostBlocks postBlocks, Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.postBlocks = postBlocks;
     this.blocks = blocks;
     this.guard = guard;
@@ -78,6 +81,7 @@ public class AdoptionController {
   Response create(
       @CurrentMember UUID currentMemberId, @Valid @RequestBody CreateRequest request) {
     guard.post(currentMemberId, request.title(), request.description(), request.breed());
+    neighborhoods.requireKnown(request.neighborhoodId());
     return withAuthor(
         adoptions.create(
             currentMemberId,
@@ -95,6 +99,7 @@ public class AdoptionController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateRequest request) {
     guard.edit(currentMemberId, request.title(), request.description(), request.breed());
+    neighborhoods.requireKnown(request.neighborhoodId());
     return withAuthor(
         adoptions.update(
             currentMemberId,
@@ -103,7 +108,8 @@ public class AdoptionController {
             request.title(),
             request.description(),
             request.species(),
-            request.breed()));
+            request.breed(),
+            request.neighborhoodId()));
   }
 
   @PatchMapping("/{id}/status")
@@ -154,6 +160,7 @@ public class AdoptionController {
       @NotBlank @Size(max = 5000) String description,
       @NotBlank @Size(max = 30) String species,
       @Nullable @Size(max = 80) String breed,
+      @Nullable UUID neighborhoodId,
       @NotNull @Min(0) Long version) {}
 
   record StatusRequest(

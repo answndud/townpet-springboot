@@ -476,6 +476,30 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/FeedResponse" }
         "400": { $ref: "#/components/responses/Problem" }
+  /api/v1/discovery/neighborhoods/{neighborhoodId}:
+    get:
+      tags: [feed]
+      summary: Everything posted about a neighborhood
+      description: >-
+        Listings, adoptions, lost animals, gatherings, care requests, volunteering and hospital reviews, newest first.
+      security: []
+      parameters:
+        - name: neighborhoodId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: One page of feed items.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/guest/authors:
     post:
       tags: [guest]
@@ -691,7 +715,7 @@ components:
         active: { type: boolean }
     PublicationType:
       type: string
-      enum: [FREE_BOARD, QA_QUESTION, PET_SHOWCASE, PRODUCT_REVIEW]
+      enum: [FREE_BOARD, QA_QUESTION, PET_SHOWCASE, PRODUCT_REVIEW, FOOD_REVIEW, PLACE_REVIEW, GROOMING_REVIEW]
     BodyStyle:
       type: object
       description: How the characters of the body from start up to end look. Ranges are in order and do not overlap.

@@ -108,7 +108,7 @@ describe("Marketplace journeys", () => {
     expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/api/v1/auth/csrf"))).toHaveLength(0);
   });
 
-  it("shows a visitor the posts of the neighborhood chosen in the menu", async () => {
+  it("shows a visitor the posts of the neighborhood in the address", async () => {
     const town = { id: "00000000-0000-4000-8000-000000000101", slug: "seoul-mapogu", name: "서울 마포구" };
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
       const path = String(input);
@@ -118,9 +118,8 @@ describe("Marketplace journeys", () => {
       if (path.includes(`neighborhoodId=${town.id}`)) return Promise.resolve(response({ items: [listing], nextCursor: null }));
       return Promise.resolve(response({ items: [], nextCursor: null }));
     }));
-    render(<MemoryRouter initialEntries={["/towns/seoul-mapogu/marketplace"]}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={[`/marketplace?town=${town.id}`]}><App /></MemoryRouter>);
 
-    fireEvent.click(within(await screen.findByRole("list", { name: "서울 마포구 게시판" })).getByRole("link", { name: "동네 거래" }));
     expect(await screen.findByRole("list", { name: "거래 목록" })).toHaveTextContent(listing.title);
     fireEvent.click(await screen.findByRole("button", { name: "서울 마포구만" }));
     expect(await screen.findByText("등록된 물품이 없습니다.")).toBeInTheDocument();

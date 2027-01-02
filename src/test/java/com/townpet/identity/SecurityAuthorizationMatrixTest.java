@@ -58,6 +58,7 @@ class SecurityAuthorizationMatrixTest {
         row("GET", "/actuator/health", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/auth/csrf", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/discovery", ALLOWED, ALLOWED, ALLOWED),
+        row("GET", "/api/v1/discovery/neighborhoods/" + MISSING_ID, ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/publications/" + MISSING_ID, ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/publications/" + MISSING_ID + "/comments", ALLOWED, ALLOWED, ALLOWED),
         row("GET", "/api/v1/contents/ADOPTION/" + MISSING_ID + "/comments", ALLOWED, ALLOWED, ALLOWED),

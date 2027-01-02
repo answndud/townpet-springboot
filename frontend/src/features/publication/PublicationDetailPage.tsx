@@ -25,7 +25,7 @@ import { PasswordInput } from "../../components/Fields";
 import StyledText from "../../components/StyledText";
 import type { StyledBody } from "../../utils/bodyStyles";
 import { PostText, tooLong } from "./PostFields";
-import { animalBoardPath, animalLabel, publicationAnimal, TYPE_LABELS, TYPE_LEAD } from "../community/boards";
+import { animalBoardPath, animalLabel, isReview, publicationAnimal, reviewPath, TYPE_LABELS, TYPE_LEAD } from "../community/boards";
 import { PublicationAttachments } from "./components/PublicationAttachments";
 import { PublicationComments } from "./components/PublicationComments";
 import { ReportForm } from "../../components/ReportForm";
@@ -37,6 +37,9 @@ const BOARD_PATHS: Record<Publication["type"], string> = {
   QA_QUESTION: "/questions",
   PET_SHOWCASE: "/showcase",
   PRODUCT_REVIEW: "/product-reviews",
+  FOOD_REVIEW: "/product-reviews",
+  PLACE_REVIEW: "/product-reviews",
+  GROOMING_REVIEW: "/product-reviews",
 };
 
 function publicationBoard(publication: Publication) {
@@ -44,7 +47,7 @@ function publicationBoard(publication: Publication) {
   const type = TYPE_LABELS[publication.type];
   return animal
     ? { label: `${animalLabel(animal)} ${type}`, path: `${animalBoardPath(animal)}${BOARD_PATHS[publication.type]}` }
-    : { label: type, path: `/?type=${publication.type}` };
+    : { label: type, path: isReview(publication.type) ? reviewPath(publication.type) : `/?type=${publication.type}` };
 }
 
 /** The board the post came from, so that a reader can pick the next post without going back. */
@@ -184,7 +187,7 @@ export default function PublicationDetailPage() {
   }, [publication?.authorId, viewerId, viewerRole]);
 
   const animal = publication ? publicationAnimal(publication) : null;
-  useCurrentBoard(animal ? animalBoardPath(animal) : null);
+  useCurrentBoard(animal ? animalBoardPath(animal) : publication && isReview(publication.type) ? reviewPath(publication.type) : null);
 
   const memberViewer = viewerRole === "MEMBER";
   const moderatorViewer = viewerRole === "MODERATOR";

@@ -38,7 +38,7 @@ describe("page titles and descriptions for search engines", () => {
 
   it.each([
     "/", "/best", "/boards/all", "/boards/adoption", "/boards/lost-found", "/marketplace", "/lost-found", "/guides", "/gatherings",
-    "/care", "/volunteer", "/hospital-reviews", "/animals/all", "/animals/dog", "/animals/cat", "/animals/parrot", "/animals/bird",
+    "/care", "/volunteer", "/reviews", "/hospital-reviews", "/animals/all", "/animals/dog", "/animals/cat", "/animals/parrot", "/animals/bird",
     "/animals/turtle", "/animals/lizard", "/animals/snake", "/animals/amphibian", "/animals/reptile", "/animals/small_animal",
     "/animals/aquarium_fish", "/animals/arthropod_insect", "/animals/unknown", "/lounges/breeds/POODLE",
   ])("says the same in nginx and in the app for %s", (path) => {

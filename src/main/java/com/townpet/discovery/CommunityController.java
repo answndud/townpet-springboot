@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.validation.annotation.Validated;
@@ -40,8 +42,13 @@ class CommunityController {
           Map.entry("product-reviews", "PRODUCT_REVIEW"));
   private static final Set<String> ANIMAL_BOARD_CODES =
       Set.of("all", "free", "questions", "showcase", "product-reviews");
+  /** Every kind of review that a post can be; the board of an animal shows them together. */
+  private static final Set<String> REVIEW_TYPES =
+      Set.of("PRODUCT_REVIEW", "FOOD_REVIEW", "PLACE_REVIEW", "GROOMING_REVIEW");
   private static final Set<String> ANIMAL_BOARD_TYPES =
-      Set.of("FREE_BOARD", "QA_QUESTION", "PET_SHOWCASE", "PRODUCT_REVIEW");
+      Stream.concat(
+              Stream.of("FREE_BOARD", "QA_QUESTION", "PET_SHOWCASE"), REVIEW_TYPES.stream())
+          .collect(Collectors.toUnmodifiableSet());
   private final CommunityFeed feed;
   private final FeedItemDetails details;
 
@@ -161,7 +168,8 @@ class CommunityController {
   }
 
   private static Set<String> boardTypes(String board) {
-    return "all".equals(board) ? ANIMAL_BOARD_TYPES : Set.of(BOARD_TYPES.get(board));
+    if ("all".equals(board)) return ANIMAL_BOARD_TYPES;
+    return "product-reviews".equals(board) ? REVIEW_TYPES : Set.of(BOARD_TYPES.get(board));
   }
 
   private static FeedItemResponse toResponse(

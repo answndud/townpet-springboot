@@ -118,7 +118,7 @@ export type BodyStyle = {
 
 export type Publication = {
   id: string;
-  type: "FREE_BOARD" | "QA_QUESTION" | "PET_SHOWCASE" | "PRODUCT_REVIEW";
+  type: "FREE_BOARD" | "QA_QUESTION" | "PET_SHOWCASE" | "PRODUCT_REVIEW" | "FOOD_REVIEW" | "PLACE_REVIEW" | "GROOMING_REVIEW";
   title: string;
   body: string;
   bodyStyles?: BodyStyle[];
@@ -745,11 +745,11 @@ export const gatheringApi = {
 };
 
 export const adoptionApi = {
-  create(input: { title: string; description: string; species: string; breed?: string; neighborhoodId?: string }) {
+  create(input: { title: string; description: string; species: string; breed?: string; neighborhoodId: string | null }) {
     return mutate<AdoptionListing>("/api/v1/adoptions", { method: "POST", headers: jsonHeaders, body: JSON.stringify(input) });
   },
   detail(id: string, signal?: AbortSignal) { return apiFetch<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}`, { signal }); },
-  update(id: string, input: { title: string; description: string; species: string; breed?: string; version: number }) { return mutate<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
+  update(id: string, input: { title: string; description: string; species: string; breed?: string; neighborhoodId: string | null; version: number }) { return mutate<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}`, { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
   changeStatus(id: string, status: "OPEN" | "RESERVED" | "ADOPTED", version: number) { return mutate<AdoptionListing>(`/api/v1/adoptions/${encodeURIComponent(id)}/status`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status, version }) }); },
 };
 
@@ -1017,6 +1017,10 @@ export const publicationApi = {
     if (animalInterestCodes) search.set("animals", animalInterestCodes.join(","));
     if (type) search.set("type", type);
     return feedPage<FeedPageResponse>(`/api/v1/discovery?${search}`, signal).then(normalizeFeedPage);
+  },
+  /** Everything posted about one neighborhood, newest first. */
+  town(neighborhoodId: string, cursor?: string, signal?: AbortSignal) {
+    return feedPage<FeedPageResponse>(`/api/v1/discovery/neighborhoods/${encodeURIComponent(neighborhoodId)}?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, signal).then(normalizeFeedPage);
   },
   following(cursor?: string, signal?: AbortSignal) {
     return apiFetch<FeedPageResponse>(`/api/v1/discovery/following?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }).then(normalizeFeedPage);

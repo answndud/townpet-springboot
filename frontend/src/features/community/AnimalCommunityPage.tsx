@@ -17,14 +17,14 @@ const ANIMAL_BOARD_TABS = [
   ["free", "자유"],
   ["questions", "질문"],
   ["showcase", "자랑"],
-  ["product-reviews", "용품 후기"],
+  ["product-reviews", "리뷰"],
 ] as const;
 
 const COMMON_BOARDS = [
   ["all", "전체"],
   ["adoption", "입양"],
   ["lost-found", "찾습니다"],
-  ["hospital-reviews", "병원 후기"],
+  ["hospital-reviews", "병원 리뷰"],
   ["gatherings", "모임"],
   ["marketplace", "거래"],
   ["care", "돌봄"],
@@ -45,7 +45,7 @@ function writePath(mode: "animal" | "common", animalCode: string, board: string)
   if (mode === "animal") {
     const params = new URLSearchParams();
     if (animalCode !== "ALL") params.set("animal", animalCode.toLowerCase());
-    if (board !== "all" && board !== "free") params.set("board", board);
+    if (board !== "all" && board !== "free") params.set("board", board === "product-reviews" ? "reviews" : board);
     const query = params.toString();
     return `/posts/new${query ? `?${query}` : ""}`;
   }

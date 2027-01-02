@@ -6,6 +6,7 @@ import { BoardForm, MemberFormPage } from "./components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "./components/PhotoField";
 import PageState from "./components/PageState";
 import { ANIMAL_BOARD_OPTIONS } from "./features/member/AnimalBoardCatalog";
+import NeighborhoodField, { usePostNeighborhood } from "./features/neighborhood/NeighborhoodField";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { editingError, postingError } from "./utils/postingError";
 import { draftName, useDraft } from "./hooks/useDraft";
@@ -20,6 +21,7 @@ export function AdoptionEditPage() {
 export default function AdoptionCreatePage({ item }: { item?: AdoptionListing }) {
   const navigate = useNavigate();
   const [form, setForm, clearDraft] = useDraft(draftName("adoption", item), item ? { title: item.title, description: item.description, species: item.species, breed: item.breed ?? "" } : { title: "", description: "", species: "", breed: "" });
+  const [neighborhoodId, setNeighborhoodId] = usePostNeighborhood(item ? item.neighborhoodId : undefined);
   const photos = usePhotos(item ? { id: item.id, kind: "ADOPTION" } : undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
     setSaving(true);
     setError(null);
     try {
-      const input = { ...form, breed: form.breed.trim() || undefined };
+      const input = { ...form, breed: form.breed.trim() || undefined, neighborhoodId: neighborhoodId || null };
       if (item) {
         await photos.save({ id: item.id, kind: "ADOPTION" });
         await adoptionApi.update(item.id, { ...input, version: item.version });
@@ -60,6 +62,7 @@ export default function AdoptionCreatePage({ item }: { item?: AdoptionListing })
           <label>동물 종류<select required value={form.species} onChange={(event) => setForm({ ...form, species: event.target.value })}><option value="" disabled>종류 선택</option>{ANIMAL_BOARD_OPTIONS.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}</select></label>
           <label>품종 (선택)<input maxLength={80} value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })} /></label>
         </div>
+        <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>설명<TextArea required rows={4} maxLength={5000} placeholder="나이, 성격, 건강 상태와 바라는 환경을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>

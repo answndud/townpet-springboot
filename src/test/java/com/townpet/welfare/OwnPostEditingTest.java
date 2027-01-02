@@ -272,9 +272,13 @@ class OwnPostEditingTest {
     String id = create("/api/v1/adoptions", adoption("제목", ""));
     String path = "/api/v1/adoptions/" + id;
     send(guest, put(path), adoption("바꿈", ",\"version\":0")).andExpect(status().isForbidden());
-    send(author, put(path), adoption("바꿈", ",\"version\":0"))
+    String town = ",\"neighborhoodId\":\"00000000-0000-4000-8000-000000000101\"";
+    send(author, put(path), adoption("바꿈", ",\"version\":0" + town.replace("0101", "9999")))
+        .andExpect(status().isBadRequest());
+    send(author, put(path), adoption("바꿈", ",\"version\":0" + town))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.title").value("바꿈"));
+        .andExpect(jsonPath("$.title").value("바꿈"))
+        .andExpect(jsonPath("$.neighborhoodId").value("00000000-0000-4000-8000-000000000101"));
     send(guest, patch(path + "/status"), "{\"status\":\"ADOPTED\",\"version\":1}").andExpect(status().isForbidden());
     send(author, patch(path + "/status"), "{\"status\":\"ADOPTED\",\"version\":1}")
         .andExpect(status().isOk())

@@ -28,16 +28,17 @@ export function CommentForm({ id, label, className = "", body, password, submitL
     setSending(false);
   }
 
+  const passwordInput = password ? <input required aria-label={password.label} placeholder="비밀번호 8자 이상" type="password" minLength={8} maxLength={72} autoComplete="current-password" value={password.value} onChange={(event) => password.onChange(event.target.value)} /> : null;
+
   return (
     <form id={id} className={`publication-comment-form ${className}`} aria-label={label} onSubmit={submit} noValidate>
       {header}
+      {/* A password is not part of the text, so it stands above the box and not in it. */}
+      {body && password ? <div className="comment-guest">{passwordInput}<span className="field-help">수정·삭제할 때 필요해요</span></div> : null}
       <div className={body ? "comment-box" : undefined}>
       {body ? <textarea required aria-label={body.label} placeholder={body.placeholder} rows={2} maxLength={MAX_LENGTH} value={body.value} autoFocus={body.autoFocus} onChange={(event) => body.onChange(event.target.value)} /> : null}
       <div className="publication-comment-submit">
-        {password ? <>
-          <input required aria-label={password.label} placeholder="비밀번호 8자 이상" type="password" minLength={8} maxLength={72} autoComplete="current-password" value={password.value} onChange={(event) => password.onChange(event.target.value)} />
-          {body ? <span className="field-help comment-password-help">수정·삭제할 때 필요해요</span> : null}
-        </> : null}
+        {body ? null : passwordInput}
         {body && body.value.length > SHOW_LENGTH_FROM ? <span className="field-help">{body.value.length.toLocaleString()}/{MAX_LENGTH.toLocaleString()}</span> : null}
         <span className="comment-form-buttons">
           {children}

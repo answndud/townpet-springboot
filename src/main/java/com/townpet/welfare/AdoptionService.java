@@ -55,15 +55,17 @@ public class AdoptionService {
       String title,
       String description,
       String species,
-      @Nullable String breed) {
+      @Nullable String breed,
+      @Nullable UUID neighborhoodId) {
     requireOwned(member, id);
     int updated =
         jdbc.update(
-            "UPDATE adoption_listing SET title = ?, description = ?, species = ?, breed = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ? AND status <> 'CLOSED'",
+            "UPDATE adoption_listing SET title = ?, description = ?, species = ?, breed = ?, neighborhood_id = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ? AND status <> 'CLOSED'",
             title.trim(),
             description.trim(),
             species.trim(),
             breed == null || breed.isBlank() ? null : breed.trim(),
+            neighborhoodId,
             id,
             version);
     if (updated != 1) throw new WelfareEditConflictException();

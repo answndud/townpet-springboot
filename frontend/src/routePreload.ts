@@ -11,6 +11,8 @@ const ROUTE_PRELOADERS = new Map<string, () => Promise<unknown>>([
   ["/marketplace", loadMarketplace],
   ["/lost-found", () => import("./features/lostfound/LostFoundPages")],
   ["/care", () => import("./features/care/CarePages")],
+  ["/reviews", () => import("./features/community/ReviewsPage")],
+  ["/hospital-reviews", () => import("./features/welfare/HospitalReviewPages")],
   ["/gatherings", () => import("./features/gathering/GatheringPages")],
 ]);
 

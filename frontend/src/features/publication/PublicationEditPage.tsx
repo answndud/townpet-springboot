@@ -4,11 +4,10 @@ import { ApiError, publicationApi, type Publication } from "../../api/client";
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { PhotoError, usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
-import PostFields, { usePostDraft, tooLong } from "./PostFields";
+import PostFields, { type BoardType, usePostDraft, postProblem } from "./PostFields";
 import { useAuth } from "../../auth/AuthContext";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { canStillEdit } from "../../utils/editWindow";
-import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 
 
@@ -63,7 +62,7 @@ function EditForm({ publication }: { publication: Publication }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const missing = missingField(event.currentTarget) ?? tooLong(values);
+    const missing = postProblem(event.currentTarget, values);
     if (missing) { setError(missing); return; }
     const { title, body, styles, type, animals } = values;
     setSubmitting(true);
@@ -74,7 +73,7 @@ function EditForm({ publication }: { publication: Publication }) {
         title: title.trim(),
         body,
         bodyStyles: styles,
-        ...(type !== "FREE_BOARD" ? { type } : {}),
+        type: type as BoardType,
         version: publication.version,
         animalInterestCode: animals[0] ?? null,
         animalCommunityCodes: animals,
@@ -103,7 +102,7 @@ function EditForm({ publication }: { publication: Publication }) {
   return (
     <MemberFormPage wide title="글 수정" note="전화번호나 집 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} onCancel={clearDraft} submitLabel="수정 저장" pendingLabel="저장 중..." pending={submitting}>
-        <PostFields values={values} onChange={change} />
+        <PostFields editing values={values} onChange={change} />
         <PhotoField photos={photos} documents />
       </BoardForm>
     </MemberFormPage>

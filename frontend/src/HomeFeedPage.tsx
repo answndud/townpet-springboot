@@ -4,6 +4,7 @@ import BoardSidebar from "./components/BoardSidebar";
 import CursorPagination from "./components/CursorPagination";
 import { PopularRows, PostRows, SectionHeading } from "./components/PostRows";
 import LostFoundRows, { AlertState } from "./features/lostfound/LostFoundRows";
+import { isReview, REVIEW_TYPES } from "./features/community/boards";
 import { useAbortableRequest } from "./hooks/useAbortableRequest";
 import { useCursorPagination } from "./hooks/useCursorPagination";
 
@@ -12,7 +13,7 @@ const TYPE_TABS = [
   ["FREE_BOARD", "자유"],
   ["QA_QUESTION", "질문"],
   ["PET_SHOWCASE", "자랑"],
-  ["PRODUCT_REVIEW", "용품 후기"],
+  [REVIEW_TYPES, "리뷰"],
 ] as const;
 
 // Gatherings, care and the like have menus and side lists of their own, so the newest posts leave them out.
@@ -53,7 +54,8 @@ export default function HomeFeedPage() {
   const query = searchParams.get("q") ?? "";
   const searchField: SearchField = SEARCH_FIELD_TABS.find(([field]) => field === searchParams.get("searchField"))?.[0] ?? "ALL";
   const popularView = searchParams.get("view") === "popular" && !query;
-  const type = query ? "" : TYPE_TABS.find(([code]) => code === searchParams.get("type"))?.[0] ?? "";
+  const askedType = searchParams.get("type") ?? "";
+  const type = query ? "" : TYPE_TABS.find(([code]) => code === (askedType === "REVIEW" || isReview(askedType) ? REVIEW_TYPES : askedType))?.[0] ?? "";
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
   const latest = useCursorPagination<FeedItem>({
     enabled: !popularView,
@@ -96,7 +98,7 @@ export default function HomeFeedPage() {
               <div role="group" aria-label={query ? "검색 위치" : "글 종류"}>
                 {query
                   ? SEARCH_FIELD_TABS.map(([field, label]) => <button key={field} type="button" aria-pressed={field === searchField} onClick={() => change({ searchField: field === "ALL" ? "" : field })}>{label}</button>)
-                  : TYPE_TABS.map(([code, label]) => <button key={label} type="button" aria-pressed={code === type} onClick={() => change({ type: code })}>{label}</button>)}
+                  : TYPE_TABS.map(([code, label]) => <button key={label} type="button" aria-pressed={code === type} onClick={() => change({ type: code === REVIEW_TYPES ? "REVIEW" : code })}>{label}</button>)}
               </div>
             </div>
           )}

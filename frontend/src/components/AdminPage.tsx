@@ -46,7 +46,7 @@ export function useSaveFailure() {
 
 const TARGETS: Record<string, string> = {
   MARKETPLACE: "거래 글", ADOPTION: "입양 글", LOST_FOUND: "분실 글", SIGHTING: "목격 제보", GATHERING: "모임", CARE_REQUEST: "돌봄 요청", VOLUNTEER: "봉사 기회",
-  PUBLICATION: "게시글", COMMENT: "댓글", MEMBER: "회원", HOSPITAL_REVIEW: "병원 후기", CARE_FEEDBACK: "돌봄 후기", CARE_ASSIGNMENT: "돌봄", REPORT: "신고", POSTING_SWITCH: "쓰기 설정", POPULAR_THRESHOLD: "인기글 기준", BANNED_WORD: "금칙어", POLICY: "정책 문서",
+  PUBLICATION: "게시글", COMMENT: "댓글", MEMBER: "회원", HOSPITAL_REVIEW: "병원 리뷰", CARE_FEEDBACK: "돌봄 후기", CARE_ASSIGNMENT: "돌봄", REPORT: "신고", POSTING_SWITCH: "쓰기 설정", POPULAR_THRESHOLD: "인기글 기준", BANNED_WORD: "금칙어", POLICY: "정책 문서",
 };
 const ACTIONS: Record<string, string> = {
   CHANGE: "변경", SEARCHED: "검색", WORD_ADDED: "추가", WORD_REMOVED: "삭제", POLICY_SAVED: "초안 저장", POLICY_PUBLISHED: "공개", GUEST_BLOCKED: "쓴 비회원 막기", GUEST_UNBLOCKED: "쓴 비회원 풀기",

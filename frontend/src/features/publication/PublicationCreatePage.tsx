@@ -7,10 +7,9 @@ import {
 import { BoardForm, MemberFormPage } from "../../components/FormPage";
 import PhotoField, { usePhotos } from "../../components/PhotoField";
 import PageState from "../../components/PageState";
-import PostFields, { boardInput, breedNote, POST_NOTE, usePostDraft, tooLong } from "./PostFields";
+import PostFields, { boardInput, breedNote, POST_NOTE, usePostDraft, postProblem } from "./PostFields";
 import { useAuth } from "../../auth/AuthContext";
 import { EDIT_LIMIT } from "../../utils/editWindow";
-import { missingField } from "../../utils/missingField";
 import { postingError } from "../../utils/postingError";
 
 
@@ -36,7 +35,7 @@ export default function PublicationCreatePage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const missing = missingField(event.currentTarget) ?? tooLong(values);
+    const missing = postProblem(event.currentTarget, values);
     if (missing) { setError(missing); return; }
     const { title, body, styles, type, animals } = values;
     setSubmitting(true);

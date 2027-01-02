@@ -67,6 +67,7 @@ public class SecurityConfig {
     "/api/v1/marketplace/listings/**",
     "/api/v1/discovery",
     "/api/v1/discovery/popular",
+    "/api/v1/discovery/neighborhoods/*",
     "/api/v1/communities/*/feed",
     "/api/v1/boards/*/feed",
     "/api/posts/**",

@@ -175,6 +175,7 @@ describe("Publication journeys", () => {
         title: "수정한 산책 정보",
         body: "수정한 공원 정보입니다.",
         bodyStyles: [],
+        type: "FREE_BOARD",
         version: 0,
         animalInterestCode: "DOG",
         animalCommunityCodes: ["DOG", "CAT"],

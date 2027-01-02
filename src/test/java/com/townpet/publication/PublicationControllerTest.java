@@ -215,6 +215,31 @@ class PublicationControllerTest {
   }
 
   @Test
+  void everyKindOfReviewIsOnTheReviewBoardOfItsAnimal() throws Exception {
+    Cookie session = login();
+    for (String type : new String[] {"FOOD_REVIEW", "PLACE_REVIEW"}) {
+      mockMvc
+          .perform(
+              post("/api/v1/publications")
+                  .cookie(session)
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      "{\"title\":\"%s\",\"body\":\"리뷰 본문\",\"type\":\"%s\",\"animalCommunityCodes\":[\"SNAKE\"]}"
+                          .formatted(type, type)))
+          .andExpect(status().isCreated())
+          .andExpect(jsonPath("$.type").value(type));
+    }
+    mockMvc
+        .perform(get("/api/v1/communities/snake/feed?board=product-reviews"))
+        .andExpect(jsonPath("$.items.length()").value(2));
+    mockMvc
+        .perform(get("/api/v1/discovery?type=FOOD_REVIEW"))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].title").value("FOOD_REVIEW"));
+  }
+
+  @Test
   void commonBoardFeedIsSharedAndNotNestedUnderAnimalBoards() throws Exception {
     Cookie session = login();
     mockMvc

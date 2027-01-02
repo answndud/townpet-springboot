@@ -19,7 +19,7 @@ export default function NeighborhoodMapPage() {
     : shown.map((item) => ({ key: item.id, href: `/towns/${item.slug}`, title: item.name }));
   return (
     <BoardPage>
-      <BoardHeading title={region && !query ? `동네: ${region}` : "동네"} note="동네를 고르면 그곳에서 볼 수 있는 게시판이 나옵니다.">
+      <BoardHeading title={region && !query ? `동네: ${region}` : "동네"} note="동네를 고르면 그곳에 올라온 글이 모두 나옵니다.">
         {choosing ? null : <Link className="button button-soft" to="/campaigns/neighborhood-map">전체 지역</Link>}
       </BoardHeading>
       <section className="ruled-list">

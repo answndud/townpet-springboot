@@ -117,6 +117,7 @@ class CommunityFeed {
         to,
         animalInterestCodes,
         itemTypes,
+        null,
         null);
   }
 
@@ -124,7 +125,18 @@ class CommunityFeed {
   @Transactional(readOnly = true)
   Page listFollowing(UUID memberId, @Nullable String encodedCursor, int limit) {
     return list(
-        memberId, true, encodedCursor, limit, null, "ALL", null, null, null, null, memberId);
+        memberId, true, encodedCursor, limit, null, "ALL", null, null, null, null, memberId, null);
+  }
+
+  /** The newest posts of every kind that are about this neighborhood. */
+  @Transactional(readOnly = true)
+  Page listTown(
+      @Nullable UUID viewerMemberId,
+      CommunityFeedQuery.Town town,
+      @Nullable String encodedCursor,
+      int limit) {
+    return list(
+        viewerMemberId, true, encodedCursor, limit, null, "ALL", null, null, null, null, null, town);
   }
 
   private Page list(
@@ -138,7 +150,8 @@ class CommunityFeed {
       @Nullable Instant to,
       @Nullable Set<String> animalInterestCodes,
       @Nullable Set<String> itemTypes,
-      @Nullable UUID followerId) {
+      @Nullable UUID followerId,
+      @Nullable CommunityFeedQuery.Town town) {
     if (limit < 1 || limit > 50) throw new IllegalArgumentException("Invalid feed limit");
     if (from != null && to != null && !to.isAfter(from)) {
       throw new IllegalArgumentException("Invalid feed date range");
@@ -171,7 +184,8 @@ class CommunityFeed {
                         : new CommunityFeedQuery.Cursor(
                             cursor.createdAt(), cursor.itemKind(), cursor.sourceId()),
                     limit,
-                    followerId))
+                    followerId,
+                    town))
             .fetch(CommunityFeed::toItem);
 
     boolean hasNext = fetched.size() > limit;

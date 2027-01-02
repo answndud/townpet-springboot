@@ -25,7 +25,7 @@ class HospitalReviewSeoProvider implements PublicSeoProvider {
         .map(
             review ->
                 new SeoPage(
-                    review.hospitalName() + " 후기",
+                    review.hospitalName() + " 리뷰",
                     review.body(),
                     review.body(),
                     review.createdAt(),

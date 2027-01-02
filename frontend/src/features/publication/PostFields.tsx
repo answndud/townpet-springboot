@@ -1,16 +1,25 @@
+import { useNavigate } from "react-router-dom";
 import type { BodyStyle, Publication } from "../../api/client";
 import BodyEditor from "../../components/BodyEditor";
 import { ChoiceField } from "../../components/Fields";
 import { draftName, useDraft } from "../../hooks/useDraft";
 import { MAX_STYLES } from "../../utils/bodyStyles";
+import { missingField } from "../../utils/missingField";
+import { isReview, REVIEW_KINDS } from "../community/boards";
 import AnimalCommunitySelector, { initialAnimalCommunityCodes } from "../member/AnimalCommunitySelector";
 
 export type BoardType = Publication["type"];
+/** "REVIEW" is a review whose kind is still to be chosen. */
+export type PostType = BoardType | "REVIEW";
+
+/** The reviews written like any post; the one of a hospital has a form of its own. */
+const POST_REVIEW_KINDS = REVIEW_KINDS.flatMap((kind) => kind.type === "HOSPITAL_REVIEW" ? [] : [kind]);
 
 /** The board a "?board=" address asks for. */
-export function initialBoardType(searchParams: URLSearchParams): BoardType {
+export function initialBoardType(searchParams: URLSearchParams): PostType {
   const board = searchParams.get("board");
-  return board === "questions" ? "QA_QUESTION" : board === "showcase" ? "PET_SHOWCASE" : board === "product-reviews" ? "PRODUCT_REVIEW" : "FREE_BOARD";
+  const kind = POST_REVIEW_KINDS.find(({ code }) => board === `${code}-reviews`);
+  return board === "questions" ? "QA_QUESTION" : board === "showcase" ? "PET_SHOWCASE" : board === "reviews" ? "REVIEW" : kind?.type ?? "FREE_BOARD";
 }
 
 /** The fields of a post with its boards. A new post starts on the boards its address asks for. */
@@ -18,7 +27,7 @@ export function usePostDraft(searchParams: URLSearchParams, item?: Publication) 
   const [form, setForm, clear] = useDraft(draftName("post", item), item
     ? { title: item.title, body: item.body, styles: JSON.stringify(item.bodyStyles ?? []), type: item.type as string, animals: (item.animalCommunityCodes ?? (item.animalInterestCode ? [item.animalInterestCode] : [])).join() }
     : { title: searchParams.get("breed") ? `${searchParams.get("breed")} ` : "", body: "", styles: "[]", type: initialBoardType(searchParams) as string, animals: initialAnimalCommunityCodes(searchParams).join() }, ["type", "animals"]);
-  const values = { title: form.title, body: form.body, styles: JSON.parse(form.styles) as BodyStyle[], type: form.type as BoardType, animals: form.animals ? form.animals.split(",") : [] };
+  const values = { title: form.title, body: form.body, styles: JSON.parse(form.styles) as BodyStyle[], type: form.type as PostType, animals: form.animals ? form.animals.split(",") : [] };
   function change(changes: Partial<typeof values>) {
     const next = { ...values, ...changes };
     setForm({ ...next, styles: JSON.stringify(next.styles), animals: next.animals.join() });
@@ -35,16 +44,21 @@ export function breedNote(searchParams: URLSearchParams) {
 }
 
 /** What the server needs to put a new post on its boards; a plain free-board post needs nothing. */
-export function boardInput(type: BoardType, animalCommunityCodes: string[]) {
+export function boardInput(type: PostType, animalCommunityCodes: string[]) {
   return {
-    ...(type !== "FREE_BOARD" ? { type } : {}),
+    ...(type !== "FREE_BOARD" && type !== "REVIEW" ? { type } : {}),
     ...(animalCommunityCodes.length ? { animalInterestCode: animalCommunityCodes[0], animalCommunityCodes } : {}),
   };
 }
 
-const BOARD_TYPES = [["FREE_BOARD", "자유"], ["QA_QUESTION", "질문"], ["PET_SHOWCASE", "자랑"], ["PRODUCT_REVIEW", "용품 후기"]] as const;
+const BOARD_TYPES = [["FREE_BOARD", "자유"], ["QA_QUESTION", "질문"], ["PET_SHOWCASE", "자랑"], ["REVIEW", "리뷰"]] as const;
 export const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20_000;
+
+/** What keeps a post from being saved, if anything. */
+export function postProblem(form: HTMLFormElement, values: { type: PostType; body: string; styles: BodyStyle[] }) {
+  return values.type === "REVIEW" ? "무엇을 리뷰하는지 리뷰 종류를 골라 주세요." : missingField(form) ?? tooLong(values);
+}
 
 /** What keeps a text from being saved, apart from an empty field. */
 export function tooLong({ body, styles }: { body: string; styles: BodyStyle[] }) {
@@ -61,10 +75,14 @@ export function PostText({ title, body, styles, onChange }: { title: string; bod
   );
 }
 
-/** Everything a post consists of but its photos. */
-export default function PostFields({ values, onChange }: { values: { title: string; body: string; styles: BodyStyle[]; type: BoardType; animals: string[] }; onChange: (changes: Partial<typeof values>) => void }) {
+/** Everything a post consists of but its photos. A new review can still turn into one of a hospital. */
+export default function PostFields({ values, editing = false, onChange }: { editing?: boolean; values: { title: string; body: string; styles: BodyStyle[]; type: PostType; animals: string[] }; onChange: (changes: Partial<typeof values>) => void }) {
+  const navigate = useNavigate();
+  const review = values.type === "REVIEW" || isReview(values.type);
   return <>
-    <ChoiceField label="분류" options={BOARD_TYPES} value={values.type} onChange={(type) => onChange({ type })} />
+    <ChoiceField label="분류" options={BOARD_TYPES} value={review ? "REVIEW" : values.type as Exclude<BoardType, `${string}_REVIEW`>} onChange={(type) => onChange({ type })} />
+    {review ? <ChoiceField label="리뷰 종류" options={(editing ? POST_REVIEW_KINDS : REVIEW_KINDS).map(({ type, label }) => [type, label] as const)} value={values.type === "REVIEW" ? "" : values.type as `${string}_REVIEW` & BoardType}
+      onChange={(type) => { if (type === "HOSPITAL_REVIEW") navigate("/hospital-reviews/new"); else onChange({ type }); }} /> : null}
     <AnimalCommunitySelector value={values.animals} onChange={(animals) => onChange({ animals })} />
     <PostText title={values.title} body={values.body} styles={values.styles} onChange={onChange} />
   </>;

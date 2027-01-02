@@ -1,5 +1,6 @@
 package com.townpet.discovery;
 
+import com.townpet.catalog.api.Neighborhoods;
 import com.townpet.common.CurrentMember;
 import com.townpet.common.MemberOnly;
 import jakarta.validation.constraints.Max;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,8 +28,10 @@ import org.springframework.web.server.ResponseStatusException;
 class FeedController {
   private final CommunityFeed feed;
   private final FeedItemDetails details;
+  private final Neighborhoods neighborhoods;
 
-  FeedController(CommunityFeed feed, FeedItemDetails details) {
+  FeedController(CommunityFeed feed, FeedItemDetails details, Neighborhoods neighborhoods) {
+    this.neighborhoods = neighborhoods;
     this.feed = feed;
     this.details = details;
   }
@@ -67,6 +71,23 @@ class FeedController {
       @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit) {
     try {
       return response(feed.listFollowing(currentMemberId, cursor, limit));
+    } catch (IllegalArgumentException exception) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
+    }
+  }
+
+  @GetMapping("/neighborhoods/{neighborhoodId}")
+  FeedResponse neighborhood(
+      @PathVariable UUID neighborhoodId,
+      @CurrentMember(required = false) @Nullable UUID currentMemberId,
+      @RequestParam(required = false) @Size(max = 512) @Nullable String cursor,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit) {
+    String name = neighborhoods.names(List.of(neighborhoodId)).get(neighborhoodId);
+    if (name == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    try {
+      return response(
+          feed.listTown(
+              currentMemberId, CommunityFeedQuery.Town.of(neighborhoodId, name), cursor, limit));
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid feed cursor");
     }

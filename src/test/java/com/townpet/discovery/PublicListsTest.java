@@ -142,6 +142,45 @@ class PublicListsTest {
     mockMvc.perform(get("/api/v1/gatherings/" + past)).andExpect(status().isOk());
   }
 
+  /** Posts that choose a neighborhood and posts that only write their address are in the same list. */
+  @Test
+  void aTownShowsEveryKindOfPostAboutItNewestFirst() throws Exception {
+    UUID town = jdbc.queryForObject("SELECT id FROM neighborhood WHERE name = '경남 고성군'", UUID.class);
+    UUID other = jdbc.queryForObject("SELECT id FROM neighborhood WHERE name LIKE '강원% 고성군'", UUID.class);
+    List<String> here = new ArrayList<>();
+    for (UUID place : List.of(town, other)) {
+      for (String into :
+          List.of(
+              "market_listing (id, owner_member_id, kind, title, description, created_at, neighborhood_id) VALUES (?, ?, 'SHARE', ?, 'd', '2026-02-01Z', '%s')",
+              "adoption_listing (id, publisher_member_id, title, description, species, created_at, neighborhood_id) VALUES (?, ?, ?, 'd', 'DOG', '2026-02-02Z', '%s')",
+              "lost_found_alert (id, reporter_member_id, kind, title, description, last_seen_at, created_at, neighborhood_id) VALUES (?, ?, 'LOST', ?, 'd', '2026-01-01Z', '2026-02-03Z', '%s')",
+              "gathering (id, host_member_id, title, description, location, starts_at, capacity, status, created_at, neighborhood_id) VALUES (?, ?, ?, 'd', 'l', '2100-01-01Z', 5, 'ACTIVE', '2026-02-04Z', '%s')",
+              "care_request (id, requester_member_id, title, description, location, starts_at, ends_at, status, created_at, updated_at, neighborhood_id) VALUES (?, ?, ?, 'd', 'l', '2100-01-01Z', '2100-01-02Z', 'OPEN', '2026-02-05Z', now(), '%s')")) {
+        String id = insert(into.formatted(place), AUTHOR);
+        if (place.equals(town)) here.addFirst(id);
+      }
+    }
+    String review =
+        "hospital_review (id, author_member_id, hospital_name, address, rating, body, created_at) VALUES (?, ?, ?, '%s', 5, 'b', '2026-02-06Z')";
+    here.addFirst(insert(review.formatted("경상남도 고성군 고성읍 1"), AUTHOR));
+    insert(review.formatted("강원특별자치도 고성군 간성읍 1"), AUTHOR);
+    String volunteer =
+        "volunteer_opportunity (id, publisher_member_id, title, description, organization, location, starts_at, capacity, status, created_at) VALUES (?, ?, ?, 'd', 'o', '%s', '2100-01-01Z', 5, 'OPEN', '2026-02-07Z')";
+    here.addFirst(insert(volunteer.formatted("경남 고성군"), AUTHOR));
+    insert(volunteer.formatted("경남 고성군청소년센터"), AUTHOR);
+
+    String path = "/api/v1/discovery/neighborhoods/" + town;
+    String first = mockMvc.perform(get(path).param("limit", "4")).andReturn().getResponse().getContentAsString();
+    String cursor = JsonPath.read(first, "$.page.nextCursor");
+    String rest = mockMvc.perform(get(path).param("cursor", cursor)).andReturn().getResponse().getContentAsString();
+    List<String> found = new ArrayList<>(JsonPath.<List<String>>read(first, "$.items[*].id"));
+    found.addAll(JsonPath.<List<String>>read(rest, "$.items[*].id"));
+    assertThat(found).containsExactlyElementsOf(here);
+    mockMvc
+        .perform(get("/api/v1/discovery/neighborhoods/" + UUID.randomUUID()))
+        .andExpect(status().isNotFound());
+  }
+
   private String insert(String into, UUID author) {
     UUID id = UUID.randomUUID();
     jdbc.update("INSERT INTO " + into, id, author, "글 " + id);

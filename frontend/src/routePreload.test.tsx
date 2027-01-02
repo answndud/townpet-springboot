@@ -45,11 +45,11 @@ it("preloads a board on hover and on focus only", () => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 401 }))));
   const preload = vi.spyOn(routePreload, "preloadRoute").mockImplementation(() => undefined);
   render(<MemoryRouter><App /></MemoryRouter>);
-  const link = within(screen.getByRole("navigation", { name: "게시판" })).getByRole("link", { name: "강아지" });
+  const link = within(screen.getByRole("navigation", { name: "게시판" })).getByRole("link", { name: "거래" });
   expect(preload).not.toHaveBeenCalled();
 
   fireEvent.mouseEnter(link);
-  expect(preload.mock.calls).toEqual([["/animals/dog"]]);
+  expect(preload.mock.calls).toEqual([["/marketplace"]]);
   fireEvent.focus(link);
-  expect(preload.mock.calls).toEqual([["/animals/dog"], ["/animals/dog"]]);
+  expect(preload.mock.calls).toEqual([["/marketplace"], ["/marketplace"]]);
 });

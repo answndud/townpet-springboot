@@ -6,9 +6,8 @@ import { PasswordInput } from "../../components/Fields";
 import PageState from "../../components/PageState";
 import { useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { EDIT_LIMIT } from "../../utils/editWindow";
-import { missingField } from "../../utils/missingField";
 import { postingError, WRITING_OFF } from "../../utils/postingError";
-import PostFields, { boardInput, breedNote, POST_NOTE, usePostDraft, tooLong } from "./PostFields";
+import PostFields, { boardInput, breedNote, POST_NOTE, usePostDraft, postProblem } from "./PostFields";
 
 export default function GuestPublicationCreatePage() {
   const navigate = useNavigate();
@@ -22,7 +21,7 @@ export default function GuestPublicationCreatePage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const missing = missingField(event.currentTarget) ?? tooLong(values);
+    const missing = postProblem(event.currentTarget, values);
     if (missing) { setError(missing); return; }
     const { title, body, styles, type, animals } = values;
     setSubmitting(true);

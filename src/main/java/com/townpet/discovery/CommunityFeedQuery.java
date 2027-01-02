@@ -77,6 +77,7 @@ final class CommunityFeedQuery {
     Select<Record> candidates =
         Source.ALL.stream()
             .filter(source -> source.canContain(params.itemTypes()))
+            .filter(source -> params.town() == null || source.townCondition() != null)
             .map(source -> newest(query, source, params))
             .reduce(Select::unionAll)
             .orElseThrow();
@@ -99,7 +100,7 @@ final class CommunityFeedQuery {
   private static Select<Record> newest(DSLContext query, Source source, Params params) {
     return query
         .select(FIELDS)
-        .from(source.items(params.communityAnimalCode()).as("f"))
+        .from(source.items(params.communityAnimalCode(), params.town()).as("f"))
         .where(condition(params))
         .orderBy(CREATED_AT.desc(), SOURCE_ID.desc())
         .limit(params.limit() + 1);
@@ -182,6 +183,7 @@ final class CommunityFeedQuery {
    *     reports that code instead of the item's own animal interest
    * @param followerId restricts the feed to authors this member follows, except those who hide
    *     their posts from their profile
+   * @param town restricts the feed to items of this neighborhood
    */
   record Params(
       @Nullable String communityAnimalCode,
@@ -194,7 +196,8 @@ final class CommunityFeedQuery {
       @Nullable Set<UUID> blockedAuthorIds,
       @Nullable Cursor cursor,
       int limit,
-      @Nullable UUID followerId) {
+      @Nullable UUID followerId,
+      @Nullable Town town) {
     Params(
         @Nullable String communityAnimalCode,
         @Nullable Instant from,
@@ -217,7 +220,36 @@ final class CommunityFeedQuery {
           blockedAuthorIds,
           cursor,
           limit,
+          null,
           null);
+    }
+  }
+
+  /**
+   * @param addressPattern what an address in the town starts with, for posts that name their place
+   *     in words instead of choosing a neighborhood
+   */
+  record Town(UUID id, String addressPattern) {
+    /** A name is a province and a district, such as "경남 고성군"; an address may spell the province out. */
+    static Town of(UUID id, String name) {
+      String[] parts = name.trim().split("\\s+", 2);
+      String province =
+          switch (parts[0]) {
+            case "경남" -> "(경남|경상남)";
+            case "경북" -> "(경북|경상북)";
+            case "전북" -> "(전북|전라북)";
+            case "전남광주" -> "(전남|전라남|광주)";
+            case "충남" -> "(충남|충청남)";
+            case "충북" -> "(충북|충청북)";
+            default -> literal(parts[0]);
+          };
+      String district =
+          parts.length < 2 ? "" : "\\s+" + literal(parts[1]).replaceAll("\\s+", "\\\\s+");
+      return new Town(id, "^\\s*" + province + "\\S*" + district + "(\\s|,|$)");
+    }
+
+    private static String literal(String text) {
+      return text.replaceAll("[^\\p{L}\\p{N}\\s]", "\\\\$0");
     }
   }
 
@@ -227,6 +259,8 @@ final class CommunityFeedQuery {
    * One table of the public feed, as the matching branch of {@code townpet_public_feed_item}.
    *
    * @param itemType the type of every item, or null when the table holds several types
+   * @param townCondition picks the rows of a town, by its id {1} or its address pattern {2}; null
+   *     when the rows belong to no place
    */
   private record Source(
       String itemKind,
@@ -242,7 +276,9 @@ final class CommunityFeedQuery {
       String updatedAt,
       String targetPath,
       String table,
-      String publicCondition) {
+      String publicCondition,
+      @Nullable String townCondition) {
+    private static final String IN_TOWN = "s.neighborhood_id = {1}";
     private static final String NO_ID = "NULL::uuid";
     private static final String NO_CODE = "NULL::varchar(40)";
     static final List<Source> ALL =
@@ -261,13 +297,15 @@ final class CommunityFeedQuery {
                 "s.updated_at",
                 "'/posts/' || s.id::text",
                 "publication",
-                "s.lifecycle = 'ACTIVE'"),
+                "s.lifecycle = 'ACTIVE'",
+                null),
             listing(
                 "MARKETPLACE",
                 "market_listing",
                 "s.owner_member_id",
                 "'/marketplace/' || s.id::text",
-                "s.hidden_at IS NULL AND s.status IN ('AVAILABLE', 'RESERVED')"),
+                "s.hidden_at IS NULL AND s.status IN ('AVAILABLE', 'RESERVED')",
+                IN_TOWN),
             new Source(
                 "ADOPTION",
                 "ADOPTION",
@@ -283,13 +321,15 @@ final class CommunityFeedQuery {
                 "s.updated_at",
                 "'/adoptions/' || s.id::text",
                 "adoption_listing",
-                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'RESERVED')"),
+                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'RESERVED')",
+                IN_TOWN),
             listing(
                 "LOST_FOUND",
                 "lost_found_alert",
                 "s.reporter_member_id",
                 "'/lost-found/' || s.id::text",
-                "s.hidden_at IS NULL AND s.status = 'ACTIVE'"),
+                "s.hidden_at IS NULL AND s.status = 'ACTIVE'",
+                IN_TOWN),
             new Source(
                 "HOSPITAL_REVIEW",
                 "HOSPITAL_REVIEW",
@@ -304,7 +344,8 @@ final class CommunityFeedQuery {
                 "s.updated_at",
                 "'/hospital-reviews/' || s.id::text",
                 "hospital_review",
-                "s.hidden_at IS NULL"),
+                "s.hidden_at IS NULL",
+                "s.address ~ {2}"),
             new Source(
                 "GATHERING",
                 "GATHERING",
@@ -319,19 +360,22 @@ final class CommunityFeedQuery {
                 "s.created_at",
                 "'/gatherings/' || s.id::text",
                 "gathering",
-                "s.hidden_at IS NULL AND s.status = 'ACTIVE' AND s.starts_at > CURRENT_TIMESTAMP"),
+                "s.hidden_at IS NULL AND s.status = 'ACTIVE' AND s.starts_at > CURRENT_TIMESTAMP",
+                IN_TOWN),
             listing(
                 "CARE_REQUEST",
                 "care_request",
                 "s.requester_member_id",
                 "'/care/' || s.id::text",
-                "s.hidden_at IS NULL AND s.status = 'OPEN' AND s.starts_at > CURRENT_TIMESTAMP"),
+                "s.hidden_at IS NULL AND s.status = 'OPEN' AND s.starts_at > CURRENT_TIMESTAMP",
+                IN_TOWN),
             listing(
                 "VOLUNTEER",
                 "volunteer_opportunity",
                 "s.publisher_member_id",
                 "'/volunteer/' || s.id::text",
-                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'FULL') AND s.starts_at > CURRENT_TIMESTAMP"),
+                "s.hidden_at IS NULL AND s.status IN ('OPEN', 'FULL') AND s.starts_at > CURRENT_TIMESTAMP",
+                "s.location ~ {2}"),
             new Source(
                 "RESOURCE",
                 null,
@@ -346,7 +390,8 @@ final class CommunityFeedQuery {
                 "s.updated_at",
                 "'/guides/' || s.id::text",
                 "local_resource",
-                "TRUE"));
+                "TRUE",
+                null));
     private static final Set<String> SINGLE_TABLE_TYPES =
         ALL.stream()
             .map(Source::itemType)
@@ -354,7 +399,8 @@ final class CommunityFeedQuery {
             .collect(Collectors.toUnmodifiableSet());
 
     private static Source listing(
-        String kind, String table, String authorId, String targetPath, String publicCondition) {
+        String kind, String table, String authorId, String targetPath, String publicCondition,
+        @Nullable String townCondition) {
       return new Source(
           kind,
           kind,
@@ -369,7 +415,8 @@ final class CommunityFeedQuery {
           "s.updated_at",
           targetPath,
           table,
-          publicCondition);
+          publicCondition,
+          townCondition);
     }
 
     /** False only when no row can have a requested type, which saves reading the whole table. */
@@ -380,7 +427,7 @@ final class CommunityFeedQuery {
           : !SINGLE_TABLE_TYPES.containsAll(itemTypes) || itemTypes.isEmpty();
     }
 
-    Table<?> items(@Nullable String communityAnimalCode) {
+    Table<?> items(@Nullable String communityAnimalCode, @Nullable Town town) {
       boolean community = communityAnimalCode != null;
       String sql =
           "(SELECT s.id AS source_id"
@@ -405,8 +452,13 @@ final class CommunityFeedQuery {
                   : "")
               + " WHERE "
               + publicCondition
+              + (town == null ? "" : " AND " + townCondition)
               + ")";
-      return community ? DSL.table(sql, DSL.val(communityAnimalCode)) : DSL.table(sql);
+      return DSL.table(
+          sql,
+          DSL.val(communityAnimalCode),
+          DSL.val(town == null ? null : town.id()),
+          DSL.val(town == null ? null : town.addressPattern()));
     }
 
     private static String column(String expression, String alias) {

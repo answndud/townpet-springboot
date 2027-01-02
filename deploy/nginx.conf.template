@@ -55,7 +55,8 @@ map $request_uri $townpet_page_title {
     ~^/gatherings(?:/|\?|$) "TownPet | 동네 모임";
     ~^/care(?:/|\?|$) "TownPet | 이웃 돌봄";
     ~^/volunteer(?:/|\?|$) "TownPet | 봉사 기회";
-    ~^/hospital-reviews(?:/|\?|$) "TownPet | 동물병원 후기";
+    ~^/reviews(?:/|\?|$) "TownPet | 리뷰";
+    ~^/hospital-reviews(?:/|\?|$) "TownPet | 동물병원 리뷰";
     ~^/animals(?:/|\?|$) "TownPet | $townpet_animal 게시판";
     ~^/towns(?:/|\?|$) "TownPet | 지역 반려생활";
     ~^/lounges/breeds(?:/|\?|$) "TownPet | 품종 커뮤니티";
@@ -73,9 +74,10 @@ map $request_uri $townpet_page_description {
     ~^/gatherings(?:/|\?|$) "산책이나 정보 나눔처럼 직접 만나는 동네 모임을 찾는 게시판입니다.";
     ~^/care(?:/|\?|$) "이웃에게 반려동물 돌봄을 부탁하고 도와주는 게시판입니다.";
     ~^/volunteer(?:/|\?|$) "보호소와 동네의 반려동물 봉사 모집 글을 모았습니다.";
-    ~^/hospital-reviews(?:/|\?|$) "직접 다녀온 동물병원의 진료와 응대 후기를 볼 수 있습니다.";
-    ~^/animals(?:/|\?|$) "$townpet_animal 자유글, 질문, 자랑, 용품 후기를 나누는 게시판입니다.";
-    ~^/towns(?:/|\?|$) "지역별 입양, 거래, 가이드 정보를 볼 수 있습니다.";
+    ~^/reviews(?:/|\?|$) "사료와 물건, 장소, 미용, 동물병원을 직접 써 보고 다녀온 리뷰를 모았습니다.";
+    ~^/hospital-reviews(?:/|\?|$) "직접 다녀온 동물병원의 진료와 응대 리뷰를 볼 수 있습니다.";
+    ~^/animals(?:/|\?|$) "$townpet_animal 자유글, 질문, 자랑, 리뷰를 나누는 게시판입니다.";
+    ~^/towns(?:/|\?|$) "동네에 올라온 거래, 찾습니다, 모임, 돌봄, 입양 글을 한곳에서 볼 수 있습니다.";
     ~^/lounges/breeds(?:/|\?|$) "품종별 반려생활 글을 모았습니다.";
 }
 
@@ -175,7 +177,7 @@ server {
     }
 
     # Every page of the app (frontend/src/App.tsx); routeSeo.test.ts compares the two.
-    location ~ "^/(?:|login|signup|password/reset|verify-email|unsubscribe|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile(?:/relationships)?|notifications|privacy|terms|rules|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact(?:/mine)?|best|notices(?:/[0-9a-fA-F-]{36})?|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care|volunteer|hospital-reviews)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
+    location ~ "^/(?:|login|signup|password/reset|verify-email|unsubscribe|admin(?:/.*)?|onboarding|boards(?:/[^/]+)?|animals/[^/]+(?:/[^/]+)?|profile(?:/relationships)?|notifications|privacy|terms|rules|my-posts|my-activity|following|saved|bookmarks|search(?:/guest)?|corrections/new|contact(?:/mine)?|best|reviews|notices(?:/[0-9a-fA-F-]{36})?|towns/[^/]+(?:/[^/]+)?|lounges/breeds/[^/]+(?:/groupbuys/new)?|guides|campaigns/neighborhood-map|(?:marketplace|gatherings|care|volunteer|hospital-reviews)(?:/new|/[0-9a-fA-F-]{36}/edit)?|adoptions/(?:new|[0-9a-fA-F-]{36}/edit)|lost-found(?:/new|/[0-9a-fA-F-]{36}/(?:edit|sightings/new)|/sightings/[0-9a-fA-F-]{36}/exact)?|members/[0-9a-fA-F-]{36}|guest/posts/new|posts/(?:new|[0-9a-fA-F-]{36}/(?:edit|guest|sightings)))/?$" {
         try_files $uri /index.html;
     }
 

@@ -87,6 +87,7 @@ const VolunteerListPage = lazy(() => import("./features/welfare/VolunteerPages")
 const VolunteerDetailPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerDetailPage }) => ({ default: VolunteerDetailPage })));
 const VolunteerFormPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerFormPage }) => ({ default: VolunteerFormPage })));
 const VolunteerEditPage = lazy(() => import("./features/welfare/VolunteerPages").then(({ VolunteerEditPage }) => ({ default: VolunteerEditPage })));
+const ReviewsPage = lazy(() => import("./features/community/ReviewsPage"));
 const HospitalReviewListPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewListPage }) => ({ default: HospitalReviewListPage })));
 const HospitalReviewDetailPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewDetailPage }) => ({ default: HospitalReviewDetailPage })));
 const HospitalReviewFormPage = lazy(() => import("./features/welfare/HospitalReviewPages").then(({ HospitalReviewFormPage }) => ({ default: HospitalReviewFormPage })));
@@ -368,6 +369,7 @@ function AppShell() {
         <Route path="/volunteer/new" element={<MemberRoute><VolunteerFormPage /></MemberRoute>} />
         <Route path="/volunteer/:opportunityId/edit" element={<MemberRoute><VolunteerEditPage /></MemberRoute>} />
         <Route path="/volunteer/:opportunityId" element={<VolunteerDetailPage />} />
+        <Route path="/reviews" element={<ReviewsPage />} />
         <Route path="/hospital-reviews" element={<HospitalReviewListPage />} />
         <Route path="/hospital-reviews/new" element={<MemberRoute><HospitalReviewFormPage /></MemberRoute>} />
         <Route path="/hospital-reviews/:reviewId/edit" element={<MemberRoute><HospitalReviewEditPage /></MemberRoute>} />
