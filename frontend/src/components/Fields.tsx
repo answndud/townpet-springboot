@@ -1,24 +1,26 @@
 import { type InputHTMLAttributes, type MouseEvent, type TextareaHTMLAttributes, useId, useLayoutEffect, useRef, useState } from "react";
 
 /** A few choices that are all in sight, in place of a list that has to be opened. */
-export function ChoiceField<T extends string>({ label, options, value, disabled, onChange }: { label: string; options: ReadonlyArray<readonly [T, string]>; value: T; disabled?: boolean; onChange: (value: T) => void }) {
+/** An empty value starts with nothing chosen, and the form cannot be sent until something is. */
+export function ChoiceField<T extends string>({ label, options, value, disabled, onChange }: { label: string; options: ReadonlyArray<readonly [T, string]>; value: T | ""; disabled?: boolean; onChange: (value: T) => void }) {
   const name = useId();
   return (
     <fieldset className="choice-field" disabled={disabled}>
       <legend>{label}</legend>
-      <div className="choices">{options.map(([code, text]) => <label key={code}><input type="radio" name={name} value={code} checked={value === code} onChange={() => onChange(code)} /><span>{text}</span></label>)}</div>
+      <div className="choices">{options.map(([code, text]) => <label key={code}><input required type="radio" name={name} value={code} checked={value === code} onChange={() => onChange(code)} /><span>{text}</span></label>)}</div>
     </fieldset>
   );
 }
 
+/** A value of 0 has no star yet; the form cannot be sent like that. */
 export function StarField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
   const name = useId();
   return (
     <fieldset className="choice-field">
       <legend>{label}</legend>
       <div className="star-choices">
-        <span>{[1, 2, 3, 4, 5].map((star) => <label className={star <= value ? "on" : undefined} key={star}><input type="radio" name={name} value={star} aria-label={`${star}점`} checked={value === star} onChange={() => onChange(star)} /></label>)}</span>
-        <output>{value}점</output>
+        <span>{[1, 2, 3, 4, 5].map((star) => <label className={star <= value ? "on" : undefined} key={star}><input required type="radio" name={name} value={star} aria-label={`${star}점`} checked={value === star} onChange={() => onChange(star)} /></label>)}</span>
+        <output>{value ? `${value}점` : "별을 눌러 주세요"}</output>
       </div>
     </fieldset>
   );

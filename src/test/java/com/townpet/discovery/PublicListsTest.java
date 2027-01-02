@@ -114,10 +114,12 @@ class PublicListsTest {
     String insert =
         "lost_found_alert (id, reporter_member_id, kind, animal_kind, title, description,"
             + " last_seen_at, approx_location)"
-            + " VALUES (?, ?, 'LOST', 'BIRD', ?, '초록색 앵무새', now(), 'POINT(127 37)')";
+            + " VALUES (?, ?, 'LOST', 'PARROT', ?, '초록색 앵무새', now(), 'POINT(127 37)')";
     String bird = insert(insert, AUTHOR);
 
+    assertThat(ids("/api/v1/lost-found/alerts?animalKind=PARROT", null)).containsExactly(bird);
     assertThat(ids("/api/v1/lost-found/alerts?animalKind=BIRD", null)).containsExactly(bird);
+    assertThat(ids("/api/v1/lost-found/alerts?animalKind=REPTILE", null)).isEmpty();
     assertThat(ids("/api/v1/lost-found/alerts?q=앵무새", null)).containsExactly(bird);
     assertThat(ids("/api/v1/lost-found/alerts?animalKind=CAT&q=앵무새", null)).isEmpty();
   }

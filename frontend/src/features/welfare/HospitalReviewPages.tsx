@@ -93,7 +93,7 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
   const navigate = useNavigate();
   const [form, setForm, clearDraft] = useDraft(draftName("hospital-review", item), item
     ? { hospitalName: item.hospitalName, address: item.address, rating: String(item.rating), body: item.body }
-    : { hospitalName: "", address: "", rating: "5", body: "" });
+    : { hospitalName: "", address: "", rating: "", body: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent) {

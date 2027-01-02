@@ -61,7 +61,7 @@ export function LostFoundListPage() {
         <ListTabs label="글 종류" tabs={KIND_TABS} value={kind} onChange={(next) => change({ kind: next })}>{!loading && !requestError ? <span className="toolbar-end toolbar-note">{alerts.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
         <ListState loading={loading} error={requestError ? "찾습니다 글을 불러오지 못했습니다." : null} onRetry={retry} empty={alerts.length ? null : query || animal ? "맞는 글이 없습니다. 조건을 바꿔 찾아보세요." : neighborhoodId ? "이 근처에는 등록된 글이 없습니다. 거리를 넓히거나 전체 지역으로 찾아보세요." : "등록된 글이 없습니다."}>
           <DataRows label="찾습니다 목록" lead={{ label: "상태", width: "64px" }} columns={[{ label: "동물", width: "96px" }, { label: "장소", width: "128px" }, { label: "마지막 확인", width: "76px", number: true }]}
-            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, photo: item.imageUrl, cells: [animalKindLabel(item.animalKind), placeName(item), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
+            rows={alerts.map((item) => ({ key: item.id, href: `/lost-found/${item.id}`, lead: <AlertState alert={item} />, title: item.title, photo: item.imageUrl, cells: [animalKindLabel(item.animalKind) ?? "-", placeName(item), <time dateTime={item.lastSeenAt}>{formatListTime(item.lastSeenAt)}</time>] }))} />
         </ListState>
         {more}
         <BoardSearch label="찾습니다 검색" inputLabel="제목과 내용에서 검색" query={query} onSearch={(q) => change({ q })} />
@@ -96,7 +96,7 @@ export function LostFoundAlertEditPage() {
 export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
   const navigate = useNavigate();
   const [text, setText, clearDraft] = useDraft(draftName("lost-found", item), {
-    title: item?.title ?? "", description: item?.description ?? "", kind: (item?.kind ?? "LOST") as string, animal: (item?.animalKind ?? "DOG") as string,
+    title: item?.title ?? "", description: item?.description ?? "", kind: (item?.kind ?? "LOST") as string, animal: (item?.animalKind ?? "") as string,
     lastSeenAt: toDateTimeLocalValue(item ? new Date(item.lastSeenAt) : new Date()),
   }, ["kind", "animal", "lastSeenAt"]);
   const { title, description, lastSeenAt } = text;

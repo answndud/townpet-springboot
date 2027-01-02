@@ -63,7 +63,7 @@ export default function PublicMemberProfilePage() {
   const rows: DataRow[] = !activity || !tabVisible ? []
     : tab === "posts" ? (activity as PublicMemberPublication[]).map((item) => ({ key: item.id, href: `/posts/${item.id}`, title: item.title, cells: [time(item.createdAt)] }))
       : tab === "trades" ? (activity as ActivityItem[]).map((item) => ({ key: item.id, href: item.targetPath, lead: KINDS[item.kind], title: item.title, cells: [activityStatus(item), time(item.createdAt)] }))
-      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `${item.path}#comments`, title: item.body, cells: [time(item.createdAt), ownProfile ? <button className="button button-soft" type="button" aria-label={`댓글 삭제: ${item.body}`} disabled={saving} onClick={() => void deleteComment(item)}>삭제</button> : null] }))
+      : tab === "comments" ? (activity as PublicMemberComment[]).map((item) => ({ key: item.id, href: `${item.path}#comments`, title: item.body, cells: [time(item.createdAt), ownProfile ? <button className="comment-action comment-action-danger" type="button" aria-label={`댓글 삭제: ${item.body}`} disabled={saving} onClick={() => void deleteComment(item)}>삭제</button> : null] }))
         : (activity as PublicMemberReaction[]).map((item) => ({ key: `${item.publicationId}-${item.createdAt}`, href: `/posts/${item.publicationId}`, title: item.title, cells: [time(item.createdAt)] }));
   return (
     <BoardPage>

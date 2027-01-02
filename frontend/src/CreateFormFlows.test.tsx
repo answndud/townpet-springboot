@@ -14,7 +14,7 @@ const FORMS = [
   },
   {
     path: "/lost-found/new", api: "/api/v1/lost-found/alerts", submit: "등록", status: 422,
-    fields: { "설명": "갈색 푸들", "마지막으로 본 동네": "세종시" },
+    choice: "강아지", fields: { "설명": "갈색 푸들", "마지막으로 본 동네": "세종시" },
     message: "글을 올리지 못했습니다. 제목, 설명, 장소, 시각을 확인해 주세요.", next: `/lost-found/${ID}`,
   },
   {
@@ -51,6 +51,7 @@ it.each(FORMS)("$path keeps the text after a rejected write, then opens the resu
   render(<MemoryRouter initialEntries={[form.path]}><App /><Path /></MemoryRouter>);
 
   fireEvent.change(await screen.findByLabelText("제목"), { target: { value: "적어 둔 제목" } });
+  if (form.choice) fireEvent.click(screen.getByRole("radio", { name: form.choice }));
   for (const [label, value] of Object.entries(form.fields)) {
     const field = await screen.findByLabelText<HTMLInputElement | HTMLSelectElement>(label, { selector: "input,select,textarea" });
     const option = field instanceof HTMLSelectElement ? [...field.options].find((item) => item.text === value) : undefined;

@@ -454,7 +454,7 @@ export default function PublicationDetailPage() {
         {guestMode === "delete" ? (
           <form className="form-box board-form" noValidate onSubmit={(event) => void deleteGuestPublication(event)}>
             <PasswordInput label="관리 비밀번호" autoFocus value={guestManagePassword} onChange={(event) => setGuestManagePassword(event.target.value)} />
-            <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">삭제</button><button className="button button-soft" type="button" onClick={() => setGuestMode(null)}>취소</button></div>
+            <div className="form-buttons"><button className="button button-soft" type="button" onClick={() => setGuestMode(null)}>취소</button><button className="button button-primary" type="submit">삭제</button></div>
           </form>
         ) : null}
         {mutationError ? <p className="action-notice" role="alert">{mutationError}</p> : null}

@@ -2,11 +2,13 @@ import { Link } from "react-router-dom";
 import type { LostAnimalKind, LostFoundAlert } from "../../api/client";
 import { RowPhoto } from "../../components/PostRows";
 import { formatListTime } from "../../utils/date";
+import { ANIMAL_BOARD_OPTIONS } from "../member/AnimalBoardCatalog";
 
-export const ANIMAL_KINDS = [["DOG", "강아지"], ["CAT", "고양이"], ["BIRD", "새"], ["OTHER", "그 밖의 동물"]] as const;
+export const ANIMAL_KINDS = ANIMAL_BOARD_OPTIONS.map(({ code, label }) => [code as LostAnimalKind, label] as const);
 
+/** Nothing for a post whose animal was never named. */
 export function animalKindLabel(kind?: LostAnimalKind) {
-  return ANIMAL_KINDS.find(([code]) => code === kind)?.[1] ?? "그 밖의 동물";
+  return ANIMAL_KINDS.find(([code]) => code === kind)?.[1];
 }
 
 export function alertState(alert: Pick<LostFoundAlert, "kind" | "status">) {

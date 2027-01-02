@@ -162,7 +162,6 @@ describe("Publication journeys", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "글 수정" })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("동물 게시판 (선택)"));
     expect(screen.getByRole("checkbox", { name: "강아지" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "고양이" })).toBeChecked();
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "수정한 산책 정보" } });
@@ -470,6 +469,7 @@ describe("Publication journeys", () => {
 
       const other = screen.getByText("광고 댓글").closest("article")!;
       fireEvent.click(within(other).getByRole("button", { name: "신고" }));
+      fireEvent.click(within(other).getByLabelText("스팸·홍보"));
       fireEvent.click(within(other).getByRole("button", { name: "신고 접수" }));
       expect(await within(other).findByRole("alert")).toHaveTextContent("댓글 신고를 접수하지 못했습니다.");
     });

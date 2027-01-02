@@ -74,10 +74,10 @@ VALUES
 INSERT INTO market_listing_status_history (id, listing_id, actor_member_id, from_status, to_status, changed_at)
 VALUES ('00000000-0000-4000-8000-000000008101', '00000000-0000-4000-8000-000000007101', '00000000-0000-4000-8000-000000000201', 'AVAILABLE', 'AVAILABLE', '2026-08-08T09:00:00+09:00');
 
-INSERT INTO lost_found_alert (id, reporter_member_id, kind, status, title, description, last_seen_at, approx_location, created_at, updated_at, version)
+INSERT INTO lost_found_alert (id, reporter_member_id, kind, animal_kind, status, title, description, last_seen_at, approx_location, created_at, updated_at, version)
 VALUES
-  ('00000000-0000-4000-8000-000000009101', '00000000-0000-4000-8000-000000000202', 'LOST', 'ACTIVE', '성산동에서 보라색 목줄 강아지를 찾습니다', '보라색 목줄을 착용한 소형견입니다. 낯선 사람을 경계하니 발견하면 가까이 쫓지 말고 제보해 주세요.', '2026-08-10T07:30:00+09:00', ST_SetSRID(ST_MakePoint(126.91, 37.56), 4326)::geography, '2026-08-10T08:00:00+09:00', '2026-08-10T08:00:00+09:00', 0),
-  ('00000000-0000-4000-8000-000000009102', '00000000-0000-4000-8000-000000000203', 'FOUND', 'ACTIVE', '성수 서울숲 근처 발견 고양이', '사람을 잘 따르는 고양이를 보호 중입니다. 특징을 확인할 수 있는 보호자 제보를 기다립니다.', '2026-08-09T13:00:00+09:00', ST_SetSRID(ST_MakePoint(127.04, 37.54), 4326)::geography, '2026-08-09T13:30:00+09:00', '2026-08-09T13:30:00+09:00', 0);
+  ('00000000-0000-4000-8000-000000009101', '00000000-0000-4000-8000-000000000202', 'LOST', 'DOG', 'ACTIVE', '성산동에서 보라색 목줄 강아지를 찾습니다', '보라색 목줄을 착용한 소형견입니다. 낯선 사람을 경계하니 발견하면 가까이 쫓지 말고 제보해 주세요.', '2026-08-10T07:30:00+09:00', ST_SetSRID(ST_MakePoint(126.91, 37.56), 4326)::geography, '2026-08-10T08:00:00+09:00', '2026-08-10T08:00:00+09:00', 0),
+  ('00000000-0000-4000-8000-000000009102', '00000000-0000-4000-8000-000000000203', 'FOUND', 'CAT', 'ACTIVE', '성수 서울숲 근처 발견 고양이', '사람을 잘 따르는 고양이를 보호 중입니다. 특징을 확인할 수 있는 보호자 제보를 기다립니다.', '2026-08-09T13:00:00+09:00', ST_SetSRID(ST_MakePoint(127.04, 37.54), 4326)::geography, '2026-08-09T13:30:00+09:00', '2026-08-09T13:30:00+09:00', 0);
 
 INSERT INTO lost_found_sighting_report (id, alert_id, reporter_member_id, seen_at, description, approx_location, visibility)
 VALUES

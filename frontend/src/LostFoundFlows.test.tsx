@@ -7,7 +7,7 @@ function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-const alert = {
+const alert = { animalKind: "DOG",
   id: "0198f342-13d7-7000-8000-000000000401",
   reporterMemberId: "00000000-0000-4000-8000-000000000201",
   kind: "LOST",
@@ -161,6 +161,8 @@ describe("LostFound journeys", () => {
 
     fireEvent.change(await screen.findByRole("combobox", { name: "마지막으로 본 동네" }), { target: { value: "부산" } });
     expect(screen.queryByLabelText("위도")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "강아지" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "앵무새" }));
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: alert.title } });
     fireEvent.change(screen.getByLabelText("설명"), { target: { value: alert.description } });
     fireEvent.click(screen.getByRole("button", { name: "등록" }));
@@ -168,7 +170,7 @@ describe("LostFound journeys", () => {
     expect(await screen.findByText("부산 해운대구", { selector: "dd" })).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith("/lost-found/alerts") && init?.method === "POST");
     const body = JSON.parse(String(post?.[1]?.body));
-    expect(body).toMatchObject({ neighborhoodId: "busan-haeundaegu" });
+    expect(body).toMatchObject({ animalKind: "PARROT", neighborhoodId: "busan-haeundaegu" });
     expect(body).not.toHaveProperty("latitude");
   });
 

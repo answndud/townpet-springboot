@@ -60,7 +60,8 @@ export type OnboardingInput = {
 };
 
 export type LostFoundAlertKind = "LOST" | "FOUND";
-export type LostAnimalKind = "DOG" | "CAT" | "BIRD" | "OTHER";
+/** One of the animal boards; OTHER only on a post from before they were used here. */
+export type LostAnimalKind = "DOG" | "CAT" | "BIRD" | "PARROT" | "TURTLE" | "LIZARD" | "SNAKE" | "AMPHIBIAN" | "REPTILE" | "SMALL_ANIMAL" | "AQUARIUM_FISH" | "ARTHROPOD_INSECT" | "OTHER";
 export type LostFoundAlertStatus = "ACTIVE" | "RESOLVED" | "CLOSED";
 export type LostFoundLocation = { latitude: number; longitude: number };
 /** An edit without any of these keeps the place. */

@@ -14,11 +14,12 @@ interface ReportFormProps {
 }
 
 export function ReportForm({ heading, targetType, targetId, targetName, onMessage, onClose }: ReportFormProps) {
-  const [reason, setReason] = useState<TrustReportReason>("OTHER");
+  const [reason, setReason] = useState<TrustReportReason | "">("");
   const [detail, setDetail] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!reason) return;
     try {
       await trustApi.report({ targetType, targetId, reason, detail: detail.trim() || undefined });
       onMessage(targetType === "COMMENT" ? "댓글 신고를 접수했습니다." : "신고를 접수했습니다. 운영자가 확인합니다.", true);
@@ -37,7 +38,7 @@ export function ReportForm({ heading, targetType, targetId, targetName, onMessag
       {heading}
       <ChoiceField label="사유" options={REASONS} value={reason} onChange={setReason} />
       <label>상세 설명 (선택)<TextArea rows={3} maxLength={1000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
-      <div className="post-actions post-actions-start"><button className="button button-primary" type="submit">신고 접수</button><button className="button button-soft" type="button" onClick={onClose}>취소</button></div>
+      <div className="form-buttons"><button className="button button-soft" type="button" onClick={onClose}>취소</button><button className="button button-primary" type="submit">신고 접수</button></div>
     </form>
   );
 }

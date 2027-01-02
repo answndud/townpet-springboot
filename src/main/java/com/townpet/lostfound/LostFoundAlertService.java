@@ -112,7 +112,10 @@ class LostFoundAlertService {
         new ListFilter("hidden_at IS NULL AND status = 'ACTIVE'")
             .without("reporter_member_id", blocked);
     if (kind != null) filter.and("kind = ?", kind.name());
-    if (animalKind != null) filter.and("animal_kind = ?", animalKind.name());
+    if (animalKind != null)
+      filter.and(
+          "animal_kind = ANY (CAST(? AS varchar[]))",
+          animalKind.including().stream().map(Enum::name).collect(Collectors.joining(",", "{", "}")));
     if (!query.isBlank())
       filter.and("position(lower(?) in lower(title || ' ' || description)) > 0", query);
     if (area != null)

@@ -98,7 +98,7 @@ export default function LostFoundDetailPage() {
           </header>
           <dl className="fact-list">
             <div><dt>상태</dt><dd><AlertState alert={alert} /></dd></div>
-            <div><dt>동물</dt><dd>{animalKindLabel(alert.animalKind)}</dd></div>
+            {animalKindLabel(alert.animalKind) ? <div><dt>동물</dt><dd>{animalKindLabel(alert.animalKind)}</dd></div> : null}
             <div><dt>{alert.kind === "LOST" ? "마지막 장소" : "발견 장소"}</dt><dd>{placeName(alert)}</dd></div>
             <div><dt>{alert.kind === "LOST" ? "마지막 시각" : "발견 시각"}</dt><dd>{formatDateTimeLong(alert.lastSeenAt)}</dd></div>
           </dl>

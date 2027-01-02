@@ -1,12 +1,6 @@
 import type { FeedItem, Publication } from "../../api/client";
 import { ANIMAL_BOARD_GROUPS, ANIMAL_BOARD_OPTIONS } from "../member/AnimalBoardCatalog";
 
-const SHORT_ANIMAL_LABELS: Record<string, string> = {
-  BIRD: "새",
-  AQUARIUM_FISH: "물고기",
-  ARTHROPOD_INSECT: "곤충",
-};
-
 export const TYPE_LABELS: Record<string, string> = {
   FREE_BOARD: "자유",
   QA_QUESTION: "질문",
@@ -28,7 +22,7 @@ export const TYPE_LABELS: Record<string, string> = {
 export const TYPE_LEAD = { label: "분류", text: (item: FeedItem) => TYPE_LABELS[item.type] ?? "소식" };
 
 export function animalLabel(code: string) {
-  return SHORT_ANIMAL_LABELS[code] ?? ANIMAL_BOARD_OPTIONS.find((option) => option.code === code)?.label ?? code;
+  return ANIMAL_BOARD_OPTIONS.find((option) => option.code === code)?.label ?? code;
 }
 
 export function animalBoardPath(code: string) {
