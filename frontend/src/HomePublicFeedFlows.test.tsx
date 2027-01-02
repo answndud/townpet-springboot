@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -34,6 +35,17 @@ afterEach(() => {
 });
 
 describe("Publication feed journeys", () => {
+  it("asks for exactly the lists that nginx has the browser load early", async () => {
+    const early = [...readFileSync("../deploy/nginx.conf.template", "utf8").matchAll(/<(\/api\/[^>]+)>; rel=preload/g)].map(([, path]) => path);
+    const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(response({ items: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "최신글" });
+    const asked = fetchMock.mock.calls.map(([input]) => String(input)).filter((path) => path.startsWith("/api/v1/discovery"));
+    expect(early).toHaveLength(2);
+    expect(asked.sort()).toEqual(early.sort());
+  });
+
   it("loads the public feed and appends the stable-cursor page", async () => {
     const firstId = "0198f342-13d7-7000-8000-000000000001";
     const secondId = "0198f342-13d7-7000-8000-000000000002";

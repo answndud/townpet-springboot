@@ -81,6 +81,14 @@ map $request_uri $townpet_page_description {
     ~^/lounges/breeds(?:/|\?|$) "품종별 반려생활 글을 모았습니다.";
 }
 
+# The front page's two lists of posts, which the browser then asks for along with the script instead
+# of after it. HomePublicFeedFlows.test.tsx compares the addresses with the app's own requests: one
+# that differs would be downloaded twice.
+map $request_uri $townpet_preload {
+    default "";
+    "/" "</api/v1/discovery/popular?limit=10&fill=true>; rel=preload; as=fetch; crossorigin=use-credentials, </api/v1/discovery?limit=20&type=FREE_BOARD%2CQA_QUESTION%2CPET_SHOWCASE%2CHOSPITAL_REVIEW%2CFOOD_REVIEW%2CPRODUCT_REVIEW%2CPLACE_REVIEW%2CGROOMING_REVIEW>; rel=preload; as=fetch; crossorigin=use-credentials";
+}
+
 # The address of the visitor as the entrance (compose/Caddyfile.netcup) found it: $remote_addr is the
 # entrance itself. One person can use a whole IPv6 /64, so its first four groups count as one.
 map $http_x_forwarded_for $townpet_visitor {
@@ -115,6 +123,7 @@ server {
     add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://${TOWNPET_MEDIA_DOMAIN}; font-src 'self' data:; connect-src 'self' https://${TOWNPET_MEDIA_DOMAIN}" always;
     add_header Cache-Control $townpet_cache_control always;
     add_header X-Robots-Tag $townpet_robots_tag always;
+    add_header Link $townpet_preload;
     sub_filter_types text/html;
     sub_filter 'content="index,follow"' 'content="$townpet_robots_meta"';
     sub_filter '<title>TownPet | 우리 동네 반려생활 정보</title>' '<title>$townpet_page_title</title>';
