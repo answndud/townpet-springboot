@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { ApiError, memberApi, type Member } from "../api/client";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ApiError, authApi, memberApi, type Member } from "../api/client";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "error";
 
@@ -9,6 +9,7 @@ type AuthContextValue = {
   member: Member | null;
   refresh: () => void;
   updateMember: (member: Member) => void;
+  signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -20,7 +21,9 @@ function isCredentialsRoute(pathname: string) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
+  const navigate = useNavigate();
+  const leaving = useRef(false);
   const [state, setState] = useState<{ status: AuthStatus; member: Member | null }>({
     status: "loading",
     member: null,
@@ -66,9 +69,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadMember();
   }, [credentialsRoute, loadMember]);
 
+  // Leaves first and forgets the member after: a page that needs one would send the visitor to sign in again.
+  const signOut = useCallback(async () => {
+    leaving.current = true;
+    try { await authApi.logout(); } catch (error) { leaving.current = false; throw error; }
+    navigate("/");
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!leaving.current) return;
+    leaving.current = false;
+    loadMember();
+  }, [key, loadMember]);
+
   useEffect(() => {
     const handleAuthChange = () => {
-      if (!credentialsRoute) loadMember();
+      if (!credentialsRoute && !leaving.current) loadMember();
     };
     window.addEventListener("townpet:auth-change", handleAuthChange);
     return () => window.removeEventListener("townpet:auth-change", handleAuthChange);
@@ -76,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  const value = useMemo(() => ({ ...state, refresh: loadMember, updateMember }), [loadMember, state, updateMember]);
+  const value = useMemo(() => ({ ...state, refresh: loadMember, updateMember, signOut }), [loadMember, signOut, state, updateMember]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

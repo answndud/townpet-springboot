@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -130,6 +130,28 @@ describe("Credentials journeys", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("아직 이메일을 인증하지 않았습니다");
     expect(screen.getByRole("link", { name: "인증 메일 다시 받기" })).toHaveAttribute("href", "/verify-email?email=new%40example.com");
+  });
+
+  it("opens the first page after signing out and carries the typed email to the reset form", async () => {
+    let signedIn = true;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/auth/sessions/current") && init?.method === "DELETE") { signedIn = false; return Promise.resolve(response(undefined, 204)); }
+      if (path.endsWith("/api/v1/members/me")) return Promise.resolve(signedIn ? response({ id: "m1", nickname: "초코네", role: "MEMBER", pets: [] }) : response({}, 401));
+      return Promise.resolve(response({ items: [], page: { nextCursor: null, hasNext: false } }));
+    }));
+    document.cookie = "XSRF-TOKEN=test-token; path=/";
+    function Path() { return <output data-testid="path">{useLocation().pathname}</output>; }
+    const { unmount } = render(<MemoryRouter initialEntries={["/profile"]}><App /><Path /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole("button", { name: "로그아웃" }))[0]);
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(/^\/$/));
+    unmount();
+
+    render(<MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("이메일"), { target: { value: "new@example.com" } });
+    fireEvent.click(screen.getByRole("link", { name: "비밀번호 재설정" }));
+    expect(await screen.findByRole("heading", { name: "비밀번호 재설정" })).toBeInTheDocument();
+    expect(screen.getByLabelText("이메일")).toHaveValue("new@example.com");
   });
 
   it("keeps the password reset request response account-neutral", async () => {

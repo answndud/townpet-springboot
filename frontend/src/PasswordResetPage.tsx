@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthPageLayout from "./AuthPageLayout";
 import { ApiError, authApi } from "./api/client";
 import { missingField } from "./utils/missingField";
@@ -9,7 +9,8 @@ import { PASSWORD, PASSWORD_ERROR, PASSWORD_RULE } from "./utils/password";
 export default function PasswordResetPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState("");
+  const { state } = useLocation();
+  const [email, setEmail] = useState<string>(state?.email ?? "");
   const token = searchParams.get("token") ?? "";
   // The link in the email opens the second step; the request form comes back if the link has expired.
   const [linked, setLinked] = useState(Boolean(token));

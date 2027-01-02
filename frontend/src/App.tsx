@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
-import { authApi, NOTIFICATIONS_READ, notificationApi, usageApi } from "./api/client";
+import { NOTIFICATIONS_READ, notificationApi, usageApi } from "./api/client";
 import LoginPage from "./LoginPage";
 import HomeFeedPage from "./HomeFeedPage";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
@@ -126,7 +126,7 @@ function UnreadCount({ count }: { count: number }) {
 }
 
 function Header() {
-  const { status, member } = useAuth();
+  const { status, member, signOut } = useAuth();
   const next = useNextQuery();
   const navigate = useNavigate();
   const location = useLocation();
@@ -190,7 +190,7 @@ function Header() {
       {member.role === "MODERATOR" ? <Link to="/admin">운영 콘솔</Link> : null}
       <button className="account-logout" type="button" disabled={loggingOut} onClick={async () => {
         setLoggingOut(true); setLogoutError(null);
-        try { await authApi.logout(); setAccountOpen(false); navigate("/login"); }
+        try { await signOut(); setAccountOpen(false); }
         catch { setLogoutError("로그아웃 실패"); }
         finally { setLoggingOut(false); }
       }}>{loggingOut ? "로그아웃 중…" : "로그아웃"}</button>

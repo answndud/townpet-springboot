@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AccountDeletion from "./AccountDeletion";
-import { authApi, memberApi } from "./api/client";
+import { memberApi } from "./api/client";
 import { useAuth } from "./auth/AuthContext";
 import PageState from "./components/PageState";
 import NotificationEmailForm from "./NotificationEmailForm";
@@ -12,7 +12,7 @@ import { SectionHeading } from "./components/PostRows";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { member, status: authStatus, updateMember } = useAuth();
+  const { member, status: authStatus, updateMember, signOut } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -37,8 +37,7 @@ export default function ProfilePage() {
     setLoggingOut(true);
     setActionError(null);
     try {
-      await authApi.logout();
-      navigate("/login");
+      await signOut();
     } catch {
       setActionError("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       setLoggingOut(false);

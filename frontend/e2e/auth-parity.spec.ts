@@ -35,7 +35,7 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
 
   await page.getByRole("link", { name: "프로필 보기" }).click();
   await page.getByRole("button", { name: "로그아웃" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/profile");
   await expect(page).toHaveURL(/\/login\?next=\/profile$/);
 

@@ -103,7 +103,7 @@ export default function LoginPage() {
         </label>
         <div className="field-heading">
           <span>비밀번호</span>
-          <Link to={`/password/reset${next}`}>비밀번호 재설정</Link>
+          <Link to={`/password/reset${next}`} state={{ email: email.trim() }}>비밀번호 재설정</Link>
         </div>
         <div className="password-field">
           <input
