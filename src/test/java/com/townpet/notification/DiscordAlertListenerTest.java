@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class DiscordAlertListenerTest {
   private static final OperatorAlert ALERT =
-      new OperatorAlert("REPORT", "새 신고가 들어왔습니다", "신고 화면", "/admin/reports/1");
+      new OperatorAlert("REPORT", "새 신고가 들어왔습니다", "신고 화면에서 확인해 주세요.", "/admin/reports/1");
 
   private final List<String> received = new CopyOnWriteArrayList<>();
   private HttpServer discord;
@@ -42,31 +42,35 @@ class DiscordAlertListenerTest {
   }
 
   @Test
-  void sendsTheTitleAndTheTimeButNotTheRest() {
-    new DiscordAlertListener(address()).send(ALERT);
+  void sendsTheTitleTheTimeAndTheLink() {
+    listener(address()).send(ALERT);
 
     assertThat(received).hasSize(1);
     assertThat(received.getFirst())
         .containsPattern("TownPet: 새 신고가 들어왔습니다 \\(20\\d\\d-\\d\\d-\\d\\d \\d\\d:\\d\\d\\)")
-        .doesNotContain("/admin/reports/1");
+        .contains("신고 화면에서 확인해 주세요.", "<https://townpet.test/admin/reports/1>");
   }
 
   @Test
   void aFailureOfDiscordDoesNotReachTheSite() {
     answer = 500;
-    assertThatCode(() -> new DiscordAlertListener(address()).send(ALERT)).doesNotThrowAnyException();
+    assertThatCode(() -> listener(address()).send(ALERT)).doesNotThrowAnyException();
     assertThat(received).hasSize(1);
 
     discord.stop(0);
-    assertThatCode(() -> new DiscordAlertListener(address()).send(ALERT)).doesNotThrowAnyException();
-    assertThatCode(() -> new DiscordAlertListener("not an address").send(ALERT))
+    assertThatCode(() -> listener(address()).send(ALERT)).doesNotThrowAnyException();
+    assertThatCode(() -> listener("not an address").send(ALERT))
         .doesNotThrowAnyException();
   }
 
   @Test
   void sendsNothingWithoutAnAddress() {
-    new DiscordAlertListener("").send(ALERT);
+    listener("").send(ALERT);
     assertThat(received).isEmpty();
+  }
+
+  private static DiscordAlertListener listener(String webhook) {
+    return new DiscordAlertListener(webhook, "https://townpet.test/");
   }
 
   private String address() {

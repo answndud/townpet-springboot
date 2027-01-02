@@ -27,10 +27,14 @@ class DiscordAlertListener {
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Seoul"));
 
   private final String webhook;
+  private final String site;
   private final RestClient http;
 
-  DiscordAlertListener(@Value("${townpet.alerts.webhook-url:}") String webhook) {
+  DiscordAlertListener(
+      @Value("${townpet.alerts.webhook-url:}") String webhook,
+      @Value("${townpet.email.public-base-url}") String site) {
     this.webhook = webhook.trim();
+    this.site = site.replaceAll("/+$", "");
     JdkClientHttpRequestFactory requests =
         new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(TIMEOUT).build());
     requests.setReadTimeout(TIMEOUT);
@@ -51,7 +55,14 @@ class DiscordAlertListener {
           .body(
               Map.of(
                   "content",
-                  "TownPet: %s (%s)".formatted(alert.title(), KOREAN_TIME.format(sentAt(alert))),
+                  // The angle brackets keep Discord from opening the page for a preview.
+                  "TownPet: %s (%s)\n%s\n<%s%s>"
+                      .formatted(
+                          alert.title(),
+                          KOREAN_TIME.format(sentAt(alert)),
+                          alert.body(),
+                          site,
+                          alert.targetPath()),
                   "allowed_mentions",
                   Map.of("parse", List.of())))
           .retrieve()
