@@ -46,7 +46,8 @@ env:
 
 jobs:
   # A successful run leaves an artifact named after the content it tested. The same content is
-  # not tested again, for example when a tested pull request is merged. A manual run tests all.
+  # not tested again, for example when a tested pull request is merged. A manual run tests all,
+  # unless it is for the browser checks.
   plan:
     name: Find untested content
     runs-on: ubuntu-latest
@@ -67,6 +68,7 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          DEEP_CHECKS: ${{ inputs.deep_checks }}
         run: |
           set -euo pipefail
           key() { sha256sum | cut -c1-40; }
@@ -81,7 +83,7 @@ jobs:
           # nothing, so the work is done again. A fork can choose any artifact name, so only
           # runs from this repository's own branches count.
           earlier_run() {
-            [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] || return 0
+            [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$DEEP_CHECKS" == true ]] || return 0
             local id
             if id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" --jq "
                 [.artifacts[] | select(.expired == false) | .workflow_run
@@ -97,7 +99,8 @@ jobs:
           if [[ "$PUBLISH" == true ]]; then
             images_run="$(earlier_run "$images_key" '| select(.head_branch == "main")')"
             [[ -z "$images_run" ]] || package=skip
-          elif [[ "$backend $frontend" == 'skip skip' ]]; then
+          # The browser checks use the build of their own run.
+          elif [[ "$backend $frontend" == 'skip skip' && "$DEEP_CHECKS" != true ]]; then
             package=skip
           fi
           for name in backend_key frontend_key images_key backend frontend package images_run; do
@@ -205,7 +208,10 @@ jobs:
 
   browser-smoke:
     name: Browser smoke (manual)
-    if: github.event_name == 'workflow_dispatch' && inputs.deep_checks == true
+    # A skipped test job is fine here: its content passed before.
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.package.result == 'success'
+      && github.event_name == 'workflow_dispatch' && inputs.deep_checks == true }}
     needs: [backend, integration, frontend, package]
     runs-on: ubuntu-latest
     steps:
@@ -240,7 +246,10 @@ jobs:
 
   live-publication-e2e:
     name: Live publication E2E
-    if: github.event_name == 'workflow_dispatch' && inputs.deep_checks == true
+    # A skipped test job is fine here: its content passed before.
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.package.result == 'success'
+      && github.event_name == 'workflow_dispatch' && inputs.deep_checks == true }}
     needs: [backend, integration, frontend, package, repository-security]
     runs-on: ubuntu-latest
     timeout-minutes: 20

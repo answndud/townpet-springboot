@@ -12,7 +12,7 @@ Usage:
   ./scripts/release-netcup.sh --deploy
 
 The script verifies the local main branch and origin/main before dispatching
-the release workflow. Release promotes images from the successful main CI run
+the release workflow, and waits for CI if it is still running. Release promotes images from the successful main CI run
 for this exact commit; it does not rebuild or rerun the backend gate.
 EOF
 }
@@ -32,8 +32,8 @@ command -v git >/dev/null || { echo "git is required" >&2; exit 1; }
   exit 1
 }
 [[ -z "$(git status --porcelain)" ]] || {
-  echo "working tree is not clean; commit or stash changes before release" >&2
-  exit 1
+  echo "warning: uncommitted changes are not part of this release:" >&2
+  git status --short >&2
 }
 
 git fetch origin "$BRANCH" --quiet
@@ -45,22 +45,43 @@ origin_sha="$(git rev-parse "origin/$BRANCH")"
   exit 1
 }
 
-# CI skips a push that changes only documents, so the newest run may be for an earlier commit.
-read -r ci_run_id ci_sha <<<"$(gh run list \
-  --repo "$REPO" \
-  --workflow ci.yml \
-  --branch "$BRANCH" \
-  --event push \
-  --status success \
-  --limit 1 \
-  --json databaseId,headSha \
-  --jq '.[0] // empty | "\(.databaseId) \(.headSha)"')"
-if [[ -n "$ci_sha" ]] && ! git diff --quiet "$ci_sha" "$head_sha" -- . ':!*.md' ':!portfolio'; then
-  ci_run_id=""
-fi
+# Prints the id of the newest main push run that tested what HEAD holds, or nothing. CI skips a
+# push that changes only documents, so that run may be for an earlier commit.
+ci_run() {
+  local id sha
+  read -r id sha <<<"$(gh run list \
+    --repo "$REPO" \
+    --workflow ci.yml \
+    --branch "$BRANCH" \
+    --event push \
+    --limit 1 \
+    --json databaseId,headSha \
+    --jq '.[0] // empty | "\(.databaseId) \(.headSha)"' "$@")"
+  if [[ "$id" =~ ^[0-9]+$ ]] && git diff --quiet "$sha" "$head_sha" -- . ':!*.md' ':!portfolio' 2>/dev/null; then
+    echo "$id"
+  fi
+}
 
-[[ "$ci_run_id" =~ ^[0-9]+$ ]] || {
-  echo "no successful main CI run is available for $head_sha; wait for CI before release" >&2
+ci_run_id=""
+# A run appears a few seconds after the push.
+for _ in {1..12}; do
+  ci_run_id="$(ci_run --status success)"
+  [[ -z "$ci_run_id" ]] || break
+  running="$(ci_run)"
+  if [[ -n "$running" ]]; then
+    echo "waiting for CI run $running"
+    gh run watch "$running" --repo "$REPO" --interval 15 --exit-status || {
+      echo "CI run $running did not succeed; nothing was deployed" >&2
+      exit 1
+    }
+    ci_run_id="$running"
+    break
+  fi
+  sleep "${CI_POLL_SECONDS:-5}"
+done
+
+[[ -n "$ci_run_id" ]] || {
+  echo "no main CI run was found for $head_sha; nothing was deployed" >&2
   exit 1
 }
 
