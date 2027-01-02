@@ -52,10 +52,11 @@ public record NotificationEvent(
         author, what + " 숨겨졌습니다", "\"" + title + "\" · 사유: " + reason);
   }
 
-  /** For the author of a post that the operators erased for good while others could see it. */
-  public static NotificationEvent erased(UUID author, String title, String reason) {
+  /** For the author of a post or comment that the operators erased while others could see it. */
+  public static NotificationEvent erased(
+      UUID author, String subject, String title, String reason) {
     return fromOperators(
-        author, "쓴 글이 운영자에 의해 삭제되었습니다", "\"" + title + "\" · 사유: " + reason);
+        author, subject + " 운영자에 의해 삭제되었습니다", "\"" + title + "\" · 사유: " + reason);
   }
 
   /** For the author of a hidden post or comment that the operators made public again. */

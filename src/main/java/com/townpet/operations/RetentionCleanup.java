@@ -184,23 +184,7 @@ class RetentionCleanup {
             + " OR (c.lifecycle = 'MODERATOR_DELETED' AND COALESCE((SELECT MAX(a.created_at)"
             + " FROM moderation_action a WHERE a.target_type = 'COMMENT' AND a.target_id = c.id),"
             + " c.updated_at) < :takenDown))";
-    // One with an answer keeps its row, so that the answer keeps its place.
-    int emptied =
-        jdbc.update(
-            "UPDATE engagement_comment c SET body = :erased, lifecycle = 'DELETED' WHERE "
-                + expired
-                + " AND c.body <> :erased AND EXISTS (SELECT 1 FROM engagement_comment answer"
-                + " WHERE answer.parent_comment_id = c.id)",
-            times);
-    List<Map<String, Object>> deleted =
-        jdbc.queryForList(
-            "DELETE FROM engagement_comment c WHERE "
-                + expired
-                + " AND NOT EXISTS (SELECT 1 FROM engagement_comment answer"
-                + " WHERE answer.parent_comment_id = c.id) RETURNING c.guest_author_id",
-            times);
-    eraser.deleteGuests(PostEraser.guestsOf(deleted));
-    return emptied + deleted.size();
+    return eraser.comments(expired, times);
   }
 
   private int exactLocations(MapSqlParameterSource times) {

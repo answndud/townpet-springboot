@@ -3,6 +3,8 @@ package com.townpet.operations;
 import com.townpet.common.DomainProblemException;
 import com.townpet.common.ModeratedContent;
 import com.townpet.notification.api.NotificationEvent;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,7 +19,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lets an operator erase a post now instead of a year after hiding it. Nothing brings it back. */
+/** Lets an operator erase a post or a comment now instead of a year after hiding it. Nothing brings it back. */
 @Service
 class PostRemoval {
   private final NamedParameterJdbcTemplate jdbc;
@@ -46,10 +48,16 @@ class PostRemoval {
             .addValue("kind", kind)
             .addValue("now", Timestamp.from(Instant.now(clock)))
             .addValue("erased", PostEraser.ERASED);
-    Post post = kind.equals("PUBLICATION") ? publication(parameters) : content(kind, id, parameters);
+    Post post =
+        switch (kind) {
+          case "PUBLICATION" -> publication(parameters);
+          case "COMMENT" -> comment(parameters);
+          default -> content(kind, id, parameters);
+        };
     requireNoOpenReport(parameters);
     switch (kind) {
       case "PUBLICATION" -> eraser.publications(List.of(id));
+      case "COMMENT" -> eraser.comments("c.id = :id", parameters);
       case "HOSPITAL_REVIEW" -> eraser.hospitalReviews("id = :id", parameters);
       case "SIGHTING" -> eraser.sightings("s.id = :id", parameters);
       default -> eraser.emptyPosts(kind, "id = :id", parameters);
@@ -73,7 +81,12 @@ class PostRemoval {
     // Whoever could not see it any more was told when it was hidden.
     if (!post.visible()) return;
     if (post.author() != null) {
-      events.publishEvent(NotificationEvent.erased(post.author(), post.title(), reason));
+      events.publishEvent(
+          NotificationEvent.erased(
+              post.author(),
+              kind.equals("COMMENT") ? "쓴 댓글이" : "쓴 글이",
+              post.title(),
+              reason));
     }
     for (UUID member : post.involved()) {
       events.publishEvent(NotificationEvent.planTakenDown(member, post.title()));
@@ -87,15 +100,32 @@ class PostRemoval {
             "SELECT title, author_member_id, lifecycle = 'ACTIVE' AS visible FROM publication"
                 + " WHERE id = :id AND lifecycle IN ('ACTIVE', 'HIDDEN') FOR UPDATE",
             parameters,
-            (row, index) ->
-                new Post(
-                    row.getString("title"),
-                    row.getObject("author_member_id", UUID.class),
-                    row.getBoolean("visible"),
-                    Set.of()))
+            PostRemoval::post)
         .stream()
         .findFirst()
         .orElseThrow(NotFoundException::new);
+  }
+
+  /** The title is how the comment starts. */
+  private Post comment(MapSqlParameterSource parameters) {
+    return jdbc
+        .query(
+            "SELECT CASE WHEN length(body) > 60 THEN left(body, 60) || '...' ELSE body END AS title,"
+                + " author_member_id, lifecycle = 'ACTIVE' AS visible FROM engagement_comment"
+                + " WHERE id = :id AND lifecycle IN ('ACTIVE', 'MODERATOR_DELETED') FOR UPDATE",
+            parameters,
+            PostRemoval::post)
+        .stream()
+        .findFirst()
+        .orElseThrow(NotFoundException::new);
+  }
+
+  private static Post post(ResultSet row, int index) throws SQLException {
+    return new Post(
+        row.getString("title"),
+        row.getObject("author_member_id", UUID.class),
+        row.getBoolean("visible"),
+        Set.of());
   }
 
   private Post content(String kind, UUID id, MapSqlParameterSource parameters) {

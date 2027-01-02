@@ -217,12 +217,35 @@ describe("Admin moderation", () => {
       return [];
     });
     fireEvent.click(await screen.findByRole("checkbox", { name: /모두 선택/ }));
-    fireEvent.change(screen.getByLabelText("숨기는 사유"), { target: { value: "광고" } });
+    fireEvent.change(screen.getByLabelText("숨기거나 삭제하는 사유"), { target: { value: "광고" } });
     fireEvent.click(screen.getByRole("button", { name: "선택한 것 숨기기" }));
     expect(await screen.findByText("2개를 숨겼습니다.")).toBeInTheDocument();
     expect(screen.queryByText("새 글 one")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "새 글 three 선택" })).toBeChecked();
     vi.restoreAllMocks();
+  });
+
+  it("erases new posts and comments together, the comments first", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const erased: unknown[] = [];
+    const row = (id: string, kind: string) => ({ id, kind, authorMemberId: null, authorNickname: null, title: `새 글 ${id}`, path: "/posts/x", createdAt: "2026-12-30T08:00:00Z" });
+    open("/admin/recent", (path, init) => {
+      if (path.includes("/api/admin/recent")) return { items: [row("one", "PUBLICATION"), row("two", "COMMENT"), row("kept", "GATHERING")], nextCursor: null };
+      if (path.endsWith("/moderation/removals")) { erased.push(JSON.parse(String(init?.body))); return {}; }
+      return [];
+    });
+    for (const id of ["one", "two"]) fireEvent.click(await screen.findByRole("checkbox", { name: `새 글 ${id} 선택` }));
+    expect(screen.getByRole("button", { name: "선택한 것 삭제" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("숨기거나 삭제하는 사유"), { target: { value: "광고" } });
+    fireEvent.click(screen.getByRole("button", { name: "선택한 것 삭제" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("되돌릴 수 없습니다"));
+    expect(erased).toEqual([]);
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "선택한 것 삭제" }));
+    expect(await screen.findByText("2개를 영구 삭제했습니다.")).toBeInTheDocument();
+    expect(erased).toEqual([{ kind: "COMMENT", id: "two", reason: "광고" }, { kind: "PUBLICATION", id: "one", reason: "광고" }]);
+    expect(screen.queryByText("새 글 one")).not.toBeInTheDocument();
+    expect(screen.getByText("새 글 kept")).toBeInTheDocument();
   });
 
   it("names whose sign-in record it is and links to the member", async () => {

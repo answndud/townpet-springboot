@@ -13,8 +13,8 @@ export const adminMemberApi = {
 };
 
 export const adminModerationApi = {
-  /** Erases a post with its photos and comments; nothing brings it back. */
-  async erase(kind: "PUBLICATION" | ContentKind, id: string, reason: string) {
+  /** Erases a post with its photos and comments, or one comment; nothing brings it back. */
+  async erase(kind: "PUBLICATION" | "COMMENT" | ContentKind, id: string, reason: string) {
     await apiMutate<void>("/api/admin/moderation/removals", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ kind, id, reason }) });
     if (kind === "PUBLICATION") invalidateCachedGet(`publication:${id}`);
   },

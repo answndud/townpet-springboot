@@ -78,6 +78,31 @@ class PostRemovalTest {
   }
 
   @Test
+  void aCommentGoesForGoodButOneWithAnAnswerOnlyLosesItsText() throws Exception {
+    UUID post = publication("ACTIVE");
+    UUID answered = comment("publication_id", null, post);
+    UUID answer = comment("publication_id", null, post);
+    jdbc.update(
+        "UPDATE engagement_comment SET parent_comment_id = ? WHERE id = ?", answered, answer);
+    UUID hidden = comment("publication_id", null, post);
+    jdbc.update(
+        "UPDATE engagement_comment SET lifecycle = 'MODERATOR_DELETED' WHERE id = ?", hidden);
+
+    remove("COMMENT", answered).andExpect(status().isNoContent());
+    remove("COMMENT", hidden).andExpect(status().isNoContent());
+
+    assertThat(count("engagement_comment WHERE body = '댓글' AND id = ?", answered)).isZero();
+    assertThat(
+            count("engagement_comment WHERE lifecycle = 'ACTIVE' AND body = '댓글' AND id = ?", answer))
+        .isOne();
+    assertThat(count("engagement_comment WHERE id = ?", hidden)).isZero();
+    remove("COMMENT", answered).andExpect(status().isNotFound());
+    remove("COMMENT", hidden).andExpect(status().isNotFound());
+    assertThat(SentNotifications.titles(jdbc, "demo-member-2@townpet.local", "/rules"))
+        .containsExactly("쓴 댓글이 운영자에 의해 삭제되었습니다");
+  }
+
+  @Test
   void aPostWithAnOpenReportStaysUntilTheReportIsSettled() throws Exception {
     UUID post = publication("HIDDEN");
     UUID comment = comment("publication_id", null, post);

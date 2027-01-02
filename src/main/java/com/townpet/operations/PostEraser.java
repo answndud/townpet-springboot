@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Erases posts for good with their photos and comments, whether their time is over or an operator
+ * Erases posts for good with their photos and comments, or a single comment, whether their time is over or an operator
  * decided so. The conditions go into SQL as they are, so they must be constants; their parameters
  * must include {@code now} and {@code erased}.
  */
@@ -107,6 +107,27 @@ class PostEraser {
             + " WHERE s.description <> :erased AND "
             + condition,
         parameters);
+  }
+
+  /** In the condition, {@code c} is the comment. */
+  int comments(String condition, MapSqlParameterSource parameters) {
+    // One with an answer keeps its row, so that the answer keeps its place.
+    int emptied =
+        jdbc.update(
+            "UPDATE engagement_comment c SET body = :erased, lifecycle = 'DELETED' WHERE "
+                + condition
+                + " AND c.body <> :erased AND EXISTS (SELECT 1 FROM engagement_comment answer"
+                + " WHERE answer.parent_comment_id = c.id)",
+            parameters);
+    List<Map<String, Object>> deleted =
+        jdbc.queryForList(
+            "DELETE FROM engagement_comment c WHERE "
+                + condition
+                + " AND NOT EXISTS (SELECT 1 FROM engagement_comment answer"
+                + " WHERE answer.parent_comment_id = c.id) RETURNING c.guest_author_id",
+            parameters);
+    deleteGuests(guestsOf(deleted));
+    return emptied + deleted.size();
   }
 
   private void forgetAround(List<UUID> posts) {

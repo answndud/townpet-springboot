@@ -679,6 +679,7 @@ nav.auth-form { margin-top:12px; }
   .narrow-filter .button { flex:none; }
   .board-search input { max-width:none; }
   .entry-list > li,.bulk-actions { padding-inline:0; }
+  .bulk-actions .bulk-reason { order:-1; flex-basis:100%; }
   /* The buttons share one line with the title, or with the comment; the rest has the whole width. */
   .compact-rows.side-actions > li { gap:0 8px; }
   .compact-rows.side-actions > li > :is(.entry-meta,.entry-head ~ .entry-body) { grid-column:1 / -1; }
