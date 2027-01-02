@@ -1,7 +1,6 @@
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { NOTIFICATIONS_READ, notificationApi, usageApi } from "./api/client";
-import LoginPage from "./LoginPage";
 import HomeFeedPage from "./HomeFeedPage";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
@@ -12,6 +11,7 @@ import { installPerformanceObservers, recordRouteTiming } from "./utils/performa
 import { useNextQuery } from "./utils/nextPath";
 import { applySeo } from "./utils/routeSeo";
 
+const LoginPage = lazy(() => import("./LoginPage"));
 const PasswordResetPage = lazy(() => import("./PasswordResetPage"));
 const VerifyEmailPage = lazy(() => import("./VerifyEmailPage"));
 const LegalPage = lazy(() => import("./LegalPage"));
