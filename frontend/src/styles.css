@@ -50,7 +50,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 :where(input,select,textarea):disabled { border-color:var(--surface-border); background:var(--surface-muted); color:var(--muted-text); opacity:1; }
 :where(textarea) { resize:vertical; field-sizing:content; max-height:70vh; line-height:1.65; }
 ::placeholder { color:#738491; opacity:1; }
-:where(select) { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23586976' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); background-position:right 12px center; background-repeat:no-repeat; padding-right:34px; text-overflow:ellipsis; cursor:pointer; }
+:where(select) { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23586976' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); background-position:right 12px center; background-repeat:no-repeat; padding-block:8px 5px; padding-right:34px; text-overflow:ellipsis; cursor:pointer; }
 ::-webkit-calendar-picker-indicator { opacity:.65; cursor:pointer; }
 :where(input[type=date],input[type=datetime-local]) { height:var(--control-height); }
 ::-webkit-date-and-time-value { text-align:left; }
@@ -66,7 +66,7 @@ nav a { display:inline-flex; min-height:36px; align-items:center; padding:0 8px;
 .page > * { min-width:0; }
 .page h1 { font-size:var(--type-page-title); font-weight:700; line-height:var(--line-heading); letter-spacing:-.025em; }
 .page h2 { font-size:var(--type-section-title); font-weight:700; line-height:var(--line-heading); }
-.button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:4px; border:1px solid transparent; border-radius:var(--radius); padding:4px 16px; font-size:var(--type-control); font-weight:500; white-space:nowrap; }
+.button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:4px; border:1px solid transparent; border-radius:var(--radius); padding:6px 16px 3px; font-size:var(--type-control); font-weight:500; white-space:nowrap; }
 .button-primary { border-color:var(--brand); background:var(--brand); color:#fff; }
 .button-primary:hover { border-color:var(--brand-strong); background:var(--brand-strong); }
 .button-soft { border-color:var(--surface-border-strong); background:#fff; color:var(--text); }
@@ -298,11 +298,19 @@ li.post-row:hover { background:var(--surface-muted); }
 .filter-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; border:1px solid var(--surface-border); border-radius:var(--radius); background:var(--surface-muted); padding:16px; }
 .filter-form label { display:grid; flex:1 1 150px; gap:8px; font-size:14px; }
 .filter-form .field-pair { display:contents; }
-.narrow-filter label { flex-basis:110px; }
+/* Each menu says by itself what it holds, so the row needs neither labels nor a box. */
+.narrow-filter { gap:6px; border:0; background:none; padding:0; }
+.narrow-filter label { display:block; flex:0 0 auto; }
+.narrow-filter label span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.narrow-filter select { width:auto; min-width:112px; max-width:200px; }
 .filter-form label:has([type=datetime-local]) { max-width:232px; flex-basis:200px; }
 .filter-form .filter-wide { flex:2 1 220px; }
-.filter-form :is(input,select),.board-search :is(input,select) { height:var(--control-height); padding-block:0; font-size:15px; }
-.board-search { display:flex; justify-content:center; gap:8px; margin-top:16px; }
+.filter-form,.board-search { --control-height:36px; }
+.filter-form :is(input,select),.board-search :is(input,select) { height:var(--control-height); padding-block:0; font-size:14px; }
+.filter-form .button,.board-search .button { min-height:var(--control-height); padding-inline:12px; font-size:14px; }
+/* Browsers draw the text of a menu a little above its middle. */
+.filter-form select,.board-search select { background-position:right 10px center; padding:3px 28px 0 10px; }
+.board-search { display:flex; justify-content:center; gap:6px; margin-top:16px; }
 .board-search select { flex:none; width:auto; }
 .board-search input { max-width:280px; }
 
@@ -580,11 +588,10 @@ nav.auth-form { margin-top:12px; }
   .editor-text.post-body { min-height:280px; }
   .photo-list img,.photo-list li > span,.photo-add { width:84px; height:84px; }
   .filter-form .button { flex:1 1 100px; }
-  .narrow-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; border:0; background:transparent; padding:0; }
-  .narrow-filter label { display:block; }
-  .narrow-filter label span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .narrow-filter select { background-position:right 8px center; padding:0 22px 0 10px; }
-  .narrow-filter .button { grid-area:1 / 3; padding-inline:10px; }
+  .filter-form,.board-search { --control-height:40px; }
+  .narrow-filter label { flex:0 0 auto; }
+  .narrow-filter select { min-width:0; }
+  .narrow-filter .button { flex:none; }
   .board-search input { max-width:none; }
   .entry-list > li,.bulk-actions { padding-inline:0; }
   .recent-rows > li { grid-template-columns:18px 64px minmax(0,1fr) auto; row-gap:4px; padding:8px 0; }
