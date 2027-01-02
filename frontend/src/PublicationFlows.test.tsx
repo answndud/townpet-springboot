@@ -482,6 +482,14 @@ describe("Publication journeys", () => {
       expect(within(old).getByRole("button", { name: "삭제" })).toBeInTheDocument();
     });
 
+    it("does not say that writing is stopped while a reply is open", async () => {
+      open([comment("c1", "내 댓글")]);
+
+      fireEvent.click(await screen.findByRole("button", { name: "답글" }));
+      expect(screen.getByPlaceholderText("답글을 입력하세요")).toBeInTheDocument();
+      expect(screen.queryByText(/글쓰기를 잠시 멈췄습니다/)).not.toBeInTheDocument();
+    });
+
     it("keeps the replies of a removed comment", async () => {
       open([comment("r1", "첫 답글", { parentCommentId: "gone" }), comment("c2", "다른 댓글"), comment("r2", "둘째 답글", { parentCommentId: "gone" })]);
 

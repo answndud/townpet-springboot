@@ -64,7 +64,7 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
           {editing ? <button className="button button-soft" type="button" onClick={close}>수정 그만두기</button> : null}
         </BoardForm>
       </section>
-      <section className="ruled-list" aria-busy={loading}>
+      <section aria-busy={loading}>
         <SectionHeading title={`${noun} 목록`} />
         {all.length > 30 ? <div className="board-form"><label>목록에서 찾기<input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} /></label></div> : null}
         <ListState loading={loading} error={error ? "목록을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : all.length ? "찾는 항목이 없습니다." : "아직 없습니다."}>

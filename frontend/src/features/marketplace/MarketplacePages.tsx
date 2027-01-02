@@ -79,7 +79,7 @@ export function MarketplaceListPage() {
       <section aria-busy={loading}>
         <ListTabs label="거래 유형" tabs={KIND_TABS} value={kind} onChange={(value) => change({ kind: value })}><MyNeighborhoodFilter filter={near} />{!loading && !requestError ? <span className="toolbar-end toolbar-note">{listings.length}개{more ? " 이상" : ""}</span> : null}</ListTabs>
         <ListState loading={loading} loadingText="거래 목록을 불러오는 중..." error={requestError ? "거래 목록을 불러오지 못했습니다." : null} onRetry={retry} empty={listings.length ? null : query ? "검색 결과가 없습니다. 다른 단어로 찾아보세요." : near.on ? `${near.label}로 올린 물품이 없습니다.` : "등록된 물품이 없습니다."}>
-          <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "동네", width: "112px" }, { label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "52px", number: true }]}
+          <DataRows label="거래 목록" lead={{ label: "유형", width: "64px" }} columns={[{ label: "동네", width: "112px" }, { label: "상태", width: "72px" }, { label: "가격", width: "104px", number: true }, { label: "시간", width: "64px", number: true }]}
             rows={listings.map((item) => ({ key: item.id, href: `/marketplace/${item.id}`, lead: KIND_LABELS[item.kind], title: item.title, photo: item.imageUrl, cells: [item.neighborhoodName, <ListingState status={item.status} />, <strong className="row-price">{formatPrice(item.priceKrw)}</strong>, <time dateTime={item.createdAt}>{formatListTime(item.createdAt)}</time>] }))} />
         </ListState>
         {more}

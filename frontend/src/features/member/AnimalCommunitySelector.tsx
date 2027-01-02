@@ -1,8 +1,6 @@
-import { ANIMAL_BOARD_GROUPS } from "./AnimalBoardCatalog";
+import { ANIMAL_BOARD_OPTIONS } from "./AnimalBoardCatalog";
 
-const ANIMAL_COMMUNITY_CODES = new Set(
-  ANIMAL_BOARD_GROUPS.flatMap((group) => group.options.map((option) => option.code)),
-);
+const ANIMAL_COMMUNITY_CODES = new Set(ANIMAL_BOARD_OPTIONS.map((option) => option.code));
 
 export function initialAnimalCommunityCodes(searchParams: URLSearchParams, fallback?: string) {
   const code = (searchParams.get("animal") ?? fallback ?? "").trim().toUpperCase();
@@ -30,27 +28,13 @@ export default function AnimalCommunitySelector({
 
   return (
     <details className="animal-community-picker">
-      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_GROUPS.flatMap(group => group.options).filter(option => selected.has(option.code)).map(option => option.label).join(", ") || "선택 안 함"}</small></summary>
+      <summary><span>동물 게시판 선택</span><small>{ANIMAL_BOARD_OPTIONS.filter((option) => selected.has(option.code)).map((option) => option.label).join(", ") || "선택 안 함"}</small></summary>
     <fieldset className="animal-community-selector">
       <legend>{label}</legend>
       <p className="field-help">{help}</p>
-      <div className="animal-board-groups">
-        {ANIMAL_BOARD_GROUPS.map((group) => (
-          <div className="animal-board-group" key={group.label}>
-            <strong>{group.label}</strong>
-            <div className="animal-board-options">
-              {group.options.map((option) => (
-                <label key={option.code}>
-                  <input
-                    type="checkbox"
-                    checked={selected.has(option.code)}
-                    onChange={() => toggle(option.code)}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
-          </div>
+      <div className="animal-board-options">
+        {ANIMAL_BOARD_OPTIONS.map((option) => (
+          <label key={option.code}><input type="checkbox" checked={selected.has(option.code)} onChange={() => toggle(option.code)} />{option.label}</label>
         ))}
       </div>
     </fieldset>

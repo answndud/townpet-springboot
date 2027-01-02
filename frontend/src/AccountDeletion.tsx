@@ -58,7 +58,7 @@ export default function AccountDeletion() {
       <div className="check-form">
         <p>탈퇴하면 계정과 프로필이 바로 지워지고 되돌릴 수 없습니다.</p>
         {failure}
-        <button className="button button-soft" type="button" disabled={busy} onClick={() => void check()}>{busy ? "확인 중..." : "회원 탈퇴"}</button>
+        <button className="button button-soft" type="button" disabled={busy} onClick={() => void check()}>{busy ? "확인 중..." : "탈퇴 진행"}</button>
       </div>
     );
   }

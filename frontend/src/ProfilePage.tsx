@@ -77,7 +77,7 @@ export default function ProfilePage() {
       {isMember ? (
         <>
           <nav className="link-rows" aria-label="내 활동">
-            <Link to="/my-posts">내 작성글</Link>
+            <Link to="/my-posts">내가 쓴 글</Link>
             <Link to={`/members/${member.id}?tab=comments`}>내가 쓴 댓글</Link>
             <Link to="/saved">저장한 글</Link>
             <Link to="/following">팔로우한 회원 글</Link>
@@ -112,13 +112,13 @@ export default function ProfilePage() {
           </section>
         </>
       ) : null}
+      {isMember ? <section><SectionHeading title="메일 알림" /><NotificationEmailForm /></section> : null}
+      {isMember ? <section><SectionHeading title="비밀번호" /><PasswordForm /></section> : null}
+      {isMember ? <section><SectionHeading title="회원 탈퇴" /><AccountDeletion /></section> : null}
       <div className="post-actions post-actions-start">
         {isMember ? null : <Link className="button button-primary" to="/admin">운영 콘솔</Link>}
         <button className="button button-soft" type="button" onClick={logout} disabled={loggingOut}>{loggingOut ? "로그아웃 중..." : "로그아웃"}</button>
       </div>
-      {isMember ? <section><SectionHeading title="메일 알림" /><NotificationEmailForm /></section> : null}
-      {isMember ? <section><SectionHeading title="비밀번호" /><PasswordForm /></section> : null}
-      {isMember ? <section><SectionHeading title="회원 탈퇴" /><AccountDeletion /></section> : null}
     </main>
   );
 }

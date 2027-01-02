@@ -26,7 +26,7 @@ export default function NicknameForm({ member }: { member: Member }) {
 
   return (
     <form className="inline-form" aria-label="닉네임" onSubmit={submit}>
-      <label>닉네임<input maxLength={20} value={nickname} onChange={(event) => { setNickname(event.target.value); setSaved(false); }} /></label>
+      <input aria-label="닉네임" maxLength={20} value={nickname} onChange={(event) => { setNickname(event.target.value); setSaved(false); }} />
       <p className="field-help">30일에 한 번 바꿀 수 있습니다. 이미 쓴 글과 댓글의 이름도 함께 바뀝니다.</p>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {saved ? <p className="action-notice start" role="status">닉네임을 바꿨습니다.</p> : null}

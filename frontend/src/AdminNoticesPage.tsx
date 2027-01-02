@@ -52,7 +52,7 @@ export default function AdminNoticesPage() {
           {editing ? <button className="button button-soft" type="button" onClick={close}>수정 그만두기</button> : null}
         </BoardForm>
       </section>
-      <section className="ruled-list" aria-busy={loading}>
+      <section aria-busy={loading}>
         <SectionHeading title="올린 공지" />
         <ListState loading={loading} loadingText="공지를 불러오는 중..." error={error ? "공지를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "아직 올린 공지가 없습니다."}>
           <ul className="entry-list" aria-label="공지 목록">

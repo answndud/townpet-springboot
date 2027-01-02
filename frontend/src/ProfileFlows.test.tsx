@@ -119,7 +119,7 @@ describe("Profile journeys", () => {
 
     render(<MemoryRouter initialEntries={["/profile"]}><App /></MemoryRouter>);
 
-    fireEvent.click(await screen.findByRole("button", { name: "회원 탈퇴" }));
+    fireEvent.click(await screen.findByRole("button", { name: "탈퇴 진행" }));
     expect(await screen.findByRole("link", { name: "거래: 캣타워 나눔" })).toHaveAttribute("href", "/marketplace/listing-1");
     expect(screen.queryByLabelText("비밀번호 확인")).not.toBeInTheDocument();
 

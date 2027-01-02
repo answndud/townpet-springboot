@@ -228,9 +228,9 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
           password={guestViewer ? { label: "댓글 관리 비밀번호", value: guestPassword, onChange: setGuestPassword } : undefined}
           submitLabel={commentSubmitting ? "등록 중..." : "댓글 등록"}
         />
-      ) : memberViewer ? (
+      ) : memberViewer && !writing ? (
         <p className="section-note">{WRITING_OFF}</p>
-      ) : !replyingTo && !moderatorViewer ? (
+      ) : !replyingTo && !member ? (
         <Link className="publication-login-prompt" to={loginPath}>로그인</Link>
       ) : null}
     </section>
