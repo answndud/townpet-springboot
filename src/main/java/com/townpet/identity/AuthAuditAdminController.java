@@ -28,18 +28,26 @@ class AuthAuditAdminController {
   List<Response> list() {
     return jdbc.query(
         """
-        SELECT member_id, action, max(created_at) AS last_at, count(*) AS times
-        FROM identity_auth_audit
-        GROUP BY member_id, action,
-            CASE WHEN action IN ('LOGIN_FAILED', 'MFA_FAILED', 'MFA_RECOVERY_FAILED')
-                THEN CAST(CAST(created_at AT TIME ZONE 'Asia/Seoul' AS date) AS text)
-                ELSE CAST(id AS text) END
-        ORDER BY last_at DESC, action
-        LIMIT 100
+        SELECT a.*, m.nickname, COALESCE(c.role = 'MODERATOR', false) AS moderator
+        FROM (
+            SELECT member_id, action, max(created_at) AS last_at, count(*) AS times
+            FROM identity_auth_audit
+            GROUP BY member_id, action,
+                CASE WHEN action IN ('LOGIN_FAILED', 'MFA_FAILED', 'MFA_RECOVERY_FAILED')
+                    THEN CAST(CAST(created_at AT TIME ZONE 'Asia/Seoul' AS date) AS text)
+                    ELSE CAST(id AS text) END
+            ORDER BY last_at DESC, action
+            LIMIT 100
+        ) a
+        LEFT JOIN member_account m ON m.id = a.member_id
+        LEFT JOIN identity_credential c ON c.member_id = a.member_id
+        ORDER BY a.last_at DESC, a.action
         """,
         (row, index) ->
             new Response(
                 row.getObject("member_id", UUID.class),
+                row.getString("nickname"),
+                row.getBoolean("moderator"),
                 row.getString("action"),
                 row.getTimestamp("last_at").toInstant(),
                 row.getInt("times")));
@@ -62,5 +70,11 @@ class AuthAuditAdminController {
         .body(csv.toString().getBytes(StandardCharsets.UTF_8));
   }
 
-  record Response(@Nullable UUID memberId, String action, Instant createdAt, int times) {}
+  record Response(
+      @Nullable UUID memberId,
+      @Nullable String nickname,
+      boolean moderator,
+      String action,
+      Instant createdAt,
+      int times) {}
 }

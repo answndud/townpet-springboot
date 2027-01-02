@@ -63,6 +63,8 @@ class ModeratorSignInFailureTest {
         .perform(get("/api/admin/auth-audits").cookie(session))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.action == 'LOGIN_FAILED')].times").value(100))
+        .andExpect(jsonPath("$[0].nickname").isNotEmpty())
+        .andExpect(jsonPath("$[0].moderator").value(true))
         .andExpect(jsonPath("$[*].action").value(hasItems("MFA_ENROLLED", "MFA_FAILED")));
 
     // Only what succeeded is announced, and only for the operator account.

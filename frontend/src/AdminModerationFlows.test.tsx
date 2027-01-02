@@ -175,6 +175,13 @@ describe("Admin moderation", () => {
     vi.restoreAllMocks();
   });
 
+  it("names whose sign-in record it is and links to the member", async () => {
+    const row = { memberId: "member-1", nickname: "두부네", moderator: false, action: "LOGIN_FAILED", createdAt: "2026-12-30T08:00:00Z", times: 3 };
+    open("/admin/auth-audits", (path) => path.endsWith("/auth-audits") ? [row, { ...row, memberId: "moderator-id", nickname: "관리인", moderator: true }] : []);
+    expect(await screen.findByRole("link", { name: "두부네" })).toHaveAttribute("href", "/admin/members/member-1");
+    expect(screen.getByRole("link", { name: "관리인 (운영자)" })).toBeInTheDocument();
+  });
+
   it("blocks the guest behind a post and tells when that is no longer possible", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const row = (id: string, authorMemberId: string | null) => ({ id, kind: "COMMENT", authorMemberId, authorNickname: "회원", title: `광고 ${id}`, path: "/posts/x", createdAt: "2026-12-30T08:00:00Z" });
