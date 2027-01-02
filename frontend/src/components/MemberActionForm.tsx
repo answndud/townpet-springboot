@@ -7,8 +7,8 @@ const BUTTONS: { action: MemberAction; label: string; danger?: boolean }[] = [
   { action: "lift-sanction", label: "정지 해제" },
   { action: "reset-nickname", label: "닉네임 초기화" },
   { action: "reset-bio", label: "소개 초기화" },
-  { action: "hide-content", label: "쓴 글 모두 숨김" },
-  { action: "restore-content", label: "숨긴 글 복구" },
+  { action: "hide-content", label: "글·댓글 모두 숨기기" },
+  { action: "restore-content", label: "숨긴 글·댓글 되살리기" },
 ];
 const PERIODS = [["3", "3일"], ["7", "7일"], ["30", "30일"], ["90", "90일"], ["", "영구"]] as const;
 
@@ -39,7 +39,7 @@ export default function MemberActionForm({ member, left = false, onDone, onError
       await adminModerationApi.memberAction(action, memberId, reason.trim(), action === "sanction" && days ? Number(days) : undefined);
       if (action === "sanction" && hidePosts) {
         try { await adminModerationApi.memberAction("hide-content", memberId, reason.trim()); }
-        catch { onError("이용은 정지했지만 글을 숨기지 못했습니다. \"쓴 글 모두 숨김\"을 눌러 주세요."); onDone?.(); return; }
+        catch { onError("이용은 정지했지만 글과 댓글을 숨기지 못했습니다. \"글·댓글 모두 숨기기\"를 눌러 주세요."); onDone?.(); return; }
       }
       onNotice("회원 운영 조치를 완료했습니다.");
       onDone?.();
@@ -59,8 +59,8 @@ export default function MemberActionForm({ member, left = false, onDone, onError
           <label>사유<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} /></label>
           {left ? null : <label>정지 기간<select value={days} onChange={(e) => setDays(e.target.value)}>{PERIODS.map(([value, label]) => <option key={label} value={value}>{label}</option>)}</select></label>}
         </div>
-        {left ? <p className="field-help">탈퇴한 회원입니다. 남은 글을 내리거나 되돌릴 수 있습니다.</p> : <>
-          <label className="check-line"><input type="checkbox" checked={hidePosts} onChange={(e) => setHidePosts(e.target.checked)} />정지할 때 올린 글도 모두 숨기기</label>
+        {left ? <p className="field-help">탈퇴한 회원입니다. 남은 글과 댓글을 숨기거나 되살릴 수 있습니다.</p> : <>
+          <label className="check-line"><input type="checkbox" checked={hidePosts} onChange={(e) => setHidePosts(e.target.checked)} />정지할 때 쓴 글과 댓글도 모두 숨기기</label>
           <p className="field-help">사유는 알림과 로그인 화면으로 그 회원에게 그대로 보입니다. 닉네임을 초기화하면 임시 이름으로 바뀌고, 회원이 바로 다시 정할 수 있습니다.</p>
         </>}
         <div className="post-actions post-actions-start">

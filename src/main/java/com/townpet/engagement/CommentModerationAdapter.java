@@ -126,6 +126,18 @@ class CommentModerationAdapter implements CommentModeration {
   }
 
   @Override
+  @Transactional
+  public int hideAllBy(UUID authorMemberId) {
+    return comments.hideAllBy(authorMemberId);
+  }
+
+  @Override
+  @Transactional
+  public int showAllBy(UUID authorMemberId) {
+    return comments.showAllHiddenTogether(authorMemberId);
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public boolean isActive(UUID commentId) {
     return comments.findByIdAndLifecycle(commentId, CommentLifecycle.ACTIVE).isPresent();

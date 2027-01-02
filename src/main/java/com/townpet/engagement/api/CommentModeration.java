@@ -25,6 +25,12 @@ public interface CommentModeration {
 
   Optional<CommentView> restore(UUID commentId);
 
+  /** Hides every comment this member shows now and says how many those were. */
+  int hideAllBy(UUID authorMemberId);
+
+  /** Shows the member's hidden comments again, except those a moderator hid one by one. */
+  int showAllBy(UUID authorMemberId);
+
   boolean isActive(UUID commentId);
 
   /** {@code path} leads to the page the comment is on. */

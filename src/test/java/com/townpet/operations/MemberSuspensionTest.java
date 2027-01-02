@@ -91,11 +91,19 @@ class MemberSuspensionTest {
             "{\"visible\":false,\"reason\":\"광고\"}")
         .andExpect(status().isOk());
     awaitNotification(member, "쓴 글이 숨겨졌습니다");
+    UUID commentHiddenBefore = comment(gathering, "먼저 숨긴 댓글");
+    UUID comment = comment(gathering, "보이는 댓글");
+    asModerator(
+            post("/api/admin/comments/{id}/moderation", commentHiddenBefore),
+            "{\"action\":\"DELETE\",\"reason\":\"광고\"}")
+        .andExpect(status().isOk());
 
     act("hide-content", "").andExpect(status().isOk());
     assertThat(visible()).doesNotContain(hiddenBefore, gathering);
+    assertThat(visibleComments()).isEmpty();
     act("restore-content", "").andExpect(status().isOk());
     assertThat(visible()).contains(gathering).doesNotContain(hiddenBefore);
+    assertThat(visibleComments()).contains(comment).doesNotContain(commentHiddenBefore);
 
     act("warn", "").andExpect(status().isOk());
     awaitNotification(member, "운영자가 경고했습니다");
@@ -217,6 +225,26 @@ class MemberSuspensionTest {
             post("/api/admin/moderation/users/hide-content"),
             "{\"memberId\":\"" + UUID.randomUUID() + "\",\"reason\":\"광고\"}")
         .andExpect(status().isNotFound());
+  }
+
+  private UUID comment(UUID target, String body) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO engagement_comment (id, content_kind, content_id, author_member_id, body,"
+            + " lifecycle, created_at, updated_at)"
+            + " VALUES (?, 'GATHERING', ?, ?, ?, 'ACTIVE', now(), now())",
+        id,
+        target,
+        member,
+        body);
+    return id;
+  }
+
+  private List<UUID> visibleComments() {
+    return jdbc.queryForList(
+        "SELECT id FROM engagement_comment WHERE author_member_id = ? AND lifecycle = 'ACTIVE'",
+        UUID.class,
+        member);
   }
 
   private ResultActions asMember(Cookie session, MockHttpServletRequestBuilder request, String body)

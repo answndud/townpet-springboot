@@ -2,6 +2,7 @@ package com.townpet.identity;
 
 import com.townpet.common.CurrentMember;
 import com.townpet.common.ModeratedContent;
+import com.townpet.engagement.api.CommentModeration;
 import com.townpet.member.api.MemberRegistration;
 import com.townpet.notification.api.NotificationEvent;
 import com.townpet.publication.api.PublicationModeration;
@@ -37,6 +38,7 @@ class MemberModerationController {
   private final MemberRegistration members;
   private final JdbcTemplate jdbc;
   private final PublicationModeration publications;
+  private final CommentModeration comments;
   private final SessionRevocationService sessionRevocation;
   private final List<ModeratedContent> contents;
   private final ApplicationEventPublisher events;
@@ -47,6 +49,7 @@ class MemberModerationController {
       MemberRegistration members,
       JdbcTemplate jdbc,
       PublicationModeration publications,
+      CommentModeration comments,
       SessionRevocationService sessionRevocation,
       List<ModeratedContent> contents,
       ApplicationEventPublisher events,
@@ -58,6 +61,7 @@ class MemberModerationController {
     this.credentials = credentials;
     this.jdbc = jdbc;
     this.publications = publications;
+    this.comments = comments;
     this.sessionRevocation = sessionRevocation;
   }
 
@@ -84,6 +88,8 @@ class MemberModerationController {
     // PostgreSQL keeps microseconds; the posts and the record must carry the same time.
     Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     int affected = publications.setAuthorContentVisibility(request.memberId(), restore);
+    affected +=
+        restore ? comments.showAllBy(request.memberId()) : comments.hideAllBy(request.memberId());
     if (restore) {
       List<Instant> hiddenAt = bulkHideTimes(request.memberId());
       for (ModeratedContent content : contents) {
@@ -100,7 +106,7 @@ class MemberModerationController {
     if (!restore
         && affected > 0
         && credentials.findByMemberId(request.memberId()).isPresent()) {
-      tell(request.memberId(), "올린 글이 모두 숨겨졌습니다", "사유: " + request.reason());
+      tell(request.memberId(), "쓴 글과 댓글이 모두 숨겨졌습니다", "사유: " + request.reason());
     }
     return new Response(request.memberId(), action, affected);
   }
