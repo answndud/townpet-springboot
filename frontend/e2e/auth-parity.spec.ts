@@ -61,7 +61,7 @@ test("Credentials journeys use the real JDBC session and account tokens", async 
   await page.getByLabel("이메일").fill(verificationEmail);
   await page.getByLabel("비밀번호", { exact: true }).fill(INITIAL_PASSWORD);
   await page.getByRole("button", { name: "이메일로 로그인" }).click();
-  await expect(page.getByRole("alert")).toContainText("이메일 인증 여부");
+  await expect(page.getByRole("alert")).toContainText("아직 이메일을 인증하지 않았습니다");
 
   await page.goto(`/verify-email?email=${encodeURIComponent(verificationEmail)}`);
   await page.getByRole("button", { name: "인증 메일 요청" }).click();
