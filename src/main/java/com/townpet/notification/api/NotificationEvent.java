@@ -51,4 +51,9 @@ public record NotificationEvent(
     return fromOperators(
         author, what + " 숨겨졌습니다", "\"" + title + "\" · 사유: " + reason);
   }
+
+  /** For the author of a hidden post or comment that the operators made public again. */
+  public static NotificationEvent shownAgain(UUID author, String what, String title) {
+    return fromOperators(author, "숨겼던 " + what + " 다시 공개되었습니다", "\"" + title + "\"");
+  }
 }

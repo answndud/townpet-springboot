@@ -103,10 +103,12 @@ class MemberModerationController {
       }
     }
     recordAction(currentMemberId, request.memberId(), action, request.reason(), now);
-    if (!restore
-        && affected > 0
-        && credentials.findByMemberId(request.memberId()).isPresent()) {
-      tell(request.memberId(), "쓴 글과 댓글이 모두 숨겨졌습니다", "사유: " + request.reason());
+    if (affected > 0 && credentials.findByMemberId(request.memberId()).isPresent()) {
+      if (restore) {
+        tell(request.memberId(), "숨겼던 글과 댓글이 다시 공개되었습니다", "이제 다른 회원도 볼 수 있습니다.");
+      } else {
+        tell(request.memberId(), "쓴 글과 댓글이 모두 숨겨졌습니다", "사유: " + request.reason());
+      }
     }
     return new Response(request.memberId(), action, affected);
   }

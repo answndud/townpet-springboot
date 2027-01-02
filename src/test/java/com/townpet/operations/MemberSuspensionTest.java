@@ -104,13 +104,25 @@ class MemberSuspensionTest {
     act("restore-content", "").andExpect(status().isOk());
     assertThat(visible()).contains(gathering).doesNotContain(hiddenBefore);
     assertThat(visibleComments()).contains(comment).doesNotContain(commentHiddenBefore);
+    awaitNotification(member, "숨겼던 글과 댓글이 다시 공개되었습니다");
+
+    asModerator(
+            patch("/api/admin/moderation/content/GATHERING/{id}/visibility", hiddenBefore),
+            "{\"visible\":true,\"reason\":\"재검토\"}")
+        .andExpect(status().isOk());
+    awaitNotification(member, "숨겼던 글이 다시 공개되었습니다");
+    asModerator(
+            post("/api/admin/comments/{id}/moderation", commentHiddenBefore),
+            "{\"action\":\"RESTORE\",\"reason\":\"재검토\"}")
+        .andExpect(status().isOk());
+    awaitNotification(member, "숨겼던 댓글이 다시 공개되었습니다");
 
     act("warn", "").andExpect(status().isOk());
     awaitNotification(member, "운영자가 경고했습니다");
     asModerator(get("/api/admin/members/{id}", member), "")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.member.email").value(EMAIL))
-        .andExpect(jsonPath("$.posts[?(@.id == '" + hiddenBefore + "')].hidden").value(true))
+        .andExpect(jsonPath("$.posts[?(@.id == '" + hiddenBefore + "')].hidden").value(false))
         .andExpect(jsonPath("$.actions[0].action").value("WARN"));
     search("DEMO-member-1@", false).andExpect(jsonPath("$.items[0].id").value(member.toString()));
     search("%", false).andExpect(jsonPath("$.items").isEmpty());

@@ -81,6 +81,8 @@ class PublicationModerationController {
         publications
             .findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    boolean showsAgain =
+        request.visible() && publication.getLifecycle() == PublicationLifecycle.HIDDEN;
     boolean takesDown = !request.visible() && publication.getLifecycle() == PublicationLifecycle.ACTIVE;
     Instant now = Instant.now(clock);
     if (request.visible()) publication.makeVisible(now);
@@ -98,6 +100,11 @@ class PublicationModerationController {
       events.publishEvent(
           NotificationEvent.takenDown(
               publication.getAuthorMemberId(), "쓴 글이", publication.getTitle(), request.reason()));
+    }
+    if (showsAgain && publication.getAuthorMemberId() != null) {
+      events.publishEvent(
+          NotificationEvent.shownAgain(
+              publication.getAuthorMemberId(), "글이", publication.getTitle()));
     }
     return new Response(id, publication.getLifecycle().name());
   }

@@ -22,7 +22,7 @@ function errorMessage(error: unknown, action: MemberAction) {
 }
 
 /** Someone who left can only have their posts taken down. Without a member the operator types the id, as on the review queues. */
-export default function MemberActionForm({ member, left = false, onDone, onError, onNotice }: { member?: string; left?: boolean; onDone?: () => void; onError: (message: string | null) => void; onNotice: (message: string | null) => void }) {
+export default function MemberActionForm({ member, suspended, left = false, onDone, onError, onNotice }: { member?: string; suspended: boolean; left?: boolean; onDone?: () => void; onError: (message: string | null) => void; onNotice: (message: string | null) => void }) {
   const [typedId, setTypedId] = useState("");
   const [reason, setReason] = useState("");
   const [days, setDays] = useState("7");
@@ -32,6 +32,9 @@ export default function MemberActionForm({ member, left = false, onDone, onError
 
   async function run(action: MemberAction) {
     if (!memberId || !reason.trim() || pending) return;
+    const question = action === "hide-content" ? "이 회원의 글과 댓글을 모두 숨길까요?"
+      : action === "sanction" && (!days || hidePosts) ? `이 회원을 ${days ? `${days}일 동안` : "영구"} 정지${hidePosts ? "하고 글과 댓글을 모두 숨길까요?" : "할까요?"}` : null;
+    if (question && !window.confirm(question)) return;
     setPending(action);
     onError(null);
     onNotice(null);
@@ -64,7 +67,7 @@ export default function MemberActionForm({ member, left = false, onDone, onError
           <p className="field-help">사유는 알림과 로그인 화면으로 그 회원에게 그대로 보입니다. 닉네임을 초기화하면 임시 이름으로 바뀌고, 회원이 바로 다시 정할 수 있습니다.</p>
         </>}
         <div className="post-actions post-actions-start">
-          {BUTTONS.filter(({ action }) => !left || action.endsWith("-content")).map(({ action, label, danger }) => (
+          {BUTTONS.filter(({ action }) => left ? action.endsWith("-content") : suspended || action !== "lift-sanction").map(({ action, label, danger }) => (
             <button className={danger ? "button button-danger" : "button button-soft"} type="button" key={action} disabled={!memberId || !reason.trim() || Boolean(pending)} onClick={() => void run(action)}>{pending === action ? "처리 중..." : label}</button>
           ))}
         </div>

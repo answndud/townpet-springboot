@@ -100,6 +100,9 @@ class ContentModerationController {
         for (UUID member : content.involvedMembers(id)) {
           events.publishEvent(NotificationEvent.planTakenDown(member, item.title()));
         }
+      } else {
+        events.publishEvent(
+            NotificationEvent.shownAgain(item.authorMemberId(), "글이", item.title()));
       }
     }
     return new Response(kind, id, request.visible());

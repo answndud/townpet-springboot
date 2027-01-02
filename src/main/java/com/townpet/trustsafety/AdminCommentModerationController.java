@@ -88,14 +88,14 @@ class AdminCommentModerationController {
         commentId,
         delete ? "COMMENT_DELETED" : "COMMENT_RESTORED",
         request.reason().trim());
-    if (delete && result.authorMemberId() != null) {
+    if (result.authorMemberId() != null) {
       String body = result.body();
+      String start = body.length() > 60 ? body.substring(0, 60) + "..." : body;
       events.publishEvent(
-          NotificationEvent.takenDown(
-              result.authorMemberId(),
-              "쓴 댓글이",
-              body.length() > 60 ? body.substring(0, 60) + "..." : body,
-              request.reason().trim()));
+          delete
+              ? NotificationEvent.takenDown(
+                  result.authorMemberId(), "쓴 댓글이", start, request.reason().trim())
+              : NotificationEvent.shownAgain(result.authorMemberId(), "댓글이", start));
     }
     return result;
   }
