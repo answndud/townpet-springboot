@@ -298,6 +298,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .board-heading p { margin-top:4px; color:var(--muted-text); font-size:15px; }
 .board-heading > .button { flex:none; }
 .ruled-list { border-top:1px solid var(--brand); }
+.list-toolbar .list-toolbar-more { margin-left:auto; padding:0; font-size:14px; }
 .list-toolbar nav { flex-wrap:wrap; gap:0; }
 .list-toolbar a { display:inline-flex; white-space:nowrap; min-height:40px; align-items:center; padding:0 8px; color:var(--muted-text); font-size:15px; }
 .list-toolbar a[aria-current] { box-shadow:inset 0 -2px var(--brand); color:var(--brand-strong); font-weight:700; }
@@ -361,7 +362,19 @@ li.post-row:hover { background:var(--surface-muted); }
 /* A long list to look something up in: the button stands beside the text. */
 .side-actions > li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 16px; padding-block:6px; }
 .side-actions > li > :not(.entry-actions) { grid-column:1; margin-top:0; }
-.side-actions .entry-actions { grid-area:1 / 2 / span 2; margin-top:0; }
+.side-actions .entry-actions { grid-area:1 / 2 / span 3; flex-wrap:nowrap; justify-content:flex-end; margin-top:0; }
+/* Lists that an operator works through: as many on one screen as can still be read. */
+.compact-rows > li { padding-block:6px; }
+.compact-rows .entry-head h2 { font-size:15px; overflow-wrap:anywhere; }
+.compact-rows :is(.entry-meta,.entry-body) { margin-top:0; font-size:14px; line-height:1.5; }
+.compact-rows .entry-body { overflow-wrap:anywhere; }
+.compact-rows .button { min-height:32px; padding-inline:10px; font-size:14px; white-space:nowrap; }
+.compact-rows .entry-actions { gap:6px; }
+.compact-rows .row-action { min-height:24px; padding:0; }
+.compact-rows .entry-head:has(> input) { flex-wrap:nowrap; align-items:flex-start; }
+.compact-rows .entry-head > input { flex:none; align-self:auto; margin-top:2px; }
+.compact-rows.side-actions > li:has(> .entry-meta) .entry-actions { grid-row:1 / span 3; }
+.log-rows > li { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
 .side-actions > li:not(:has(.entry-body)) .entry-actions { grid-row:1; }
 .entry-actions + .form-box { margin-top:16px; }
 .post-actions + .post-actions { margin-top:12px; }
@@ -611,6 +624,9 @@ nav.auth-form { margin-top:12px; }
   .list-toolbar { gap:0; }
   .toolbar-note { padding-block:6px; }
   .list-toolbar h2 { width:100%; }
+  .list-toolbar h2:has(~ .list-toolbar-more) { order:-2; flex:1; width:auto; }
+  .list-toolbar .list-toolbar-more { order:-1; }
+  .list-toolbar:has(> .list-toolbar-more) > [role=group] { width:100%; }
   .list-toolbar button:first-child { padding-left:0; }
   .form-box { padding:16px; }
   .sighting-form input[type=datetime-local],.sighting-form select { max-width:none; }
@@ -663,6 +679,12 @@ nav.auth-form { margin-top:12px; }
   .narrow-filter .button { flex:none; }
   .board-search input { max-width:none; }
   .entry-list > li,.bulk-actions { padding-inline:0; }
+  /* The buttons share one line with the title, or with the comment; the rest has the whole width. */
+  .compact-rows.side-actions > li { gap:0 8px; }
+  .compact-rows.side-actions > li > :is(.entry-meta,.entry-head ~ .entry-body) { grid-column:1 / -1; }
+  .compact-rows.side-actions > li:has(> .entry-meta) .entry-actions { grid-row:1; }
+  .compact-rows.side-actions > li:not(:has(> .entry-head)) .entry-actions { grid-row:2; }
+  .compact-rows .button { min-height:36px; }
   .recent-rows > li { grid-template-columns:18px 64px minmax(0,1fr) auto; row-gap:4px; padding:8px 0; }
   .recent-title { grid-column:3 / 5; }
   .recent-author { grid-column:2 / 4; }

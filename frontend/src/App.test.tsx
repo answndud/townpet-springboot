@@ -22,7 +22,7 @@ describe("TownPet Vite shell", () => {
 
     render(<MemoryRouter initialEntries={["/admin"]}><App /></MemoryRouter>);
 
-    expect(await screen.findByRole("heading", { name: "전체 글" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "메인" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "운영 콘솔" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "내 프로필" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "내 계정" }));
@@ -56,7 +56,7 @@ describe("TownPet Vite shell", () => {
 
     render(<MemoryRouter initialEntries={["/onboarding"]}><App /></MemoryRouter>);
 
-    expect(await screen.findByRole("heading", { name: "전체 글" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "메인" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "내 동네와 반려동물 설정" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "내 계정" }));
     const account = await screen.findByRole("navigation", { name: "내 계정" });

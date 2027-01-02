@@ -83,7 +83,7 @@ export default function AdminCommentModerationPage() {
       </div>
       <section className="ruled-list" aria-label="댓글 목록" aria-busy={loading}>
         <ListState loading={loading} loadingText="댓글을 불러오는 중..." error={requestError ? "댓글을 불러오지 못했습니다." : null} onRetry={retry} empty={comments?.length ? null : "댓글 없음"}>
-          <ul className="entry-list">
+          <ul className="entry-list compact-rows side-actions">
             {(comments ?? []).map((comment) => (
               <li key={comment.id}>
                 <p className="entry-meta">

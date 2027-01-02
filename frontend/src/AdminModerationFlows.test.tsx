@@ -50,6 +50,56 @@ describe("Admin moderation", () => {
     expect(sent("/visibility")).toEqual({ visible: true, reason: "운영자 판단" });
   });
 
+  it("erases the chosen hidden posts and keeps the one that still has a report", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const erased: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/members/me")) return Promise.resolve(response({ id: "moderator-id", nickname: "운영자", role: "MODERATOR" }));
+      if (url.endsWith("/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+      if (url.endsWith("/moderation/removals")) {
+        const body = JSON.parse(String(init?.body)); erased.push(body);
+        return Promise.resolve(body.id === "reported" ? new Response(JSON.stringify({ code: "OPEN_REPORT" }), { status: 409, headers: { "content-type": "application/problem+json" } }) : new Response(null, { status: 204 }));
+      }
+      const row = (id: string) => ({ id, title: `글 ${id}`, excerpt: "본문", reason: "광고", hiddenAt: "2026-12-30T09:00:00Z" });
+      if (url.endsWith("/moderation/posts")) return Promise.resolve(response([{ ...row("one"), guest: false }, { ...row("reported"), guest: false }, { ...row("kept"), guest: false }]));
+      return Promise.resolve(response(url.endsWith("/moderation/content") ? [{ ...row("two"), kind: "GATHERING" }] : []));
+    }));
+    document.cookie = "XSRF-TOKEN=csrf-token; path=/";
+    render(<MemoryRouter initialEntries={["/admin/hidden-posts"]}><App /></MemoryRouter>);
+    for (const id of ["one", "two", "reported"]) fireEvent.click(await screen.findByRole("checkbox", { name: `글 ${id} 선택` }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 글 삭제" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("되돌릴 수 없습니다"));
+    expect(erased).toEqual([]);
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "선택한 글 삭제" }));
+    expect(await screen.findByText("글 2개를 영구 삭제했습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("1개는 처리하지 않은 신고가 있어");
+    expect(erased).toHaveLength(3);
+    expect(erased).toContainEqual({ kind: "PUBLICATION", id: "one", reason: "광고" });
+    expect(erased).toContainEqual({ kind: "GATHERING", id: "two", reason: "광고" });
+    expect(screen.queryByText("글 one")).not.toBeInTheDocument();
+    expect(screen.getByText("글 kept")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "글 reported 선택" })).toBeChecked();
+  });
+
+  it("erases a listing from its own page after the operator gives a reason", async () => {
+    const prompt = vi.spyOn(window, "prompt").mockReturnValue(null);
+    const sent: unknown[] = [];
+    open("/marketplace/listing-1", (path, init) => {
+      if (path.endsWith("/moderation/removals")) { sent.push(JSON.parse(String(init?.body))); return {}; }
+      if (path.endsWith("/listings/listing-1")) return { id: "listing-1", ownerMemberId: "member-1", kind: "SELL", status: "AVAILABLE", title: "광고 글", description: "본문", priceKrw: 1000, createdAt: "2026-12-30T09:00:00Z", updatedAt: "2026-12-30T09:00:00Z", version: 0 };
+      return [];
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    expect(sent).toEqual([]);
+    prompt.mockReturnValue("광고");
+    fireEvent.click(screen.getByRole("button", { name: "삭제" }));
+    expect(await screen.findByRole("heading", { level: 1, name: /거래/ })).toBeInTheDocument();
+    expect(sent).toEqual([{ kind: "MARKETPLACE", id: "listing-1", reason: "광고" }]);
+  });
+
   it("removes a listing from its own page", async () => {
     vi.spyOn(window, "prompt").mockReturnValue("광고 글입니다");
     const sent = open("/marketplace/listing-1", (path, init) => {

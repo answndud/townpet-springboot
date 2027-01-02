@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { adminModerationApi } from "../../api/admin";
 import { ApiError, communityApi, guestApi, publicationApi, type Bookmark, type FeedPage, type Relationship, type Publication, type Reaction } from "../../api/client";
-import { askHideReason } from "../../utils/hideReason";
+import { askEraseReason, askHideReason, OPEN_REPORT } from "../../utils/hideReason";
 import { useAuth } from "../../auth/AuthContext";
 import { formatDateTimeLong } from "../../utils/date";
 import { canStillEdit } from "../../utils/editWindow";
@@ -252,21 +252,22 @@ export default function PublicationDetailPage() {
     }
   }
 
-  /** Hides the post from everyone. The text is kept, and the moderation log names who did it. */
-  async function removeAsModerator() {
-    const reason = publication && askHideReason("글을");
+  /** Hides the post from everyone, or erases it for good. The moderation log names who did it. */
+  async function removeAsModerator(erase: boolean) {
+    const reason = publication && (erase ? askEraseReason("글을") : askHideReason("글을"));
     if (!publication || !reason) return;
     setDeleting(true);
     setMutationError(null);
     try {
-      await adminModerationApi.setPublicationVisibility(publication.id, false, reason);
+      if (erase) await adminModerationApi.erase("PUBLICATION", publication.id, reason);
+      else await adminModerationApi.setPublicationVisibility(publication.id, false, reason);
       navigate(publicationBoard(publication).path, { replace: true });
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : null;
       if (status === 401) navigate(`/login?next=/posts/${publication.id}`, { replace: true });
       // A moderator who has not entered the code of the second sign-in step.
       else if (status === 403) navigate(`/admin/mfa?next=/posts/${publication.id}`);
-      else setMutationError("글을 숨기지 못했습니다.");
+      else setMutationError(requestError instanceof ApiError && requestError.problem.code === "OPEN_REPORT" ? OPEN_REPORT : erase ? "글을 삭제하지 못했습니다." : "글을 숨기지 못했습니다.");
     } finally {
       setDeleting(false);
     }
@@ -334,7 +335,7 @@ export default function PublicationDetailPage() {
       <main className="page page-state">
         <h1>글을 열 수 없습니다</h1>
         <p role="alert">{error}</p>
-        <div className="post-actions post-actions-start"><Link className="button button-soft" to="/">전체 글 보기</Link></div>
+        <div className="post-actions post-actions-start"><Link className="button button-soft" to="/?view=latest">최신글 보기</Link></div>
       </main>
     );
   }
@@ -436,7 +437,7 @@ export default function PublicationDetailPage() {
               <button className="danger" type="button" disabled={deleting} onClick={deletePublication}>{deleting ? "삭제 중..." : "삭제"}</button>
             </>
           ) : null}
-          {moderatorViewer ? <button className="danger" type="button" disabled={deleting} onClick={removeAsModerator}>{deleting ? "처리 중..." : "숨기기"}</button> : null}
+          {moderatorViewer ? <><button className="danger" type="button" disabled={deleting} onClick={() => void removeAsModerator(false)}>{deleting ? "처리 중..." : "숨기기"}</button><button className="danger" type="button" disabled={deleting} onClick={() => void removeAsModerator(true)}>삭제</button></> : null}
           {guestPost && !moderatorViewer ? (
             <>
               {canStillEdit(publication.createdAt) ? <button type="button" aria-expanded={guestMode === "edit"} onClick={() => openGuestMode("edit")}>{guestMode === "edit" ? "수정 취소" : "비회원 수정"}</button> : null}

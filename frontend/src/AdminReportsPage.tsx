@@ -99,7 +99,7 @@ export default function AdminReportsPage() {
               <button className="button button-soft" type="button" aria-label="선택한 신고 문제 없음" disabled={!selected.length || Boolean(pendingAction)} onClick={() => settleSelected("REJECTED")}>{pendingAction === "REJECTED" ? "처리 중..." : "문제 없음"}</button>
             </div>
           )}
-          <ul className="entry-list" aria-label="신고 목록">
+          <ul className={detail ? "entry-list" : "entry-list compact-rows"} aria-label="신고 목록">
             {content.map((item) => {
               const title = `${targetLabel(item.targetType)} 신고: ${REASONS[item.reason] ?? item.reason}`;
               return (

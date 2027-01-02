@@ -49,29 +49,14 @@ class RetentionCleanup {
   /** Counted from the end of the hour that a member has for the upload. */
   static final Duration UNUSED_FILES = Duration.ofDays(1);
 
-  static final String ERASED = "삭제된 글입니다.";
+  static final String ERASED = PostEraser.ERASED;
 
   private static final Logger log = LoggerFactory.getLogger(RetentionCleanup.class);
   private static final int BATCH = 200;
 
-  /**
-   * Posts that stay as an empty row, because agreements, participants and the record of who saw an
-   * exact location point at them. The value says what else the member wrote there.
-   */
-  private static final Map<String, String> EMPTIED_POSTS =
-      Map.of(
-          "market_listing", "",
-          "adoption_listing", ", breed = NULL",
-          "gathering", ", location = '-'",
-          "care_request", ", location = '-', reward_hint = NULL",
-          "volunteer_opportunity", ", location = '-', organization = '-'",
-          "lost_found_alert",
-              ", reopen_reason = NULL"
-                  + ", resolution_outcome = CASE WHEN resolution_outcome IS NOT NULL THEN '-' END"
-                  + ", close_reason = CASE WHEN close_reason IS NOT NULL THEN '-' END");
-
   private final NamedParameterJdbcTemplate jdbc;
   private final MediaOperations media;
+  private final PostEraser eraser;
   private final MaintenanceMode maintenance;
   private final TransactionTemplate transaction;
   private final Clock clock;
@@ -79,11 +64,13 @@ class RetentionCleanup {
   RetentionCleanup(
       NamedParameterJdbcTemplate jdbc,
       MediaOperations media,
+      PostEraser eraser,
       MaintenanceMode maintenance,
       TransactionTemplate transaction,
       Clock clock) {
     this.jdbc = jdbc;
     this.media = media;
+    this.eraser = eraser;
     this.maintenance = maintenance;
     this.transaction = transaction;
     this.clock = clock;
@@ -106,10 +93,19 @@ class RetentionCleanup {
   private void deleteExpired(Instant now) {
     MapSqlParameterSource times = times(now);
     run("publications", () -> publications(times));
-    EMPTIED_POSTS.forEach((table, more) -> run(table, () -> emptiedPosts(table, more, times)));
-    run("hospital_reviews", () -> hospitalReviews(times));
+    String expired = "(deleted_at < :deleted OR (deleted_at IS NULL AND hidden_at < :takenDown))";
+    PostEraser.EMPTIED.forEach(
+        (kind, table) -> run(table.name(), () -> eraser.emptyPosts(kind, expired, times)));
+    run("hospital_reviews", () -> eraser.hospitalReviews(expired, times));
     run("comments", () -> comments(times));
-    run("sightings", () -> sightings(times));
+    run(
+        "sightings",
+        () ->
+            eraser.sightings(
+                "(s.deleted_at < :deleted OR s.hidden_at < :takenDown"
+                    + " OR EXISTS (SELECT 1 FROM lost_found_alert a WHERE a.id = s.alert_id"
+                    + " AND a.deleted_at IS NOT NULL AND a.description = :erased))",
+                times));
     run("exact_locations", () -> exactLocations(times));
     run("notifications", () -> notifications(times));
     run(
@@ -178,63 +174,7 @@ class RetentionCleanup {
                 + " FOR UPDATE SKIP LOCKED",
             times,
             UUID.class);
-    if (posts.isEmpty()) return 0;
-    deleteCommentsOf("publication_id", posts);
-    media.deleteAttached(posts);
-    MapSqlParameterSource ids = new MapSqlParameterSource("ids", posts);
-    jdbc.update("DELETE FROM engagement_reaction WHERE publication_id IN (:ids)", ids);
-    jdbc.update("DELETE FROM engagement_bookmark WHERE publication_id IN (:ids)", ids);
-    jdbc.update("DELETE FROM publication_metric WHERE publication_id IN (:ids)", ids);
-    jdbc.update(
-        "DELETE FROM content_animal_community"
-            + " WHERE content_kind = 'PUBLICATION' AND content_id IN (:ids)",
-        ids);
-    List<UUID> guests =
-        jdbc.queryForList(
-            "SELECT guest_author_id FROM publication"
-                + " WHERE id IN (:ids) AND guest_author_id IS NOT NULL",
-            ids,
-            UUID.class);
-    int deleted = jdbc.update("DELETE FROM publication WHERE id IN (:ids)", ids);
-    deleteGuests(guests);
-    return deleted;
-  }
-
-  private int emptiedPosts(String table, String more, MapSqlParameterSource times) {
-    List<UUID> posts =
-        jdbc.queryForList(
-            // A deletion time also keeps an operator from showing the empty post again.
-            "UPDATE "
-                + table
-                + " SET title = '삭제된 글', description = :erased,"
-                + " deleted_at = COALESCE(deleted_at, :now), version = version + 1"
-                + more
-                + " WHERE (deleted_at < :deleted OR (deleted_at IS NULL AND hidden_at < :takenDown))"
-                + " AND description <> :erased RETURNING id",
-            times,
-            UUID.class);
-    forgetAround(posts);
-    return posts.size();
-  }
-
-  private int hospitalReviews(MapSqlParameterSource times) {
-    List<UUID> reviews =
-        jdbc.queryForList(
-            "DELETE FROM hospital_review WHERE deleted_at < :deleted"
-                + " OR (deleted_at IS NULL AND hidden_at < :takenDown) RETURNING id",
-            times,
-            UUID.class);
-    forgetAround(reviews);
-    return reviews.size();
-  }
-
-  private void forgetAround(List<UUID> posts) {
-    if (posts.isEmpty()) return;
-    deleteCommentsOf("content_id", posts);
-    jdbc.update(
-        "UPDATE lost_found_alert_status_history SET reason = NULL WHERE alert_id IN (:ids)",
-        new MapSqlParameterSource("ids", posts));
-    media.deleteAttached(posts);
+    return eraser.publications(posts);
   }
 
   private int comments(MapSqlParameterSource times) {
@@ -259,51 +199,8 @@ class RetentionCleanup {
                 + " AND NOT EXISTS (SELECT 1 FROM engagement_comment answer"
                 + " WHERE answer.parent_comment_id = c.id) RETURNING c.guest_author_id",
             times);
-    deleteGuests(guestsOf(deleted));
+    eraser.deleteGuests(PostEraser.guestsOf(deleted));
     return emptied + deleted.size();
-  }
-
-  private void deleteCommentsOf(String column, List<UUID> posts) {
-    MapSqlParameterSource ids = new MapSqlParameterSource("ids", posts);
-    List<Map<String, Object>> deleted;
-    do { // Answers first, because they point at the comment above them.
-      deleted =
-          jdbc.queryForList(
-              "DELETE FROM engagement_comment c WHERE c."
-                  + column
-                  + " IN (:ids) AND NOT EXISTS (SELECT 1 FROM engagement_comment answer"
-                  + " WHERE answer.parent_comment_id = c.id) RETURNING c.guest_author_id",
-              ids);
-      deleteGuests(guestsOf(deleted));
-    } while (!deleted.isEmpty());
-  }
-
-  private static List<UUID> guestsOf(List<Map<String, Object>> rows) {
-    return rows.stream()
-        .map(row -> (UUID) row.get("guest_author_id"))
-        .filter(Objects::nonNull)
-        .toList();
-  }
-
-  /** The password of a guest is of no use without anything it opens. */
-  private void deleteGuests(List<UUID> guests) {
-    if (guests.isEmpty()) return;
-    jdbc.update(
-        "DELETE FROM guest_author g WHERE g.id IN (:ids)"
-            + " AND NOT EXISTS (SELECT 1 FROM publication p WHERE p.guest_author_id = g.id)"
-            + " AND NOT EXISTS (SELECT 1 FROM engagement_comment c WHERE c.guest_author_id = g.id)",
-        new MapSqlParameterSource("ids", guests));
-  }
-
-  private int sightings(MapSqlParameterSource times) {
-    return jdbc.update(
-        "UPDATE lost_found_sighting_report s SET description = :erased,"
-            + " deleted_at = COALESCE(s.deleted_at, :now), version = version + 1"
-            + " WHERE s.description <> :erased AND (s.deleted_at < :deleted"
-            + " OR s.hidden_at < :takenDown OR EXISTS (SELECT 1 FROM lost_found_alert a"
-            + " WHERE a.id = s.alert_id AND a.deleted_at IS NOT NULL"
-                + " AND a.description = :erased))",
-        times);
   }
 
   private int exactLocations(MapSqlParameterSource times) {

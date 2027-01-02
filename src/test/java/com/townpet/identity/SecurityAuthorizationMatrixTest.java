@@ -358,6 +358,13 @@ class SecurityAuthorizationMatrixTest {
             UNAUTHENTICATED,
             FORBIDDEN,
             ALLOWED),
+        row(
+            "POST",
+            "/api/admin/moderation/removals",
+            "{\"kind\":\"PUBLICATION\",\"id\":\"" + MISSING_ID + "\",\"reason\":\"x\"}",
+            UNAUTHENTICATED,
+            FORBIDDEN,
+            ALLOWED),
         row("PATCH", "/api/reports/bulk", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/v1/operations/web-vitals/summary", UNAUTHENTICATED, FORBIDDEN, ALLOWED),
         row("GET", "/api/v1/trust-reports", UNAUTHENTICATED, FORBIDDEN, ALLOWED),

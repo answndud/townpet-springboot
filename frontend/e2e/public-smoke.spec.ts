@@ -10,7 +10,7 @@ test("board navigation, search and login stay reachable on desktop and phone", a
   await page.goto("/");
   await expect(page.getByRole("link",{name:"TownPet 홈으로 이동",exact:true})).toHaveText("TownPet");
   const boards = page.getByRole("navigation",{name:"게시판",exact:true});
-  await expect(boards.getByRole("link",{name:"전체",exact:true})).toHaveAttribute("aria-current","page");
+  await expect(boards.getByRole("link",{name:"메인",exact:true})).toHaveAttribute("aria-current","page");
   await page.getByRole("searchbox",{name:"글 검색"}).fill("산책");
   await page.getByRole("searchbox",{name:"글 검색"}).press("Enter");
   await expect(page.getByRole("heading",{name:"‘산책’ 검색 결과"})).toBeVisible();

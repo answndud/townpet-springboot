@@ -56,7 +56,7 @@ export default function AdminNoticesPage() {
       <section aria-busy={loading}>
         <SectionHeading title="올린 공지" />
         <ListState loading={loading} loadingText="공지를 불러오는 중..." error={error ? "공지를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "아직 올린 공지가 없습니다."}>
-          <ul className="entry-list" aria-label="공지 목록">
+          <ul className="entry-list compact-rows side-actions" aria-label="공지 목록">
             {items.map((item) => (
               <Entry key={item.id} title={item.title} meta={<time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>}
                 state={<strong className={item.published ? "state-label" : "state-label ended"}>{item.published ? item.pinned ? "고정" : "공개" : "내림"}</strong>}

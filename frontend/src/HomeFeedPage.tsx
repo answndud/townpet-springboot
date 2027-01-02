@@ -57,6 +57,8 @@ export default function HomeFeedPage() {
   const askedType = searchParams.get("type") ?? "";
   const type = query ? "" : TYPE_TABS.find(([code]) => code === (askedType === "REVIEW" || isReview(askedType) ? REVIEW_TYPES : askedType))?.[0] ?? "";
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+  // The list of newest posts by itself; the front page shows only its first page, below the highlights.
+  const latestView = !popularView && !query && (searchParams.get("view") === "latest" || page > 1);
   const latest = useCursorPagination<FeedItem>({
     enabled: !popularView,
     page,
@@ -76,30 +78,32 @@ export default function HomeFeedPage() {
   function change(changes: Record<string, string>) {
     const next = new URLSearchParams(searchParams);
     next.delete("page");
+    if (latestView) next.set("view", "latest");
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value); else next.delete(key);
     }
     setSearchParams(next);
   }
 
-  const title = query ? `‘${query}’ 검색 결과` : popularView ? "인기글" : "전체 글";
-  const showHighlights = !popularView && !query && page === 1;
+  const title = query ? `‘${query}’ 검색 결과` : popularView ? "인기글" : latestView ? "최신글" : "메인";
+  const showHighlights = !popularView && !latestView && !query;
   const lost = useAbortableRequest((signal) => showHighlights ? lostFoundApi.list({ limit: 3 }, signal) : Promise.resolve(null), [showHighlights]);
   const alerts = (showHighlights && lost.data?.items) || [];
   return (
     <main className="page board-layout home-page">
       <div className="board-main">
-        <h1 className={query || popularView ? undefined : "visually-hidden"}>{title}</h1>
+        <h1 className={query || popularView || latestView ? undefined : "visually-hidden"}>{title}</h1>
         {showHighlights ? <HomeHighlights alerts={alerts} /> : null}
         <section className={popularView ? "ruled-list" : undefined} aria-busy={feed.loading}>
           {popularView ? null : (
             <div className="list-toolbar">
-              {query ? null : <h2>최신글</h2>}
+              {showHighlights ? <h2>최신글</h2> : null}
               <div role="group" aria-label={query ? "검색 위치" : "글 종류"}>
                 {query
                   ? SEARCH_FIELD_TABS.map(([field, label]) => <button key={field} type="button" aria-pressed={field === searchField} onClick={() => change({ searchField: field === "ALL" ? "" : field })}>{label}</button>)
                   : TYPE_TABS.map(([code, label]) => <button key={label} type="button" aria-pressed={code === type} onClick={() => change({ type: code === REVIEW_TYPES ? "REVIEW" : code })}>{label}</button>)}
               </div>
+              {showHighlights ? <Link className="list-toolbar-more" to={`/?view=latest${type ? `&type=${type === REVIEW_TYPES ? "REVIEW" : type}` : ""}`}>더보기</Link> : null}
             </div>
           )}
           {feed.error ? <p className="list-state" role="alert">글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
@@ -108,6 +112,7 @@ export default function HomeFeedPage() {
                 : popularView ? <PopularRows items={popular.items} withDetails /> : <PostRows items={latest.items} label={query ? "검색 결과" : "최신글 목록"} />}
           {!feed.loading && !feed.error && feed.items.length ? <CursorPagination page={page} hasPrevious={page > 1} hasNext={feed.hasNext} disabled={feed.loading} onPageChange={(next) => {
             const params = new URLSearchParams(searchParams);
+            if (showHighlights) params.set("view", "latest");
             if (next <= 1) params.delete("page"); else params.set("page", String(next));
             setSearchParams(params);
           }} /> : null}

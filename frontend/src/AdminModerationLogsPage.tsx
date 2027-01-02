@@ -14,7 +14,7 @@ export default function AdminModerationLogsPage() {
     <AdminPage title="운영 로그">
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="운영 로그를 불러오는 중..." error={error ? "운영 로그를 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "아직 기록이 없습니다."}>
-          <ul className="entry-list" aria-label="운영 로그 목록">
+          <ul className="entry-list compact-rows log-rows" aria-label="운영 로그 목록">
             {items.map((item) => (
               <Entry key={item.id} title={`${targetLabel(item.targetType)} ${actionLabel(item.action)}`}
                 meta={<><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{item.targetTitle ? <span className="log-title">{item.targetTitle}</span> : null}{item.targetMemberId ? <Link to={`/admin/members/${item.targetMemberId}`}>{item.targetNickname ?? "회원"}</Link> : null}<span>운영자 {item.actorNickname}</span></>}>

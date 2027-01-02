@@ -46,6 +46,22 @@ describe("Publication feed journeys", () => {
     expect(asked.sort()).toEqual(early.sort());
   });
 
+  it("opens the newest posts by themselves, keeping the chosen kind and the page", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(response(String(input).includes("/discovery?")
+      ? { items: [publication("0198f342-13d7-7000-8000-000000000001", "새 글")], page: { nextCursor: "next", hasNext: true } } : { items: [] }))));
+    render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+    await screen.findByRole("heading", { level: 1, name: "메인" });
+    fireEvent.click(screen.getByRole("button", { name: "질문" }));
+    const more = screen.getAllByRole("link", { name: "더보기" }).map((link) => link.getAttribute("href"));
+    expect(more).toContain("/?view=latest&type=QA_QUESTION");
+    fireEvent.click(await screen.findByRole("button", { name: "다음 페이지" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "최신글" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "인기글" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "이전 페이지" }));
+    expect(screen.getByRole("heading", { level: 1, name: "최신글" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "질문" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("loads the public feed and appends the stable-cursor page", async () => {
     const firstId = "0198f342-13d7-7000-8000-000000000001";
     const secondId = "0198f342-13d7-7000-8000-000000000002";

@@ -75,7 +75,7 @@ const animal = (code: string): BoardLink => ({
 /** The rows of boards in the menu, in groups: everything, finding someone, and things to read. */
 export const BOARD_LINKS: BoardLink[][] = [
   [
-    { label: "전체", href: "/" },
+    { label: "메인", href: "/" },
     { label: "인기", href: "/?view=popular", covers: ["/best"] },
   ],
   [
