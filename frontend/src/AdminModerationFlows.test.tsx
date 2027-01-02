@@ -148,6 +148,14 @@ describe("Admin moderation", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "처리 완료" })[0]);
     await waitFor(() => expect(screen.getAllByText("운영자 답변")).toHaveLength(2));
     expect(sent("/corrections/one")).toEqual({ status: "REVIEWED", answer: "고쳤습니다" });
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "대기" }));
+    expect(screen.queryByText("문의 three")).not.toBeInTheDocument();
+    expect(screen.getByText("문의 one")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "처리 완료" })[1]);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(sent("/corrections/four")).toBeNull();
   });
 
   it("takes down several new posts and comments and keeps the ones that failed", async () => {
