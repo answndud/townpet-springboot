@@ -46,6 +46,8 @@ function formatPrice(price: number | null) {
 }
 
 const KINDS = Object.keys(KIND_LABELS) as MarketplaceListingKind[];
+/** A listing has one buyer, so new group buys are not offered. Old ones stay. */
+const NEW_KINDS = KINDS.filter((kind) => kind !== "GROUP_BUY");
 const KIND_TABS: Array<[MarketplaceListingKind | "", string]> = [["", "전체"], ...KINDS.map((kind): [MarketplaceListingKind, string] => [kind, KIND_LABELS[kind]])];
 
 function ListingState({ status }: { status: MarketplaceListingStatus }) {
@@ -174,21 +176,23 @@ export function MarketplaceDetailPage() {
   );
 }
 
-export function MarketplaceFormPage({ edit = false, initialKind = "SELL" }: { edit?: boolean; initialKind?: MarketplaceListingKind }) {
+export function MarketplaceFormPage({ edit = false }: { edit?: boolean }) {
   const { listingId = "" } = useParams();
   const { data: item, error } = useAbortableRequest<MarketplaceListing | null>((signal) => edit ? marketplaceApi.detail(listingId, signal) : Promise.resolve(null), [edit, listingId]);
   if (error) return <PageState message="수정할 거래 정보를 불러오지 못했습니다."><Link className="button button-soft" to={`/marketplace/${listingId}`}>글로</Link></PageState>;
   if (edit && !item) return <PageState loading message="수정할 글을 불러오는 중..." />;
-  return <MarketplaceForm item={item ?? undefined} initialKind={initialKind} />;
+  return <MarketplaceForm item={item ?? undefined} />;
 }
 
-function MarketplaceForm({ item, initialKind }: { item?: MarketplaceListing; initialKind: MarketplaceListingKind }) {
+function MarketplaceForm({ item }: { item?: MarketplaceListing }) {
   const navigate = useNavigate();
   const [form, setForm, clearDraft] = useDraft(draftName("marketplace", item), {
-    title: item?.title ?? "", description: item?.description ?? "", price: String(item?.priceKrw ?? ""), kind: (item?.kind ?? initialKind) as string,
+    title: item?.title ?? "", description: item?.description ?? "", price: String(item?.priceKrw ?? ""), kind: (item?.kind ?? "SELL") as string,
   }, ["kind"]);
   const { title, description, price } = form;
-  const kind = form.kind as MarketplaceListingKind;
+  const kinds = item ? KINDS : NEW_KINDS;
+  // A draft can still hold a kind that is no longer offered.
+  const kind = kinds.find((option) => option === form.kind) ?? "SELL";
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const photos = usePhotos(item ? { id: item.id, kind: "MARKETPLACE" } : undefined);
@@ -223,7 +227,7 @@ function MarketplaceForm({ item, initialKind }: { item?: MarketplaceListing; ini
   return (
     <MemberFormPage title={item ? "거래 글 수정" : "새 거래 글"} note="누구나 볼 수 있는 글입니다. 연락처나 계좌번호는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={item ? `/marketplace/${item.id}` : "/marketplace"} onCancel={item ? clearDraft : undefined} submitLabel={item ? "수정 저장" : "등록"} pendingLabel="저장 중..." pending={submitting}>
-        <label>거래 유형<select value={kind} disabled={Boolean(item)} onChange={(event) => setForm({ ...form, kind: event.target.value })}>{KINDS.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
+        <label>거래 유형<select value={kind} disabled={Boolean(item)} onChange={(event) => setForm({ ...form, kind: event.target.value })}>{kinds.map((option) => <option key={option} value={option}>{KIND_LABELS[option]}</option>)}</select></label>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         {kind === "SHARE" ? null : <label>가격(원)<input type="number" inputMode="numeric" min="0" step="1" value={price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>}
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />

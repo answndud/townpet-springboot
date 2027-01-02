@@ -65,6 +65,13 @@ it.each(FORMS)("$path keeps the text after a rejected write, then opens the resu
   await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(new RegExp(`^${form.next}$`)));
 });
 
+it("offers no group buy for a new listing, also from its old address", async () => {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me") ? json({ id: ID, nickname: "회원", role: "MEMBER", pets: [] }) : json([])));
+  render(<MemoryRouter initialEntries={["/lounges/breeds/golden/groupbuys/new"]}><App /></MemoryRouter>);
+  const kinds = await screen.findByLabelText<HTMLSelectElement>("거래 유형");
+  expect([...kinds.options].map((option) => option.text)).toEqual(["판매", "대여", "나눔"]);
+});
+
 it("goes back to the list it was opened from, with its filters, when a new post is cancelled", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => String(input).endsWith("/api/v1/members/me") ? json({ id: ID, nickname: "회원", role: "MEMBER", pets: [] }) : json([])));
   window.history.pushState({ idx: 0 }, "", "/marketplace?kind=RENT");

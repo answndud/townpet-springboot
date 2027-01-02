@@ -19,32 +19,30 @@ import org.springframework.test.web.servlet.MvcResult;
 @PostgresSpringTest
 class MarketplaceListingControllerTest {
   @Autowired MockMvc mockMvc;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   @Test
-  void groupBuyCompatibilityUsesMarketplaceLifecycle() throws Exception {
+  void groupBuysAreStillReadButNoLongerPosted() throws Exception {
     Cookie member = login("demo-member-1@townpet.local");
-    MvcResult result =
-        mockMvc
-            .perform(
-                post("/api/lounges/breeds/golden/groupbuys")
-                    .cookie(member)
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"title\":\"Golden food group buy\",\"description\":\"Shared order\",\"priceKrw\":32000}"))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.kind").value("GROUP_BUY"))
-            .andExpect(jsonPath("$.status").value("AVAILABLE"))
-            .andReturn();
-    String id =
-        new com.fasterxml.jackson.databind.ObjectMapper()
-            .readTree(result.getResponse().getContentAsString())
-            .path("id")
-            .asText();
+    mockMvc
+        .perform(
+            post("/api/v1/marketplace/listings")
+                .cookie(member)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"kind\":\"GROUP_BUY\",\"title\":\"사료 공동구매\",\"description\":\"같이 사요\",\"priceKrw\":32000}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("GROUP_BUY_CLOSED"));
+
+    jdbc.update(
+        "INSERT INTO market_listing (id, owner_member_id, kind, title, description, price_krw)"
+            + " SELECT gen_random_uuid(), id, 'GROUP_BUY', '예전 공동구매', '같이 사요', 32000"
+            + " FROM member_account WHERE email = 'demo-member-1@townpet.local'");
     mockMvc
         .perform(get("/api/lounges/breeds/golden/groupbuys"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].id").value(id));
+        .andExpect(jsonPath("$[0].title").value("예전 공동구매"));
   }
 
   @Test

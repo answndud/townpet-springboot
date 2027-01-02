@@ -53,6 +53,7 @@ class MarketplaceListingService {
       String description,
       Long priceKrw,
       @Nullable UUID neighborhoodId) {
+    if (kind == MarketplaceListingKind.GROUP_BUY) throw new GroupBuyClosedException();
     UUID id = UuidV7.randomUuid();
     jdbc.update(
         "INSERT INTO market_listing "
@@ -345,5 +346,12 @@ final class MarketplaceListingOwnershipException extends DomainProblemException 
 final class MarketplaceListingStateException extends DomainProblemException {
   MarketplaceListingStateException() {
     super(HttpStatus.CONFLICT, "MARKETPLACE_LISTING_STATE");
+  }
+}
+
+/** One listing has one buyer, so a group buy cannot be agreed on. Old ones stay readable. */
+final class GroupBuyClosedException extends DomainProblemException {
+  GroupBuyClosedException() {
+    super(HttpStatus.BAD_REQUEST, "GROUP_BUY_CLOSED");
   }
 }

@@ -396,7 +396,7 @@ function AppShell() {
         <Route path="/guides/:resourceId" element={<LocalCareDetailPage />} />
         <Route path="/campaigns/neighborhood-map" element={<NeighborhoodMapPage />} />
         <Route path="/commercial" element={<MarketplaceListPage />} />
-        <Route path="/lounges/breeds/:breedCode/groupbuys/new" element={<MemberRoute><MarketplaceFormPage initialKind="GROUP_BUY" /></MemberRoute>} />
+        <Route path="/lounges/breeds/:breedCode/groupbuys/new" element={<Navigate to="/marketplace/new" replace />} />
         <Route path="/gatherings" element={<GatheringListPage />} />
         <Route path="/care" element={<CareListPage />} />
         <Route path="/care/new" element={<MemberRoute><CareFormPage /></MemberRoute>} />

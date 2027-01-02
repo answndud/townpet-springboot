@@ -286,8 +286,8 @@ apiRoutes:
   - path: /api/lounges/breeds/{breedCode}/groupbuys
     methods: [POST]
     legacy: true
-    spring: verified
-    evidence: [src/main/java/com/townpet/marketplace/GroupBuyCompatibilityController.java, src/test/java/com/townpet/marketplace/MarketplaceListingControllerTest.java]
+    spring: excluded
+    decision: "거래 상대를 한 명만 정할 수 있어 새 공동구매는 받지 않는다. 예전 글은 그대로 보인다"
   - path: /api/lounges/breeds/{breedCode}/posts
     methods: [GET]
     legacy: true
