@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { adminModerationApi, ApiError, guestApi, postingRulesApi, publicationApi, type Comment, type CommentTarget } from "../../../api/client";
+import { adminModerationApi } from "../../../api/admin";
+import { ApiError, guestApi, postingRulesApi, publicationApi, type Comment, type CommentTarget } from "../../../api/client";
 import { askHideReason } from "../../../utils/hideReason";
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";

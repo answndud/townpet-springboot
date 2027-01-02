@@ -1,7 +1,8 @@
 import { TextArea } from "./components/Fields";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { adminPolicyApi, ApiError, type PolicyDraft } from "./api/client";
+import { adminPolicyApi } from "./api/admin";
+import { ApiError, type PolicyDraft } from "./api/client";
 import AdminPage, { useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
 import { ListState, ListTabs } from "./components/BoardPage";
 import { BoardForm } from "./components/FormPage";

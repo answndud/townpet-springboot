@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { catalogAdminApi, type Neighborhood } from "./api/client";
+import { catalogAdminApi } from "./api/admin";
+import { type Neighborhood } from "./api/client";
 import AdminCatalog, { type CatalogField } from "./components/AdminCatalog";
 
 const FIELDS: CatalogField[] = [

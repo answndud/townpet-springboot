@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { adminModerationApi, apiFetch, type ContentKind } from "./api/client";
+import { adminModerationApi } from "./api/admin";
+import { apiFetch, type ContentKind } from "./api/client";
 import AdminPage, { ReviewState, targetLabel, useModeratorRedirect, useSaveFailure } from "./components/AdminPage";
 import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState, ListTabs } from "./components/BoardPage";

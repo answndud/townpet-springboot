@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { adminModerationApi, ApiError, type ContentKind } from "../api/client";
+import { adminModerationApi } from "../api/admin";
+import { ApiError, type ContentKind } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { askHideReason } from "../utils/hideReason";
 

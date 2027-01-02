@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { suspensionLabel } from "./AdminMembersPage";
-import { adminMemberApi, type AdminMemberDetail } from "./api/client";
+import { adminMemberApi } from "./api/admin";
+import { type AdminMemberDetail } from "./api/client";
 import AdminPage, { ReviewState, actionLabel, targetLabel, useModeratorRedirect } from "./components/AdminPage";
 import { DataRows, FactList, ListState } from "./components/BoardPage";
 import MemberActionForm from "./components/MemberActionForm";

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { adminModerationApi, apiFetch, type HiddenContent, type HiddenPost } from "./api/client";
+import { adminModerationApi } from "./api/admin";
+import { apiFetch, type HiddenContent, type HiddenPost } from "./api/client";
 import AdminPage, { targetLabel, useModeratorRedirect } from "./components/AdminPage";
 import GuestBlockButton from "./components/GuestBlockButton";
 import { Entry, ListState } from "./components/BoardPage";

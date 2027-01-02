@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { adminMemberApi, type AdminMember } from "./api/client";
+import { adminMemberApi } from "./api/admin";
+import { type AdminMember } from "./api/client";
 import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
 import { DataRows, ListState } from "./components/BoardPage";
 import { useLoadMore } from "./hooks/useLoadMore";

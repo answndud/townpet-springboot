@@ -1,17 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import {
-  adminModerationApi,
-  ApiError,
-  communityApi,
-  guestApi,
-  publicationApi,
-  type Bookmark,
-  type FeedPage,
-  type Relationship,
-  type Publication,
-  type Reaction,
-} from "../../api/client";
+import { adminModerationApi } from "../../api/admin";
+import { ApiError, communityApi, guestApi, publicationApi, type Bookmark, type FeedPage, type Relationship, type Publication, type Reaction } from "../../api/client";
 import { askHideReason } from "../../utils/hideReason";
 import { useAuth } from "../../auth/AuthContext";
 import { formatDateTimeLong } from "../../utils/date";

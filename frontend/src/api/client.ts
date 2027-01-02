@@ -458,12 +458,12 @@ function cachedGet<T>(key: string, path: string, signal: AbortSignal | undefined
   return withAbortSignal(request, signal);
 }
 
-function invalidateCachedGet(key: string) {
+export function invalidateCachedGet(key: string) {
   cachedGetEntries.delete(key);
   cachedGetRequests.delete(key);
 }
 
-function invalidateCachedGets(prefix: string) {
+export function invalidateCachedGets(prefix: string) {
   for (const key of new Set([...cachedGetEntries.keys(), ...cachedGetRequests.keys()])) {
     if (key.startsWith(prefix)) invalidateCachedGet(key);
   }
@@ -764,34 +764,8 @@ export type AdminMemberDetail = {
   reports: Array<{ id: string; targetType: string; reason: string; status: string; createdAt: string }>;
   actions: Array<{ id: string; targetType: string; action: string; reason: string | null; createdAt: string }>;
 };
-export const adminMemberApi = {
-  /** A POST, so that an email address stays out of the access log. */
-  search(query: string, suspendedOnly: boolean, cursor: string | null, signal?: AbortSignal) { return mutate<{ items: AdminMember[]; nextCursor: string | null }>("/api/admin/members/search", { method: "POST", headers: jsonHeaders, body: JSON.stringify({ query, suspendedOnly, cursor }), signal }); },
-  get(id: string, signal?: AbortSignal) { return apiFetch<AdminMemberDetail>(`/api/admin/members/${encodeURIComponent(id)}`, { signal }); },
-};
 
 export type MemberAction = "warn" | "sanction" | "lift-sanction" | "hide-content" | "restore-content" | "reset-nickname" | "reset-bio";
-export const adminModerationApi = {
-  blockGuest(kind: "PUBLICATION" | "COMMENT", contentId: string) { return apiMutate<void>("/api/admin/guest-blocks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, contentId }) }); },
-  reviewReport(id: string, status: "REVIEWED" | "REJECTED") { return mutate(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ status }) }); },
-  async setPublicationVisibility(id: string, visible: boolean, reason: string) {
-    const result = await mutate<{ id: string; lifecycle: string }>(`/api/admin/moderation/posts/${encodeURIComponent(id)}/visibility`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ visible, reason }) });
-    invalidateCachedGet(`publication:${id}`);
-    return result;
-  },
-  setContentVisibility(kind: ContentKind, id: string, visible: boolean, reason: string) {
-    return mutate<{ kind: ContentKind; id: string; visible: boolean }>(`/api/admin/moderation/content/${kind}/${encodeURIComponent(id)}/visibility`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ visible, reason }) });
-  },
-  /** The server takes at most 100 reports at once, which is also as many as the queue shows. */
-  reviewReports(ids: string[], status: "REVIEWED" | "REJECTED") { return mutate<{ updated: number; status: string }>("/api/reports/bulk", { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ ids, status }) }); },
-  moderateComment(id: string, action: "DELETE" | "RESTORE", reason: string) { return mutate<AdminComment>(`/api/admin/comments/${encodeURIComponent(id)}/moderation`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ action, reason }) }); },
-  async memberAction(action: MemberAction, memberId: string, reason: string, days?: number) {
-    const result = await mutate<{ memberId: string; action: string; affectedPublications: number }>(`/api/admin/moderation/users/${action}`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ memberId, reason, days }) });
-    invalidateCachedGets("publication:");
-    return result;
-  },
-  mediaCleanup(dryRun: boolean) { return mutate<{ candidateCount: number; candidateBytes: number; deletedCount: number; observedAt: string }>(`/api/v1/operations/media/uploads/cleanup?dryRun=${dryRun}`, { method: "POST" }); },
-};
 
 /** Every kind of member post other than publications. */
 export type ContentKind = "MARKETPLACE" | "ADOPTION" | "LOST_FOUND" | "HOSPITAL_REVIEW" | "GATHERING" | "CARE_REQUEST" | "VOLUNTEER" | "SIGHTING";
@@ -825,11 +799,6 @@ export const policyApi = {
   get(key: string, signal?: AbortSignal) { return apiFetch<PublishedPolicy>(`/api/v1/policies/${key}`, { signal }); },
 };
 
-export const adminPolicyApi = {
-  get(key: string, signal?: AbortSignal) { return apiFetch<PolicyDraft>(`/api/admin/policies?key=${encodeURIComponent(key)}`, { signal }); },
-  update(input: { key: string; title: string; body: string }) { return mutate<PolicyDraft>("/api/admin/policies", { method: "PUT", headers: jsonHeaders, body: JSON.stringify(input) }); },
-  publish(key: string) { return mutate<PolicyDraft>(`/api/admin/policies/${encodeURIComponent(key)}/publish`, { method: "POST" }); },
-};
 
 /** Tells the header that its unread count is out of date. */
 export const NOTIFICATIONS_READ = "townpet:notifications-read";
@@ -1314,7 +1283,6 @@ export const inquiryApi = {
 };
 type Usage = { label: string; count: number };
 export type Dashboard = { membersToday: number; membersThisWeek: number; postsToday: number; postsThisWeek: number; openReports: number; openInquiries: number; mailsLastDay: number; failedMailsLastDay: number; searches: Usage[]; referrers: Usage[]; server: { freeBytes: number; totalBytes: number; lastBackupAt: string | null; lateNotifications: number } };
-export const dashboardApi = { get(signal?: AbortSignal) { return apiFetch<Dashboard>("/api/admin/dashboard", { signal }); } };
 export type ClientError = { name: string; route: string; place: string | null; times: number; lastAt: string };
 export const clientErrorApi = {
   list(signal?: AbortSignal) { return apiFetch<ClientError[]>("/api/admin/client-errors", { signal }); },
@@ -1331,9 +1299,3 @@ export const usageApi = {
 };
 
 export type GuideInput = Pick<LocalResource, "kind" | "title" | "summary" | "content" | "sourceName"> & { sourceUrl: string | null };
-export const catalogAdminApi = {
-  breeds(signal?: AbortSignal) { return apiFetch<Breed[]>("/api/admin/breeds", { signal }); },
-  neighborhoods(signal?: AbortSignal) { return apiFetch<Neighborhood[]>("/api/v1/catalog/neighborhoods", { signal }); },
-  /** A path that names an existing item changes it; the list's own path adds one. */
-  save(path: string, existing: boolean, input: object) { return mutate<unknown>(`/api/admin/${path}`, { method: existing ? "PUT" : "POST", headers: jsonHeaders, body: JSON.stringify(input) }); },
-};

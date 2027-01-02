@@ -1,6 +1,7 @@
 import { TextArea } from "./Fields";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, catalogAdminApi } from "../api/client";
+import { catalogAdminApi } from "../api/admin";
+import { ApiError } from "../api/client";
 import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { useDraft } from "../hooks/useDraft";
 import AdminPage, { useModeratorRedirect, useSaveFailure } from "./AdminPage";

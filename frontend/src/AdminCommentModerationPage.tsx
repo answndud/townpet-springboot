@@ -1,7 +1,8 @@
 import { DateInput } from "./components/Fields";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AdminComment, adminModerationApi, apiFetch } from "./api/client";
+import { adminModerationApi } from "./api/admin";
+import { AdminComment, apiFetch } from "./api/client";
 import AdminPage, { moderatorSignIn, useModeratorRedirect } from "./components/AdminPage";
 import GuestBlockButton from "./components/GuestBlockButton";
 import { ListState } from "./components/BoardPage";

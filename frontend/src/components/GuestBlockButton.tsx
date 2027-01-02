@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ApiError, adminModerationApi } from "../api/client";
+import { adminModerationApi } from "../api/admin";
+import { ApiError } from "../api/client";
 
 /** Stops whoever wrote this as a guest from writing again for a while. */
 export default function GuestBlockButton({ kind, id, name, className = "button button-soft", onResult }: { kind: "PUBLICATION" | "COMMENT"; id: string; name?: string; className?: string; onResult: (notice: string | null, error: string | null) => void }) {

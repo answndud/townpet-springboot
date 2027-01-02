@@ -117,9 +117,9 @@ describe("cached GET responses", () => {
   it.each<[string, () => Promise<unknown>, number]>([
     ["guest edit", () => client.guestApi.updatePublication(POST, { password: "p", title: "t", body: "b", bodyStyles: [], version: 1 }), 1],
     ["guest delete", () => client.guestApi.deletePublication(POST, { password: "p", version: 1 }), 1],
-    ["moderator visibility change", () => client.adminModerationApi.setPublicationVisibility(POST, false, "r"), 1],
+    ["moderator visibility change", async () => (await import("./admin")).adminModerationApi.setPublicationVisibility(POST, false, "r"), 1],
     ["relationship change", () => client.publicationApi.setRelationship("author", false, true), 2],
-    ["moderator member action", () => client.adminModerationApi.memberAction("hide-content", "author", "r"), 2],
+    ["moderator member action", async () => (await import("./admin")).adminModerationApi.memberAction("hide-content", "author", "r"), 2],
   ])("refetches a publication after a %s", async (_name, mutate, otherPostRequests) => {
     await client.publicationApi.detail(POST);
     await client.publicationApi.detail(OTHER_POST);

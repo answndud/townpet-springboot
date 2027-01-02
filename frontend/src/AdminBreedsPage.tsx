@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { catalogAdminApi, type Breed } from "./api/client";
+import { catalogAdminApi } from "./api/admin";
+import { type Breed } from "./api/client";
 import AdminCatalog, { type CatalogField } from "./components/AdminCatalog";
 
 const SPECIES = [["DOG", "강아지"], ["CAT", "고양이"], ["OTHER", "기타"]] as const;

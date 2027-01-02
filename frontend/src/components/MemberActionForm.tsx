@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { adminModerationApi, ApiError, type MemberAction } from "../api/client";
+import { adminModerationApi } from "../api/admin";
+import { ApiError, type MemberAction } from "../api/client";
 
 const BUTTONS: { action: MemberAction; label: string; danger?: boolean }[] = [
   { action: "warn", label: "경고" },

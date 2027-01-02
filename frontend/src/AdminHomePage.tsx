@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { adminModerationApi, ApiError, dashboardApi, type Dashboard } from "./api/client";
+import { adminModerationApi, dashboardApi } from "./api/admin";
+import { ApiError, type Dashboard } from "./api/client";
 import AdminPage, { useModeratorRedirect } from "./components/AdminPage";
 import { DataRows, FactList, ListState } from "./components/BoardPage";
 import { SectionHeading } from "./components/PostRows";
