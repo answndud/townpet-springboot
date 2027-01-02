@@ -122,6 +122,14 @@ class RegistrationService {
       requireFreeNickname(nickname, null, now);
       // As if the account had been created, so that a second attempt gets the same answer too.
       members.reserveNickname(memberId, nickname, now);
+      if (!existing.isLifecycleLocked()
+          && rateLimiter.acquire(
+              "already-registered-mail",
+              AccountMailLimitException.accountKey(email),
+              1,
+              Duration.ofDays(1))) {
+        verifications.tellAlreadyRegistered(existing.getEmail());
+      }
       return;
     }
     requireFreeNickname(nickname, memberId, now);

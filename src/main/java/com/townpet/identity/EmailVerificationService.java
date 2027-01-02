@@ -60,6 +60,13 @@ public class EmailVerificationService {
     issue(memberId, email, now);
   }
 
+  /** The page says the same as for a new account, so only the mail can tell the owner. */
+  void tellAlreadyRegistered(String email) {
+    events.publishEvent(
+        new AccountTokenDeliveryRequested(
+            AccountTokenPurpose.ALREADY_REGISTERED, email, cipher.encrypt("")));
+  }
+
   private void issue(UUID memberId, String email, Instant now) {
     String rawToken = SecureToken.create();
     tokens.save(

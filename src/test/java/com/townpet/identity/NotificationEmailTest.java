@@ -44,11 +44,13 @@ class NotificationEmailTest {
   private NotificationEmailListener listener;
   private PasswordChangedEmailListener passwordChanged;
   private boolean mailServerDown;
+  private JavaMailSenderImpl mailSender;
+  private TownpetEmailProperties properties;
 
   @BeforeEach
   void collectEmails() {
     jdbc.update("DELETE FROM notification_email_sent WHERE sent_at IS NOT NULL");
-    JavaMailSenderImpl mailSender =
+    mailSender =
         new JavaMailSenderImpl() {
           @Override
           protected void doSend(MimeMessage[] messages, Object[] originals) {
@@ -56,7 +58,7 @@ class NotificationEmailTest {
             sent.addAll(List.of(messages));
           }
         };
-    TownpetEmailProperties properties =
+    properties =
         new TownpetEmailProperties(
             true, "no-reply@townpet.local", URI.create("https://townpet.example"), "unused");
     listener =
@@ -101,6 +103,15 @@ class NotificationEmailTest {
         .andExpect(jsonPath("$.sightings").value(false));
     listener.send(event(member, "SIGHTING"));
     assertThat(sent).hasSize(1);
+  }
+
+  @Test
+  void theOwnerOfARegisteredAddressGetsTheWaysIn() throws Exception {
+    new SmtpAccountTokenDelivery(mailSender, properties)
+        .deliver(AccountTokenPurpose.ALREADY_REGISTERED, "owner@example.com", "");
+
+    assertThat((String) sent.getFirst().getContent())
+        .contains("https://townpet.example/login", "https://townpet.example/password/reset");
   }
 
   @Test

@@ -112,6 +112,13 @@ class RegistrationTest {
     accountTokens.clear();
 
     register("OWNER@example.com", OTHER_PASSWORD, "다른이름").andExpect(status().isAccepted());
+    assertThat(accountTokens.find(AccountTokenPurpose.ALREADY_REGISTERED, "owner@example.com"))
+        .isPresent();
+    accountTokens.clear();
+    // One such mail a day, however often someone tries the address.
+    register("owner@example.com", OTHER_PASSWORD, "또다른이름").andExpect(status().isAccepted());
+    assertThat(accountTokens.find(AccountTokenPurpose.ALREADY_REGISTERED, "owner@example.com"))
+        .isEmpty();
 
     // Not even the owner's own nickname is accepted, which would tell whose address this is.
     register("owner@example.com", OTHER_PASSWORD, "보리네")

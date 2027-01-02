@@ -36,17 +36,26 @@ final class SmtpAccountTokenDelivery implements AccountTokenDelivery {
     return switch (purpose) {
       case PASSWORD_RESET -> "TownPet 비밀번호 재설정";
       case EMAIL_VERIFICATION -> "TownPet 이메일 인증";
+      case ALREADY_REGISTERED -> "TownPet에 이미 계정이 있습니다";
     };
   }
 
   private String body(AccountTokenPurpose purpose, String rawToken) {
-    String path =
-        switch (purpose) {
-          case PASSWORD_RESET -> "/password/reset?token=";
-          case EMAIL_VERIFICATION -> "/verify-email?token=";
-        };
+    return switch (purpose) {
+      case PASSWORD_RESET -> confirmation("/password/reset?token=" + rawToken);
+      case EMAIL_VERIFICATION -> confirmation("/verify-email?token=" + rawToken);
+      case ALREADY_REGISTERED ->
+          "이 이메일로 만든 TownPet 계정이 이미 있습니다. 새로 가입하지 않고 로그인하면 됩니다.\n\n로그인: "
+              + publicBaseUrl.resolve("/login")
+              + "\n비밀번호를 잊었다면: "
+              + publicBaseUrl.resolve("/password/reset")
+              + "\n\n직접 가입하려던 것이 아니라면 이 메일을 무시하세요. 계정은 바뀌지 않았습니다.";
+    };
+  }
+
+  private String confirmation(String path) {
     return "TownPet 요청을 확인하려면 아래 링크를 이용하세요.\n\n"
-        + publicBaseUrl.resolve(path + rawToken)
+        + publicBaseUrl.resolve(path)
         + "\n\n본인이 요청하지 않았다면 이 메일을 무시하세요. 링크는 1시간 동안만 유효합니다.";
   }
 }

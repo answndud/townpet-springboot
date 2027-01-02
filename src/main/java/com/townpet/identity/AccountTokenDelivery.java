@@ -6,5 +6,7 @@ interface AccountTokenDelivery {
 
 enum AccountTokenPurpose {
   PASSWORD_RESET,
-  EMAIL_VERIFICATION
+  EMAIL_VERIFICATION,
+  /** Carries no token: someone signed up with the address of an existing account. */
+  ALREADY_REGISTERED
 }
