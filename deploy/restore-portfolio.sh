@@ -86,7 +86,7 @@ comm -23 "$required_db_keys_file" "$backup_keys_file" | grep -q . && {
   echo "database references media objects missing from backup" >&2; exit 1;
 } || true
 # As in the backup: nobody sees such a file, so it must not stop the restore.
-unreferenced_media_objects="$(comm -13 "$db_keys_file" "$backup_keys_file" | wc -l | tr -d ' ')"
+unreferenced_media_objects="$(comm -13 "$db_keys_file" "$backup_keys_file" | sed '/^thumbs\//d' | wc -l | tr -d ' ')"
 [ "$unreferenced_media_objects" -eq 0 ] ||
   echo "event=restore_unreferenced_media outcome=warning execution_id=$RESTORE_EXECUTION_ID count=$unreferenced_media_objects" >&2
 expected_keys_hash="$(sed -n 's/^db_object_keys_sha256=//p' "$BACKUP_ROOT/manifest.txt")"

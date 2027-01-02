@@ -442,3 +442,10 @@ run_case \
   $'uploads/ready\nuploads/attached\nuploads/uploading' \
   abandoned/object
 unset FIXTURE_PREVIOUS_BACKUP
+
+run_case \
+  small-versions-are-not-unreferenced \
+  success \
+  $'uploads/ready\nuploads/attached\nuploads/uploading\nthumbs/ready' \
+  $'uploads/ready\nuploads/attached\nuploads/uploading' \
+  abandoned/object

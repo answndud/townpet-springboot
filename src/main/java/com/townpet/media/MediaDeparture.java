@@ -20,7 +20,7 @@ class MediaDeparture implements MemberDeparture {
   public void onDeparture(UUID memberId) {
     List<UploadAssetEntity> unattached =
         assets.findByOwnerMemberIdAndStatusNot(memberId, MediaAssetStatus.ATTACHED);
-    unattached.forEach(asset -> storage.delete(asset.getObjectKey()));
+    unattached.forEach(asset -> asset.files().forEach(storage::delete));
     assets.deleteAll(unattached);
   }
 }

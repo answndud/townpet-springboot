@@ -9,6 +9,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Photos of listings, adoptions and lost pets. */
@@ -34,7 +35,10 @@ class ContentPhotoController {
   }
 
   @GetMapping("/share-image")
-  ResponseEntity<Void> image(@PathVariable String kind, @PathVariable UUID contentId) {
-    return images.redirect(media.contentAttachments(kind, contentId, null));
+  ResponseEntity<Void> image(
+      @PathVariable String kind,
+      @PathVariable UUID contentId,
+      @RequestParam(required = false) @Nullable String size) {
+    return images.redirect(media.contentAttachments(kind, contentId, null), size);
   }
 }

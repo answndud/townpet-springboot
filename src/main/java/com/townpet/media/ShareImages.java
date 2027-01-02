@@ -27,6 +27,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 @Configuration(proxyBeanMethods = false)
 class ShareImages implements PostPictures {
+  private static final String SMALL = "small";
+
   private final MediaService media;
   private final JdbcTemplate jdbc;
 
@@ -35,10 +37,17 @@ class ShareImages implements PostPictures {
     this.jdbc = jdbc;
   }
 
+  /** Lists show the small version; a link preview needs the photo itself. */
   @Override
   public Map<UUID, String> addresses(Collection<UUID> postIds) {
+    Map<UUID, String> found = find(postIds);
+    found.replaceAll((id, address) -> address + "?size=" + SMALL);
+    return found;
+  }
+
+  private Map<UUID, String> find(Collection<UUID> postIds) {
     List<UUID> ids = List.copyOf(Set.copyOf(postIds));
-    if (ids.isEmpty()) return Map.of();
+    if (ids.isEmpty()) return new HashMap<>();
     String in = "(" + String.join(", ", Collections.nCopies(ids.size(), "?")) + ")";
     Object[] parameters = java.util.stream.Stream.concat(ids.stream(), ids.stream()).toArray();
     Map<UUID, String> found = new HashMap<>();
@@ -62,14 +71,19 @@ class ShareImages implements PostPictures {
     return found;
   }
 
-  ResponseEntity<Void> redirect(List<UploadAssetEntity> attachments) {
+  ResponseEntity<Void> redirect(
+      List<UploadAssetEntity> attachments, @org.springframework.lang.Nullable String size) {
     return attachments.stream()
         .filter(asset -> asset.getContentType().startsWith("image/"))
         .findFirst()
         .map(
             image ->
                 ResponseEntity.status(HttpStatus.FOUND)
-                    .location(URI.create(media.temporaryReadUrl(image)))
+                    .location(
+                        URI.create(
+                            SMALL.equals(size)
+                                ? media.temporarySmallReadUrl(image)
+                                : media.temporaryReadUrl(image)))
                     // Shorter than the storage address lives, so that a list does not ask again
                     // for every picture each time it is opened.
                     .cacheControl(CacheControl.maxAge(Duration.ofMinutes(4)).cachePrivate())
@@ -104,10 +118,10 @@ class ShareImages implements PostPictures {
   }
 
   /** Asked only for pages that are public. */
-  private record Preview(String route, PostPictures pictures) implements PublicSeoImages {
+  private record Preview(String route, ShareImages pictures) implements PublicSeoImages {
     @Override
     public Optional<String> findPath(UUID id) {
-      return Optional.ofNullable(pictures.addresses(List.of(id)).get(id));
+      return Optional.ofNullable(pictures.find(List.of(id)).get(id));
     }
   }
 }

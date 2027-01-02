@@ -37,6 +37,9 @@ class MediaService implements MediaOperations {
    */
   static final String INCOMING = "incoming/";
 
+  /** Small versions for lists. The backup and restore scripts know this name. */
+  private static final String THUMBNAILS = "thumbs/";
+
   /** As long as the form that the browser gets. */
   static final Duration UPLOAD_TIME = Duration.ofMinutes(15);
 
@@ -117,8 +120,16 @@ class MediaService implements MediaOperations {
   }
 
   String temporaryReadUrl(UploadAssetEntity asset) {
-    return storage.createReadUrl(
-        asset.getObjectKey(), Instant.now(clock).plus(5, ChronoUnit.MINUTES));
+    return temporaryReadUrl(asset.getObjectKey());
+  }
+
+  /** The small version, or the photo itself when it has none. */
+  String temporarySmallReadUrl(UploadAssetEntity asset) {
+    return temporaryReadUrl(asset.getSmallestKey());
+  }
+
+  private String temporaryReadUrl(String objectKey) {
+    return storage.createReadUrl(objectKey, Instant.now(clock).plus(5, ChronoUnit.MINUTES));
   }
 
   /** Attachments are as visible as the publication they belong to. */
@@ -190,15 +201,22 @@ class MediaService implements MediaOperations {
     requireNoLocation(asset, object);
     String incomingKey = asset.getObjectKey();
     String checkedKey = "uploads/" + ownerMemberId + "/" + UUID.randomUUID();
+    byte[] thumbnail = Thumbnails.of(object.content(), object.imageDimensions()).orElse(null);
+    String thumbnailKey =
+        thumbnail == null ? null : THUMBNAILS + ownerMemberId + "/" + UUID.randomUUID();
     try {
       // What was checked, not what is at the first address by now.
       storage.store(checkedKey, asset.getContentType(), object.content());
-      asset.finalizeUpload(checksumSha256, checkedKey, Instant.now(clock));
+      if (thumbnail != null && thumbnailKey != null) {
+        storage.store(thumbnailKey, Thumbnails.CONTENT_TYPE, thumbnail);
+      }
+      asset.finalizeUpload(checksumSha256, checkedKey, thumbnailKey, Instant.now(clock));
       UploadAssetEntity saved = assets.saveAndFlush(asset);
       storage.delete(incomingKey);
       return saved;
     } catch (RuntimeException exception) {
       storage.delete(checkedKey);
+      if (thumbnailKey != null) storage.delete(thumbnailKey);
       throw exception;
     }
   }
@@ -226,7 +244,7 @@ class MediaService implements MediaOperations {
     List<UploadAssetEntity> expired =
         assets.readTop500ByStatusNotAndExpiresAtBeforeOrderByExpiresAtAscIdAsc(
             MediaAssetStatus.ATTACHED, now);
-    expired.forEach(asset -> storage.delete(asset.getObjectKey()));
+    expired.forEach(asset -> asset.files().forEach(storage::delete));
     assets.deleteAll(expired);
     return new CleanupReport(
         expired.size(),
@@ -262,7 +280,7 @@ class MediaService implements MediaOperations {
   public int deleteAttached(Collection<UUID> postIds) {
     if (postIds.isEmpty()) return 0;
     List<UploadAssetEntity> files = assets.findByPublicationIdInOrContentIdIn(postIds, postIds);
-    files.forEach(asset -> storage.delete(asset.getObjectKey()));
+    files.forEach(asset -> asset.files().forEach(storage::delete));
     assets.deleteAll(files);
     assets.flush();
     return files.size();
@@ -319,7 +337,7 @@ class MediaService implements MediaOperations {
   @Transactional
   void remove(UUID ownerMemberId, UUID assetId) {
     UploadAssetEntity asset = ownedAsset(ownerMemberId, assetId);
-    storage.delete(asset.getObjectKey());
+    asset.files().forEach(storage::delete);
     assets.delete(asset);
   }
 

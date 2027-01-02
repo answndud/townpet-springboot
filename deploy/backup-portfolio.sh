@@ -182,7 +182,8 @@ comm -23 "$required_db_keys_file" "$media_keys_file" | grep -q . && {
   echo "database references media objects missing from backup" >&2; exit 1;
 } || true
 # Nobody sees such a file, so it must not stop the backup.
-unreferenced_media_objects="$(comm -13 "$db_keys_file" "$media_keys_file" | wc -l | tr -d ' ')"
+# The small versions in thumbs/ are not among the keys: an older backup does not know their column.
+unreferenced_media_objects="$(comm -13 "$db_keys_file" "$media_keys_file" | sed '/^thumbs\//d' | wc -l | tr -d ' ')"
 [ "$unreferenced_media_objects" -eq 0 ] ||
   echo "event=backup_unreferenced_media outcome=warning backup_id=$backup_id count=$unreferenced_media_objects" >&2
 

@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
@@ -22,6 +23,10 @@ class UploadAssetEntity {
 
   @Column(nullable = false, length = 255)
   private String objectKey;
+
+  @Nullable
+  @Column(length = 255)
+  private String thumbnailKey;
 
   @Column(nullable = false, length = 64)
   private String checksumSha256;
@@ -77,14 +82,19 @@ class UploadAssetEntity {
     this.updatedAt = createdAt;
   }
 
-  /** @param objectKey where the checked content is now */
-  void finalizeUpload(String checksumSha256, String objectKey, Instant changedAt) {
+  /**
+   * @param objectKey where the checked content is now
+   * @param thumbnailKey where its small version is, if it has one
+   */
+  void finalizeUpload(
+      String checksumSha256, String objectKey, @Nullable String thumbnailKey, Instant changedAt) {
     if (status != MediaAssetStatus.UPLOADING
         || !this.checksumSha256.equals(checksumSha256)
         || !expiresAt.isAfter(changedAt)) {
       throw new MediaAssetStateException();
     }
     this.objectKey = objectKey;
+    this.thumbnailKey = thumbnailKey;
     status = MediaAssetStatus.READY;
     updatedAt = changedAt;
   }
@@ -114,6 +124,16 @@ class UploadAssetEntity {
 
   String getObjectKey() {
     return objectKey;
+  }
+
+  /** Where the small version is, or the photo itself when it has none. */
+  String getSmallestKey() {
+    return thumbnailKey == null ? objectKey : thumbnailKey;
+  }
+
+  /** Every file of this upload, for deleting them together. */
+  List<String> files() {
+    return thumbnailKey == null ? List.of(objectKey) : List.of(objectKey, thumbnailKey);
   }
 
   String getChecksumSha256() {

@@ -35,7 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @PostgresSpringTest
 class MediaControllerTest {
-  private static final byte[] JPEG_BYTES = createJpegBytes();
+  private static final byte[] JPEG_BYTES = jpeg(1, 1);
   private static final String CHECKSUM = checksum(JPEG_BYTES);
 
   @Autowired MockMvc mockMvc;
@@ -276,12 +276,13 @@ class MediaControllerTest {
     mockMvc
         .perform(get("/api/v1/marketplace/listings"))
         .andExpect(
-            jsonPath("$.items[?(@.id == '" + listing + "')].imageUrl").value(path + "/share-image"));
+            jsonPath("$.items[?(@.id == '" + listing + "')].imageUrl")
+                .value(path + "/share-image?size=small"));
     mockMvc
         .perform(get("/api/v1/discovery"))
         .andExpect(
             jsonPath("$.items[?(@.id == '" + listing + "')].imageUrl")
-                .value(path + "/share-image"));
+                .value(path + "/share-image?size=small"));
 
     String key = objectKey(first);
     mockMvc
@@ -301,10 +302,68 @@ class MediaControllerTest {
         .andExpect(status().isNotFound());
   }
 
+  @Test
+  void aListGetsTheSmallVersionOfAPhoto() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    UUID authorId = UUID.fromString("00000000-0000-4000-8000-000000000201");
+    UUID post = UUID.fromString(createPublication(author));
+    String photo = readyUpload(author, authorId, jpeg(1600, 1200));
+    media.attachToPublication(authorId, UUID.fromString(photo), post);
+    String address = "/api/v1/publications/" + post + "/share-image";
+
+    String small = java.util.List.copyOf(storage.keys("thumbs/")).getFirst();
+    mockMvc
+        .perform(get(address + "?size=small"))
+        .andExpect(header().string("Location", "http://local-object-storage.test/" + small));
+    mockMvc
+        .perform(get(address))
+        .andExpect(
+            header().string("Location", "http://local-object-storage.test/" + objectKey(photo)));
+    org.assertj.core.api.Assertions.assertThat(storage.inspect(small).orElseThrow().imageDimensions())
+        .isEqualTo(new MediaImageDimensions.ImageDimensions(160, 120));
+
+    // A photo from before the small versions.
+    jdbc.update("UPDATE upload_asset SET thumbnail_key = NULL");
+    mockMvc
+        .perform(get(address + "?size=small"))
+        .andExpect(
+            header().string("Location", "http://local-object-storage.test/" + objectKey(photo)));
+  }
+
+  @Test
+  void theSmallVersionIsDeletedWithThePhoto() throws Exception {
+    Cookie author = login("demo-member-1@townpet.local");
+    UUID authorId = UUID.fromString("00000000-0000-4000-8000-000000000201");
+    UUID post = UUID.fromString(createPublication(author));
+    byte[] photo = jpeg(400, 300);
+
+    media.remove(authorId, UUID.fromString(readyUpload(author, authorId, photo)));
+    org.assertj.core.api.Assertions.assertThat(storage.keys("")).isEmpty();
+
+    media.attachToPublication(
+        authorId, UUID.fromString(readyUpload(author, authorId, photo)), post);
+    org.assertj.core.api.Assertions.assertThat(storage.keys("")).hasSize(2);
+    media.deleteAttached(java.util.List.of(post));
+    org.assertj.core.api.Assertions.assertThat(storage.keys("")).isEmpty();
+
+    readyUpload(author, authorId, photo);
+    media.cleanupExpiredUploads(Instant.now().plusSeconds(3600));
+    org.assertj.core.api.Assertions.assertThat(storage.keys("")).isEmpty();
+  }
+
   private String readyUpload(Cookie session, UUID ownerId) throws Exception {
+    return readyUpload(session, ownerId, JPEG_BYTES);
+  }
+
+  private String readyUpload(Cookie session, UUID ownerId, byte[] photo) throws Exception {
     String assetId = createUpload(session);
-    storage.put(objectKey(assetId), "image/jpeg", JPEG_BYTES);
-    media.finalizeUpload(ownerId, UUID.fromString(assetId), CHECKSUM);
+    jdbc.update(
+        "UPDATE upload_asset SET checksum_sha256 = ?, byte_size = ? WHERE id = ?",
+        checksum(photo),
+        photo.length,
+        UUID.fromString(assetId));
+    storage.put(objectKey(assetId), "image/jpeg", photo);
+    media.finalizeUpload(ownerId, UUID.fromString(assetId), checksum(photo));
     return assetId;
   }
 
@@ -568,10 +627,10 @@ class MediaControllerTest {
         .asText();
   }
 
-  private static byte[] createJpegBytes() {
+  private static byte[] jpeg(int width, int height) {
     try {
       ByteArrayOutputStream output = new ByteArrayOutputStream();
-      ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "jpg", output);
+      ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpg", output);
       return output.toByteArray();
     } catch (IOException exception) {
       throw new ExceptionInInitializerError(exception);
