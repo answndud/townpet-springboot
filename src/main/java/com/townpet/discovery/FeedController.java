@@ -39,7 +39,7 @@ class FeedController {
       @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
       @RequestParam(defaultValue = "ALL") @Size(max = 10) String searchField,
       @RequestParam(required = false) @Size(max = 512) @Nullable String animals,
-      @RequestParam(required = false) @Size(max = 40) @Nullable String type,
+      @RequestParam(required = false) @Size(max = 409) @Nullable String type,
       @RequestParam(required = false) LocalDate from,
       @RequestParam(required = false) LocalDate to) {
     return listFeed(currentMemberId, cursor, limit, null, searchField, animals, type, from, to);
@@ -53,7 +53,7 @@ class FeedController {
       @RequestParam @Size(max = 80) String query,
       @RequestParam(defaultValue = "ALL") @Size(max = 10) String searchField,
       @RequestParam(required = false) @Size(max = 512) @Nullable String animals,
-      @RequestParam(required = false) @Size(max = 40) @Nullable String type,
+      @RequestParam(required = false) @Size(max = 409) @Nullable String type,
       @RequestParam(required = false) @Nullable LocalDate from,
       @RequestParam(required = false) @Nullable LocalDate to) {
     return listFeed(currentMemberId, cursor, limit, query, searchField, animals, type, from, to);
@@ -217,9 +217,9 @@ class FeedController {
   @Nullable
   private static Set<String> parseTypes(@Nullable String raw) {
     if (raw == null || raw.isBlank()) return null;
-    if (!raw.matches("[A-Z0-9_]{1,40}")) {
+    if (!raw.matches("[A-Z0-9_]{1,40}(,[A-Z0-9_]{1,40}){0,9}")) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid publication type filter");
     }
-    return Set.of(raw);
+    return java.util.Arrays.stream(raw.split(",")).collect(Collectors.toUnmodifiableSet());
   }
 }

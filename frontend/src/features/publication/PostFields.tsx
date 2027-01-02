@@ -26,6 +26,8 @@ export function usePostDraft(searchParams: URLSearchParams, item?: Publication) 
   return [values, change, clear] as const;
 }
 
+export const POST_NOTE = "전화번호나 집 주소는 적지 마세요.";
+
 /** A breed board is a search for the name of the breed, so a post without the name would not be on it. */
 export function breedNote(searchParams: URLSearchParams) {
   const breed = searchParams.get("breed");

@@ -81,6 +81,15 @@ export function formatListTime(value: string, now = new Date()) {
   return date.getFullYear() === now.getFullYear() ? day : `${two(date.getFullYear() % 100)}.${day}`;
 }
 
+/** Date and hour of a comment, without the year while it is this one. */
+export function formatCommentTime(value: string, now = new Date()) {
+  const date = new Date(value);
+  const two = (number: number) => String(number).padStart(2, "0");
+  const day = `${two(date.getMonth() + 1)}.${two(date.getDate())}`;
+  const year = date.getFullYear() === now.getFullYear() ? "" : `${two(date.getFullYear() % 100)}.`;
+  return `${year}${day} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
 export function formatMonthDay(value: string) {
   const date = new Date(value);
   return `${date.getMonth() + 1}월 ${date.getDate()}일`;

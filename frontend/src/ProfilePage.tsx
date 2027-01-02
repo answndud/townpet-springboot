@@ -76,7 +76,7 @@ export default function ProfilePage() {
       {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
       {isMember ? (
         <>
-          <nav className="link-rows" aria-label="내 활동">
+          <nav className="link-rows link-grid" aria-label="내 활동">
             <Link to="/my-posts">내가 쓴 글</Link>
             <Link to={`/members/${member.id}?tab=comments`}>내가 쓴 댓글</Link>
             <Link to="/saved">저장한 글</Link>

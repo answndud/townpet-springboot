@@ -469,10 +469,17 @@ export default function PublicationDetailPage() {
           />
         ) : null}
       </article>
-      <PublicationComments target={{ id: publication.id, path: `/posts/${publication.id}` }} list={commentList} />
+      <PublicationComments target={{ id: publication.id, path: `/posts/${publication.id}`, authorId: publication.authorId }} list={commentList} />
       <SameBoardPosts publication={publication} />
       </div>
       <BoardSidebar />
+      <nav className="post-bar" aria-label="이 글에서 바로 가기">
+        <Link to={board.path}>목록</Link>
+        {moderatorViewer ? null : memberViewer
+          ? <button type="button" aria-label="이 글 추천" aria-pressed={reaction.active} disabled={reactionLoading || reactionSubmitting} onClick={setPublicationReaction}>추천 {reaction.count}</button>
+          : <Link to={`/login?next=/posts/${publication.id}`} aria-label="로그인하고 추천">추천 {reaction.count}</Link>}
+        <button type="button" aria-label="댓글로 가기" onClick={() => document.getElementById("comments")?.scrollIntoView()}>댓글 {commentList.comments.length}{commentList.nextCursor ? "+" : ""}</button>
+      </nav>
     </main>
   );
 }

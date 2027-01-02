@@ -5,12 +5,14 @@ import { useAbortableRequest } from "../hooks/useAbortableRequest";
 import { WRITING_OFF } from "../utils/postingError";
 import PageState from "./PageState";
 
-export default function FormPage({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
-  return <main className="page form-page"><header className="form-heading"><h1>{title}</h1>{note ? <p>{note}</p> : null}</header>{children}</main>;
+type FormPageProps = { title: string; note?: ReactNode; /** For the post editor, which needs the whole page. */ wide?: boolean; children: ReactNode };
+
+export default function FormPage({ title, note, wide = false, children }: FormPageProps) {
+  return <main className={wide ? "page form-page" : "page form-page narrow-page"}><header className="form-heading"><h1>{title}</h1>{note ? <p>{note}</p> : null}</header>{children}</main>;
 }
 
 /** A form for members' posts. It says so up front when a moderator has stopped writing; a failed lookup leaves the form open, because the server refuses anyway. */
-export function MemberFormPage(props: { title: string; note?: ReactNode; children: ReactNode }) {
+export function MemberFormPage(props: FormPageProps) {
   const { data } = useAbortableRequest((signal) => postingRulesApi.get(signal), []);
   if (data?.memberWriting === false) return <PageState title={props.title} message={WRITING_OFF} />;
   return <FormPage {...props} />;

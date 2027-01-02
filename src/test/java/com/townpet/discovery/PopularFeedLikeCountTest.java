@@ -156,6 +156,19 @@ class PopularFeedLikeCountTest {
   }
 
   @Test
+  void aShortPopularListIsToppedUpWithTheNewestPostsThatDrewAnswers() throws Exception {
+    jdbc.update("DELETE FROM engagement_reaction WHERE type = 'LIKE'");
+    like(postId(1), 1, 20);
+    like(postId(59), 1, 3);
+    like(postId(58), 1, 5);
+
+    assertThat(pages("/api/v1/discovery/popular", null, 10)).containsExactly(postId(1) + ":20");
+    assertThat(pages("/api/v1/discovery/popular?fill=true", null, 10))
+        .containsExactly(postId(1) + ":20", postId(58) + ":5", postId(59) + ":3");
+    assertThat(pages("/api/v1/discovery?type=QA_QUESTION,FREE_BOARD", null, 50)).hasSize(52);
+  }
+
+  @Test
   void concurrentLikesAndUnlikesOnOnePostAreAllCounted() throws Exception {
     UUID post = postId(31); // seeded without likes, so the first likes also race to create the row
     jdbc.update("DELETE FROM engagement_reaction WHERE publication_id = ?", post);

@@ -250,7 +250,7 @@ export function CareDetailPage() {
           ) : null}
         </section>
       ) : null}
-      <ContentComments kind="CARE_REQUEST" id={request.id} path={`/care/${request.id}`} />
+      <ContentComments kind="CARE_REQUEST" id={request.id} authorId={request.requesterMemberId} path={`/care/${request.id}`} />
     </BoardPage>
   );
 }
@@ -280,7 +280,7 @@ export function CareFormPage({ item }: { item?: CareRequest }) {
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required maxLength={200} placeholder="예: 마포구 합정동" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
         <label>사례 (선택)<input maxLength={200} placeholder="예: 하루 2만원, 간식 나눔" value={form.rewardHint} onChange={(event) => setForm({ ...form, rewardHint: event.target.value })} /></label>
-        <label>설명<TextArea required rows={8} maxLength={5000} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={4} maxLength={5000} placeholder="동물의 나이와 성격, 먹이와 산책 방법을 적어 주세요" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

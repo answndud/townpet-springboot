@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } fr
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { NOTIFICATIONS_READ, notificationApi, usageApi } from "./api/client";
 import HomeFeedPage from "./HomeFeedPage";
+import { useKeptScroll } from "./hooks/useKeptScroll";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import BoardNav, { CurrentBoardProvider } from "./components/BoardNav";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -312,6 +313,7 @@ function AppShell() {
     installPerformanceObservers();
   }, []);
 
+  useKeptScroll();
   useEffect(() => applySeo(location), [location.pathname, location.search]);
 
   return (

@@ -15,6 +15,9 @@ const TYPE_TABS = [
   ["PRODUCT_REVIEW", "용품 후기"],
 ] as const;
 
+// Gatherings, care and the like have menus and side lists of their own, so the newest posts leave them out.
+const POST_TYPES = TYPE_TABS.map(([code]) => code).filter(Boolean).join();
+
 const SEARCH_FIELD_TABS = [
   ["ALL", "제목+내용"],
   ["TITLE", "제목"],
@@ -25,7 +28,7 @@ type SearchField = (typeof SEARCH_FIELD_TABS)[number][0];
 
 /** What the front page shows above the newest posts. */
 function HomeHighlights({ alerts }: { alerts: LostFoundAlert[] }) {
-  const popular = useAbortableRequest<PopularFeedPage>((signal) => publicationApi.popular({ limit: 10, signal }), []);
+  const popular = useAbortableRequest<PopularFeedPage>((signal) => publicationApi.popular({ limit: 10, fill: true, signal }), []);
   const popularItems = popular.data?.items ?? [];
   return (
     <>
@@ -57,14 +60,14 @@ export default function HomeFeedPage() {
     page,
     pageSize: 20,
     queryKey: `latest|${query}|${searchField}|${type}`,
-    fetchPage: (cursor, signal) => publicationApi.feed({ cursor, query, searchField, type: type || undefined, signal }),
+    fetchPage: (cursor, signal) => publicationApi.feed({ cursor, query, searchField, type: type || (query ? undefined : POST_TYPES), signal }),
   });
   const popular = useCursorPagination<PopularFeedItem>({
     enabled: popularView,
     page,
     pageSize: 20,
     queryKey: "popular",
-    fetchPage: (cursor, signal) => publicationApi.popular({ cursor, signal }),
+    fetchPage: (cursor, signal) => publicationApi.popular({ cursor, fill: true, signal }),
   });
   const feed = popularView ? popular : latest;
 

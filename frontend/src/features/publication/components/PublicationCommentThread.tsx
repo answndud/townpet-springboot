@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { type Comment } from "../../../api/client";
-import { formatDateTimeLong } from "../../../utils/date";
+import { formatCommentTime } from "../../../utils/date";
 import { canStillEdit } from "../../../utils/editWindow";
 import { CommentForm } from "./CommentForm";
 
@@ -12,6 +12,8 @@ type PublicationCommentThreadProps = {
   guestViewer: boolean;
   canReply: boolean;
   viewerId: string | null;
+  postAuthorId: string | null;
+  onLike: (comment: Comment) => void;
   guestPassword: string;
   commentBody: string;
   commentSubmitting: boolean;
@@ -50,6 +52,8 @@ function CommentItem({
   guestViewer,
   canReply,
   viewerId,
+  postAuthorId,
+  onLike,
   guestPassword,
   commentBody,
   commentSubmitting,
@@ -83,7 +87,8 @@ function CommentItem({
     <article className={comment.parentCommentId ? "publication-comment publication-comment-reply" : "publication-comment"} data-comment-id={comment.id}>
       <div className="publication-comment-meta">
         <strong>{comment.authorType === "GUEST" ? "비회원" : comment.authorNickname ?? "회원"}</strong>
-        <time dateTime={comment.createdAt}>{formatDateTimeLong(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? " · 수정됨" : null}</time>
+        {comment.authorId && comment.authorId === postAuthorId ? <span className="comment-by-poster">글쓴이</span> : null}
+        <time dateTime={comment.createdAt}>{formatCommentTime(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? " · 수정됨" : null}</time>
         <span className="comment-actions">
           {(memberViewer && viewerId === comment.authorId) || ((guestViewer || memberViewer) && comment.authorType === "GUEST") ? <>
             {canStillEdit(comment.createdAt) ? <button className="comment-action" type="button" onClick={() => onEdit(comment)}>수정</button> : null}
@@ -91,6 +96,8 @@ function CommentItem({
           </> : null}
           {moderatorViewer ? <button className="comment-action comment-action-danger" type="button" onClick={() => onDelete(comment)}>숨기기</button> : null}
           {guestViewer || (memberViewer && viewerId !== comment.authorId) ? <button className="comment-action" type="button" onClick={() => onReport(comment)}>신고</button> : null}
+          {moderatorViewer ? (comment.likeCount ? <span>추천 {comment.likeCount}</span> : null)
+            : <button className="comment-action" type="button" aria-pressed={memberViewer ? Boolean(comment.liked) : undefined} onClick={() => onLike(comment)}>추천{comment.likeCount ? ` ${comment.likeCount}` : ""}</button>}
           {canReply ? <button ref={replyButtonRef} className="comment-action" type="button" onClick={() => onReply(comment)} aria-expanded={isReplying} aria-controls={`reply-form-${comment.id}`}>답글</button> : null}
         </span>
       </div>

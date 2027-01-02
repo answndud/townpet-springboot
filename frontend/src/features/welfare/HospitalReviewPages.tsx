@@ -28,7 +28,7 @@ export function HospitalReviewListPage() {
   return (
     <BoardPage>
       <BoardHeading title="동물병원 후기" note="직접 다녀온 병원의 진료와 응대를 적는 게시판입니다.">
-        <WriteLink to="/hospital-reviews/new" guestLabel="로그인하고 후기 쓰기">후기 쓰기</WriteLink>
+        <WriteLink to="/hospital-reviews/new">후기 쓰기</WriteLink>
       </BoardHeading>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="병원 후기를 불러오는 중..." error={error ? "병원 후기를 불러오지 못했습니다." : null} onRetry={retry} empty={reviews.length ? null : query ? "검색 결과가 없습니다. 다른 병원 이름으로 찾아보세요." : "아직 후기가 없습니다."}>
@@ -117,7 +117,7 @@ export function HospitalReviewFormPage({ item }: { item?: HospitalReview }) {
         <label>병원명<input required maxLength={160} value={form.hospitalName} onChange={(event) => setForm({ ...form, hospitalName: event.target.value })} /></label>
         <StarField label="평점" value={Number(form.rating)} onChange={(rating) => setForm({ ...form, rating: String(rating) })} />
         <label>주소<input required maxLength={240} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
-        <label>후기<TextArea required rows={8} maxLength={5000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
+        <label>후기<TextArea required rows={4} maxLength={5000} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

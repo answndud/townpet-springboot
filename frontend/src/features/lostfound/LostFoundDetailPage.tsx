@@ -138,7 +138,7 @@ export default function LostFoundDetailPage() {
           </section>
         ) : null}
 
-        <ContentComments kind="LOST_FOUND" id={alert.id} path={`/lost-found/${alert.id}`} />
+        <ContentComments kind="LOST_FOUND" id={alert.id} authorId={alert.reporterMemberId} path={`/lost-found/${alert.id}`} />
 
         {otherAlerts.length ? <section><SectionHeading title="다른 찾습니다 글" href="/lost-found" more="목록" /><LostFoundRows alerts={otherAlerts} /></section> : null}
       </div>

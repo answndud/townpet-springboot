@@ -118,6 +118,18 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
     }
   }
 
+  async function likeComment(comment: Comment) {
+    if (!memberViewer) { navigate(loginPath); return; }
+    setNotice(null);
+    try {
+      const like = await publicationApi.likeComment(target, comment.id, !comment.liked);
+      setComments((current) => current.map((item) => item.id === comment.id ? { ...item, liked: like.active, likeCount: like.count } : item));
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 401) navigate(loginPath, { replace: true });
+      else fail(comment.id, "댓글을 추천하지 못했습니다.");
+    }
+  }
+
   function startEdit(comment: Comment) {
     setManagedComment(comment);
     setManageMode("edit");
@@ -144,7 +156,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
         const updated = comment.authorType === "GUEST"
           ? await guestApi.editComment(target, comment.id, { password: managePassword, ...input })
           : await publicationApi.editComment(target, comment.id, input);
-        setComments((current) => current.map((item) => item.id === comment.id ? updated : item));
+        setComments((current) => current.map((item) => item.id === comment.id ? { ...updated, liked: item.liked, likeCount: item.likeCount } : item));
       }
       cancelManage();
       setNotice(null);
@@ -190,6 +202,8 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
             guestViewer={guestViewer}
             canReply={canComment}
             viewerId={viewerId}
+            postAuthorId={target.authorId ?? null}
+            onLike={likeComment}
             guestPassword={guestPassword}
             commentBody={commentBody}
             commentSubmitting={commentSubmitting}

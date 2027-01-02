@@ -25,7 +25,7 @@ export default function NeighborhoodMapPage() {
       <section className="ruled-list">
         <ListState loading={loading} loadingText="지역을 불러오는 중..." error={error ? "지역 목록을 불러오지 못했습니다." : null} onRetry={retry}
           empty={rows.length ? null : query ? `"${query}"에 맞는 동네가 없습니다. 시·군·구 이름으로 찾아 주세요.` : "등록된 지역이 없습니다."}>
-          <DataRows label="지역 목록" title="지역" columns={choosing ? [{ label: "시·군·구", width: "80px", number: true }] : []} rows={rows} />
+          <DataRows short={choosing} label="지역 목록" title="지역" columns={choosing ? [{ label: "시·군·구", width: "80px", number: true }] : []} rows={rows} />
         </ListState>
         <BoardSearch label="동네 검색" inputLabel="시·군·구 이름" query={query} onSearch={(next) => setParams(next ? { q: next } : {})} />
       </section>

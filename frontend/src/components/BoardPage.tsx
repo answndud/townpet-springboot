@@ -34,10 +34,10 @@ type Column = { label: string; width: string; number?: boolean };
 export type DataRow = { key: string; href?: string; title: ReactNode; photo?: string | null; lead?: ReactNode; cells?: ReactNode[] };
 
 /** The front page's row list for boards whose posts carry other facts, such as a price or a place. */
-export function DataRows({ label, lead, title = "제목", columns = [], rows }: { label: string; lead?: Column; title?: string; columns?: Column[]; rows: DataRow[] }) {
+export function DataRows({ label, lead, title = "제목", columns = [], short = false, rows }: { /** The title and its one cell stay on one line on a phone. */ short?: boolean; label: string; lead?: Column; title?: string; columns?: Column[]; rows: DataRow[] }) {
   const template = [lead?.width, "minmax(0,1fr)", ...columns.map((column) => column.width)].filter(Boolean).join(" ");
   return (
-    <div className="post-rows data-rows" style={{ "--row-columns": template } as CSSProperties}>
+    <div className={short ? "post-rows data-rows short-rows" : "post-rows data-rows"} style={{ "--row-columns": template } as CSSProperties}>
       <div className="post-row post-row-head" aria-hidden="true">
         {lead ? <span>{lead.label}</span> : null}<span>{title}</span>
         {columns.map((column) => <span className={column.number ? "number" : undefined} key={column.label}>{column.label}</span>)}

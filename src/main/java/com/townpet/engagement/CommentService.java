@@ -34,6 +34,7 @@ class CommentService {
   private final List<ModeratedContent> contents;
   private final BlockDirectory blocks;
   private final GuestDirectory guests;
+  private final CommentLikes likes;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -43,6 +44,7 @@ class CommentService {
       List<ModeratedContent> contents,
       BlockDirectory blocks,
       GuestDirectory guests,
+      CommentLikes likes,
       ApplicationEventPublisher events,
       Clock clock) {
     this.comments = comments;
@@ -50,6 +52,7 @@ class CommentService {
     this.contents = contents;
     this.blocks = blocks;
     this.guests = guests;
+    this.likes = likes;
     this.events = events;
     this.clock = clock;
   }
@@ -210,6 +213,19 @@ class CommentService {
     requireOwnershipAndVersion(comment, memberId, expectedVersion);
     comment.delete(Instant.now(clock));
     comments.saveAndFlush(comment);
+  }
+
+  @Transactional
+  CommentLikes.Like like(UUID memberId, CommentTarget target, UUID commentId, boolean active) {
+    requireAccessiblePost(target, memberId);
+    CommentEntity comment = activeComment(commentId);
+    if (!comment.getTarget().equals(target)) throw new CommentNotFoundException();
+    UUID commenter = comment.getAuthorMemberId();
+    if (commenter != null && blocks.isBlocked(memberId, commenter)) {
+      throw new CommentNotFoundException();
+    }
+    likes.set(commentId, memberId, active);
+    return likes.of(Set.of(commentId), memberId).getOrDefault(commentId, CommentLikes.Like.NONE);
   }
 
   @Nullable

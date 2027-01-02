@@ -429,6 +429,10 @@ describe("Publication journeys", () => {
         const path = String(input);
         if (path.endsWith("/api/v1/members/me")) return Promise.resolve(response({ id: ME, nickname: "나", role: "MEMBER", pets: [] }));
         if (path.endsWith("/api/v1/auth/csrf")) return Promise.resolve(response({ token: "csrf-token" }));
+        if (init?.method === "PUT") {
+          sent.push([path, JSON.parse(String(init.body))]);
+          return Promise.resolve(response({ active: true, count: 3 }));
+        }
         if (init?.method === "PATCH") {
           sent.push([path, JSON.parse(String(init.body))]);
           return Promise.resolve(response(comment("c1", "고친 댓글", { updatedAt: "2026-08-10T10:00:00Z", version: 1 })));
@@ -441,6 +445,18 @@ describe("Publication journeys", () => {
       render(<MemoryRouter initialEntries={[`/posts/${PUBLICATION_ID}`]}><App /></MemoryRouter>);
       return sent;
     }
+
+    it("marks the writer of the post and counts a like", async () => {
+      const sent = open([comment("c1", "글쓴이 댓글", { authorId: publication().authorId, authorNickname: "두부네", likeCount: 2, liked: false }), comment("c2", "남의 댓글", { authorId: "someone", authorNickname: "보리네" })]);
+      const first = (await screen.findByText("글쓴이 댓글")).closest("article")!;
+      const second = screen.getByText("남의 댓글").closest("article")!;
+      expect(within(first).getByText("글쓴이")).toBeInTheDocument();
+      expect(within(second).queryByText("글쓴이")).not.toBeInTheDocument();
+
+      fireEvent.click(await within(first).findByRole("button", { name: "추천 2", pressed: false }));
+      expect(await within(first).findByRole("button", { name: "추천 3", pressed: true })).toBeInTheDocument();
+      expect(sent).toEqual([[expect.stringMatching(/\/comments\/c1\/like$/), { active: true }]]);
+    });
 
     it("saves an edit without a password and marks the comment", async () => {
       const sent = open([comment("c1", "처음 댓글"), comment("c2", "남의 댓글", { authorId: "someone" })]);

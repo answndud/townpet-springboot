@@ -69,7 +69,7 @@ export default function AdminCatalog<T>({ title, noun, path, fields, load, idOf,
         <SectionHeading title={`${noun} 목록`} />
         {all.length > 30 ? <div className="board-form"><label>목록에서 찾기<input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} /></label></div> : null}
         <ListState loading={loading} error={error ? "목록을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : all.length ? "찾는 항목이 없습니다." : "아직 없습니다."}>
-          <ul className="entry-list" aria-label={`${noun} 목록`}>
+          <ul className="entry-list side-actions" aria-label={`${noun} 목록`}>
             {items.map((item) => {
               const shown = entry(item);
               return <Entry key={idOf(item)} title={shown.title} state={shown.state} actions={<button className="button button-soft" type="button" onClick={() => { setValues({ ...valuesOf(item), editing: idOf(item) }); setNotice(null); window.scrollTo?.(0, 0); }}>수정</button>}>{shown.body}</Entry>;

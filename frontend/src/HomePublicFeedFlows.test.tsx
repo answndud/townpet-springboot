@@ -70,7 +70,7 @@ describe("Publication feed journeys", () => {
     expect(await screen.findByRole("link", { name: "두 번째 전체 글" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "첫 번째 전체 글" })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/discovery?limit=20&cursor=next-page",
+      "/api/v1/discovery?limit=20&cursor=next-page&type=FREE_BOARD%2CQA_QUESTION%2CPET_SHOWCASE%2CPRODUCT_REVIEW",
       expect.objectContaining({ credentials: "include" }),
     );
   });
@@ -92,7 +92,7 @@ describe("Publication feed journeys", () => {
     expect(await screen.findByRole("link", { name: "두 번째 페이지" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "첫 번째 페이지" })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/discovery?limit=20&cursor=page-two",
+      "/api/v1/discovery?limit=20&cursor=page-two&type=FREE_BOARD%2CQA_QUESTION%2CPET_SHOWCASE%2CPRODUCT_REVIEW",
       expect.objectContaining({ credentials: "include" }),
     );
   });

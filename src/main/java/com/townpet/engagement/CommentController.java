@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,11 +39,14 @@ class CommentController {
   private final PostingGuard guard;
   private final CommentService comments;
   private final MemberDirectory members;
+  private final CommentLikes likes;
 
-  CommentController(CommentService comments, MemberDirectory members, PostingGuard guard) {
+  CommentController(
+      CommentService comments, MemberDirectory members, CommentLikes likes, PostingGuard guard) {
     this.guard = guard;
     this.comments = comments;
     this.members = members;
+    this.likes = likes;
   }
 
   @GetMapping
@@ -53,7 +57,7 @@ class CommentController {
       @RequestParam(required = false) @Nullable String cursor,
       @RequestParam(defaultValue = "200") int limit) {
     CommentService.CommentPage page = comments.list(new CommentTarget(kind, publicationId), currentMemberId, cursor, limit);
-    return new CommentListResponse(toResponses(page.items()), page.nextCursor());
+    return new CommentListResponse(toResponses(page.items(), currentMemberId), page.nextCursor());
   }
 
   @PostMapping
@@ -67,7 +71,7 @@ class CommentController {
     CommentEntity comment =
         comments.create(
             currentMemberId, new CommentTarget(kind, publicationId), request.parentCommentId(), request.body());
-    return ResponseEntity.status(HttpStatus.CREATED).body(toResponses(List.of(comment)).getFirst());
+    return ResponseEntity.status(HttpStatus.CREATED).body(toResponses(List.of(comment), currentMemberId).getFirst());
   }
 
   @DeleteMapping("/{commentId}")
@@ -93,19 +97,44 @@ class CommentController {
     guard.edit(currentMemberId, request.body());
     CommentEntity comment =
         comments.edit(currentMemberId, new CommentTarget(kind, publicationId), commentId, request.version(), request.body());
-    return toResponses(List.of(comment)).getFirst();
+    return toResponses(List.of(comment), currentMemberId).getFirst();
   }
 
-  private List<CommentResponse> toResponses(List<CommentEntity> page) {
+  @PutMapping("/{commentId}/like")
+  @MemberOnly
+  LikeResponse like(
+      @CurrentMember UUID currentMemberId,
+      @PathVariable(required = false) @Nullable String kind,
+      @PathVariable UUID publicationId,
+      @PathVariable UUID commentId,
+      @Valid @RequestBody LikeRequest request) {
+    CommentLikes.Like like =
+        comments.like(
+            currentMemberId, new CommentTarget(kind, publicationId), commentId, request.active());
+    return new LikeResponse(like.active(), like.count());
+  }
+
+  private List<CommentResponse> toResponses(
+      List<CommentEntity> page, @Nullable UUID viewerMemberId) {
     Map<UUID, String> nicknames =
         members.nicknames(
             page.stream()
                 .flatMap(comment -> Stream.ofNullable(comment.getAuthorMemberId()))
                 .collect(Collectors.toSet()));
-    return page.stream().map(comment -> toResponse(comment, nicknames)).toList();
+    Map<UUID, CommentLikes.Like> found =
+        likes.of(page.stream().map(CommentEntity::getId).toList(), viewerMemberId);
+    return page.stream()
+        .map(
+            comment ->
+                toResponse(
+                    comment,
+                    nicknames,
+                    found.getOrDefault(comment.getId(), CommentLikes.Like.NONE)))
+        .toList();
   }
 
-  private static CommentResponse toResponse(CommentEntity comment, Map<UUID, String> nicknames) {
+  private static CommentResponse toResponse(
+      CommentEntity comment, Map<UUID, String> nicknames, CommentLikes.Like like) {
     UUID authorId = comment.getAuthorMemberId();
     return new CommentResponse(
         comment.getId(),
@@ -118,7 +147,9 @@ class CommentController {
         comment.getLifecycle(),
         comment.getCreatedAt(),
         comment.getUpdatedAt(),
-        comment.getVersion());
+        comment.getVersion(),
+        like.count(),
+        like.active());
   }
 
   record CommentListResponse(List<CommentResponse> items, @Nullable String nextCursor) {}
@@ -142,5 +173,11 @@ class CommentController {
       CommentLifecycle lifecycle,
       Instant createdAt,
       Instant updatedAt,
-      long version) {}
+      long version,
+      long likeCount,
+      boolean liked) {}
+
+  record LikeRequest(@NotNull Boolean active) {}
+
+  record LikeResponse(boolean active, long count) {}
 }

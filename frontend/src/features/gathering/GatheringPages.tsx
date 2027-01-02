@@ -91,7 +91,7 @@ export function GatheringDetailPage() {
         <PostTools kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} authorMemberId={item.hostMemberId} editable={upcoming} onRemoved={() => navigate("/gatherings", { replace: true })} />
       </article>
       {host ? <Participants gatheringId={item.id} count={item.participantCount} removable={upcoming} onRemoved={retry} /> : null}
-      <ContentComments kind="GATHERING" id={item.id} path={`/gatherings/${item.id}`} />
+      <ContentComments kind="GATHERING" id={item.id} authorId={item.hostMemberId} path={`/gatherings/${item.id}`} />
     </BoardPage>
   );
 }
@@ -142,7 +142,7 @@ export function GatheringFormPage({ item }: { item?: Gathering }) {
         </div>
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
         <label>장소<input required maxLength={200} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
-        <label>설명<TextArea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={4} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

@@ -171,7 +171,7 @@ export function MarketplaceDetailPage() {
         {listing.status === "RESERVED" && member?.role === "MEMBER" ? <ContactMemoBox key={listing.version} kind="MARKETPLACE" agreementId={listing.id} /> : null}
         <PostTools kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} authorMemberId={listing.ownerMemberId} editable={listing.status === "AVAILABLE"} onRemoved={() => navigate("/marketplace", { replace: true })} />
       </article>
-      <ContentComments kind="MARKETPLACE" id={listing.id} path={`/marketplace/${listing.id}`} />
+      <ContentComments kind="MARKETPLACE" id={listing.id} authorId={listing.ownerMemberId} path={`/marketplace/${listing.id}`} />
     </BoardPage>
   );
 }
@@ -231,7 +231,7 @@ function MarketplaceForm({ item }: { item?: MarketplaceListing }) {
         <label>제목<input maxLength={120} value={title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         {kind === "SHARE" ? null : <label>가격<MoneyInput value={price} onChange={(next) => setForm({ ...form, price: next })} /></label>}
         <NeighborhoodField value={neighborhoodId} onChange={setNeighborhoodId} />
-        <label>설명<TextArea rows={8} maxLength={5000} value={description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea rows={4} maxLength={5000} value={description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
     </MemberFormPage>

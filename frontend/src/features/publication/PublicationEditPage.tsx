@@ -101,7 +101,7 @@ function EditForm({ publication }: { publication: Publication }) {
   }
 
   return (
-    <MemberFormPage title="글 수정" note="누구나 볼 수 있는 글입니다. 전화번호나 집 주소는 적지 마세요.">
+    <MemberFormPage wide title="글 수정" note="전화번호나 집 주소는 적지 마세요.">
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref={`/posts/${publication.id}`} onCancel={clearDraft} submitLabel="수정 저장" pendingLabel="저장 중..." pending={submitting}>
         <PostFields values={values} onChange={change} />
         <PhotoField photos={photos} documents />

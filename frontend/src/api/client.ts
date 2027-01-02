@@ -167,6 +167,9 @@ export type Comment = {
   createdAt: string;
   updatedAt: string;
   version: number;
+  /** Missing in what the server answers to a guest who writes or edits. */
+  likeCount?: number;
+  liked?: boolean;
 };
 
 export type Reaction = {
@@ -225,7 +228,8 @@ export type EditPublicationInput = CreatePublicationInput & {
 
 /** A post of any kind; no kind means a publication. */
 export type PostTarget = { id: string; kind?: ContentKind };
-export type CommentTarget = PostTarget & { path: string };
+/** `authorId` is the member who wrote the post, whose comments are marked. */
+export type CommentTarget = PostTarget & { path: string; authorId?: string | null };
 
 const postUrl = ({ id, kind }: PostTarget) => `/api/v1/${kind ? `contents/${kind}` : "publications"}/${encodeURIComponent(id)}`;
 
@@ -512,7 +516,7 @@ export function getCsrfToken(): Promise<string> {
   return csrfRequest;
 }
 
-const LIST_NEUTRAL_WRITES = /\/(view|share|log|web-vitals|client-errors)$/;
+const LIST_NEUTRAL_WRITES = /\/(view|share|log|web-vitals|client-errors|like)$|^\/api\/acquisition\/events$/;
 
 export async function apiMutate<T>(path: string, init: RequestInit): Promise<T> {
   const csrfToken = await getCsrfToken();
@@ -915,6 +919,11 @@ export const publicationApi = {
       method: "PATCH", headers: jsonHeaders, body: JSON.stringify(input),
     });
   },
+  likeComment(target: CommentTarget, commentId: string, active: boolean) {
+    return mutate<Reaction>(`${commentsUrl(target)}/${encodeURIComponent(commentId)}/like`, {
+      method: "PUT", headers: jsonHeaders, body: JSON.stringify({ active }),
+    });
+  },
   deleteComment(target: CommentTarget, commentId: string, version: number) {
     return mutate<void>(
       `${commentsUrl(target)}/${encodeURIComponent(commentId)}`,
@@ -1012,7 +1021,9 @@ export const publicationApi = {
   following(cursor?: string, signal?: AbortSignal) {
     return apiFetch<FeedPageResponse>(`/api/v1/discovery/following?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }).then(normalizeFeedPage);
   },
-  popular({ limit = 20, cursor, signal, query, searchField = "ALL" }: {
+  /** `fill` tops a short list up with the newest posts that drew the most likes and comments. */
+  popular({ limit = 20, cursor, signal, query, searchField = "ALL", fill = false }: {
+    fill?: boolean;
     limit?: number;
     cursor?: string;
     signal?: AbortSignal;
@@ -1023,6 +1034,7 @@ export const publicationApi = {
     if (cursor) search.set("cursor", cursor);
     if (query) search.set("query", query);
     if (searchField !== "ALL") search.set("searchField", searchField);
+    if (fill) search.set("fill", "true");
     return feedPage<PopularFeedPageResponse>(`/api/v1/discovery/popular?${search}`, signal).then(normalizePopularFeedPage);
   },
 };

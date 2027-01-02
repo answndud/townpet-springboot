@@ -146,7 +146,7 @@ export function LostFoundAlertFormPage({ item }: { item?: LostFoundAlert }) {
         {neighborhoodsError ? <p className="field-help">동네 목록을 불러오지 못했습니다. <button className="comment-action" type="button" onClick={retryNeighborhoods}>다시 불러오기</button></p> : null}
         {item ? <p className="field-help">지금 위치는 {placeName(item)}입니다. 고르지 않으면 그대로 둡니다.</p> : null}
         <label>{lost ? "마지막으로 본 시각" : "발견한 시각"}<DateInput required type="datetime-local" max={toDateTimeLocalValue(new Date())} value={lastSeenAt} onChange={(event) => setText({ ...text, lastSeenAt: event.target.value })} /></label>
-        <label>설명<TextArea required rows={8} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={4} maxLength={5000} placeholder="생김새, 목줄, 성격처럼 알아볼 수 있는 점을 적어 주세요" value={description} onChange={(event) => setText({ ...text, description: event.target.value })} /></label>
         <PhotoField photos={photos} />
       </BoardForm>
     </MemberFormPage>

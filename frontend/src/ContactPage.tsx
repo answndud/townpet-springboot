@@ -38,7 +38,7 @@ export default function ContactPage({ correction = false }: { correction?: boole
     <FormPage title={correction ? "정보 정정 요청" : "문의하기"} note={correction ? "틀린 정보를 알려 주시면 운영자가 확인합니다." : "불편한 점, 오류, 권리 침해 신고를 운영자에게 보냅니다."}>
       <BoardForm onSubmit={submit} noValidate error={error} cancelHref="/" submitLabel="보내기" pendingLabel="보내는 중..." pending={saving}>
         <label>제목<input maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>내용<TextArea rows={8} maxLength={2000} placeholder={correction ? "무엇이 틀렸고, 맞는 내용은 무엇인지 적어 주세요" : undefined} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label>내용<TextArea rows={4} maxLength={2000} placeholder={correction ? "무엇이 틀렸고, 맞는 내용은 무엇인지 적어 주세요" : undefined} value={body} onChange={(event) => setBody(event.target.value)} /></label>
         {member || status === "loading" ? null : <label>답변 받을 이메일 (선택)<input type="email" inputMode="email" autoComplete="email" spellCheck={false} maxLength={320} value={replyEmail} onChange={(event) => setReplyEmail(event.target.value)} /></label>}
         {member ? <p className="field-help"><Link to="/contact/mine">내 문의</Link>에서 보낸 문의와 답변을 볼 수 있습니다.</p> : <p className="field-help">이메일은 답변을 보내는 데만 쓰고, 보낸 뒤 바로 지웁니다. 늦어도 90일 뒤에는 지웁니다. 내용에 전화번호 같은 개인정보는 적지 마세요.</p>}
       </BoardForm>

@@ -10,5 +10,5 @@ const FIELDS: CatalogField[] = [
 export default function AdminNeighborhoodsPage() {
   return <AdminCatalog<Neighborhood> title="동네" noun="동네" path="neighborhoods" fields={FIELDS} load={(signal) => catalogAdminApi.neighborhoods(signal)} idOf={(item) => item.id}
     valuesOf={(item) => ({ slug: item.slug, name: item.name })}
-    entry={(item) => ({ title: <Link to={`/towns/${item.slug}`}>{item.name}</Link>, body: item.slug })} />;
+    entry={(item) => ({ title: <Link to={`/towns/${item.slug}`}>{item.name}</Link>, state: <span className="entry-id">{item.slug}</span> })} />;
 }

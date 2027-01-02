@@ -332,6 +332,30 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/publications/{publicationId}/comments/{commentId}/like:
+    parameters:
+      - $ref: "#/components/parameters/PublicationId"
+      - $ref: "#/components/parameters/CommentId"
+    put:
+      tags: [comments]
+      summary: Like a comment or take the like back
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        "200":
+          description: Current state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reaction" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/publications/{publicationId}/reaction:
     parameters:
       - $ref: "#/components/parameters/PublicationId"
@@ -437,7 +461,8 @@ paths:
           schema: { type: string, maxLength: 512 }
         - name: type
           in: query
-          schema: { type: string, maxLength: 40 }
+          description: One item type, or up to ten separated by commas.
+          schema: { type: string, maxLength: 409 }
         - name: from
           in: query
           schema: { type: string, format: date }
@@ -755,6 +780,8 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         version: { type: integer, format: int64 }
+        likeCount: { type: integer, format: int64, description: Missing in the answer to a guest who writes or edits. }
+        liked: { type: boolean, description: Whether the signed-in member likes it. }
     CommentPage:
       type: object
       required: [items]

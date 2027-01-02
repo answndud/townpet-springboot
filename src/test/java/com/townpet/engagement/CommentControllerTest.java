@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 @PostgresSpringTest
 class CommentControllerTest {
@@ -551,6 +552,49 @@ class CommentControllerTest {
     reply(publicationId, second, answer);
     assertThat(SentNotifications.of(jdbc, path).stream().filter("demo-member-1@townpet.local REPLY"::equals))
         .hasSize(2);
+  }
+
+  @Test
+  void aMemberLikesACommentOnceAndEveryoneSeesTheCount() throws Exception {
+    Cookie author = login("demo-member-2@townpet.local");
+    Cookie reader = login("demo-member-1@townpet.local");
+    String publicationId = createPublication(author);
+    String commentId = createComment(publicationId, author, "좋은 정보예요");
+
+    like(publicationId, commentId, reader, true).andExpect(jsonPath("$.count").value(1));
+    like(publicationId, commentId, reader, true)
+        .andExpect(jsonPath("$.active").value(true))
+        .andExpect(jsonPath("$.count").value(1));
+    mockMvc
+        .perform(get("/api/v1/publications/{id}/comments", publicationId).cookie(reader))
+        .andExpect(jsonPath("$.items[0].likeCount").value(1))
+        .andExpect(jsonPath("$.items[0].liked").value(true));
+    mockMvc
+        .perform(get("/api/v1/publications/{id}/comments", publicationId))
+        .andExpect(jsonPath("$.items[0].likeCount").value(1))
+        .andExpect(jsonPath("$.items[0].liked").value(false));
+    like(publicationId, commentId, reader, false)
+        .andExpect(jsonPath("$.active").value(false))
+        .andExpect(jsonPath("$.count").value(0));
+
+    String otherPost = createPublication(author);
+    like(otherPost, commentId, reader, true).andExpect(status().isNotFound());
+    jdbc.update(
+        "INSERT INTO relationship_block (id, blocker_member_id, blocked_member_id, created_at)"
+            + " SELECT gen_random_uuid(), ?, id, now() FROM member_account"
+            + " WHERE email = 'demo-member-2@townpet.local'",
+        MEMBER_ID);
+    like(publicationId, commentId, reader, true).andExpect(status().isNotFound());
+  }
+
+  private ResultActions like(String publicationId, String commentId, Cookie session, boolean active)
+      throws Exception {
+    return mockMvc.perform(
+        put("/api/v1/publications/{id}/comments/{commentId}/like", publicationId, commentId)
+            .cookie(session)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"active\":" + active + "}"));
   }
 
   private String reply(String publicationId, Cookie session, String parentId) throws Exception {

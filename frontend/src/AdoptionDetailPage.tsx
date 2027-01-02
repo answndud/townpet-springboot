@@ -67,7 +67,7 @@ export default function AdoptionDetailPage() {
         {member?.role === "MEMBER" && !example && (item.status === "OPEN" || item.status === "RESERVED") ? <ContactPartnerBox kind="ADOPTION" id={item.id} owner={owner} /> : null}
         <PostTools kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} authorMemberId={item.publisherMemberId} editable={editable} onRemoved={() => navigate("/boards/adoption", { replace: true })} />
       </article>
-      <ContentComments kind="ADOPTION" id={item.id} path={`/adoptions/${item.id}`} />
+      <ContentComments kind="ADOPTION" id={item.id} authorId={item.publisherMemberId} path={`/adoptions/${item.id}`} />
     </BoardPage>
   );
 }

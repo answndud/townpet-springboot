@@ -52,6 +52,7 @@ class CommentServiceClockTest {
         java.util.List.of(),
         mock(BlockDirectory.class),
         mock(GuestDirectory.class),
+        mock(CommentLikes.class),
         mock(ApplicationEventPublisher.class),
         Clock.fixed(now, ZoneOffset.UTC));
   }

@@ -131,7 +131,7 @@ export function VolunteerDetailPage() {
         <PostTools kind="VOLUNTEER" id={item.id} path={path} authorMemberId={item.publisherMemberId} editable={upcoming} onRemoved={() => navigate("/volunteer", { replace: true })} />
       </article>
       {publisher ? <VolunteerApplications opportunityId={item.id} capacity={item.capacity} answerable={upcoming} onDecided={retry} /> : null}
-      <ContentComments kind="VOLUNTEER" id={item.id} path={path} />
+      <ContentComments kind="VOLUNTEER" id={item.id} authorId={item.publisherMemberId} path={path} />
     </BoardPage>
   );
 }
@@ -174,7 +174,7 @@ export function VolunteerFormPage({ item }: { item?: VolunteerOpportunity }) {
           <label>일시<DateInput required min={toDateTimeLocalValue(new Date())} type="datetime-local" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label>
           <CountField label="정원" unit="명" min={1} max={100} value={form.capacity} onChange={(capacity) => setForm({ ...form, capacity })} />
         </div>
-        <label>설명<TextArea required rows={8} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label>설명<TextArea required rows={4} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
       </BoardForm>
     </MemberFormPage>
   );

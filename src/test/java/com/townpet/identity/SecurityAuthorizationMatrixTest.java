@@ -91,6 +91,13 @@ class SecurityAuthorizationMatrixTest {
             FORBIDDEN),
         row(
             "PUT",
+            "/api/v1/publications/" + MISSING_ID + "/comments/" + MISSING_ID + "/like",
+            "{\"active\":true}",
+            UNAUTHENTICATED,
+            ALLOWED,
+            FORBIDDEN),
+        row(
+            "PUT",
             "/api/v1/publications/" + MISSING_ID + "/bookmark",
             "{\"active\":true}",
             UNAUTHENTICATED,
