@@ -280,7 +280,7 @@ li.post-row:hover { background:var(--surface-muted); }
 .entry-list > li { border-bottom:1px solid var(--row-border); padding:16px 8px; }
 .inquiry-answer { display:block; margin-top:12px; border-left:3px solid var(--row-border); padding-left:12px; }
 .inquiry-reply { display:block; margin-top:12px; font-size:15px; }
-.inquiry-reply textarea { display:block; width:100%; margin-top:6px; border:1px solid var(--control-border); border-radius:var(--radius); padding:8px 12px; color:var(--text); font-size:15px; }
+.inquiry-reply textarea,.inquiry-reply input { display:block; width:100%; margin-top:6px; border:1px solid var(--control-border); border-radius:var(--radius); padding:8px 12px; color:var(--text); font-size:15px; }
 .bulk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid var(--row-border); padding:8px; }
 .bulk-actions label { display:inline-flex; min-height:44px; align-items:center; gap:8px; margin-right:auto; font-size:15px; }
 .bulk-actions input[type="checkbox"],.entry-head input { width:18px; height:18px; margin:0; accent-color:var(--brand); }

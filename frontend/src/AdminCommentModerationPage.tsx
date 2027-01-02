@@ -50,7 +50,7 @@ export default function AdminCommentModerationPage() {
     setNotice(null);
     try {
       await adminModerationApi.moderateComment(comment.id, action, reason.trim());
-      setNotice(action === "DELETE" ? "댓글을 운영자 조치로 삭제했습니다." : "댓글을 복구했습니다.");
+      setNotice(action === "DELETE" ? "댓글을 숨겼습니다." : "댓글을 다시 공개했습니다.");
       retry();
     } catch (error) {
       const signIn = moderatorSignIn(error, "/admin/comments");
@@ -69,7 +69,7 @@ export default function AdminCommentModerationPage() {
         <label className="filter-wide">댓글 내용이나 작성자 닉네임<input type="search" maxLength={80} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} /></label>
         <label className="filter-wide">글 ID<input value={draft.publicationId} onChange={(event) => setDraft({ ...draft, publicationId: event.target.value })} inputMode="text" /></label>
         <label>작성자 유형<select value={draft.authorType} onChange={(event) => setDraft({ ...draft, authorType: event.target.value })}><option value="">전체</option><option value="MEMBER">회원</option><option value="GUEST">비회원</option></select></label>
-        <label>상태<select value={draft.lifecycle} onChange={(event) => setDraft({ ...draft, lifecycle: event.target.value })}><option value="">전체</option><option value="ACTIVE">공개</option><option value="DELETED">작성자 삭제</option><option value="MODERATOR_DELETED">운영자 삭제</option></select></label>
+        <label>상태<select value={draft.lifecycle} onChange={(event) => setDraft({ ...draft, lifecycle: event.target.value })}><option value="">전체</option><option value="ACTIVE">공개</option><option value="DELETED">작성자 삭제</option><option value="MODERATOR_DELETED">운영자가 숨김</option></select></label>
         <label>작성 시작<input type="datetime-local" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} /></label>
         <label>작성 종료<input type="datetime-local" value={draft.until} onChange={(event) => setDraft({ ...draft, until: event.target.value })} /></label>
         <button className="button button-primary" type="submit">검색</button>
@@ -77,7 +77,7 @@ export default function AdminCommentModerationPage() {
       </form>
       <div className="form-box board-form">
         <label>운영 조치 사유<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} required aria-describedby="moderation-reason-help" /></label>
-        <p className="field-help" id="moderation-reason-help">사유를 적어야 삭제와 복구 버튼을 누를 수 있습니다.</p>
+        <p className="field-help" id="moderation-reason-help">사유를 적어야 버튼을 누를 수 있습니다. 숨긴 사유는 작성자에게 그대로 보입니다.</p>
       </div>
       <section className="ruled-list" aria-label="댓글 목록" aria-busy={loading}>
         <ListState loading={loading} loadingText="댓글을 불러오는 중..." error={requestError ? "댓글을 불러오지 못했습니다." : null} onRetry={retry} empty={comments?.length ? null : "댓글 없음"}>
@@ -85,14 +85,14 @@ export default function AdminCommentModerationPage() {
             {(comments ?? []).map((comment) => (
               <li key={comment.id}>
                 <p className="entry-meta">
-                  <strong className={comment.lifecycle === "ACTIVE" ? "state-label" : "state-label ended"}>{comment.lifecycle === "ACTIVE" ? "공개" : comment.lifecycle === "DELETED" ? "작성자 삭제" : "운영자 삭제"}</strong>
+                  <strong className={comment.lifecycle === "ACTIVE" ? "state-label" : "state-label ended"}>{comment.lifecycle === "ACTIVE" ? "공개" : comment.lifecycle === "DELETED" ? "작성자 삭제" : "운영자가 숨김"}</strong>
                   <span>{comment.authorMemberId ? <Link to={`/admin/members/${comment.authorMemberId}`}>{comment.authorNickname ?? "회원"}</Link> : "비회원"} {comment.parentCommentId ? "답글" : "댓글"}</span>
                   <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>
                   <Link to={`${comment.path}#comments`}>게시글 보기</Link>
                 </p>
                 <p className="entry-body">{comment.body}</p>
-                {comment.lifecycle === "ACTIVE" ? <div className="entry-actions">{guestBlock(comment)}<button className="button button-danger" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "DELETE")}>{pendingId === comment.id ? "처리 중..." : "운영자 삭제"}</button></div> : null}
-                {comment.lifecycle === "MODERATOR_DELETED" ? <div className="entry-actions">{guestBlock(comment)}<button className="button button-soft" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "RESTORE")}>{pendingId === comment.id ? "처리 중..." : "복구"}</button></div> : null}
+                {comment.lifecycle === "ACTIVE" ? <div className="entry-actions">{guestBlock(comment)}<button className="button button-danger" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "DELETE")}>{pendingId === comment.id ? "처리 중..." : "숨기기"}</button></div> : null}
+                {comment.lifecycle === "MODERATOR_DELETED" ? <div className="entry-actions">{guestBlock(comment)}<button className="button button-soft" type="button" disabled={!reason.trim() || Boolean(pendingId)} onClick={() => void moderate(comment, "RESTORE")}>{pendingId === comment.id ? "처리 중..." : "다시 공개"}</button></div> : null}
               </li>
             ))}
           </ul>

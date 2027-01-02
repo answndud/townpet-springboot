@@ -42,7 +42,7 @@ export default function AdminHiddenPostsPage() {
   }
 
   return (
-    <AdminPage title="숨긴 글" note="운영자가 삭제하거나 숨긴 글입니다. 다시 공개하면 원래 목록에 나타납니다." error={error} notice={notice}>
+    <AdminPage title="숨긴 글" note="운영자가 숨긴 글입니다. 다시 공개하면 원래 목록에 나타납니다." error={error} notice={notice}>
       <section className="ruled-list" aria-busy={loading}>
         <ListState loading={loading} loadingText="숨긴 글을 불러오는 중..." error={requestError ? "숨긴 글을 불러오지 못했습니다." : null} onRetry={retry} empty={items.length ? null : "숨긴 글 없음"}>
           <ul className="entry-list" aria-label="숨긴 글 목록">

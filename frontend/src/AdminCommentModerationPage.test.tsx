@@ -60,10 +60,10 @@ describe("Admin comment moderation", () => {
 
     expect(await screen.findByText("신고 없이도 확인할 수 있는 댓글입니다.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("운영 조치 사유"), { target: { value: "운영 기준 위반" } });
-    fireEvent.click(screen.getByRole("button", { name: "운영자 삭제" }));
+    fireEvent.click(screen.getByRole("button", { name: "숨기기" }));
 
-    expect(await screen.findByText("댓글을 운영자 조치로 삭제했습니다.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText("운영자 삭제").length).toBeGreaterThan(1));
+    expect(await screen.findByText("댓글을 숨겼습니다.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("운영자가 숨김").length).toBeGreaterThan(1));
     const moderationCall = fetchMock.mock.calls.find(
       ([input, init]) => String(input).endsWith(`/api/admin/comments/${COMMENT_ID}/moderation`) && init?.method === "POST",
     );

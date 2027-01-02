@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { adminModerationApi, ApiError, guestApi, postingRulesApi, publicationApi, type Comment, type CommentTarget } from "../../../api/client";
+import { askHideReason } from "../../../utils/hideReason";
 import { useAuth } from "../../../auth/AuthContext";
 import { SectionHeading } from "../../../components/PostRows";
 import type { PublicationCommentList } from "../usePublicationComments";
@@ -95,10 +96,11 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       setNotice(null);
       return;
     }
-    if (!window.confirm(moderatorViewer ? "운영자 권한으로 이 댓글을 삭제할까요?" : "이 댓글을 삭제할까요?")) return;
+    const reason = moderatorViewer ? askHideReason("댓글을") : null;
+    if (moderatorViewer ? !reason : !window.confirm("이 댓글을 삭제할까요?")) return;
     setNotice(null);
     try {
-      if (moderatorViewer) await adminModerationApi.moderateComment(comment.id, "DELETE", "운영자 판단");
+      if (reason) await adminModerationApi.moderateComment(comment.id, "DELETE", reason);
       else await publicationApi.deleteComment(target, comment.id, comment.version);
       setComments((current) => current.filter((item) => item.id !== comment.id));
     } catch (requestError) {
@@ -111,7 +113,7 @@ export function PublicationComments({ target, list }: { target: CommentTarget; l
       } else if (failed === 409) {
         fail(comment.id, "댓글 변경됨 · 새로고침 필요");
       } else {
-        fail(comment.id, "댓글을 삭제하지 못했습니다.");
+        fail(comment.id, moderatorViewer ? "댓글을 숨기지 못했습니다." : "댓글을 삭제하지 못했습니다.");
       }
     }
   }

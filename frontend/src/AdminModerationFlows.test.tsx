@@ -51,17 +51,17 @@ describe("Admin moderation", () => {
   });
 
   it("removes a listing from its own page", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(window, "prompt").mockReturnValue("광고 글입니다");
     const sent = open("/marketplace/listing-1", (path, init) => {
       if (path.endsWith("/api/admin/moderation/content/MARKETPLACE/listing-1/visibility") && init?.method === "PATCH") return { kind: "MARKETPLACE", id: "listing-1", visible: false };
       if (path.endsWith("/listings/listing-1")) return { id: "listing-1", ownerMemberId: "member-1", kind: "SELL", status: "AVAILABLE", title: "광고 글", description: "본문", priceKrw: 1000, createdAt: "2026-12-30T09:00:00Z", updatedAt: "2026-12-30T09:00:00Z", version: 0 };
       return [];
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "운영자 삭제" }));
+    fireEvent.click(await screen.findByRole("button", { name: "숨기기" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: /거래/ })).toBeInTheDocument();
-    expect(sent("/visibility")).toEqual({ visible: false, reason: "운영자 판단" });
+    expect(sent("/visibility")).toEqual({ visible: false, reason: "광고 글입니다" });
   });
 
   it("hides a reported listing from the report", async () => {
@@ -72,7 +72,7 @@ describe("Admin moderation", () => {
     fireEvent.click(screen.getByRole("button", { name: "숨기고 처리 완료" }));
 
     expect(await screen.findByText(/신고 1건을 처리했습니다/)).toBeInTheDocument();
-    expect(sent("/visibility")).toMatchObject({ visible: false });
+    expect(sent("/visibility")).toEqual({ visible: false, reason: "광고·도배" });
     expect(sent("/api/reports/bulk")).toEqual({ ids: ["report-1"], status: "REVIEWED" });
   });
 
@@ -96,12 +96,14 @@ describe("Admin moderation", () => {
     expect(screen.getByText("처리 안 된 신고 2건")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "두부네" })).toHaveAttribute("href", "/admin/members/member-9");
     expect(screen.getByRole("link", { name: "신고된 댓글 보기" })).toHaveAttribute("href", "/posts/post-1#comments");
+    expect(screen.getByLabelText(/숨기는 사유/)).toHaveValue("욕설·괴롭힘");
+    fireEvent.change(screen.getByLabelText(/숨기는 사유/), { target: { value: "반복해서 욕설을 했습니다" } });
     fireEvent.click(screen.getByRole("button", { name: "숨기고 처리 완료" }));
 
-    expect(await screen.findByText("이미 내려감")).toBeInTheDocument();
+    expect(await screen.findByText("이미 숨김")).toBeInTheDocument();
     expect(screen.getByText(/신고 1건을 처리했습니다/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "숨기고 처리 완료" })).not.toBeInTheDocument();
-    expect(sent).toEqual([{ action: "DELETE", reason: "신고 report-1 검토 결과" }]);
+    expect(sent).toEqual([{ action: "DELETE", reason: "반복해서 욕설을 했습니다" }]);
   });
 
   it("closes only the chosen reports in one request", async () => {
@@ -157,9 +159,9 @@ describe("Admin moderation", () => {
       return [];
     });
     fireEvent.click(await screen.findByRole("checkbox", { name: /모두 선택/ }));
-    fireEvent.change(screen.getByLabelText("내리는 사유"), { target: { value: "광고" } });
-    fireEvent.click(screen.getByRole("button", { name: "선택한 것 내리기" }));
-    expect(await screen.findByText("2개를 내렸습니다.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("숨기는 사유"), { target: { value: "광고" } });
+    fireEvent.click(screen.getByRole("button", { name: "선택한 것 숨기기" }));
+    expect(await screen.findByText("2개를 숨겼습니다.")).toBeInTheDocument();
     expect(screen.queryByText("새 글 one")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "새 글 three 선택" })).toBeChecked();
     vi.restoreAllMocks();

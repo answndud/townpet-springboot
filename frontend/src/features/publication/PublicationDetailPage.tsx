@@ -12,6 +12,7 @@ import {
   type Publication,
   type Reaction,
 } from "../../api/client";
+import { askHideReason } from "../../utils/hideReason";
 import { useAuth } from "../../auth/AuthContext";
 import { formatDateTimeLong } from "../../utils/date";
 import { canStillEdit } from "../../utils/editWindow";
@@ -256,18 +257,19 @@ export default function PublicationDetailPage() {
 
   /** Hides the post from everyone. The text is kept, and the moderation log names who did it. */
   async function removeAsModerator() {
-    if (!publication || !window.confirm("운영자 권한으로 이 글을 삭제할까요? 목록과 검색에서 바로 사라집니다.")) return;
+    const reason = publication && askHideReason("글을");
+    if (!publication || !reason) return;
     setDeleting(true);
     setMutationError(null);
     try {
-      await adminModerationApi.setPublicationVisibility(publication.id, false, "운영자 판단");
+      await adminModerationApi.setPublicationVisibility(publication.id, false, reason);
       navigate(publicationBoard(publication).path, { replace: true });
     } catch (requestError) {
       const status = requestError instanceof ApiError ? requestError.status : null;
       if (status === 401) navigate(`/login?next=/posts/${publication.id}`, { replace: true });
       // A moderator who has not entered the code of the second sign-in step.
       else if (status === 403) navigate(`/admin/mfa?next=/posts/${publication.id}`);
-      else setMutationError("게시글을 삭제하지 못했습니다.");
+      else setMutationError("글을 숨기지 못했습니다.");
     } finally {
       setDeleting(false);
     }
@@ -436,7 +438,7 @@ export default function PublicationDetailPage() {
               <button className="danger" type="button" disabled={deleting} onClick={deletePublication}>{deleting ? "삭제 중..." : "삭제"}</button>
             </>
           ) : null}
-          {moderatorViewer ? <button className="danger" type="button" disabled={deleting} onClick={removeAsModerator}>{deleting ? "삭제 중..." : "운영자 삭제"}</button> : null}
+          {moderatorViewer ? <button className="danger" type="button" disabled={deleting} onClick={removeAsModerator}>{deleting ? "처리 중..." : "숨기기"}</button> : null}
           {guestPost && !moderatorViewer ? (
             <>
               {canStillEdit(publication.createdAt) ? <button type="button" aria-expanded={guestMode === "edit"} onClick={() => openGuestMode("edit")}>{guestMode === "edit" ? "수정 취소" : "비회원 수정"}</button> : null}

@@ -613,20 +613,20 @@ describe("Publication journeys", () => {
 
     it("lets a moderator remove a guest's post and leaves the page", async () => {
       const { calls, answer } = heldFetch();
-      vi.spyOn(window, "confirm").mockReturnValue(true);
+      vi.spyOn(window, "prompt").mockReturnValue("광고 글입니다");
       document.cookie = "XSRF-TOKEN=csrf-token; path=/";
       renderDetail();
       await answer("/api/v1/members/me", viewer("MODERATOR"));
       await answer(base, { ...publication(), authorId: null });
 
-      fireEvent.click(await screen.findByRole("button", { name: "운영자 삭제" }));
+      fireEvent.click(await screen.findByRole("button", { name: "숨기기" }));
       const visibility = `/api/admin/moderation/posts/${PUBLICATION_ID}/visibility`;
       await waitFor(() => expect(calls.some((call) => call === visibility || call.endsWith("/auth/csrf"))).toBe(true));
       if (!calls.includes(visibility)) await answer("/api/v1/auth/csrf", { token: "csrf-token" });
       await answer(visibility, { id: PUBLICATION_ID, lifecycle: "HIDDEN" });
 
       const request = vi.mocked(fetch).mock.calls.find(([input]) => String(input) === visibility)?.[1];
-      expect(JSON.parse(String(request?.body))).toEqual({ visible: false, reason: "운영자 판단" });
+      expect(JSON.parse(String(request?.body))).toEqual({ visible: false, reason: "광고 글입니다" });
       await waitFor(() => expect(screen.queryByRole("heading", { name: publication().title })).not.toBeInTheDocument());
     });
 

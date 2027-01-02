@@ -50,7 +50,7 @@ const TARGETS: Record<string, string> = {
 };
 const ACTIONS: Record<string, string> = {
   CHANGE: "변경", SEARCHED: "검색", WORD_ADDED: "추가", WORD_REMOVED: "삭제", POLICY_SAVED: "초안 저장", POLICY_PUBLISHED: "공개", GUEST_BLOCKED: "쓴 비회원 막기", GUEST_UNBLOCKED: "쓴 비회원 풀기",
-  HIDE: "숨김", HIDE_DELETED: "삭제된 글 숨김", MAKE_VISIBLE: "다시 공개", COMMENT_DELETED: "삭제", COMMENT_RESTORED: "복구",
+  HIDE: "숨김", HIDE_DELETED: "삭제된 글 숨김", MAKE_VISIBLE: "다시 공개", COMMENT_DELETED: "숨김", COMMENT_RESTORED: "다시 공개",
   HIDE_CONTENT: "콘텐츠 숨김", RESTORE_CONTENT: "콘텐츠 복구", SANCTION: "영구 정지", LIFT_SANCTION: "정지 해제", WARN: "경고", RESET_NICKNAME: "닉네임 초기화", RESET_BIO: "소개 초기화",
   SIGN_UP_OFF: "회원가입 끔", SIGN_UP_ON: "회원가입 켬", MEMBER_WRITING_OFF: "회원 글쓰기 끔", MEMBER_WRITING_ON: "회원 글쓰기 켬",
   GUEST_POSTS_OFF: "비회원 글쓰기 끔", GUEST_POSTS_ON: "비회원 글쓰기 켬", GUEST_COMMENTS_OFF: "비회원 댓글 끔", GUEST_COMMENTS_ON: "비회원 댓글 켬",
