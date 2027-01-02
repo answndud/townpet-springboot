@@ -253,8 +253,35 @@ phase=checksum
 (cd "$backup_root" && find . -type f ! -name manifest.sha256 -print0 | sort -z | xargs -0 sha256sum > manifest.sha256)
 backup_complete=1
 disable_maintenance
+
+# Photos never change, so a file that the previous backup also has is kept once for both (a hard
+# link). Each backup still reads as a whole, also after the other one is deleted. The backup is
+# complete before this: a file that cannot be linked stays a copy.
+link_unchanged_media() {
+  previous_root=""
+  for candidate in "$BACKUP_DIR"/townpet-20*; do
+    [ "$candidate" != "$backup_root" ] && [ -f "$candidate/manifest.sha256" ] || continue
+    previous_root="$candidate"
+  done
+  [ -n "$previous_root" ] || return 0
+  (cd "$backup_root/media" && find . -type f -print) > "$temp_dir/media-to-link"
+  while IFS= read -r media_file; do
+    previous_file="$previous_root/media/$media_file"
+    [ -f "$previous_file" ] && cmp -s "$previous_file" "$backup_root/media/$media_file" || continue
+    # Linked beside the photos first, so that an interruption never leaves one missing.
+    if ln "$previous_file" "$backup_root/.link" && mv -f "$backup_root/.link" "$backup_root/media/$media_file"; then
+      linked_media_objects=$((linked_media_objects + 1))
+    else
+      rm -f "$backup_root/.link"
+      return 1
+    fi
+  done < "$temp_dir/media-to-link"
+}
+linked_media_objects=0
+link_unchanged_media || echo "event=backup_link outcome=warning backup_id=$backup_id" >&2
+
 # For the operator console. The backup counts without it, also before the table exists.
 docker exec "$POSTGRES_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "INSERT INTO last_backup (finished_at) VALUES (CURRENT_TIMESTAMP) ON CONFLICT (only_row) DO UPDATE SET finished_at = excluded.finished_at" >/dev/null 2>&1 ||
   echo "event=backup_record outcome=failure backup_id=$backup_id" >&2
-echo "event=backup outcome=success execution_id=$BACKUP_EXECUTION_ID backup_id=$backup_id duration_seconds=$(($(date +%s) - started_epoch)) backup_root=$backup_root"
+echo "event=backup outcome=success execution_id=$BACKUP_EXECUTION_ID backup_id=$backup_id duration_seconds=$(($(date +%s) - started_epoch)) linked_media_objects=$linked_media_objects backup_root=$backup_root"

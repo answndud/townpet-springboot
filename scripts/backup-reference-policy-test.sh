@@ -8,6 +8,24 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP_SCRIPT="$ROOT_DIR/deploy/backup-portfolio.sh"
 
+check_linked_backup() {
+  local name="$1" previous="$2" backup_dir="$3" output="$4" current
+  current="$(find "$backup_dir" -mindepth 1 -maxdepth 1 -name 'townpet-20*' ! -path "$previous")"
+  [ "$current/media/uploads/ready" -ef "$previous/media/uploads/ready" ] || {
+    echo "[$name] an unchanged photo must share its file with the previous backup" >&2; exit 1;
+  }
+  [ ! "$current/media/uploads/attached" -ef "$previous/media/uploads/attached" ] || {
+    echo "[$name] a photo with other content must keep its own file" >&2; exit 1;
+  }
+  grep -q ' linked_media_objects=1 ' <<< "$output" || {
+    echo "[$name] expected one linked photo" >&2; echo "$output" >&2; exit 1;
+  }
+  mv "$previous" "$backup_dir/gone"
+  (cd "$current" && sha256sum -c manifest.sha256 >/dev/null) || {
+    echo "[$name] the backup must stay whole without the previous one" >&2; exit 1;
+  }
+}
+
 run_case() {
   local name="$1"
   local expected="$2"
@@ -153,6 +171,16 @@ fi
 FAKE_DOCKER
   chmod +x "$fake_bin/docker"
 
+  # An earlier backup with one photo that is still the same and one whose content differs.
+  local previous_backup=""
+  if [ -n "${FIXTURE_PREVIOUS_BACKUP:-}" ]; then
+    previous_backup="$backup_dir/townpet-20200101T000000Z"
+    mkdir -p "$previous_backup/media/uploads"
+    printf 'fixture\n' > "$previous_backup/media/uploads/ready"
+    printf 'another\n' > "$previous_backup/media/uploads/attached"
+    touch "$previous_backup/manifest.sha256"
+  fi
+
   set +e
   output="$({
     PATH="$fake_bin:$PATH" \
@@ -201,6 +229,9 @@ FAKE_DOCKER
       echo "$output" >&2
       exit 1
     }
+    if [ -n "$previous_backup" ]; then
+      check_linked_backup "$name" "$previous_backup" "$backup_dir" "$output"
+    fi
     manifest="$(find "$backup_dir" -name manifest.txt -print -quit)"
     grep -q '^ready_assets=1$' "$manifest"
     grep -q '^attached_assets=1$' "$manifest"
@@ -402,3 +433,12 @@ run_case \
   $'uploads/ready\nuploads/attached\nuploads/uploading' \
   abandoned/object
 unset FIXTURE_UPLOADING_CHECKSUM
+
+export FIXTURE_PREVIOUS_BACKUP=1
+run_case \
+  unchanged-photos-share-a-file-with-the-previous-backup \
+  success \
+  $'uploads/ready\nuploads/attached\nuploads/uploading' \
+  $'uploads/ready\nuploads/attached\nuploads/uploading' \
+  abandoned/object
+unset FIXTURE_PREVIOUS_BACKUP
