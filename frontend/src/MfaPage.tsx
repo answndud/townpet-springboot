@@ -25,7 +25,13 @@ export default function MfaPage() {
     let active = true;
     void authApi.startMfaEnrollment()
       .then((response) => { if (active) setEnrollment(response); })
-      .catch(() => { if (active) setError("등록을 시작하지 못했습니다. 새로고침해 주세요."); });
+      .catch((requestError) => {
+        if (!active) return;
+        if (requestError instanceof ApiError && requestError.status === 409) {
+          setMode("verify");
+          setError("이미 등록된 인증 앱이 있습니다. 그 앱의 코드나 복구 코드를 입력해 주세요. 새 휴대폰에 등록하려면 운영 문서 \"운영자가 로그인하지 못할 때\"의 \"인증 앱 다시 등록하기\"를 먼저 해야 합니다.");
+        } else setError("등록을 시작하지 못했습니다. 새로고침해 주세요.");
+      });
     return () => { active = false; };
   }, [mode]);
 

@@ -30,4 +30,20 @@ describe("MfaPage", () => {
     fireEvent.submit(screen.getByRole("button", { name: "확인" }).closest("form")!);
     await waitFor(() => expect(screen.getByText("ABCD1234EFGH5678")).toBeInTheDocument());
   });
+
+  it("asks for a code when an app is already registered and says how to register a new phone", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const path = String(input);
+      document.cookie = "XSRF-TOKEN=test-token";
+      return Promise.resolve(new Response(JSON.stringify({ token: "test-token" }), { status: path.endsWith("/mfa/enrollment") ? 409 : 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter initialEntries={["/admin/mfa?mode=enroll&next=%2Fadmin"]}><MfaPage /></MemoryRouter>);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("새 휴대폰에 등록하려면");
+    fireEvent.click(screen.getByRole("button", { name: "복구 코드 사용" }));
+    fireEvent.change(screen.getByLabelText("복구 코드"), { target: { value: "ABCD1234EFGH5678" } });
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => /recovery/.test(String(input)))).toBe(true));
+  });
 });
